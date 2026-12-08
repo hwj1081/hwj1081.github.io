@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>천상 — 그래픽 스타일 비교 시안</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background: #1b1713; color: #eee; padding: 16px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .lead { color: #b9ad9c; font-size: 14px; margin-bottom: 16px; line-height: 1.5; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; position: sticky; top: 0; z-index: 5; background: #1b1713; padding: 8px 0; }
+  .tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #5a4a36; background: #2a221a; color: #eee; font-size: 15px; }
+  .tabs button.on { background: #c9a35b; color: #1b1713; font-weight: 700; }
+  .wrap { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+  .col { width: 360px; max-width: 100%; }
+  .col h2 { font-size: 16px; margin-bottom: 6px; }
+  .col p.desc { font-size: 13px; color: #b9ad9c; margin-bottom: 10px; line-height: 1.5; }
+  .phone { border-radius: 28px; overflow: hidden; border: 6px solid #000; height: 700px; display: flex; flex-direction: column; position: relative; }
+  .screen { flex: 1; overflow-y: auto; }
+  @media (max-width: 800px) { .col.hide-m { display: none; } }
+
+  /* ---------- A: 깔끔한 UI형 ---------- */
+  .A { background: #f6f1e7; color: #2b241c; }
+  .A .top { background: #fffdf8; padding: 12px 14px; border-bottom: 1px solid #e4dccd; }
+  .A .top .row { display: flex; justify-content: space-between; align-items: center; }
+  .A .city { font-size: 18px; font-weight: 800; }
+  .A .tag { font-size: 11px; background: #e8f0ff; color: #2c5bb8; padding: 2px 8px; border-radius: 99px; margin-left: 6px; }
+  .A .money { font-weight: 700; color: #a2761c; }
+  .A .date { font-size: 12px; color: #8a7f6f; margin-top: 2px; }
+  .A .rumor { margin: 12px; background: #fff4d6; border: 1px solid #f0d791; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .A .sec { margin: 4px 12px 6px; font-size: 13px; font-weight: 700; color: #6b5f4e; }
+  .A .item { display: flex; align-items: center; gap: 10px; background: #fff; margin: 0 12px 8px; padding: 10px 12px; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .A .ico { font-size: 24px; width: 36px; text-align: center; }
+  .A .nm { flex: 1; font-weight: 600; font-size: 15px; }
+  .A .nm small { display: block; font-weight: 400; color: #8a7f6f; font-size: 11px; }
+  .A .pr { text-align: right; font-weight: 700; }
+  .A .up { color: #d0402b; font-size: 11px; } .A .dn { color: #2c6fd0; font-size: 11px; }
+  .A .merc { display: flex; gap: 8px; margin: 0 12px 12px; overflow-x: auto; }
+  .A .mc { min-width: 92px; background: #fff; border-radius: 12px; padding: 10px 6px; text-align: center; border: 2px solid #e4dccd; }
+  .A .mc.leg { border-color: #e0a72a; background: linear-gradient(#fff8e3, #fff); }
+  .A .mc .e { font-size: 30px; } .A .mc b { display: block; font-size: 13px; margin-top: 4px; } .A .mc span { font-size: 11px; color: #8a7f6f; }
+  .A .nav { display: flex; background: #fffdf8; border-top: 1px solid #e4dccd; }
+  .A .nav div { flex: 1; text-align: center; padding: 8px 0 10px; font-size: 11px; color: #8a7f6f; }
+  .A .nav div.on { color: #a2761c; font-weight: 700; }
+  .A .nav div i { display: block; font-style: normal; font-size: 20px; }
+
+  /* ---------- B: 일러스트형 ---------- */
+  .B { background: #120e0a; color: #f3e7cf; }
+  .B .hero { height: 200px; position: relative; overflow: hidden; }
+  .B .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .B .hero .ov { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px; background: linear-gradient(transparent, rgba(18,14,10,.95)); }
+  .B .city { font-family: "Nanum Myeongjo", "Noto Serif KR", serif; font-size: 26px; font-weight: 800; letter-spacing: 2px; }
+  .B .sub { font-size: 12px; color: #d4bd8f; }
+  .B .money { position: absolute; right: 12px; top: 12px; background: rgba(0,0,0,.55); border: 1px solid #c9a35b; border-radius: 99px; padding: 4px 10px; font-size: 13px; color: #f1cf7a; }
+  .B .label { position: absolute; left: 12px; top: 12px; font-size: 10px; background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 4px; color: #ccb; }
+  .B .rumor { margin: 12px; padding: 10px 12px; border-left: 3px solid #c9a35b; background: #1f1810; font-size: 13px; font-family: "Noto Serif KR", serif; }
+  .B .sec { margin: 6px 12px; font-size: 13px; color: #c9a35b; letter-spacing: 1px; }
+  .B .item { display: flex; align-items: center; gap: 10px; margin: 0 12px 8px; padding: 8px 10px; background: #1f1810; border: 1px solid #3a2e20; border-radius: 8px; }
+  .B .thumb { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; }
+  .B .nm { flex: 1; font-size: 15px; } .B .nm small { display: block; font-size: 11px; color: #9d8b6c; }
+  .B .pr { text-align: right; font-weight: 700; color: #f1cf7a; }
+  .B .up { color: #ff7a5c; font-size: 11px; } .B .dn { color: #7ab0ff; font-size: 11px; }
+  .B .merc { display: flex; gap: 10px; margin: 0 12px 12px; overflow-x: auto; }
+  .B .mc { min-width: 110px; height: 160px; border-radius: 10px; position: relative; overflow: hidden; border: 2px solid #4a3a26; }
+  .B .mc.leg { border-color: #f1cf7a; box-shadow: 0 0 12px rgba(241,207,122,.5); }
+  .B .mc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .B .mc .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px; background: linear-gradient(transparent, rgba(0,0,0,.9)); font-size: 12px; }
+  .B .mc .cap span { display: block; font-size: 10px; color: #d4bd8f; }
+  .B .mc .ph { position: absolute; top: 6px; left: 6px; font-size: 9px; background: rgba(0,0,0,.6); padding: 2px 5px; border-radius: 3px; color: #bbb; }
+  .B .nav { display: flex; background: #0b0806; border-top: 1px solid #3a2e20; }
+  .B .nav div { flex: 1; text-align: center; padding: 8px 0 10px; font-size: 11px; color: #8a7a60; font-family: "Noto Serif KR", serif; }
+  .B .nav div.on { color: #f1cf7a; }
+  .B .nav div i { display: block; font-style: normal; font-size: 18px; }
+
+  .notes { max-width: 760px; margin: 28px auto 0; background: #241d16; border-radius: 12px; padding: 16px; font-size: 14px; line-height: 1.7; }
+  .notes h3 { font-size: 15px; margin: 10px 0 6px; color: #e3c27f; }
+  .notes h3:first-child { margin-top: 0; }
+  .notes table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .notes td, .notes th { border-bottom: 1px solid #3a2e20; padding: 6px 4px; text-align: left; vertical-align: top; }
+  .notes code { display: block; background: #15110c; padding: 8px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; margin: 4px 0 10px; color: #d8cdb8; }
+</style>
+</head>
+<body>
+<h1>천상(天商) — 그래픽 스타일 비교</h1>
+<p class="lead">같은 화면(부산포 시장)을 두 스타일로 그렸습니다. 폰에서는 위쪽 탭으로 바꿔 보세요. B의 그림은 자리만 잡아 둔 임시 그림이고, 실제로는 AI 이미지 생성 도구로 만든 그림이 들어갑니다.</p>
+<div class="tabs"><button class="on" data-t="a">A. 깔끔한 UI형</button><button data-t="b">B. 일러스트형</button></div>
+
+<div class="wrap">
+  <!-- ===== A ===== -->
+  <div class="col" id="col-a">
+    <h2>A. 깔끔한 UI형</h2>
+    <p class="desc">밝은 한지 톤에 이모지와 아이콘을 씁니다. 그림 작업이 없어서 바로 만들 수 있고, 정보가 잘 읽힙니다.</p>
+    <div class="phone A">
+      <div class="screen">
+        <div class="top">
+          <div class="row"><div><span class="city">부산포</span><span class="tag">조선</span></div><div class="money">💰 12,480냥</div></div>
+          <div class="date">1588년 4월 12일 · 맑음 · 세금 5%</div>
+        </div>
+        <div class="rumor">🗣️ <b>소문</b> 나가사키에 인삼이 귀하다더군. 값이 두 배는 넘는다던데…</div>
+        <div class="sec">시장 시세</div>
+        <div class="item"><div class="ico">🌿</div><div class="nm">인삼<small>특산품 · 재고 많음</small></div><div class="pr">340냥<div class="dn">▼ 12%</div></div></div>
+        <div class="item"><div class="ico">🧂</div><div class="nm">소금<small>재고 보통</small></div><div class="pr">28냥<div class="up">▲ 3%</div></div></div>
+        <div class="item"><div class="ico">🧨</div><div class="nm">화약<small>전쟁 특수 · 재고 적음</small></div><div class="pr">910냥<div class="up">▲ 48%</div></div></div>
+        <div class="item"><div class="ico">🍚</div><div class="nm">쌀<small>재고 많음</small></div><div class="pr">15냥<div class="dn">▼ 5%</div></div></div>
+        <div class="sec">내 파티</div>
+        <div class="merc">
+          <div class="mc"><div class="e">🧑‍🦱</div><b>주인공</b><span>검객 Lv12</span></div>
+          <div class="mc"><div class="e">🏹</div><b>조선 궁수</b><span>정예 Lv10</span></div>
+          <div class="mc"><div class="e">🔫</div><b>철포병</b><span>일반 Lv9</span></div>
+          <div class="mc leg"><div class="e">🦊</div><b>구미호</b><span>전설 Lv8</span></div>
+          <div class="mc"><div class="e">🛡️</div><b>명 창병</b><span>일반 Lv9</span></div>
+        </div>
+      </div>
+      <div class="nav"><div class="on"><i>🏪</i>시장</div><div><i>🍶</i>주점</div><div><i>⚒️</i>대장간</div><div><i>🏯</i>관청</div><div><i>🗺️</i>지도</div></div>
+    </div>
+  </div>
+
+  <!-- ===== B ===== -->
+  <div class="col hide-m" id="col-b">
+    <h2>B. 일러스트형</h2>
+    <p class="desc">어두운 먹 톤에 도시 배경과 용병 초상화 일러스트를 씁니다. 분위기와 수집하는 맛이 살지만, 그림을 직접 생성해서 넣어야 합니다.</p>
+    <div class="phone B">
+      <div class="screen">
+        <div class="hero">
+          <svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice">
+            <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a86a"/><stop offset=".6" stop-color="#8a4f3a"/><stop offset="1" stop-color="#2a1a14"/></linearGradient></defs>
+            <rect width="360" height="200" fill="url(#sky)"/>
+            <circle cx="270" cy="70" r="26" fill="#f6d9a0" opacity=".8"/>
+            <path d="M0 120 L60 70 L110 110 L170 60 L240 115 L300 80 L360 110 L360 200 L0 200Z" fill="#3a2a22" opacity=".8"/>
+            <path d="M0 150 Q90 135 180 150 T360 148 L360 200 L0 200Z" fill="#1c2a33"/>
+            <path d="M40 150 l18 -14 l18 14 z M30 150 h56 v6 h-56z" fill="#120e0a"/>
+            <path d="M250 152 q20 -20 40 0 z M262 132 v20" stroke="#120e0a" stroke-width="2" fill="#120e0a"/>
+          </svg>
+          <div class="label">🖼️ AI 도시 배경 자리</div>
+          <div class="money">💰 12,480냥</div>
+          <div class="ov"><div class="city">釜山浦 부산포</div><div class="sub">조선 · 1588년 4월 12일 · 세금 5%</div></div>
+        </div>
+        <div class="rumor">"나가사키에 인삼이 귀하다더군. 값이 두 배는 넘는다던데…" <span style="color:#9d8b6c">— 주막 객주</span></div>
+        <div class="sec">— 시장 시세 —</div>
+        <div class="item"><div class="thumb" style="background:radial-gradient(circle at 40% 40%,#d9b26b,#6b4a1f)"></div><div class="nm">인삼<small>특산품 · 재고 많음</small></div><div class="pr">340냥<div class="dn">▼ 12%</div></div></div>
+        <div class="item"><div class="thumb" style="background:radial-gradient(circle,#eee,#888)"></div><div class="nm">소금<small>재고 보통</small></div><div class="pr">28냥<div class="up">▲ 3%</div></div></div>
+        <div class="item"><div class="thumb" style="background:radial-gradient(circle,#555,#111)"></div><div class="nm">화약<small>전쟁 특수 · 재고 적음</small></div><div class="pr">910냥<div class="up">▲ 48%</div></div></div>
+        <div class="sec">— 내 파티 —</div>
+        <div class="merc">
+          <div class="mc leg">
+            <svg viewBox="0 0 110 160"><rect width="110" height="160" fill="#4a1d2a"/><circle cx="55" cy="55" r="22" fill="#f0d8c0"/><path d="M20 160 Q55 80 90 160Z" fill="#c23b3b"/><path d="M33 45 L28 15 L45 38 M77 45 L82 15 L65 38" fill="#f3e7cf"/><path d="M70 120 q30 -20 35 -60 q-10 30 -30 40 q25 -5 30 -40 q-5 40 -35 70z" fill="#f6e6c4" opacity=".8"/></svg>
+            <div class="ph">AI 초상화</div><div class="cap">구미호<span>★★★★ 전설</span></div>
+          </div>
+          <div class="mc">
+            <svg viewBox="0 0 110 160"><rect width="110" height="160" fill="#1f3040"/><circle cx="55" cy="55" r="20" fill="#e6caa8"/><path d="M30 40 h50 l-6 -12 h-38z" fill="#111"/><path d="M22 160 Q55 85 88 160Z" fill="#2f5d8a"/><path d="M85 40 q20 40 0 90" stroke="#a37a3c" stroke-width="3" fill="none"/></svg>
+            <div class="ph">AI 초상화</div><div class="cap">조선 궁수<span>★★ 정예</span></div>
+          </div>
+          <div class="mc">
+            <svg viewBox="0 0 110 160"><rect width="110" height="160" fill="#2c2620"/><circle cx="55" cy="55" r="20" fill="#e6caa8"/><path d="M30 45 L55 20 L80 45z" fill="#3b3b3b"/><path d="M22 160 Q55 85 88 160Z" fill="#5a4a36"/><path d="M20 110 L95 95" stroke="#222" stroke-width="5"/></svg>
+            <div class="ph">AI 초상화</div><div class="cap">철포병<span>★ 일반</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="nav"><div class="on"><i>市</i>시장</div><div><i>酒</i>주점</div><div><i>鍛</i>대장간</div><div><i>官</i>관청</div><div><i>圖</i>지도</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>비교</h3>
+  <table>
+    <tr><th></th><th>A. 깔끔한 UI형</th><th>B. 일러스트형</th></tr>
+    <tr><td>제작 속도</td><td>바로 가능</td><td>용병마다 그림 생성이 필요 (MVP 기준 20~30장)</td></tr>
+    <tr><td>분위기</td><td>가볍고 밝음</td><td>사극풍, 몰입감 있음</td></tr>
+    <tr><td>희귀 용병 얻는 맛</td><td>이모지라 약함</td><td>초상화 카드가 뒤집히는 연출이 강함</td></tr>
+    <tr><td>통일감</td><td>쉽게 유지됨</td><td>같은 프롬프트 틀을 써야 유지됨</td></tr>
+    <tr><td>용량</td><td>매우 작음</td><td>이미지 압축(WebP) 필요</td></tr>
+  </table>
+
+  <h3>절충안</h3>
+  <p>A의 구조로 먼저 만들고, 이미지가 준비된 용병부터 초상화로 하나씩 교체할 수 있습니다. 그림이 없는 용병은 이모지 카드로 보여 주면 되니 개발이 그림 때문에 멈추지 않습니다.</p>
+
+  <h3>B를 고를 경우 쓸 수 있는 프롬프트 예시</h3>
+  <p>용병 초상화 (모든 용병에 같은 틀을 써서 통일감 유지)</p>
+  <code>Portrait of a Joseon dynasty archer, 16th century Korea, half body, holding a traditional bow, ink wash painting style with soft watercolor color, muted earth tones, dark background, game character card art, vertical 2:3</code>
+  <p>도시 배경</p>
+  <code>Busan harbor in 16th century Joseon, wooden ships and thatched houses, sunset, ink wash painting style with soft watercolor color, wide landscape, game background, 16:9</code>
+</div>
+
+<script>
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    const a = b.dataset.t === 'a';
+    document.getElementById('col-a').classList.toggle('hide-m', !a);
+    document.getElementById('col-b').classList.toggle('hide-m', a);
+  });
+</script>
+</body>
+</html>
