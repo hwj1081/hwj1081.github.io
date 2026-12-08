@@ -1,27 +1,36 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { CLASS, SKILLS, UNITS } from './data.js';
+import { CLASS, SKILLS, UNITS, CLASS_TRAIT, TRAIT_LEVEL, ROW } from './data.js';
 import { unitStats, unitName, enemyDef } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
 const SP_ATTACK = 22, SP_HIT = 8;
+const MELEE = { inf: 1, cav: 1 };
+export const defaultRow = cls => MELEE[cls] ? 'f' : 'b';
+export function traitOf(tid, lv, rarity) {
+  const T = UNITS[tid]; if (!T) return null;
+  return (rarity >= 3 || lv >= TRAIT_LEVEL) ? CLASS_TRAIT[T.cls] : null;
+}
 
 export function createBattle(s, partyUnits, enemyList) {
   const allies = partyUnits.map((u, i) => {
     const st = unitStats(s, u), T = UNITS[u.tid];
     return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, maxHp: st.hp, hp: u.hp,
-      atk: st.atk, def: st.def, spd: st.spd, skill: T.skill, rarity: u.promoted ? 2 : T.rarity, nation: T.nation, mark: T.mark });
+      atk: st.atk, def: st.def, spd: st.spd, skill: T.skill, rarity: u.promoted ? 2 : T.rarity, nation: T.nation, mark: T.mark,
+      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, T.rarity) });
   });
   const enemies = enemyList.map((e, i) => {
     const D = enemyDef(e), m = 1 + 0.07 * (e.lv - 1);
     return mk({ id: 'e' + i, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),
-      atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, nation: D.nation, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid] });
+      atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, nation: D.nation, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
+      row: defaultRow(D.cls), trait: D.boss ? CLASS_TRAIT[D.cls] : null });
   });
   return { allies, enemies, t: 0, over: null, autoSkill: false };
 }
 
 function mk(f) {
-  return { ...f, gauge: Math.random() * 60, sp: f.side === 'a' ? 20 : 0, buffAtk: 0, buffDef: 0, buffUntil: 0 };
+  return { ...f, gauge: f.trait === 'charge' ? 92 : Math.random() * 60, sp: f.side === 'a' ? 20 : 0, buffAtk: 0, buffDef: 0, buffUntil: 0, acts: 0, charging: false, enraged: false, struck: false };
 }
+const spGain = (f, n) => { f.sp = Math.min(100, f.sp + n * (f.trait === 'focus' ? 1.5 : 1)); };
 
 const alive = list => list.filter(f => f.hp > 0);
 const foesOf = (b, f) => f.side === 'a' ? b.enemies : b.allies;
@@ -40,26 +49,64 @@ function damage(b, att, def, power) {
   const guard = b.t < def.buffUntil && def.guard ? 1 - def.guard : 1;
   const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard));
   def.hp = Math.max(0, def.hp - d);
-  def.sp = Math.min(100, def.sp + SP_HIT);
+  spGain(def, SP_HIT);
   return { d, adv };
 }
 
-function chooseTarget(b, f) {
-  const foes = alive(foesOf(b, f));
+function chooseTarget(b, f, skill = false) {
+  let foes = alive(foesOf(b, f));
   if (!foes.length) return null;
+  // 큰 공격을 준비하는 보스가 있으면 아군 필살기는 그쪽을 노린다
+  if (skill && f.side === 'a') { const c = foes.find(e => e.charging); if (c) return c; }
+  // 근접 공격은 앞줄을 먼저 노린다
+  if (MELEE[f.cls]) { const front = foes.filter(e => e.row === 'f'); if (front.length && Math.random() < ROW.frontBias) foes = front; }
   const good = foes.filter(e => advantage(f, e) > 1);
   if (good.length && Math.random() < 0.6) return good[Math.floor(Math.random() * good.length)];
   if (Math.random() < 0.4) return foes.reduce((a, e) => e.hp < a.hp ? e : a);
   return foes[Math.floor(Math.random() * foes.length)];
 }
 
-function attack(b, f, ev) {
+function attack(b, f, ev, again = false) {
   const t = chooseTarget(b, f);
   if (!t) return;
-  const r = damage(b, f, t, 1);
-  f.sp = Math.min(100, f.sp + SP_ATTACK);
+  let power = MELEE[f.cls] && f.row === 'b' ? ROW.backMelee : 1;
+  if (f.trait === 'charge' && !f.struck) { power *= 1.5; f.struck = true; }
+  const r = damage(b, f, t, power);
+  spGain(f, SP_ATTACK);
   ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv });
-  if (t.hp <= 0) ev.push({ type: 'die', id: t.id });
+  if (t.hp <= 0) { ev.push({ type: 'die', id: t.id }); afterHit(b, t, ev); return; }
+  afterHit(b, t, ev);
+  if (t.trait === 'counter' && Math.random() < 0.25 && f.hp > 0) {
+    const c = damage(b, t, f, 0.6);
+    ev.push({ type: 'hit', from: t.id, to: f.id, dmg: c.d, adv: c.adv, tag: '반격' });
+    if (f.hp <= 0) ev.push({ type: 'die', id: f.id });
+  }
+  if (!again && f.trait === 'double' && Math.random() < 0.2 && f.hp > 0) { ev.push({ type: 'tag', id: f.id, text: '연사' }); attack(b, f, ev, true); }
+}
+
+// 보스: 체력이 절반 아래로 내려가면 분노
+function afterHit(b, t, ev) {
+  if (t.boss && !t.enraged && t.hp > 0 && t.hp < t.maxHp / 2) {
+    t.enraged = true; t.atk = Math.round(t.atk * 1.25); t.spd = Math.round(t.spd * 1.2 * 10) / 10;
+    ev.push({ type: 'enrage', id: t.id });
+  }
+}
+
+// 보스 차례: 다섯 번에 한 번 큰 공격을 모으고, 다음 차례에 아군 전체를 친다. 그 사이 아군 필살기에 맞으면 끊긴다
+function bossTurn(b, f, ev) {
+  f.acts++;
+  if (f.charging) {
+    f.charging = false;
+    ev.push({ type: 'heavy', id: f.id });
+    for (const t of alive(b.allies)) {
+      const r = damage(b, f, t, 1.15);
+      ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, skill: true });
+      if (t.hp <= 0) ev.push({ type: 'die', id: t.id });
+    }
+    return true;
+  }
+  if (f.acts % 5 === 4) { f.charging = true; ev.push({ type: 'charge', id: f.id }); return true; }
+  return false;
 }
 
 export function canSkill(f) { return f.hp > 0 && f.sp >= 100 && f.skill; }
@@ -77,9 +124,14 @@ export function useSkill(b, id) {
     ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, skill: true });
     if (t.hp <= 0) ev.push({ type: 'die', id: t.id });
   };
-  if (S.kind === 'all') foes.forEach(t => hitOne(t, S.power));
-  if (S.kind === 'single') { const t = chooseTarget(b, f); if (t) hitOne(t, S.power); }
-  if (S.kind === 'multi') for (let i = 0; i < S.n; i++) { const t = chooseTarget(b, f); if (t) hitOne(t, S.power); }
+  const hitOne2 = (t, p) => {
+    hitOne(t, p);
+    if (f.side === 'a' && t.charging && t.hp > 0) { t.charging = false; t.gauge = 0; ev.push({ type: 'stagger', id: t.id }); }
+    afterHit(b, t, ev);
+  };
+  if (S.kind === 'all') foes.forEach(t => hitOne2(t, S.power));
+  if (S.kind === 'single') { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
+  if (S.kind === 'multi') for (let i = 0; i < S.n; i++) { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'heal' || S.heal) friends.forEach(t => {
     const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal));
     t.hp = Math.min(t.maxHp, t.hp + h);
@@ -111,6 +163,7 @@ export function step(b, dt) {
     f.gauge += f.spd * dt * 100 / ACT_TIME;
     if (f.gauge >= 100) {
       f.gauge -= 100;
+      if (f.boss && bossTurn(b, f, ev)) { checkOver(b, ev); continue; }
       if (canSkill(f) && (f.side === 'e' || b.autoSkill)) ev.push(...useSkill(b, f.id));
       else attack(b, f, ev);
       checkOver(b, ev);

@@ -7,6 +7,8 @@ import {
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
 export const DAILY = [];
+// 전투가 끝난 뒤 부르는 훅: (s, ctx, won, out). out.notes에 결과 창에 보일 문구를 더할 수 있다
+export const BATTLE_HOOKS = [];
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -66,7 +68,14 @@ export function migrate(s) {
   s.shops ??= {};
   s.caravans ??= [];
   s.ledger ??= { rent: 0, consign: 0, caravan: 0 };
-  for (const [k, v] of Object.entries(BASE_REL)) s.relations[k] ??= v;
+  // 관계 키는 늘 알파벳 순('japan-joseon')으로 맞춘다. 옛 저장의 거꾸로 된 키와 NaN을 바로잡는다
+  const rel = {};
+  for (const [k, v] of Object.entries({ ...BASE_REL, ...s.relations })) {
+    const key = k.split('-').sort().join('-'), base = BASE_REL[k] ?? BASE_REL[k.split('-').reverse().join('-')] ?? 0;
+    const val = Number.isFinite(v) ? v : base;
+    rel[key] = key in rel ? Math.min(rel[key], val) : val;
+  }
+  s.relations = rel;
   for (const c in CITIES) {
     if (!s.cities[c]) s.cities[c] = { owner: CITIES[c].owner, stock: {}, prev: {}, tavern: [], tavernDay: -99, scarUntil: 0 };
     for (const g in GOODS) s.cities[c].stock[g] ??= targetStock(c, g) * rnd(0.85, 1.15);
@@ -517,6 +526,10 @@ function warTick(s) {
     else if (s.day - w.start > 90) endWar(s, w, 'truce');
   }
   s.wars = s.wars.filter(w => !w.over);
+  if (s.day % 30 === 0) for (const k in s.relations) {   // 시간이 지나면 원래 사이로 조금씩 돌아간다
+    const base = BASE_REL[k] ?? BASE_REL[k.split('-').reverse().join('-')] ?? 0;
+    s.relations[k] += (base - s.relations[k]) * 0.06;
+  }
   if (s.day % 30 === 15 && !s.plannedWar && !s.wars.length) planWar(s);
 }
 

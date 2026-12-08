@@ -10,6 +10,9 @@ import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
+import * as QU from './quest.js';
+import { traitOf, defaultRow } from './battle.js';
+import { TRAITS, CLASS_TRAIT, TRAIT_LEVEL } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
@@ -81,6 +84,7 @@ function render() {
   if (!S) return renderTitle();
   if (S.player.travel) return renderTravel();
   music('city');
+  for (const n of QU.autoComplete(S)) { sfx.bigcoin(); toast(n, 4200); }
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
   const prevScroll = $('.main')?.dataset.tab === tab ? $('.main').scrollTop : 0;
   const tut = E.TUTORIAL[S.player.tutorial];
@@ -192,7 +196,7 @@ function renderTavern() {
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
     <div class="dim2" style="margin:4px 12px">영웅은 그 나라에서 관직을 얻으면 특정 도시 주점에 가끔 나타난다.</div>
-    ${XT.gambleCard()}`;
+    ${XT.questSection()}${XT.gambleCard()}`;
 }
 
 // ---------------- 관청 ----------------
@@ -316,7 +320,7 @@ function unitGrid(list, clickable = true) {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid), T)}<span class="lv">Lv${u.lv}</span>
-      <div class="cap">${esc(E.unitName(S, u))}<span>${CLASS[T.cls].name} · ${RARITY[r]}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
+      <div class="cap">${esc(E.unitName(S, u))}<span>${CLASS[T.cls].name} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(T.cls)) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
 function renderCompany() {
@@ -357,12 +361,15 @@ function openUnit(uid) {
         <div class="stat">Lv${u.lv} · 경험 ${u.exp}/${E.expNeed(u.lv)}</div>
         <div class="stat">체력 ${u.hp}/${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
         <div class="stat">필살기 「${SKILLS[T.skill].name}」: ${skillText(T.skill)}</div>
+        ${(() => { const tr = traitOf(u.tid, u.lv, T.rarity), k = CLASS_TRAIT[T.cls]; return `<div class="stat">특성 「${TRAITS[k].name}」: ${TRAITS[k].desc}${tr ? '' : ` <span class="dim2">(Lv${TRAIT_LEVEL}에 깨우침)</span>`}</div>`; })()}
         ${hero ? '' : `<div class="stat">월급 ${won(T.wage * (u.promoted ? 2 : 1))}</div>`}
+        ${QU.taleFor(u.tid) ? `<div class="dim2" style="margin-top:4px">${esc(QU.taleFor(u.tid))}</div>` : ''}
         ${XT.equipLines(u)}</div></div>
     ${hero ? '<p class="dim2">주인공은 늘 출전한다.</p>' : `<div class="two">
       <button class="pri" data-act="toggle" data-u="${uid}">${S.party.includes(uid) ? '대기로 빼기' : '출전시키기'}</button>
       <button class="warn" data-act="dismiss" data-u="${uid}">내보내기</button></div>`}
-    <button style="width:100%;margin-top:8px" data-act="equip" data-u="${uid}">대장간: 장비 만들기·강화</button>
+    <div class="two"><button data-act="row" data-u="${uid}">${(u.row || defaultRow(T.cls)) === 'f' ? '뒷줄로 옮기기' : '앞줄로 옮기기'}<small>${(u.row || defaultRow(T.cls)) === 'f' ? '지금: 먼저 맞음' : '지금: 덜 맞음'}</small></button>
+    <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>정예로 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}`);
 }
 
@@ -453,7 +460,10 @@ document.addEventListener('click', async ev => {
       const o = S.cities[S.player.city].tavern[+el.dataset.i];
       if (fail(E.hire(S, +el.dataset.i))) break;
       sfx.coin(); render();
-      if (UNITS[o.tid].rarity === 3) { sfx.bigcoin(); coinShower(20); bigText(UNITS[o.tid].name, '영웅이 상단에 합류했다!'); }
+      if (UNITS[o.tid].rarity === 3) {
+        sfx.bigcoin(); coinShower(20); bigText(UNITS[o.tid].name, '영웅이 상단에 합류했다!');
+        const tale = QU.taleFor(o.tid); if (tale) setTimeout(() => modal(`<h3>${esc(UNITS[o.tid].name)}</h3><p>${esc(tale)}</p>`), 1600);
+      }
       else toast(`${jo(UNITS[o.tid].name, '을', '를')} 고용했다.`);
       break;
     }
@@ -489,7 +499,7 @@ document.addEventListener('click', async ev => {
       if (fail(E.unseal(S, b))) break;
       sfx.gong(); setTimeout(() => { sfx.bigcoin(); coinShower(24); }, 900);
       await modal(`<div class="flip"><div class="inner"><div class="face back">封</div><div class="face front">${portrait(b, UNITS[b])}</div></div></div>
-        <h3 style="text-align:center">${esc(UNITS[b].name)}</h3><p style="text-align:center">${stars(4)} 전설 용병이 봉인에서 풀려나 상단에 합류했다!</p>`);
+        <h3 style="text-align:center">${esc(UNITS[b].name)}</h3><p style="text-align:center">${stars(4)} 전설 용병이 봉인에서 풀려나 상단에 합류했다!</p>${QU.taleFor(b) ? `<p class="muted">${esc(QU.taleFor(b))}</p>` : ''}`);
       render(); break;
     }
     case 'city': openCity(el.dataset.c); break;
@@ -504,6 +514,7 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'unit': openUnit(+el.dataset.u); break;
+    case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(UNITS[u.tid].cls)) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'promote': {
       const u = E.unitById(S, +el.dataset.u);

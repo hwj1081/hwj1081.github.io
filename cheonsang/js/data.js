@@ -270,3 +270,15 @@ export const SHOP = {
 };
 export const CARAVAN = { cost: 3000, cap: 20, sell: 0.85, upkeep: 400, risk: 0.12, escortRisk: 0.03 };
 export const MONOPOLY = { rank: 3, cost: 12000, discount: 0.9 };
+
+// 전투 특성: 일반 용병은 Lv15에 깨우치고, 영웅·전설은 처음부터 가진다
+export const TRAITS = {
+  counter: { name: '반격', desc: '맞으면 25% 확률로 되받아친다' },
+  charge:  { name: '선봉', desc: '전투가 시작되면 먼저 움직이고 첫 공격이 1.5배' },
+  double:  { name: '연사', desc: '20% 확률로 한 번 더 공격한다' },
+  focus:   { name: '기공', desc: '필살 게이지가 1.5배 빨리 찬다' },
+};
+export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 'focus' };
+export const TRAIT_LEVEL = 15;
+// 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
+export const ROW = { backMelee: 0.6, frontBias: 0.85 };
