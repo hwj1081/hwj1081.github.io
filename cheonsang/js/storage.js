@@ -1,0 +1,75 @@
+// 저장: 브라우저 저장(localStorage)에 더해, Claude 링크로 열었을 때는 개인 클라우드 저장소에도 저장한다.
+// 화면을 벗어날 때(뒤로 가기, 앱 전환, 탭 닫기)도 바로 저장한다.
+const KEY = 'cheonsang.save.v1';
+let ref = null;          // 클라우드 문서
+let pending = null;      // 아직 올리지 않은 저장 문자열
+let writing = false;
+let timer = null;
+let getState = () => null;
+
+export function localLoad() {
+  try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+}
+function localSave(json) { try { localStorage.setItem(KEY, json); } catch (e) { /* 저장 불가한 환경 */ } }
+
+export function save(s) {
+  if (!s) return;
+  s.savedAt = Date.now();
+  const json = JSON.stringify(s);
+  localSave(json);
+  pending = json;
+  clearTimeout(timer);
+  timer = setTimeout(push, 1500);
+}
+
+async function push() {
+  if (!ref || !pending || writing) return;
+  writing = true;
+  const json = pending; pending = null;
+  try { await ref.set({ json, savedAt: JSON.parse(json).savedAt }); }
+  catch (e) { if (!pending) pending = json; }
+  writing = false;
+  if (pending) { clearTimeout(timer); timer = setTimeout(push, 1500); }
+}
+
+export function wipe() {
+  try { localStorage.removeItem(KEY); } catch (e) { /* */ }
+  pending = null;
+  if (ref) ref.delete().catch(() => {});
+}
+
+// 화면을 벗어날 때 바로 저장
+export function watchLeave(current) {
+  getState = current;
+  const flush = () => {
+    const s = getState();
+    if (s) { s.savedAt = Date.now(); const json = JSON.stringify(s); localSave(json); pending = json; }
+    clearTimeout(timer); push();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('pagehide', flush);
+}
+
+// Claude 링크로 열었으면 클라우드 저장소에 연결하고, 더 새로운 저장을 돌려준다
+export async function connectCloud() {
+  if (!window.claude || typeof window.claude.use !== 'function') return null;
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return null;
+    const id = await user.id();
+    if (!id) return null;
+    const doc = db.collection('data/users/' + id).doc('save');
+    const snap = await Promise.race([doc.get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+    ref = doc;
+    if (snap.exists && !snap.metadata?.fromCache) {
+      const d = snap.data();
+      const cloud = d && d.json ? JSON.parse(d.json) : null;
+      const local = localLoad();
+      if (cloud && (!local || (cloud.savedAt || 0) > (local.savedAt || 0))) { localSave(d.json); return cloud; }
+    }
+    // 클라우드에 아직 저장이 없을 때만 지금 기기의 저장을 올린다 (캐시만 읽었을 때는 덮어쓰지 않음)
+    if (!snap.exists && !snap.metadata?.fromCache && !pending) { const local = localLoad(); if (local) pending = JSON.stringify(local); }
+    if (pending) push();
+    return null;
+  } catch (e) { return null; }
+}

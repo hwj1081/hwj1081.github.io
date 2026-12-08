@@ -1,0 +1,201 @@
+// 게임 데이터. 밸런스 조정은 이 파일에서 한다.
+
+export const START_YEAR = 1588;
+
+export const FACTIONS = {
+  joseon: { name: '조선', color: '#3f6fb5', basePower: 90 },
+  ming:   { name: '명',   color: '#b8452f', basePower: 120 },
+  japan:  { name: '일본', color: '#6b4a9b', basePower: 105 },
+};
+
+export const RANKS = {
+  joseon: ['평민', '참봉', '주부', '당상관', '판서'],
+  ming:   ['평민', '9품 관원', '6품 주사', '3품 참정', '대학사'],
+  japan:  ['평민', '조두', '무사 대장', '가로', '부교'],
+};
+export const RANK_MERIT = [0, 30, 90, 200, 400];
+
+// 지도 좌표는 360x520 기준
+export const CITIES = {
+  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 228, y: 150, hue: 200 },
+  busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 262, y: 240, hue: 20 },
+  beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 74,  y: 96,  hue: 0 },
+  hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 82,  y: 392, hue: 120 },
+  nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 220, y: 352, hue: 190 },
+  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 318, y: 318, hue: 30 },
+};
+
+// [a, b, 일수, 뱃길 여부]
+export const ROUTES = [
+  ['hanyang', 'busanpo', 4, false],
+  ['hanyang', 'beijing', 9, false],
+  ['beijing', 'hangzhou', 8, false],
+  ['busanpo', 'nagasaki', 3, true],
+  ['nagasaki', 'kyoto', 5, false],
+  ['hangzhou', 'nagasaki', 6, true],
+];
+export const FERRY_FEE = 40;
+export const CART = [60, 90, 130, 180, 250];
+export const CART_COST = [2000, 6000, 15000, 40000];
+
+export const GOODS = {
+  rice:      { name: '쌀',     icon: '米', base: 14 },
+  salt:      { name: '소금',   icon: '鹽', base: 22 },
+  ginseng:   { name: '인삼',   icon: '蔘', base: 300 },
+  silk:      { name: '비단',   icon: '絹', base: 220 },
+  tea:       { name: '차',     icon: '茶', base: 90 },
+  porcelain: { name: '도자기', icon: '瓷', base: 160 },
+  paper:     { name: '종이',   icon: '紙', base: 40 },
+  silver:    { name: '은',     icon: '銀', base: 380 },
+  sword:     { name: '도검',   icon: '刀', base: 250 },
+  gunpowder: { name: '화약',   icon: '藥', base: 170 },
+  spice:     { name: '향신료', icon: '椒', base: 230 },
+  herbs:     { name: '약재',   icon: '草', base: 70 },
+};
+
+// 도시별 가격 배율. 1보다 작으면 특산품(싸게 삼), 크면 귀한 물건.
+export const PRICE_MULT = {
+  hanyang:  { rice: 1.0, salt: 1.2, ginseng: 0.6, silk: 1.5, tea: 1.4, porcelain: 0.85, paper: 0.6, silver: 1.4, sword: 1.4, gunpowder: 1.4, spice: 1.8, herbs: 0.9 },
+  busanpo:  { rice: 1.1, salt: 0.7, ginseng: 0.7, silk: 1.6, tea: 1.4, porcelain: 1.1, paper: 0.8, silver: 1.3, sword: 1.3, gunpowder: 1.5, spice: 1.7, herbs: 0.8 },
+  beijing:  { rice: 1.2, salt: 1.0, ginseng: 1.5, silk: 0.8, tea: 0.9, porcelain: 0.9, paper: 1.3, silver: 1.7, sword: 1.4, gunpowder: 0.8, spice: 1.4, herbs: 0.85 },
+  hangzhou: { rice: 0.8, salt: 0.8, ginseng: 1.7, silk: 0.6, tea: 0.6, porcelain: 0.65, paper: 1.1, silver: 1.7, sword: 1.5, gunpowder: 1.1, spice: 1.0, herbs: 1.0 },
+  nagasaki: { rice: 1.1, salt: 1.1, ginseng: 1.9, silk: 1.8, tea: 1.3, porcelain: 1.7, paper: 1.3, silver: 0.6, sword: 0.85, gunpowder: 0.9, spice: 0.65, herbs: 1.4 },
+  kyoto:    { rice: 1.0, salt: 1.2, ginseng: 1.8, silk: 1.7, tea: 1.0, porcelain: 1.6, paper: 1.0, silver: 0.75, sword: 0.6, gunpowder: 1.2, spice: 1.3, herbs: 1.5 },
+};
+
+// 전쟁 특수: 교전국 도시에서 오르는 물건
+export const WAR_BOOM = { gunpowder: 2.2, sword: 1.8, rice: 1.5, herbs: 1.6 };
+
+// 병종 상성: inf(보병) > cav(기병) > rng(원거리) > inf, mag(술법)은 중립
+export const CLASS = {
+  inf: { name: '보병', beats: 'cav' },
+  cav: { name: '기병', beats: 'rng' },
+  rng: { name: '원거리', beats: 'inf' },
+  mag: { name: '술법', beats: null },
+};
+
+// 스킬: kind = all(전체 공격) / multi(무작위 n회) / single(강타) / heal(전체 회복) / guard(아군 방어 상승) / rally(아군 공격 상승)
+export const SKILLS = {
+  volley:   { name: '연사',       kind: 'multi', n: 3, power: 1.0 },
+  vajra:    { name: '금강진',     kind: 'guard', power: 0.4, heal: 0.15 },
+  charge:   { name: '장창 돌격',   kind: 'single', power: 2.4 },
+  wall:     { name: '방패벽',     kind: 'guard', power: 0.55 },
+  talisman: { name: '부적 치유',   kind: 'heal', power: 0.35 },
+  salvo:    { name: '일제사격',   kind: 'single', power: 2.8 },
+  iai:      { name: '거합',       kind: 'single', power: 3.0 },
+  horsebow: { name: '기사',       kind: 'multi', n: 4, power: 0.9 },
+  crane:    { name: '학익진',     kind: 'all', power: 1.7, rally: 0.3 },
+  redrobe:  { name: '홍의 돌격',   kind: 'multi', n: 4, power: 1.4 },
+  mandarin: { name: '원앙진',     kind: 'all', power: 1.3, guard: 0.3 },
+  foxfire:  { name: '여우불',     kind: 'all', power: 1.9 },
+  club:     { name: '도깨비방망이', kind: 'single', power: 3.6 },
+  gale:     { name: '천구풍',     kind: 'all', power: 1.6 },
+  slash:    { name: '일섬',       kind: 'single', power: 2.6 },
+  arrow3:   { name: '삼연시',     kind: 'multi', n: 3, power: 1.2 },
+  thunder:  { name: '뇌전부',     kind: 'all', power: 1.4 },
+  claw:     { name: '할퀴기',     kind: 'single', power: 2.0 },
+  howl:     { name: '포효',       kind: 'all', power: 1.1 },
+};
+
+// rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
+export const UNITS = {
+  joseon_archer: { name: '조선 궁수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 80,  atk: 14, def: 4,  spd: 10, skill: 'volley', mark: '弓', wage: 30 },
+  joseon_monk:   { name: '조선 승병', nation: 'joseon', cls: 'inf', rarity: 1, hp: 125, atk: 11, def: 8,  spd: 9,  skill: 'vajra',  mark: '僧', wage: 30 },
+  ming_spearman: { name: '명 창병',   nation: 'ming',   cls: 'inf', rarity: 1, hp: 115, atk: 13, def: 7,  spd: 9,  skill: 'charge', mark: '槍', wage: 30 },
+  ming_shield:   { name: '명 등패수', nation: 'ming',   cls: 'inf', rarity: 1, hp: 145, atk: 9,  def: 11, spd: 8,  skill: 'wall',   mark: '盾', wage: 30 },
+  ming_taoist:   { name: '명 도사',   nation: 'ming',   cls: 'mag', rarity: 1, hp: 75,  atk: 13, def: 3,  spd: 10, skill: 'talisman', mark: '道', wage: 35 },
+  japan_gunner:  { name: '일본 철포병', nation: 'japan', cls: 'rng', rarity: 1, hp: 75, atk: 18, def: 3,  spd: 7,  skill: 'salvo',  mark: '銃', wage: 35 },
+  japan_samurai: { name: '일본 무사', nation: 'japan',  cls: 'inf', rarity: 1, hp: 110, atk: 16, def: 6,  spd: 10, skill: 'iai',    mark: '劍', wage: 35 },
+  jurchen_rider: { name: '여진 기마궁수', nation: 'jurchen', cls: 'cav', rarity: 1, hp: 105, atk: 15, def: 5, spd: 13, skill: 'horsebow', mark: '騎', wage: 40 },
+
+  yi_sunsin:  { name: '이순신', nation: 'joseon', cls: 'inf', rarity: 3, hp: 210, atk: 26, def: 13, spd: 11, skill: 'crane',    mark: '舜', wage: 150, price: 7000 },
+  gwak_jaeu:  { name: '곽재우', nation: 'joseon', cls: 'cav', rarity: 3, hp: 180, atk: 27, def: 9,  spd: 14, skill: 'redrobe',  mark: '紅', wage: 130, price: 6000 },
+  qi_jiguang: { name: '척계광', nation: 'ming',   cls: 'inf', rarity: 3, hp: 200, atk: 24, def: 14, spd: 10, skill: 'mandarin', mark: '戚', wage: 140, price: 6500 },
+
+  gumiho:   { name: '구미호',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 14, skill: 'foxfire', mark: '狐', wage: 180 },
+  dokkaebi: { name: '도깨비 대장', nation: 'yokai', cls: 'inf', rarity: 4, hp: 260, atk: 28, def: 12, spd: 10, skill: 'club',    mark: '鬼', wage: 180 },
+  tengu:    { name: '텐구',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 220, atk: 29, def: 9,  spd: 16, skill: 'gale',    mark: '天', wage: 180 },
+
+  hero_sword:   { name: '주인공', nation: 'hero', cls: 'inf', rarity: 0, hp: 130, atk: 15, def: 7, spd: 11, skill: 'slash',   mark: '主', wage: 0 },
+  hero_bow:     { name: '주인공', nation: 'hero', cls: 'rng', rarity: 0, hp: 100, atk: 16, def: 5, spd: 11, skill: 'arrow3',  mark: '主', wage: 0 },
+  hero_taoist:  { name: '주인공', nation: 'hero', cls: 'mag', rarity: 0, hp: 95,  atk: 15, def: 4, spd: 11, skill: 'thunder', mark: '主', wage: 0 },
+};
+
+export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
+export const PROMOTE = { level: 10, cost: 1500, mult: 1.35 };
+export const HIRE_PRICE = { 1: 400 };
+export const UNSEAL_COST = 1500;
+export const MAX_LEVEL = 30;
+
+// 도시 주점에 나오는 병종 (도시 주인 나라 기준)
+export const TAVERN_POOL = {
+  joseon: ['joseon_archer', 'joseon_monk', 'jurchen_rider'],
+  ming:   ['ming_spearman', 'ming_shield', 'ming_taoist', 'jurchen_rider'],
+  japan:  ['japan_gunner', 'japan_samurai'],
+};
+// 영웅이 나타나는 도시와 조건(그 나라 관직 1 이상)
+export const HERO_SPAWN = { yi_sunsin: 'busanpo', gwak_jaeu: 'hanyang', qi_jiguang: 'hangzhou' };
+
+export const ENEMIES = {
+  bandit:       { name: '산적',     cls: 'inf', hp: 70,  atk: 11, def: 4, spd: 9,  mark: '賊' },
+  bandit_bow:   { name: '산적 궁수', cls: 'rng', hp: 55,  atk: 12, def: 2, spd: 9,  mark: '弓' },
+  bandit_horse: { name: '마적',     cls: 'cav', hp: 75,  atk: 12, def: 4, spd: 12, mark: '馬' },
+  wolf:         { name: '늑대',     cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼' },
+  tiger:        { name: '호랑이',   cls: 'cav', hp: 120, atk: 17, def: 5, spd: 11, mark: '虎', skill: 'claw' },
+  ghost:        { name: '잡귀',     cls: 'mag', hp: 60,  atk: 13, def: 2, spd: 10, mark: '鬼' },
+  kappa:        { name: '갓파',     cls: 'inf', hp: 85,  atk: 13, def: 6, spd: 9,  mark: '河' },
+  ronin:        { name: '낭인',     cls: 'inf', hp: 90,  atk: 16, def: 5, spd: 10, mark: '浪', skill: 'slash' },
+};
+
+export const HUNTS = {
+  bukhansan: { name: '북한산',   city: 'hanyang', lv: 1,  foes: ['wolf', 'bandit', 'ghost'],        boss: 'dokkaebi', bossLv: 9 },
+  geumjeong: { name: '금정산',   city: 'busanpo', lv: 6,  foes: ['tiger', 'ghost', 'bandit_bow'],   boss: 'gumiho',   bossLv: 14 },
+  kurama:    { name: '구라마산', city: 'kyoto',   lv: 11, foes: ['ronin', 'kappa', 'ghost'],        boss: 'tengu',    bossLv: 19 },
+};
+export const HUNT_STAGES = 3;
+
+export const JOBS = {
+  sword:  { name: '검객', desc: '튼튼한 근접 보병. 필살기 일섬' },
+  bow:    { name: '궁사', desc: '후방 원거리. 필살기 삼연시' },
+  taoist: { name: '도사', desc: '술법으로 적 전체 공격. 필살기 뇌전부' },
+};
+
+export const PERKS = {
+  haggle: { name: '흥정',   desc: '살 때 5% 싸게, 팔 때 5% 비싸게' },
+  swift:  { name: '발 빠름', desc: '육로 이동 일수 25% 단축' },
+  ears:   { name: '소문통', desc: '소문 값 절반, 들르는 주점마다 공짜 소문 하나' },
+  martial:{ name: '무예',   desc: '주인공 능력치 20% 상승' },
+};
+
+export const START_CITY = { joseon: 'hanyang', ming: 'beijing', japan: 'kyoto' };
+
+export const RIVALS = [
+  { id: 'baekun', name: '백운상단', nation: 'joseon', style: 'careful', gold: 6000, city: 'hanyang',
+    lines: ['장사는 서두르면 망하는 법이지요.', '이번 철에는 인삼이 좋겠더군요.', '먼 길엔 늘 호위를 데리고 다니시오.'] },
+  { id: 'geumryong', name: '금룡호', nation: 'ming', style: 'hoard', gold: 9000, city: 'hangzhou',
+    lines: ['물건은 많이 쥔 자가 값을 정하는 법!', '비단 시세는 내 손안에 있소.', '하하, 오늘도 창고가 꽉 찼구려.'] },
+  { id: 'minatoya', name: '미나토야', nation: 'japan', style: 'opportunist', gold: 7000, city: 'nagasaki',
+    lines: ['전쟁이 나면 화약값이 하늘로 솟지요.', '남만 상인들이 향신료를 잔뜩 풀었더군요.', '난세야말로 상인의 대목입니다.'] },
+];
+
+const j = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
+export const MARKET_EVENTS = [
+  { kind: 'shortage', text: (c, g) => `${c}에 ${j(g, '이', '가')} 귀해졌다`, mult: 2.4 },
+  { kind: 'glut',     text: (c, g) => `${c}에 ${j(g, '이', '가')} 넘쳐난다`, mult: 0.5 },
+  { kind: 'festival', text: (c, g) => `${c}에 큰 잔치가 열려 ${g} 수요가 늘었다`, mult: 1.9 },
+];
+export const DISASTER = { text: c => `${c}에 가뭄이 들어 쌀값이 치솟는다`, goods: { rice: 2.6, herbs: 1.6 } };
+
+export const ACHIEVEMENTS = [
+  { id: 'first_profit', name: '첫 이문',       desc: '이익을 남기고 물건 팔기', title: '초짜 상인' },
+  { id: 'big_profit',   name: '대박',         desc: '한 번 거래로 3,000냥 이상 이익', title: '대박 상인' },
+  { id: 'rich10k',      name: '만냥 부자',     desc: '자산 10,000냥 달성', title: '만냥 객주' },
+  { id: 'rich50k',      name: '오만냥 거부',   desc: '자산 50,000냥 달성', title: '거부' },
+  { id: 'hire5',        name: '용병단',       desc: '용병 5명 보유', title: '용병대장' },
+  { id: 'promote',      name: '정예 육성',     desc: '용병 한 명을 정예로 전직', title: '조련사' },
+  { id: 'hero',         name: '영웅과 함께',   desc: '영웅 용병 영입', title: '영웅의 벗' },
+  { id: 'legend',       name: '봉인 해제',     desc: '전설 요괴 용병 획득', title: '요괴 사냥꾼' },
+  { id: 'war',          name: '참전',         desc: '전쟁에서 전공 세우기', title: '의병' },
+  { id: 'rank2',        name: '벼슬길',       desc: '관직 2단계 달성', title: '나리' },
+  { id: 'top1',         name: '천하제일 상단', desc: '자산 순위 1위', title: '천상(天商)' },
+];

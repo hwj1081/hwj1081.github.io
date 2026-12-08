@@ -1,0 +1,111 @@
+// 전투 화면
+import { SKILLS, UNITS } from './data.js';
+import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
+import { partyUnits, resolveBattle } from './engine.js';
+import { portrait, unitArtKey } from './art.js';
+import { sfx } from './fx.js';
+import { $, esc, modal, won } from './kit.js';
+
+let pref = { speed: 1, auto: false };
+try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') || '{}') }; } catch (e) { /* */ }
+const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
+
+function card(s, f) {
+  const key = f.side === 'a' ? unitArtKey(s, f.tid) : f.tid;
+  const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
+  return `<button class="ft ${f.side} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
+    ${portrait(key, info)}
+    <div class="nm">${esc(f.name)}${f.lv ? ` <span class="dim2">Lv${f.lv}</span>` : ''}<div class="hp"><i></i></div>${f.side === 'a' ? '<div class="spb"><i></i></div>' : ''}</div>
+  </button>`;
+}
+
+export function runBattle(s, { title, enemies, ctx }) {
+  return new Promise(resolve => {
+    const b = createBattle(s, partyUnits(s), enemies);
+    b.autoSkill = pref.auto;
+    const root = $('#battle');
+    root.innerHTML = `
+      <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">상성 보병›기병›원거리›보병</span></div>
+      <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
+      <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
+      <div class="side allies">${b.allies.map(f => card(s, f)).join('')}</div>
+      <div class="hint">금빛으로 빛나는 아군 카드를 누르면 필살기!</div>
+      <div class="bt-ctl">
+        <button data-c="speed" class="${pref.speed === 2 ? 'on' : ''}">${pref.speed}배속</button>
+        <button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>
+        <button data-c="skip">건너뛰기</button>
+      </div>`;
+    root.hidden = false;
+    const els = {};
+    for (const f of [...b.allies, ...b.enemies]) {
+      const el = root.querySelector(`[data-id="${f.id}"]`);
+      els[f.id] = { el, hp: el.querySelector('.hp i'), sp: el.querySelector('.spb i'), f };
+    }
+    const fxBox = root.querySelector('.bt-fx'), logEl = root.querySelector('.bt-log');
+    let last = performance.now(), done = false, lastSound = 0;
+
+    const float = (id, text, cls) => {
+      const d = document.createElement('div'); d.className = 'dmg ' + cls; d.textContent = text;
+      els[id].el.appendChild(d); setTimeout(() => d.remove(), 800);
+    };
+    const handle = evs => {
+      for (const e of evs) {
+        if (e.type === 'hit') {
+          const t = els[e.to]; t.el.classList.remove('hitme'); void t.el.offsetWidth; t.el.classList.add('hitme');
+          const a = els[e.from].el; a.classList.add('act'); setTimeout(() => a.classList.remove('act'), 180);
+          float(e.to, e.dmg, e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          const now = performance.now();
+          if (now - lastSound > 70) { (e.adv > 1 || e.skill ? sfx.crit : sfx.hit)(); lastSound = now; }
+        } else if (e.type === 'heal') float(e.id, '+' + e.amt, 'heal');
+        else if (e.type === 'buff') float(e.id, e.text, 'heal');
+        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); logEl.textContent = `${els[e.id].f.name} 쓰러짐`; }
+        else if (e.type === 'skill') {
+          sfx.skill();
+          fxBox.innerHTML = `<div class="bt-skill ${e.side === 'e' ? 'e' : ''}">${esc(SKILLS[els[e.id].f.skill].name)}</div>`;
+          logEl.textContent = `${els[e.id].f.name}의 필살기!`;
+        } else if (e.type === 'end') finish(e.result);
+      }
+    };
+    const paint = () => {
+      for (const id in els) {
+        const { f, hp, sp, el } = els[id];
+        hp.style.width = (100 * f.hp / f.maxHp) + '%';
+        if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', canSkill(f) && !b.over); }
+      }
+    };
+    const loop = now => {
+      if (done) return;
+      let dt = Math.min(0.1, (now - last) / 1000) * pref.speed; last = now;
+      while (dt > 0 && !b.over) { const d = Math.min(0.05, dt); handle(step(b, d)); dt -= d; }
+      paint();
+      if (!done) requestAnimationFrame(loop);
+    };
+    root.querySelectorAll('.ft.a').forEach(el => el.onclick = () => handle(useSkill(b, el.dataset.id)));
+    root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed === 1 ? 2 : 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed === 2); savePref(); };
+    root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
+    root.querySelector('[data-c="skip"]').onclick = () => { if (!done) finish(runToEnd(b)); };
+
+    async function finish(result) {
+      if (done) return;
+      done = true; paint();
+      await new Promise(r => setTimeout(r, 700));
+      const win = result === 'win';
+      win ? sfx.win() : sfx.lose();
+      const survivors = b.allies.map(f => ({ uid: f.uid, hp: f.hp }));
+      const out = resolveBattle(s, ctx, win, enemies, survivors);
+      root.hidden = true; root.innerHTML = '';
+      let html;
+      if (win) {
+        html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
+        if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
+        if (out.ups.length) html += `<p>${out.ups.map(u => `${esc(u.name)} Lv${u.lv}`).join(', ')} 레벨 업!</p>`;
+        if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 의원·절에서 해봉하면 용병이 된다.</p>`;
+      } else {
+        html = `<h3>패배</h3><p>일행이 부상을 입고 물러났다.${out.lost ? ` 노자 ${won(out.lost)}을 잃었다.` : ''}</p><p class="muted">의원이나 여관에서 몸을 추스르자.</p>`;
+      }
+      await modal(html);
+      resolve(out);
+    }
+    requestAnimationFrame(loop);
+  });
+}

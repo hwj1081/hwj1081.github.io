@@ -1,0 +1,99 @@
+# 천상 — 그림 제작 목록 (MVP)
+
+그래픽은 B. 일러스트형(수묵 담채풍)으로 확정. 아래 26장을 AI 이미지 생성 도구로 만들어 `cheonsang/assets/` 폴더에 넣으면 된다.
+그림이 없는 항목은 게임에서 임시 그림으로 보이므로, 한 번에 다 만들 필요는 없다. 우선순위 1부터 만든다.
+
+## 1. 통일감을 위한 규칙
+
+- 모든 프롬프트 끝에 아래 **공통 스타일 문구**를 그대로 붙인다
+- 같은 도구, 같은 모델로 만든다 (도구를 바꾸면 화풍이 달라짐)
+- 마음에 드는 첫 장이 나오면, 그 그림을 스타일 참조 이미지로 지정해서 나머지를 만든다 (도구가 지원하는 경우)
+- 글자, 워터마크, 테두리가 들어간 그림은 버린다
+
+**공통 스타일 문구 (초상화)**
+
+```
+ink wash painting style with soft watercolor color, muted earth tones, 16th century East Asia, half body portrait, facing slightly to the side, plain dark background, game character card art, no text, no border, vertical 2:3
+```
+
+**공통 스타일 문구 (도시 배경)**
+
+```
+ink wash painting style with soft watercolor color, muted earth tones, 16th century East Asia, wide landscape, atmospheric, game background art, no people in foreground, no text, horizontal 16:9
+```
+
+## 2. 파일 규격
+
+| 종류 | 비율 | 저장 크기 | 형식 | 폴더 |
+|---|---|---|---|---|
+| 초상화 | 2:3 | 512×768 | WebP (100KB 이하 권장) | `assets/portraits/` |
+| 도시 배경 | 16:9 | 1280×720 | WebP (200KB 이하 권장) | `assets/cities/` |
+
+PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 Claude가 한다. 파일 이름만 아래 표대로 맞춘다.
+
+## 3. 그림 목록
+
+### 3.1 도시 배경 6장 — 우선순위 1
+
+| 파일 이름 | 도시 | 프롬프트 (앞부분) |
+|---|---|---|
+| `hanyang.webp` | 한양 | Hanyang, capital of Joseon, palace roofs and city walls below mountains, morning mist |
+| `busanpo.webp` | 부산포 | Busan harbor in Joseon, wooden ships and thatched houses, sunset |
+| `beijing.webp` | 북경 | Beijing in the Ming dynasty, grand city gate and red walls, busy market street, dusk |
+| `hangzhou.webp` | 항주 | Hangzhou in the Ming dynasty, West Lake with willow trees and stone bridges, merchant boats, spring |
+| `kyoto.webp` | 교토 | Kyoto in the Sengoku period, wooden temples and pagoda, maple trees, autumn |
+| `nagasaki.webp` | 나가사키 | Nagasaki port in the 16th century, Japanese houses and a Portuguese carrack ship in the bay, clear day |
+
+### 3.2 병종 용병 8장 — 우선순위 1
+
+| 파일 이름 | 용병 | 프롬프트 (앞부분) |
+|---|---|---|
+| `joseon_archer.webp` | 조선 궁수 | Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bow |
+| `joseon_monk.webp` | 조선 승병 | Joseon Buddhist warrior monk, shaved head, grey robe, holding a long staff |
+| `ming_spearman.webp` | 명 창병 | Ming dynasty spearman, red military uniform and helmet, holding a long spear |
+| `ming_shield.webp` | 명 등패수 | Ming dynasty rattan shield soldier, round rattan shield and short sword |
+| `ming_taoist.webp` | 명 도사 | Ming dynasty Taoist priest, yin yang robe, holding a paper talisman and a whisk |
+| `japan_gunner.webp` | 일본 철포병 | Japanese ashigaru arquebusier, conical jingasa hat, holding a matchlock gun |
+| `japan_samurai.webp` | 일본 무사 | Japanese samurai swordsman, dark lacquered armor, katana at the side |
+| `jurchen_rider.webp` | 여진 기마궁수 | Jurchen horse archer, fur hat, leather armor, bow on the back, steppe warrior |
+
+### 3.3 영웅 3장 (실명) — 우선순위 2
+
+| 파일 이름 | 영웅 | 프롬프트 (앞부분) |
+|---|---|---|
+| `yi_sunsin.webp` | 이순신 | Korean admiral of the Joseon dynasty, dignified middle-aged man with a beard, general's armor and helmet, holding a sword, calm and resolute |
+| `gwak_jaeu.webp` | 곽재우 | Joseon righteous army leader, wearing a red robe over armor, riding cloak, bold expression |
+| `qi_jiguang.webp` | 척계광 | Ming dynasty general, ornate armor, holding a long sword, strict and disciplined expression |
+
+### 3.4 전설 요괴 3장 (보스 겸용) — 우선순위 2
+
+| 파일 이름 | 요괴 | 프롬프트 (앞부분) |
+|---|---|---|
+| `gumiho.webp` | 구미호 | nine-tailed fox spirit in the form of a beautiful woman, white hanbok, nine glowing white tails, fox ears, mysterious smile |
+| `dokkaebi.webp` | 도깨비 대장 | Korean dokkaebi goblin chief, horns, wild hair, holding a magic club, mischievous grin |
+| `tengu.webp` | 텐구 | Japanese tengu mountain spirit, long red nose, crow wings, yamabushi robes, holding a feather fan |
+
+### 3.5 주인공 6장 — 우선순위 3
+
+| 파일 이름 | 주인공 | 프롬프트 (앞부분) |
+|---|---|---|
+| `hero_m_sword.webp` | 남, 검객 | young East Asian male swordsman merchant, travel cloak, sword at the side |
+| `hero_f_sword.webp` | 여, 검객 | young East Asian female swordswoman merchant, travel cloak, sword at the side |
+| `hero_m_bow.webp` | 남, 궁사 | young East Asian male archer merchant, quiver on the back, travel clothes |
+| `hero_f_bow.webp` | 여, 궁사 | young East Asian female archer merchant, quiver on the back, travel clothes |
+| `hero_m_taoist.webp` | 남, 도사 | young East Asian male Taoist mage merchant, talismans, wide sleeves |
+| `hero_f_taoist.webp` | 여, 도사 | young East Asian female Taoist mage merchant, talismans, wide sleeves |
+
+## 4. 완성 프롬프트 예시
+
+표의 앞부분 뒤에 공통 스타일 문구를 붙이면 된다.
+
+```
+Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bow, ink wash painting style with soft watercolor color, muted earth tones, 16th century East Asia, half body portrait, facing slightly to the side, plain dark background, game character card art, no text, no border, vertical 2:3
+```
+
+## 5. 넣는 방법
+
+1. 만든 그림의 파일 이름을 표대로 바꾼다
+2. 대화창에 그림 파일을 올리거나 GitHub 저장소의 `cheonsang/assets/portraits/`, `cheonsang/assets/cities/`에 올린다
+3. Claude가 크기와 형식을 맞추고 게임에 연결한다
