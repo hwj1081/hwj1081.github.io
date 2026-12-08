@@ -112,6 +112,13 @@ Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bo
 
 ## 5. 넣는 방법
 
-1. 만든 그림의 파일 이름을 표대로 바꾼다
-2. 대화창에 그림 파일을 올리거나 GitHub 저장소의 `cheonsang/assets/portraits/`, `cheonsang/assets/cities/`에 올린다
-3. Claude가 크기와 형식을 맞추고 게임에 연결한다
+1. 만든 그림의 파일 이름을 표대로 바꾼다 (PNG, JPG, WebP 아무거나. 크기도 상관없음)
+2. 둘 중 하나로 넣는다
+   - 대화창에 그림 파일을 올린다 → Claude가 변환해 넣고 커밋한다
+   - 직접: `python3 tools/add_art.py <그림 파일> <이름>` (Pillow 필요). 규격에 맞춰 자르고 WebP로 저장한 뒤 `js/art-list.js`에 이름을 적는다
+3. `python3 tools/add_art.py --list`로 넣을 수 있는 이름과 이미 들어간 그림(✓)을 본다
+4. GitHub에서 `assets/`에 `.webp`를 직접 올렸다면 `python3 tools/add_art.py --scan`으로 목록만 다시 쓴다
+
+- 초상화는 얼굴이 잘리지 않게 위쪽 기준으로, 도시 배경은 가운데 기준으로 자른다
+- 그림이 없는 이름은 지금처럼 임시 그림(먹 실루엣)으로 나온다. 한 장씩 넣어도 된다
+- 적(도적, 늑대, 호랑이, 원귀, 갓파, 낭인 등)도 같은 방법으로 초상화를 넣을 수 있다 (선택)

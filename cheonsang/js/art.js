@@ -1,12 +1,11 @@
-// 그림. 실제 그림 파일이 AVAILABLE에 있으면 쓰고, 없으면 임시 SVG를 그린다.
-// 그림을 assets/ 폴더에 넣으면 이름을 아래 목록에 추가한다.
+// 그림. assets/에 그림 파일이 있으면 쓰고, 없으면 임시 SVG를 그린다.
+// 그림을 넣는 법: python3 tools/add_art.py <그림 파일> <이름> (ART.md 참고). 목록은 art-list.js에 자동으로 적힌다.
 import { CITIES, FACTIONS } from './data.js';
+import { PORTRAITS, CITY_ARTS } from './art-list.js';
 
-export const AVAILABLE = new Set([
-  // 'joseon_archer', 'hanyang' 처럼 파일 이름(확장자 제외)을 넣는다
-]);
+const HAS_PT = new Set(PORTRAITS), HAS_CITY = new Set(CITY_ARTS);
 
-const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, yokai: 330, hero: 42 };
+const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, ryukyu: 175, luzon: 95, yokai: 330, hero: 42 };
 const CLS_HAT = {
   inf: 'M-17 -14 L17 -14 L12 -24 L-12 -24Z',
   rng: 'M-24 -14 L24 -14 L13 -20 L13 -30 L-13 -30 L-13 -20Z',
@@ -16,7 +15,7 @@ const CLS_HAT = {
 
 // 초상화 HTML. key는 그림 파일 이름, info = {nation, cls, mark}
 export function portrait(key, info, cls = '') {
-  if (AVAILABLE.has(key)) return `<div class="pt ${cls}" style="background-image:url(assets/portraits/${key}.webp)"></div>`;
+  if (HAS_PT.has(key)) return `<div class="pt ${cls}" style="background-image:url(assets/portraits/${key}.webp)"></div>`;
   return `<div class="pt ${cls}">${placeholder(info)}</div>`;
 }
 
@@ -39,7 +38,7 @@ export function unitArtKey(s, tid) {
 
 // 도시 배경
 export function cityArt(id) {
-  if (AVAILABLE.has(id)) return `<div class="city-art" style="background-image:url(assets/cities/${id}.webp)"></div>`;
+  if (HAS_CITY.has(id)) return `<div class="city-art" style="background-image:url(assets/cities/${id}.webp)"></div>`;
   const h = CITIES[id]?.hue ?? 30;
   const bld = {
     hanyang: 'M40 150 h70 v-12 h-6 l-8 -10 h-42 l-8 10 h-6z M60 128 l15 -10 l15 10z',
@@ -48,6 +47,9 @@ export function cityArt(id) {
     hangzhou: 'M240 150 v-34 l6 -6 v-8 l6 -6 l6 6 v8 l6 6 v34z M150 158 q40 -16 80 0',
     nagasaki: 'M230 158 l10 -14 h50 l10 14z M262 144 v-36 M262 110 l20 14 h-20z M248 120 l14 10 h-14z',
     kyoto: 'M250 152 v-46 l10 -8 l10 8 v46z M244 120 h32 M244 136 h32 M246 106 h28',
+    geonju: 'M30 156 v-26 h4 v26 M40 156 v-30 h4 v30 M50 156 v-26 h4 v26 M70 156 q16 -26 32 0z M110 156 q12 -20 24 0z',
+    naha: 'M230 154 h80 v-14 l-8 -8 h-64 l-8 8z M240 132 h60 l-6 -10 h-48z M150 160 q30 -12 60 0',
+    luzon: 'M250 160 l8 -16 h40 l8 16z M276 144 v-40 M276 106 l22 16 h-22z M60 158 v-30 l-14 -8 M60 128 l14 -10 M60 128 l-4 -14 M100 158 l12 -14 h20 l12 14z',
   }[id] || '';
   return `<div class="city-art"><svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sky-${id}" x1="0" y1="0" x2="0" y2="1">

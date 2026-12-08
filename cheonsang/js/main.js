@@ -10,6 +10,7 @@ import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
+import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
 let tab = 'market';
@@ -36,6 +37,7 @@ function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
+  music('city');
   app.innerHTML = `<section class="title">
     ${cityArt('hangzhou')}
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
@@ -78,6 +80,7 @@ function renderCreate() {
 function render() {
   if (!S) return renderTitle();
   if (S.player.travel) return renderTravel();
+  music('city');
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
   const prevScroll = $('.main')?.dataset.tab === tab ? $('.main').scrollTop : 0;
   const tut = E.TUTORIAL[S.player.tutorial];
@@ -94,6 +97,7 @@ function render() {
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i>${t.name}</button>`).join('')}</nav>`;
   $('.main').scrollTop = prevScroll;
   commit();
+  XT.checkEnding();
 }
 
 const TABS = {
@@ -131,7 +135,7 @@ function renderMarket() {
   }).join('');
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
-    ${XT.shopCard()}
+    ${XT.shopCard()}${XT.sellAllButton()}
     <div class="sec">시세 · 오늘 기준 어제 대비</div>${rows}`;
 }
 
@@ -285,7 +289,7 @@ function renderMap() {
       <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
       <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
       ${routes}${cities}</svg></div>
-    <div class="dim2" style="margin:6px 12px">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</div>
+    <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">요괴 출현 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(UNITS[x.boss].name)} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     <div class="sec">근처 사냥터</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다. 한양·부산포·교토·건주에 있다.</div>`}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
@@ -319,7 +323,7 @@ function renderCompany() {
   const rank = E.ranking(S);
   const party = E.partyUnits(S), bench = S.units.filter(u => !S.party.includes(u.uid));
   const all = Object.keys(UNITS).filter(t => !t.startsWith('hero_'));
-  return `<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
+  return `${XT.goalCard()}<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
     ${bench.length ? `<div class="sec">대기 중</div>${unitGrid(bench)}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
     ${XT.caravanSection()}${XT.shopsSection()}
@@ -330,7 +334,7 @@ function renderCompany() {
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
     <div class="sec">설정</div>
     <div class="card" style="display:grid;gap:8px">
-      <button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button>
+      <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
@@ -364,6 +368,7 @@ function openUnit(uid) {
 
 // ---------------- 이동 ----------------
 function renderTravel() {
+  music('travel');
   const t = S.player.travel;
   const done = t.total - t.left;
   app.innerHTML = `<section class="travel">
@@ -512,6 +517,7 @@ document.addEventListener('click', async ev => {
       E.dismiss(S, u.uid); closeSheet(); render(); break;
     }
     case 'mute': setMuted(!isMuted()); render(); break;
+    case 'bgm': setBgm(!bgmOn()); render(); break;
     case 'export': {
       const code = E.exportCode(S);
       await modal(`<h3>백업 코드</h3><p class="muted">이 코드를 메모장 같은 곳에 저장해 두면, 다른 기기에서 불러올 수 있다.</p><textarea id="code" readonly>${esc(code)}</textarea><button style="width:100%;margin-top:8px" id="copy">복사하기</button>`, [{ label: '닫기', value: true }]);
@@ -550,6 +556,11 @@ function openSupply(w) {
       return `<div class="good" style="width:100%;margin:0 0 6px"><div class="gico">${GOODS[g].icon}</div><div class="gname"><b>${GOODS[g].name}</b><small>${q}개</small></div>
         <button class="pri sm" data-act="deliver" data-w="${w.id}" data-g="${g}">${won(rev)}</button></div>`;
     }).join('') : `<div class="empty">납품할 물건이 없다. ${Object.keys(WAR_BOOM).map(g => GOODS[g].name).join(', ')} 같은 물건을 싣고 오자.</div>`}`);
+}
+
+// 오프라인 지원: 웹사이트(https)로 열었을 때만. 범위는 이 폴더(cheonsang/)로 한정된다.
+if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}));
 }
 
 // 시작

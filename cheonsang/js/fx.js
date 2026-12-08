@@ -6,14 +6,15 @@ try { muted = localStorage.getItem('cheonsang.mute') === '1'; } catch (e) { /* *
 export const isMuted = () => muted;
 export function setMuted(v) { muted = v; try { localStorage.setItem('cheonsang.mute', v ? '1' : '0'); } catch (e) { /* */ } }
 
-function ac() {
-  if (muted) return null;
+// 효과음과 배경음이 함께 쓰는 오디오 장치
+export function audioCtx() {
   try {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   } catch (e) { return null; }
 }
+function ac() { return muted ? null : audioCtx(); }
 
 function tone(freq, dur, { type = 'sine', vol = 0.15, at = 0, slide = 0 } = {}) {
   const a = ac(); if (!a) return;
