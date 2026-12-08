@@ -2,48 +2,53 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#2a1d0f">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>가운데땅: 반지 전쟁</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1710">
+<title>게임 모음</title>
+<style>
+  :root { --ink: #f3e2b0; --ink2: #c9b483; --bg: #1e1710; --card: #2c2216; --gold: #c9a227; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 20%, #3a2a16, var(--bg) 70%); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    padding: calc(env(safe-area-inset-top) + 32px) 18px 32px; }
+  h1 { margin: 0 0 6px; font-size: 26px; text-align: center; }
+  p.sub { margin: 0 0 26px; text-align: center; color: var(--ink2); font-size: 14px; }
+  .games { display: grid; gap: 14px; max-width: 520px; margin: 0 auto; }
+  a.game { display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit; background: var(--card);
+    border: 1px solid #5a4528; border-radius: 16px; padding: 16px; transition: border-color .15s, transform .15s; }
+  a.game:hover, a.game:focus-visible { border-color: var(--gold); transform: translateY(-1px); outline: none; }
+  .icon { flex: none; width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; font-size: 36px; background: #3d2f1c; }
+  .icon img { width: 100%; height: 100%; border-radius: 14px; }
+  .t { font-size: 19px; font-weight: 700; }
+  .d { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+</style>
 </head>
 <body>
-<section id="title" class="screen">
-  <div class="title-box">
-    <div class="ring">💍</div>
-    <h1>가운데땅<small>반지 전쟁</small></h1>
-    <p class="sub">제3시대 3018년, 어둠이 동쪽에서 일어난다</p>
-    <button id="btn-continue" class="primary" hidden>이어하기</button>
-    <button id="btn-new" class="primary">새 게임</button>
-    <button id="btn-slots">저장 슬롯</button>
-    <button id="btn-import">저장 파일 불러오기</button>
-    <button id="btn-help">도움말</button>
-  </div>
-</section>
-
-<section id="select" class="screen" hidden>
-  <header class="sel-head"><button id="btn-back">←</button><h2>세력 선택</h2></header>
-  <div id="select-list"></div>
-</section>
-
-<section id="game" class="screen" hidden>
-  <header id="topbar">
-    <div class="row"><b id="tb-faction"></b><span id="tb-date"></span><button id="btn-menu" aria-label="메뉴">☰</button></div>
-    <div id="tb-res" class="row res"></div>
-  </header>
-  <svg id="map"></svg>
-  <div id="tip" hidden></div>
-  <div id="sheet"></div>
-  <button id="btn-ring" aria-label="절대반지">💍</button>
-  <button id="btn-end" class="primary">턴 종료 ▶</button>
-</section>
-
-<div id="modal"></div>
-<script type="module" src="js/main.js"></script>
+  <h1>게임 모음</h1>
+  <p class="sub">개인용 웹 게임</p>
+  <main class="games">
+    <a class="game" href="middle-earth/">
+      <span class="icon"><img src="middle-earth/icons/icon.svg" alt=""></span>
+      <span><span class="t">가운데땅: 반지 전쟁</span>
+        <span class="d" style="display:block">제3시대 3018년, 반지 전쟁을 무대로 한 삼국지식 전략 시뮬레이션</span></span>
+    </a>
+    <a class="game" href="cheonsang/">
+      <span class="icon"><img src="cheonsang/icon.svg" alt=""></span>
+      <span><span class="t">천상(天商)</span>
+        <span class="d" style="display:block">16세기 동아시아 상단 RPG</span></span>
+    </a>
+  </main>
+<script>
+  // 반지 전쟁이 예전에 사이트 맨 위(/)에 설치했던 오프라인 캐시를 정리한다.
+  // 지금은 middle-earth/ 폴더 안에서만 동작한다. 다른 폴더의 서비스 워커는 건드리지 않는다.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => {
+      if (r.scope === location.origin + '/') r.unregister();
+    })).catch(() => {});
+  }
+  if ('caches' in window) {
+    caches.keys().then(ks => ks.filter(k => /^m\d+-\d+$/.test(k)).forEach(k => caches.delete(k))).catch(() => {});
+  }
+</script>
 </body>
 </html>
