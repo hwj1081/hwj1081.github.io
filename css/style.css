@@ -182,3 +182,7 @@ button:active { transform: scale(.97); }
 .ending { font-size: 30px; font-weight: 700; text-align: center; margin: 4px 0; }
 .ending.win { color: #8a6a10; } .ending.lose { color: #7a1010; }
 .tag.quest { background: #e0b84a; }
+
+/* M6: 역사의 순간 */
+.report li.ev { background: #f3e2b8; border-left: 3px solid #8a5a1c; padding-left: 6px; font-style: italic; }
+.report li.ev:first-child, .report li.ev + li:not(.ev) { margin-top: 0; }

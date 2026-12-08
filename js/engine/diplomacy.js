@@ -1,7 +1,7 @@
 import { FACTIONS } from '../data/factions.js';
 import { ADJ, REGIONS } from '../data/regions.js';
 import { OFFICERS } from '../data/officers.js';
-import { factionOfficers, best, stat } from './officers.js';
+import { factionOfficers, best, stat, debate } from './officers.js';
 import { factionTotals } from './state.js';
 
 // 세력 간 관계. 기본값: 같은 진영은 평화, 다른 진영은 전쟁. 중립 거점은 항상 공격 가능.
@@ -26,7 +26,7 @@ export function relation(s, a, b) {
 export const hostile = (s, a, b) => relation(s, a, b) === 'war';
 export const canAttack = (s, a, b) => a !== b && !['truce', 'alliance'].includes(relation(s, a, b));
 
-function set(s, a, b, state, extra = {}) {
+export function set(s, a, b, state, extra = {}) {
   s.relations[key(a, b)] = { ...(s.relations[key(a, b)] || {}), state, ...extra };
 }
 
@@ -96,10 +96,15 @@ export function propose(s, me, them, action) {
   if (s.factions[me].gold < DIPLO_COST) return { ok: false, msg: '사절 비용이 부족합니다.' };
   s.factions[me].gold -= DIPLO_COST;
   s.diploTurn = s.turn;
-  const success = Math.random() < p;
-  if (!success) return { ok: true, msg: `${name}이(가) 제안을 거절했습니다.` };
-  if (action === 'alliance') { set(s, me, them, 'alliance'); return { ok: true, msg: `${name}과(와) 동맹을 맺었습니다!` }; }
-  if (action === 'truce') { set(s, me, them, 'truce', { until: s.turn + TRUCE_TURNS }); return { ok: true, msg: `${name}과(와) ${TRUCE_TURNS}개월 휴전했습니다.` }; }
+  // 설전: 사절과 상대 군주가 지력으로 맞선다
+  const who = envoy(s, me), lord = s.factions[them].leader;
+  const db = debate(who, s.officers[lord]?.status === 'serving' ? lord : null);
+  const talk = who ? ` 🗣️ 설전 ${db.win ? '우세' : '열세'}: ${OFFICERS[who].name}${lord ? ` vs ${OFFICERS[lord].name}` : ''}` : '';
+  const success = Math.random() < Math.max(0.02, Math.min(0.95, p + (who ? db.bonus : 0)));
+  if (!success) return { ok: true, msg: `${name}이(가) 제안을 거절했습니다.${talk}` };
+  const ok = r => ({ ...r, msg: r.msg + talk });
+  if (action === 'alliance') { set(s, me, them, 'alliance'); return ok({ ok: true, msg: `${name}과(와) 동맹을 맺었습니다!` }); }
+  if (action === 'truce') { set(s, me, them, 'truce', { until: s.turn + TRUCE_TURNS }); return ok({ ok: true, msg: `${name}과(와) ${TRUCE_TURNS}개월 휴전했습니다.` }); }
   if (action === 'aid') {
     const { from, to } = aidSource(s, me, them);
     const src = s.regions[from], dst = s.regions[to];
@@ -108,7 +113,7 @@ export function propose(s, me, them, action) {
     dst.train = Math.round((dst.train * dst.troops + src.train * amt) / (dst.troops + amt));
     dst.troops += amt;
     set(s, me, them, 'alliance', { aidReady: s.turn + AID_COOLDOWN });
-    return { ok: true, msg: `${name}이(가) ${REGIONS[from].name}에서 ${REGIONS[to].name}(으)로 원군 ${amt.toLocaleString()}명을 보냈습니다!` };
+    return ok({ ok: true, msg: `${name}이(가) ${REGIONS[from].name}에서 ${REGIONS[to].name}(으)로 원군 ${amt.toLocaleString()}명을 보냈습니다!` });
   }
   return { ok: false, msg: '' };
 }

@@ -4,6 +4,8 @@ import { monthlyLoyalty } from './officers.js';
 import { runAI } from './ai.js';
 import { tickRelations } from './diplomacy.js';
 import { processRing, shadowTick, checkVictory } from './ring.js';
+import { yearly } from './lifecycle.js';
+import { runEvents } from './events.js';
 
 export const HARVEST_MONTH = 9;
 const GOLD_PER_COMM = 3;      // 상업 1당 월 금 수입
@@ -59,6 +61,10 @@ export function endTurn(s) {
   if (s.month > 12) { s.month = 1; s.year++; }
   s.turn++;
   if (s.month === HARVEST_MONTH) lines.push('🍂 이번 달 말에 가을 수확이 있습니다.');
+  // 새해: 노환, 후계자, 무명 장수 / 역사의 순간
+  const yl = yearly(s);
+  if (yl.length) lines.push(`🎆 ${s.year}년 새해`, ...yl);
+  lines.unshift(...runEvents(s));
 
   const ended = checkVictory(s);
   if (ended) lines.push(`${ended.winner === 'free' ? '🌅' : '🌑'} ${ended.reason}`);

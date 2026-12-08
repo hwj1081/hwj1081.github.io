@@ -2,12 +2,13 @@
 // [id, 이름, 소속, 위치, 통솔, 무력, 지력, 매력, 특기, 종족, 출생(TA), 충성, 플래그]
 // 소속: 세력 id / '-free' 재야(자유민족 성향) / '?free' 숨은 재야 / '-shadow' 재야(어둠 성향)
 // 플래그: L 충성 고정 / any 진영 무관 등용 가능 / leader 세력 군주 / secret:세력 배신 시 합류할 세력
+//         life:N 수명(종족 기본값 대신) / appear:년 그 해에 등장하는 후계자 / heir:id 부모 장수
 const ROWS = [
   // 곤도르
-  ['denethor',  '데네소르 2세', 'gondor', 'minastirith', 80, 60, 90, 60, '통치', '인간', 2930, 100, 'L leader'],
-  ['boromir',   '보로미르',     'gondor', 'osgiliath',   85, 90, 60, 80, '용맹', '인간', 2978, 95, ''],
-  ['faramir',   '파라미르',     'gondor', 'ithilien',    85, 75, 85, 85, '궁술,은신', '인간', 2983, 95, ''],
-  ['imrahil',   '임라힐',       'gondor', 'dolamroth',   85, 80, 75, 80, '기마', '인간', 2955, 90, ''],
+  ['denethor',  '데네소르 2세', 'gondor', 'minastirith', 80, 60, 90, 60, '통치', '인간', 2930, 100, 'L leader life:95'],
+  ['boromir',   '보로미르',     'gondor', 'osgiliath',   85, 90, 60, 80, '용맹', '인간', 2978, 95, 'life:120'],
+  ['faramir',   '파라미르',     'gondor', 'ithilien',    85, 75, 85, 85, '궁술,은신', '인간', 2983, 95, 'life:120'],
+  ['imrahil',   '임라힐',       'gondor', 'dolamroth',   85, 80, 75, 80, '기마', '인간', 2955, 90, 'life:120'],
   ['beregond',  '베레곤드',     'gondor', 'minastirith', 55, 70, 45, 55, '', '인간', 2980, 85, ''],
   ['forlong',   '포를롱',       'gondor', 'lossarnach',  60, 70, 35, 55, '용맹', '인간', 2950, 85, ''],
   ['angbor',    '앙보르',       'gondor', 'pelargir',    65, 70, 50, 60, '', '인간', 2960, 80, ''],
@@ -43,13 +44,13 @@ const ROWS = [
   ['legolas',   '레골라스',     'mirkwood', 'thranduil', 75, 92, 70, 75, '궁술,숲', '요정', 87, 95, ''],
   ['galion',    '갈리온',       'mirkwood', 'thranduil', 40, 55, 50, 55, '숲', '요정', 1500, 90, ''],
   // 에레보르·너른골
-  ['dain',      '다인 2세',     'erebor', 'erebor',    85, 88, 65, 75, '산악,용맹', '드워프', 2767, 100, 'L leader'],
+  ['dain',      '다인 2세',     'erebor', 'erebor',    85, 88, 65, 75, '산악,용맹', '드워프', 2767, 100, 'L leader life:252'],
   ['gimli',     '김리',         'erebor', 'erebor',    70, 90, 55, 60, '산악,용맹', '드워프', 2879, 95, ''],
   ['gloin',     '글로인',       'erebor', 'erebor',    60, 70, 60, 60, '산악', '드워프', 2783, 95, ''],
   ['brand',     '브랜드',       'erebor', 'dale',      70, 65, 60, 75, '궁술', '인간', 2940, 95, ''],
   ['bard2',     '바르드 2세',   'erebor', 'esgaroth',  65, 70, 55, 65, '궁술', '인간', 2977, 90, ''],
   ['thorin3',   '소린 3세',     'erebor', 'ironhills', 70, 75, 50, 55, '산악', '드워프', 2866, 95, ''],
-  ['dwalin',    '드왈린',       'erebor', 'ironhills', 60, 80, 45, 50, '용맹', '드워프', 2772, 95, ''],
+  ['dwalin',    '드왈린',       'erebor', 'ironhills', 60, 80, 45, 50, '용맹', '드워프', 2772, 95, 'life:340'],
   // 샤이어
   ['paladin',   '팔라딘 툭 2세', 'shire', 'hobbiton', 55, 45, 55, 65, '통치', '호빗', 2933, 100, 'L leader'],
   ['frodo',     '프로도',       'shire', 'hobbiton', 30, 30, 70, 85, '은신', '호빗', 2968, 100, 'L'],
@@ -83,21 +84,31 @@ const ROWS = [
   ['easterling','동부인 장군',  'rhun', 'rhun',  65, 70, 50, 45, '', '인간', 2975, 80, 'any'],
   ['variag',    '바리아그 족장', 'rhun', 'khand', 70, 75, 50, 45, '기마', '인간', 2972, 75, 'any'],
   // 재야 (자유민족 성향)
-  ['aragorn',   '아라고른', '-free', 'bree', 95, 95, 85, 90, '용맹,치유', '인간', 2931, 90, ''],
+  ['aragorn',   '아라고른', '-free', 'bree', 95, 95, 85, 90, '용맹,치유', '인간', 2931, 90, 'life:210'],
   ['gandalf',   '간달프',       '-free', 'isengard', 95, 85, 100, 95, '마법,설득,치유', '마이아', -9999, 100, 'captive:isengard'],
-  ['halbarad',  '할바라드',     '?free', 'fornost',   65, 75, 55, 55, '은신', '인간', 2960, 90, ''],
+  ['halbarad',  '할바라드',     '?free', 'fornost',   65, 75, 55, 55, '은신', '인간', 2960, 90, 'life:150'],
   ['radagast',  '라다가스트',   '-free', 'rhosgobel', 60, 50, 85, 70, '마법,숲', '마이아', -9999, 90, ''],
   ['beorn',     '베오른',       '-free', 'carrock',   75, 95, 55, 60, '용맹', '인간', 2900, 85, ''],
   ['treebeard', '나무수염',     '-free', 'fangorn',   90, 95, 75, 70, '용맹,숲', '엔트', -9000, 90, ''],
   ['quickbeam', '날쌘나무',     '?free', 'fangorn',   60, 85, 50, 50, '숲', '엔트', -5000, 85, ''],
-  ['bilbo',     '빌보 배긴스',  '?free', 'rivendell', 30, 30, 75, 70, '은신', '호빗', 2890, 95, ''],
+  ['bilbo',     '빌보 배긴스',  '?free', 'rivendell', 30, 30, 75, 70, '은신', '호빗', 2890, 95, 'life:135'],
   ['butterbur', '버터버',       '-free', 'bree',      20, 20, 30, 60, '통치', '인간', 2960, 80, ''],
   ['ghan',      '간부리간',     '?free', 'aldburg',   50, 60, 70, 50, '숲,은신', '드루에다인', 2970, 85, ''],
   ['fatty',     '프레데가르 볼거', '?free', 'buckland', 20, 20, 40, 50, '', '호빗', 2980, 80, ''],
+  // 후계자 (등장 연도에 부모의 세력으로 나타난다)
+  ['elphir',    '엘피르',       'gondor', 'dolamroth', 70, 72, 65, 70, '기마', '인간', 2987, 90, 'appear:3024 heir:imrahil life:110'],
+  ['elfwine',   '엘프위네',     'rohan',  'edoras',    72, 78, 60, 75, '기마', '인간', 3020, 90, 'appear:3036 heir:eomer'],
+  ['elboron',   '엘보론',       'gondor', 'ithilien',  70, 70, 75, 75, '궁술', '인간', 3022, 90, 'appear:3038 heir:faramir life:120'],
+  ['eldarion',  '엘다리온',     '-free',  'minastirith', 88, 85, 85, 90, '용맹,치유', '인간', 3032, 95, 'appear:3048 heir:aragorn life:200'],
+  ['elanor',    '엘라노르',     'shire',  'hobbiton',  30, 25, 65, 90, '통치', '호빗', 3020, 95, 'appear:3036 heir:sam'],
+  ['durin',     '두린 7세',     'erebor', 'erebor',    80, 85, 70, 80, '산악,통치', '드워프', 3000, 95, 'appear:3040 heir:thorin3'],
   // 재야 (어둠 성향)
   ['moriaorc',  '모리아의 오크 대장', '-shadow', 'moria', 55, 70, 30, 15, '산악', '오크', 2980, 50, 'any'],
   ['billferny', '빌 고사리꾼',  '?free', 'bree',      15, 30, 40, 20, '', '인간', 2975, 30, 'any secret:isengard'],
 ];
+
+// 종족별 기본 수명 (0 = 불멸)
+export const RACE_LIFE = { 인간: 75, 호빗: 100, 드워프: 260, 오크: 60, 우루크하이: 40, 드루에다인: 70 };
 
 export const OFFICERS = {};
 for (const [id, name, fac, region, lead, war, int, cha, skills, race, born, loyalty, flags] of ROWS) {
@@ -108,8 +119,12 @@ for (const [id, name, fac, region, lead, war, int, cha, skills, race, born, loya
     skills: skills ? skills.split(',') : [],
     fixed: fl.includes('L'), any: fl.includes('any'), leader: fl.includes('leader'),
     secret: kv('secret'), captor: kv('captive'),
+    life: +kv('life') || RACE_LIFE[race] || 0, appear: +kv('appear') || 0, heir: kv('heir'),
   };
 }
+
+// 대(代)를 잇는 장수를 실행 중에 추가한다 (무명 장수, lifecycle.js)
+export function registerOfficer(o) { OFFICERS[o.id] = o; }
 
 export const SKILLS = {
   통치: '내정 효과 +30%',

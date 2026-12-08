@@ -2,8 +2,10 @@ import { REGIONS } from '../data/regions.js';
 import { FACTIONS } from '../data/factions.js';
 import { initOfficers } from './officers.js';
 import { initRing, SHADOW_START } from './ring.js';
+import { OFFICERS } from '../data/officers.js';
+import { restoreCustom } from './lifecycle.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 const SAVE_KEY = 'me3a-save';
 
 // 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
@@ -19,11 +21,14 @@ export function newGame(player, mode = 'conquest') {
   }
   const factions = {};
   for (const [id, f] of Object.entries(FACTIONS)) {
-    factions[id] = { gold: f.gold, food: f.food, alive: true };
+    factions[id] = { gold: f.gold, food: f.food, alive: true, leader: startLeader(id) };
   }
   return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0,
-    ring: initRing(), shadow: SHADOW_START, ended: null, mode, orders: {}, log: [] };
+    ring: initRing(), shadow: SHADOW_START, ended: null, mode, orders: {}, log: [],
+    customOfficers: [], genSeq: 0, events: [] };
 }
+
+const startLeader = fid => Object.values(OFFICERS).find(o => o.leader && o.faction === fid)?.id || null;
 
 // 종족별 초기 훈련도
 function startTrain(owner) {
@@ -50,6 +55,16 @@ const MIGRATE = {
   4: s => {
     s.ring = initRing(); s.shadow = SHADOW_START; s.ended = null; s.mode = 'conquest';
     for (const id of s.ring.members) Object.assign(s.officers[id], { status: 'quest', region: 'hobbiton' });
+  },
+  5: s => {
+    // 새로 추가된 장수(후계자 등)를 넣고, 군주를 상태로 옮긴다
+    const fresh = initOfficers();
+    for (const [id, o] of Object.entries(fresh)) if (!s.officers[id]) s.officers[id] = o;
+    for (const [fid, f] of Object.entries(s.factions)) {
+      const l = startLeader(fid);
+      f.leader = l && s.officers[l]?.faction === fid && s.officers[l].status === 'serving' ? l : null;
+    }
+    s.customOfficers = []; s.genSeq = 0; s.events = [];
   },
 };
 
@@ -86,5 +101,6 @@ export function parseSave(text) {
   const s = JSON.parse(text);
   if (!s || !s.regions || !FACTIONS[s.player]) return null;
   while (s.v < SAVE_VERSION && MIGRATE[s.v]) MIGRATE[s.v++](s);
+  restoreCustom(s);
   return s.v === SAVE_VERSION ? s : null;
 }

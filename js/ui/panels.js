@@ -36,12 +36,12 @@ function bar(label, v) {
   return `<div class="stat"><span>${label}</span><div class="bar"><i style="width:${Math.min(100, v)}%"></i></div><b>${v}</b></div>`;
 }
 
-const STATUS = { serving: '', free: '재야', captive: '포로', army: '출진 중', hidden: '숨음', dead: '사망', quest: '원정대' };
+const STATUS = { serving: '', free: '재야', captive: '포로', army: '출진 중', hidden: '숨음', dead: '사망', quest: '원정대', unborn: '미등장', away: '행방불명' };
 
 // 장수 한 줄 요약
 export function officerLine(s, id, opts = {}) {
   const d = OFFICERS[id], o = s.officers[id];
-  const tag = o.status === 'serving' ? (d.leader ? '<em class="tag lead">군주</em>' : '')
+  const tag = o.status === 'serving' ? (s.factions[o.faction]?.leader === id ? '<em class="tag lead">군주</em>' : '')
     : `<em class="tag ${o.status}">${STATUS[o.status]}</em>`;
   const loy = o.status === 'serving' && o.faction === s.player && !d.fixed
     ? `<span class="loy ${o.loyalty < 40 ? 'low' : ''}">♥${o.loyalty}</span>` : '';
@@ -67,7 +67,7 @@ export function officerDetailHtml(s, id) {
   const f = o.faction ? factionInfo(o.faction) : null;
   const where = o.status === 'captive' ? `${esc(f.name)}에 억류 · ${esc(REGIONS[o.region].name)}`
     : f ? `${esc(f.name)} · ${esc(REGIONS[o.region].name)}` : `재야 · ${esc(REGIONS[o.region].name)}`;
-  const age = d.born > 0 ? `${s.year - d.born}세` : '불멸';
+  const age = d.born > 0 ? `${s.year - d.born}세${d.life && s.year - d.born >= d.life * 0.85 ? ' (노령)' : ''}` : '불멸';
   return `<p>${RACE_ICON[d.race] || '👤'} ${esc(d.race)} · ${age}<br>${where}</p>
     ${bar('통솔', d.lead)}${bar('무력', d.war)}${bar('지력', d.int)}${bar('매력', d.cha)}
     ${o.faction === s.player && o.status === 'serving' ? bar('충성', o.loyalty) : ''}
@@ -183,7 +183,13 @@ export function showModal(title, html, buttons = [{ label: '확인' }]) {
 }
 
 export function reportHtml(lines) {
-  return `<ul class="report">${lines.map(l => `<li>${esc(josa(l))}</li>`).join('')}</ul>`;
+  // 📖 로 시작하는 줄과 그 뒤 설명은 '역사의 순간'으로 강조한다
+  let ev = false;
+  return `<ul class="report">${lines.map(l => {
+    if (l.startsWith('📖')) ev = true;
+    else if (/^\p{Extended_Pictographic}/u.test(l)) ev = false;
+    return `<li${ev ? ' class="ev"' : ''}>${esc(josa(l))}</li>`;
+  }).join('')}</ul>`;
 }
 
 export function overviewHtml(s) {

@@ -136,7 +136,8 @@ function ringPanel() {
 }
 
 function officerList() {
-  const ids = factionOfficers(state, state.player).sort((a, b) => OFFICERS[b].lead - OFFICERS[a].lead);
+  const lord = state.factions[state.player].leader;
+  const ids = factionOfficers(state, state.player).sort((a, b) => (b === lord) - (a === lord) || OFFICERS[b].lead - OFFICERS[a].lead);
   const caps = Object.keys(state.officers).filter(id => state.officers[id].status === 'captive' && state.officers[id].faction === state.player);
   const row = id => `<li><button data-go="${state.officers[id].region}">${officerLine(state, id, { short: true })}
     <span class="where">📍${esc(REGIONS[state.officers[id].region].name)}</span></button></li>`;

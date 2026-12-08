@@ -4,7 +4,8 @@ import { OFFICERS } from '../data/officers.js';
 import { resolveBattle } from './battle.js';
 import { relation, canAttack, declareWar } from './diplomacy.js';
 import { addHunt, morale, onCapture, noteAttack } from './ring.js';
-import { officersAt, battleMods, domesticMult, hireTargets, hireChance, join, onRegionFall, best, stat } from './officers.js';
+import { officersAt, battleMods, domesticMult, hireTargets, hireChance, join, onRegionFall, best, stat, duel, debate } from './officers.js';
+import { kill } from './lifecycle.js';
 
 // 거점마다 한 달에 명령 하나. 비용, 병력, 동행 장수는 명령할 때 빼두고 취소하면 돌려받는다.
 // 효과는 턴 종료 때 적용하며, 담당 장수의 능력치가 효과를 좌우한다.
@@ -149,13 +150,18 @@ function domestic(s, rid, o, lines) {
     case 'hire': {
       const t = o.target, st = s.officers[t];
       if (!st || st.region !== rid || !(st.status === 'free' || (st.status === 'captive' && st.faction === owner))) break;
-      const p = hireChance(s, rid, t);
+      const base = hireChance(s, rid, t);
+      // 설전: 등용하는 장수와 대상이 지력으로 겨룬다
+      const who = best(officersAt(s, rid), 'cha');
+      const db = debate(who, t);
+      const p = base > 0 ? Math.max(0, Math.min(0.95, base + db.bonus)) : 0;
+      const talk = who && base > 0 ? ` 🗣️ 설전 ${db.win ? '우세' : '열세'}` : '';
       if (Math.random() < p) {
         join(s, t, owner, rid);
-        if (mine) lines.push(`🤝 ${oname(t)}이(가) 우리 세력에 합류했습니다!`);
+        if (mine) lines.push(`🤝 ${oname(t)}이(가) 우리 세력에 합류했습니다!${talk}`);
       } else {
         if (st.status === 'free') st.loyalty = Math.max(0, st.loyalty - 5); // 거절당할수록 마음이 굳는다
-        if (mine) lines.push(`🤝 ${oname(t)}이(가) 등용을 거절했습니다 (성공률 ${Math.round(p * 100)}%)`);
+        if (mine) lines.push(`🤝 ${oname(t)}이(가) 등용을 거절했습니다 (성공률 ${Math.round(p * 100)}%)${talk}`);
       }
       break;
     }
@@ -200,9 +206,25 @@ export function executeOrders(s) {
       if (involved) lines.push(`📣 ${FACTIONS[attacker].name}이(가) ${FACTIONS[defender].name}에 선전포고!`);
     }
     noteAttack(s, attacker, defender);
+    // 일기토: 양쪽 장수가 맞서면 벌어질 수 있다
+    let atkMorale = morale(s, attacker), defMorale = morale(s, defender), duelLine = '';
+    const du = duel(o.officers, defIds);
+    if (du) {
+      atkMorale *= du.atkWon ? 1.15 : 0.9; defMorale *= du.atkWon ? 0.9 : 1.15;
+      duelLine = `🗡️ 일기토! ${oname(du.a)} vs ${oname(du.d)} → ${oname(du.winner)} 승리 (${du.score})`;
+      const extra = [];
+      if (du.killed) {
+        kill(s, du.loser, extra, '일기토에서 전사했습니다');
+        o.officers = o.officers.filter(id => id !== du.loser);
+        duelLine += ` · ${oname(du.loser)} 전사`;
+      }
+      if (involved) lines.push(duelLine, ...extra.filter(l => !l.startsWith('🕯️')));
+      else if (du.killed && rumors.length < 8) rumors.push(`📯 ${oname(du.loser)}이(가) 일기토에서 ${oname(du.winner)}에게 쓰러졌다고 합니다`);
+    }
     const res = resolveBattle({ atk: o.amount, atkTrain: o.train, def: dst.troops, defTrain: dst.train,
-                                terrain: REGIONS[o.target].terrain, wall: dst.wall, atkMods, defMods,
-                                atkMorale: morale(s, attacker), defMorale: morale(s, defender) });
+                                terrain: REGIONS[o.target].terrain, wall: dst.wall,
+                                atkMods: battleMods(o.officers), defMods: battleMods(officersAt(s, o.target, 'serving', defender)),
+                                atkMorale, defMorale });
     dst.wall = res.wall;
     const loss = `(공격 -${fmt(res.atkLoss)} / 방어 -${fmt(res.defLoss)})`;
     const ploy = res.ploys.length ? ` 🔥계략 ${res.ploys.filter(p => p === 'atk').length}:${res.ploys.filter(p => p === 'def').length}` : '';

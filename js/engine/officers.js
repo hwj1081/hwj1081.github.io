@@ -4,6 +4,7 @@ import { ADJ, REGIONS } from '../data/regions.js';
 
 // 장수 상태: { faction, region, status, loyalty, side, origin }
 // status: serving(소속) / free(재야) / hidden(숨은 재야) / captive(포로, faction=억류 세력) / army(출진·이동 중) / dead
+//         quest(원정대) / unborn(아직 등장 전) / away(행방불명, 이벤트)
 export const NO_OFFICER = 40; // 장수가 없을 때 쓰는 능력치
 
 export function initOfficers() {
@@ -15,6 +16,7 @@ export function initOfficers() {
     else { st.status = f[0] === '?' ? 'hidden' : 'free'; st.side = f.slice(1); }
     if (o.captor) { st.status = 'captive'; st.faction = o.captor; }
     if (o.id === 'frodo' || o.id === 'sam') st.status = 'quest'; // 반지 원정대 (ring.js)
+    if (o.appear) st.status = 'unborn'; // 훗날 등장하는 후계자 (lifecycle.js)
     out[o.id] = st;
   }
   return out;
@@ -149,4 +151,31 @@ export function monthlyLoyalty(s) {
     }
   }
   return lines;
+}
+
+// ─── 일기토 ───────────────────────────────────────────────────
+// 양쪽에 장수가 있으면 가장 무력이 높은 장수끼리 맞붙을 수 있다.
+// 결과: 이긴 쪽 사기 ×1.15, 진 쪽 ×0.9. 진 장수는 15% 확률로 전사한다.
+export const DUEL_CHANCE = 0.25;
+export function duel(atkIds, defIds) {
+  if (!atkIds.length || !defIds.length) return null;
+  const a = best(atkIds, 'war'), d = best(defIds, 'war');
+  const brave = [a, d].some(id => OFFICERS[id].skills.includes('용맹'));
+  if (Math.random() > DUEL_CHANCE + (brave ? 0.15 : 0)) return null;
+  // 5합: 매 합마다 무력 + 운으로 겨룬다
+  let sa = 0, sd = 0;
+  for (let i = 0; i < 5; i++) {
+    const ra = stat(a, 'war') + Math.random() * 40, rd = stat(d, 'war') + Math.random() * 40;
+    if (ra > rd) sa++; else sd++;
+  }
+  const atkWon = sa > sd;
+  return { a, d, atkWon, winner: atkWon ? a : d, loser: atkWon ? d : a, killed: Math.random() < 0.15, score: `${sa}:${sd}` };
+}
+
+// ─── 설전 ─────────────────────────────────────────────────────
+// 지력으로 겨루는 말싸움. 등용과 외교 성공률에 ±가 붙는다.
+export function debate(aId, bId) {
+  const ai = aId ? stat(aId, 'int') : 40, bi = bId ? stat(bId, 'int') : 40;
+  const win = Math.random() < Math.max(0.1, Math.min(0.9, 0.5 + (ai - bi) / 100));
+  return { win, bonus: win ? 0.15 : -0.1 };
 }
