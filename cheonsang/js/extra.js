@@ -148,6 +148,7 @@ export function openCaravanForm() {
   const p = X.path(d.a, d.b);
   const est = k => { const v = X.estimate(s, k === 'ga' ? d.a : d.b, k === 'ga' ? d.b : d.a, d[k]); return d[k] ? (v == null ? `${[d.a, d.b].filter(c => c !== s.player.city && !s.memory[c]).map(c => CITIES[c].name).join('·')} 시세를 몰라 예상 불가 (한 번 가 보면 안다)` : `한 번에 약 ${v >= 0 ? '+' : ''}${won(v)}`) : ''; };
   openSheet(`<h3>교역대 꾸리기</h3>
+    <div class="sec" style="margin:8px 0 6px">추천 경로 (아는 시세 기준)</div>${recommendHtml()}
     <div class="form">
       <label>출발 도시<select data-f="a">${cities(d.a)}</select></label>
       <label>도착 도시<select data-f="b">${cities(d.b)}</select></label>
@@ -228,7 +229,122 @@ export async function handle(a, el) {
       if (fail(E.buyMonopoly(s, g))) break;
       sfx.gong(); H.render(); break;
     }
+    case 'cv-rec': {
+      const r = recommendRoutes(s)[+el.dataset.i]; if (!r) break;
+      Object.assign(draft, { a: r.a, b: r.b, ga: r.ga, gb: r.gb }); sfx.tap(); openCaravanForm(); break;
+    }
+    case 'sell-all': sellAll(); break;
+    case 'price-table': openPriceTable(); break;
     default: return false;
   }
   return true;
+}
+
+// ---------------- 천상의 길 (장기 목표와 엔딩) ----------------
+export const GOAL = { assets: 300000, legends: 2 };
+export function goalProgress(s) {
+  const val = E.assets(s);
+  const topRank = Math.max(...Object.keys(RANKS).map(f => E.rankOf(s, f)));
+  const legends = s.units.filter(u => UNITS[u.tid].rarity === 4).length;
+  const first = E.ranking(s)[0].me;
+  return [
+    { label: `자산 ${won(GOAL.assets)}`, done: val >= GOAL.assets, now: `${Math.min(100, Math.floor(val / GOAL.assets * 100))}%` },
+    { label: '어느 나라에서든 최고 관직', done: topRank >= 4, now: `${topRank}/4단계` },
+    { label: `전설 요괴 용병 ${GOAL.legends}명`, done: legends >= GOAL.legends, now: `${legends}명` },
+    { label: '천하 상단 순위 1위', done: first, now: first ? '1위' : `${E.ranking(s).findIndex(x => x.me) + 1}위` },
+  ];
+}
+export function goalCard() {
+  const s = S(), list = goalProgress(s);
+  const done = s.player.ending != null;
+  return `<div class="sec">천상(天商)의 길</div><div class="card goal ${done ? 'won' : ''}">
+    ${done ? `<div class="gold" style="margin-bottom:6px">${E.dateText(s.player.ending)}, 천상에 올랐다. 이제부터는 마음 가는 대로.</div>` : '<div class="dim2" style="margin-bottom:6px">네 가지를 모두 이루면 천하가 그대를 천상이라 부른다.</div>'}
+    ${list.map(x => `<div class="row"><span class="ck ${x.done ? 'on' : ''}">${x.done ? '✓' : ''}</span><span class="sp">${x.label}</span><span class="dim2">${x.now}</span></div>`).join('')}</div>`;
+}
+// 렌더할 때마다 확인. 처음 다 이뤘을 때 한 번 엔딩을 보여 준다.
+export async function checkEnding() {
+  const s = S();
+  if (!s || s.player.ending != null || !goalProgress(s).every(x => x.done)) return;
+  s.player.ending = s.day;
+  E.log(s, `${s.player.name} 상단이 천하제일이 되어 천상(天商)이라 불리게 되었다.`);
+  sfx.bigcoin(); coinShower(60); bigText('天商', '천하제일 상단');
+  const R = E.ranking(s);
+  await modal(`<h3>천상(天商)</h3>
+    <p>${E.dateText(0)}에 3,000냥으로 시작한 상단이, ${E.dateText(s.day)} 천하의 돈줄을 쥐었다.</p>
+    <p class="muted">걸린 날 ${s.day.toLocaleString()}일 · 자산 ${won(E.assets(s))} · 용병 ${s.units.length}명 · 2위 ${esc(R[1]?.name || '')}와의 차이 ${won(R[0].value - (R[1]?.value || 0))}</p>
+    <p class="dim2">이야기는 끝났지만 장사는 계속된다. 그대로 이어서 즐길 수 있다.</p>`, [{ label: '계속하기', cls: 'pri', value: true }]);
+  H.render();
+}
+
+// ---------------- 이문 남는 물건 모두 팔기 (시장) ----------------
+function profitableHere(s) {
+  const c = s.player.city;
+  return Object.entries(s.player.cargo).map(([g, it]) => ({ g, q: it.q, rev: E.quoteSell(s, c, g, it.q), cost: it.cost * it.q }))
+    .filter(x => x.rev > x.cost);
+}
+export function sellAllButton() {
+  const list = profitableHere(S());
+  if (!list.length) return '';
+  const p = list.reduce((t, x) => t + x.rev - x.cost, 0);
+  return `<div style="margin:0 12px"><button class="pri" style="width:100%" data-act="sell-all">이문 남는 것 모두 팔기 (${list.length}가지, +${won(p)})</button></div>`;
+}
+function sellAll() {
+  const s = S(); let rev = 0, profit = 0; const names = [];
+  for (const x of profitableHere(s)) {
+    const r = E.sell(s, x.g, x.q);
+    if (!r.err) { rev += r.rev; profit += r.profit; names.push(GOODS[x.g].name); }
+  }
+  H.render();
+  if (profit >= 1500) jackpot(profit); else sfx.coin();
+  toast(`모두 팔았다: ${names.join(', ')} · ${won(rev)} (이익 ${won(profit)})`);
+}
+
+// ---------------- 시세 비교표 (지도) ----------------
+function knownPrices(s) {
+  const out = {};
+  for (const c of Object.keys(CITIES)) {
+    if (c === s.player.city) out[c] = { day: s.day, prices: Object.fromEntries(Object.keys(GOODS).map(g => [g, E.priceAt(s, c, g)])) };
+    else if (s.memory[c]) out[c] = s.memory[c];
+  }
+  return out;
+}
+export function openPriceTable() {
+  const s = S(), K = knownPrices(s), cs = Object.keys(K);
+  if (cs.length < 2) { toast('두 도시 이상 가 봐야 비교할 수 있다.'); return; }
+  const rows = Object.keys(GOODS).map(g => {
+    const sorted = cs.map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => a.p - b.p);
+    const lo = sorted[0], hi = sorted[sorted.length - 1], m = Math.round((hi.p / lo.p - 1) * 100);
+    return { g, lo, hi, m };
+  }).sort((a, b) => b.m - a.m);
+  const age = c => c === s.player.city ? '지금' : `${s.day - K[c].day}일 전`;
+  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 차이가 큰 순. 오래된 시세는 달라졌을 수 있다.</div>
+    <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
+      <div class="sp"><b>${GOODS[r.g].name}</b><div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
+      <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>`).join('')}</div>
+    <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);
+}
+
+// ---------------- 교역대 추천 경로 ----------------
+export function recommendRoutes(s, n = 3) {
+  const K = knownPrices(s), cs = Object.keys(K), out = [];
+  const best = (a, b) => {
+    let g = '', v = 0;
+    for (const x of Object.keys(GOODS)) { const e = X.estimate(s, a, b, x); if (e != null && e > v) { v = e; g = x; } }
+    return { g, v };
+  };
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+    const a = cs[i], b = cs[j], p = X.path(a, b);
+    if (!p) continue;
+    const go = best(a, b), back = best(b, a);
+    if (!go.g && !back.g) continue;
+    out.push({ a, b, ga: go.g, gb: back.g, trip: go.v + back.v, perDay: Math.round((go.v + back.v) / (p.days * 2)), days: p.days, land: p.land });
+  }
+  return out.sort((x, y) => y.perDay - x.perDay).slice(0, n);
+}
+function recommendHtml() {
+  const list = recommendRoutes(S());
+  if (!list.length) return '<div class="dim2">시세를 아는 도시가 늘면 추천 경로가 나온다.</div>';
+  return list.map((r, i) => `<button class="rec" data-act="cv-rec" data-i="${i}">
+    <b>${esc(CITIES[r.a].name)} ⇄ ${esc(CITIES[r.b].name)}</b> <span class="dim2">편도 ${r.days}일${r.land ? ' · 육로 포함' : ' · 뱃길'}</span>
+    <div class="stat">${r.ga ? GOODS[r.ga].name : '빈 수레'} / ${r.gb ? GOODS[r.gb].name : '빈 수레'} · 하루 약 ${won(r.perDay)}</div></button>`).join('');
 }

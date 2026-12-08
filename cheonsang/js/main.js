@@ -97,6 +97,7 @@ function render() {
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i>${t.name}</button>`).join('')}</nav>`;
   $('.main').scrollTop = prevScroll;
   commit();
+  XT.checkEnding();
 }
 
 const TABS = {
@@ -134,7 +135,7 @@ function renderMarket() {
   }).join('');
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
-    ${XT.shopCard()}
+    ${XT.shopCard()}${XT.sellAllButton()}
     <div class="sec">시세 · 오늘 기준 어제 대비</div>${rows}`;
 }
 
@@ -288,7 +289,7 @@ function renderMap() {
       <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
       <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
       ${routes}${cities}</svg></div>
-    <div class="dim2" style="margin:6px 12px">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</div>
+    <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">요괴 출현 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(UNITS[x.boss].name)} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     <div class="sec">근처 사냥터</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다. 한양·부산포·교토·건주에 있다.</div>`}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
@@ -322,7 +323,7 @@ function renderCompany() {
   const rank = E.ranking(S);
   const party = E.partyUnits(S), bench = S.units.filter(u => !S.party.includes(u.uid));
   const all = Object.keys(UNITS).filter(t => !t.startsWith('hero_'));
-  return `<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
+  return `${XT.goalCard()}<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
     ${bench.length ? `<div class="sec">대기 중</div>${unitGrid(bench)}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
     ${XT.caravanSection()}${XT.shopsSection()}
