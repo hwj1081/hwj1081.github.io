@@ -6,6 +6,7 @@ import { officersAt, battleMods, hireTargets, hireChance } from './officers.js';
 import { estimateWin } from './battle.js';
 import { hostile } from './diplomacy.js';
 import { ringActive, hops } from './ring.js';
+import { DIFFICULTY } from './state.js';
 
 // 성향별 기준. attack: 출진에 필요한 예상 승률, keep: 남겨둘 최소 병력 비율
 const PROFILE = {
@@ -56,8 +57,9 @@ function tryAttack(s, fid, rid, prof, thr) {
     if (d.owner === fid || !hostile(s, fid, d.owner)) continue;
     const p = estimateWin({ atk: avail, atkTrain: r.train, def: d.troops, defTrain: d.train, terrain: REGIONS[t].terrain,
       wall: d.wall, atkMods: battleMods(escort), defMods: battleMods(officersAt(s, t, 'serving', d.owner)) }, 40);
-    const score = p + (FACTIONS[d.owner]?.capital === t ? 0.05 : 0) + (d.owner === 'neutral' ? -0.05 : 0);
-    if (p >= prof.attack && (!pick || score > pick.score)) pick = { t, score, p };
+    const vsPlayer = d.owner === s.player ? DIFFICULTY[s.difficulty || 'normal'].aiAtk : 0;
+    const score = p + (FACTIONS[d.owner]?.capital === t ? 0.05 : 0) + (d.owner === 'neutral' ? -0.05 : 0) - vsPlayer;
+    if (p >= prof.attack + vsPlayer && (!pick || score > pick.score)) pick = { t, score, p };
   }
   if (!pick) return false;
   // 저항이 없는 중립 거점에는 소수만 보낸다
@@ -136,4 +138,18 @@ export function runAI(s) {
       domestic(s, fid, rid, thr, upkeep);
     }
   }
+}
+
+// 위임: 플레이어가 위임한 거점 중 이번 달 명령이 없는 곳은 AI 내정 규칙으로 명령을 정한다.
+export function delegateOrders(s) {
+  const fid = s.player, del = s.delegate || {};
+  const mine = Object.keys(s.regions).filter(rid => s.regions[rid].owner === fid);
+  let upkeep = 0;
+  for (const rid of mine) upkeep += s.regions[rid].troops * FOOD_PER_TROOP * FACTIONS[fid].upkeep;
+  const done = {};
+  for (const rid of mine) {
+    if (!del[rid] || s.orders[rid]) continue;
+    if (domestic(s, fid, rid, threat(s, rid, fid), upkeep)) done[s.orders[rid].type] = (done[s.orders[rid].type] || 0) + 1;
+  }
+  return done;
 }

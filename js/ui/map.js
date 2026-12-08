@@ -211,6 +211,7 @@ export function createMap(svg, onSelect) {
       if (R.id === seenAt) el('text', { x: R.x, y: R.y - 28, class: 'ringmark' }, g).textContent = '👁️';
       if (freeAt.has(R.id)) el('text', { x: R.x - 15, y: R.y + 12, class: 'ordered' }, g).textContent = '👤';
       if (s.orders[R.id] && mine) el('text', { x: R.x - 15, y: R.y - 8, class: 'ordered' }, g).textContent = '📜';
+      else if (mine && s.delegate?.[R.id]) el('text', { x: R.x - 15, y: R.y - 8, class: 'ordered' }, g).textContent = '🤖';
     }
   }
 

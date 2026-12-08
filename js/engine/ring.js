@@ -76,7 +76,8 @@ export function ringRisk(s, rid, hide = false) {
 function captureChance(s, rid) {
   const r = s.regions[rid];
   let threat = sideOf(r.owner) === 'shadow' ? Math.min(0.6, r.troops / 30000) : 0;
-  if (s.ring.hunts.some(h => h.nazgul && hops(h.rid, rid) <= 1)) threat += 0.2;
+  // 나즈굴은 어둠의 땅 밖에서는 힘이 약하다
+  if (s.ring.hunts.some(h => h.nazgul && hops(h.rid, rid) <= 1)) threat += sideOf(r.owner) === 'shadow' ? 0.2 : 0.1;
   if (threat === 0) return 0;
   const guard = s.ring.members.filter(id => OFFICERS[id].race !== '호빗').reduce((t, id) => t + OFFICERS[id].war, 0);
   return Math.max(0.05, Math.min(0.7, 0.1 + threat - Math.min(0.4, guard / 600)));
@@ -148,7 +149,7 @@ export function processRing(s) {
   const R = s.ring;
   if (!ringActive(s)) { R.hunts = []; return lines; }
   const free = playerSide(s) === 'free';
-  if (!free) aiPlan(s);
+  if (!free || s.ringAuto) aiPlan(s);
   const { to, hide } = R.plan;
   if (to) {
     // 산을 넘을 때는 지체될 수 있다
@@ -203,7 +204,7 @@ export function addHunt(s, rid, nazgul) {
 
 // ─── 사우론의 그림자 ───────────────────────────────────────────
 export const SHADOW_START = 30;
-const SHADOW_PER_TURN = 0.5;
+const SHADOW_PER_TURN = 0.3;
 
 // 그림자가 짙을수록 자유민족의 사기가 떨어지고 어둠의 세력은 오른다
 export function morale(s, fid) {
@@ -261,9 +262,9 @@ function ringAftermath(s) {
     lines.push('🌅 사우론과 나즈굴이 사라졌습니다! 모르도르의 군대가 흩어지고 그림자가 걷힙니다');
   } else if (s.ring.status === 'seized') {
     s.ring.aftermath = true;
-    s.shadow = Math.min(100, s.shadow + 25);
+    s.shadow = Math.min(100, s.shadow + 15);
     if (s.factions.mordor.alive) s.factions.mordor.gold += 10000;
-    lines.push('🌑 절대반지를 되찾은 사우론의 힘이 크게 늘어났습니다! (그림자 +25)');
+    lines.push('🌑 절대반지를 되찾은 사우론의 힘이 크게 늘어났습니다! (그림자 +15)');
   }
   return lines;
 }

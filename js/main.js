@@ -1,9 +1,9 @@
 import { FACTIONS } from './data/factions.js';
-import { newGame, saveGame, loadGame, hasSave, parseSave, dateLabel } from './engine/state.js';
+import { newGame, saveGame, loadGame, hasSave, parseSave, dateLabel, DIFFICULTY } from './engine/state.js';
 import { endTurn } from './engine/turn.js';
 import { createMap } from './ui/map.js';
 import { renderTopbar, renderSheet, showModal, reportHtml, overviewHtml, renderFactionSelect, amountDialog, fmt, esc,
-         officerLine, officerDetailHtml } from './ui/panels.js';
+         officerLine, officerDetailHtml, pendingRegions, helpHtml } from './ui/panels.js';
 import { OFFICERS } from './data/officers.js';
 import { officersAt, factionOfficers, hireTargets, hireChance, battleMods, release } from './engine/officers.js';
 import { REGIONS, TERRAIN } from './data/regions.js';
@@ -25,7 +25,17 @@ function refresh() {
   renderTopbar(state);
   map.render(state, selected);
   renderSheet(state, selected, { pick: select, command, officer: officerDetail,
-    cancel: () => { cancel(state, selected); afterOrder(); } });
+    cancel: () => { cancel(state, selected); afterOrder(); },
+    delegate: () => { state.delegate[selected] = !state.delegate[selected]; afterOrder(); } });
+  $('#tb-next').onclick = nextPending;
+}
+
+// 명령을 기다리는 다음 거점으로 이동
+function nextPending() {
+  const list = pendingRegions(state);
+  if (!list.length) return showModal('명령 완료', '<p>모든 거점에 명령을 내렸거나 위임했습니다. 턴을 종료하세요.</p>');
+  const i = list.indexOf(selected);
+  select(list[(i + 1) % list.length], true);
 }
 
 function afterOrder() {
@@ -133,6 +143,7 @@ function ringPanel() {
   m.querySelectorAll('[data-ring]').forEach(b => b.onclick = () => { setPlan(state, b.dataset.ring || null, b.dataset.hide === '1'); reopen(); });
   m.querySelectorAll('[data-join]').forEach(b => b.onclick = () => { joinQuest(state, b.dataset.join); reopen(); });
   m.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => { leaveQuest(state, b.dataset.leave); reopen(); });
+  m.querySelector('[data-auto]')?.addEventListener('click', () => { state.ringAuto = !state.ringAuto; reopen(); });
 }
 
 function officerList() {
@@ -196,7 +207,7 @@ function importSave() {
 
 // 타이틀
 $('#btn-new').onclick = () => {
-  renderFactionSelect((id, mode) => startGame(newGame(id, mode)));
+  renderFactionSelect((id, mode, diff) => startGame(newGame(id, mode, diff)));
   show('select');
 };
 $('#btn-continue').onclick = () => {
@@ -205,6 +216,7 @@ $('#btn-continue').onclick = () => {
   else showModal('이어하기 실패', '<p>저장 데이터를 읽을 수 없습니다.</p>');
 };
 $('#btn-import').onclick = importSave;
+$('#btn-help').onclick = () => showModal('도움말', helpHtml());
 $('#btn-back').onclick = title;
 
 // 게임 화면
@@ -226,13 +238,17 @@ $('#btn-end').onclick = () => {
 };
 $('#btn-ring').onclick = ringPanel;
 $('#btn-menu').onclick = () => {
-  showModal('메뉴', `<p>${dateLabel(state)} · 자동 저장됨</p>`, [
+  const mine = Object.keys(state.regions).filter(id => state.regions[id].owner === state.player);
+  const allDel = mine.every(id => state.delegate[id]);
+  showModal('메뉴', `<p>${dateLabel(state)} · 난이도 ${DIFFICULTY[state.difficulty].name} · 자동 저장됨</p>`, [
     { label: '세력 현황', onClick: () => showModal('세력 현황', overviewHtml(state)) },
     { label: '외교', onClick: diplomacy },
     { label: '장수 목록', onClick: officerList },
     { label: '지난 보고', onClick: () => showModal('지난 보고', state.log.length
         ? state.log.slice(0, 6).map(l => `<h4>${l.title}</h4>${reportHtml(l.lines)}`).join('') : '<p>아직 보고가 없습니다.</p>') },
     { label: '전체 지도', onClick: () => map.fit() },
+    { label: allDel ? '🤖 모든 거점 위임 해제' : '🤖 모든 거점 위임', onClick: () => { for (const id of mine) state.delegate[id] = !allDel; afterOrder(); } },
+    { label: '도움말', onClick: () => showModal('도움말', helpHtml()) },
     { label: '저장 파일 내보내기', onClick: exportSave },
     { label: '타이틀로', onClick: () => { saveGame(state); title(); } },
     { label: '닫기', primary: true },

@@ -1,6 +1,6 @@
 import { REGIONS, ADJ, TERRAIN } from '../data/regions.js';
 import { FACTIONS, factionInfo } from '../data/factions.js';
-import { dateLabel, factionTotals } from '../engine/state.js';
+import { dateLabel, factionTotals, DIFFICULTY } from '../engine/state.js';
 import { COMMANDS, blockReason, orderLabel } from '../engine/orders.js';
 import { OFFICERS, SKILLS, RACE_ICON } from '../data/officers.js';
 import { REL, relation, relInfo, chance, canAct, envoy, DIPLO_COST } from '../engine/diplomacy.js';
@@ -23,13 +23,18 @@ export function josa(text) {
 
 export { fmt, esc };
 
+// 이번 달 명령도 위임도 없는 내 거점
+export function pendingRegions(s) {
+  return Object.keys(s.regions).filter(id => s.regions[id].owner === s.player && !s.orders[id] && !s.delegate?.[id]);
+}
+
 export function renderTopbar(s) {
   const f = FACTIONS[s.player], me = s.factions[s.player];
   const t = factionTotals(s, s.player);
   $('#tb-faction').innerHTML = `<span class="chip" style="background:${f.color}">${f.emblem}</span>${esc(f.name)}`;
   $('#tb-date').textContent = dateLabel(s);
   $('#tb-res').innerHTML =
-    `<span>💰 ${fmt(me.gold)}</span><span>🌾 ${fmt(me.food)}</span><span>⚔️ ${fmt(t.troops)}</span><span>🏯 ${t.count}</span><span class="shadow-g ${s.shadow >= 75 ? 'hi' : s.shadow >= 50 ? 'mid' : ''}" title="사우론의 그림자">🌑 ${Math.round(s.shadow)}</span><span>📜 ${Object.keys(s.orders).filter(k => s.regions[k].owner === s.player).length}</span>`;
+    `<span>💰 ${fmt(me.gold)}</span><span>🌾 ${fmt(me.food)}</span><span>⚔️ ${fmt(t.troops)}</span><span>🏯 ${t.count}</span><span class="shadow-g ${s.shadow >= 75 ? 'hi' : s.shadow >= 50 ? 'mid' : ''}" title="사우론의 그림자">🌑 ${Math.round(s.shadow)}</span><button id="tb-next" title="명령을 기다리는 거점으로">📜 ${pendingRegions(s).length ? `${pendingRegions(s).length}곳 대기` : '완료'}</button>`;
 }
 
 function bar(label, v) {
@@ -106,7 +111,8 @@ export function renderSheet(s, id, h) {
     <p class="owner"><span class="chip" style="background:${f.color}">${f.emblem}</span>${esc(f.name)} ${tag}
       <span class="terrain">${TERRAIN[R.terrain].icon} ${TERRAIN[R.terrain].name}</span></p>
     <p class="troops">⚔️ 병력 <b>${fmt(st.troops)}</b> <span class="sub">훈련 ${st.train}</span></p>
-    ${st.owner === s.player ? `<h3>명령</h3>${commandsHtml(s, id)}` : ''}
+    ${st.owner === s.player ? `<h3 class="cmdh">명령 <button class="mini deleg ${s.delegate?.[id] ? 'on' : ''}" data-deleg>🤖 위임 ${s.delegate?.[id] ? '켜짐' : '꺼짐'}</button></h3>
+      ${s.delegate?.[id] && !s.orders[id] ? '<p class="note">명령을 내리지 않으면 턴 종료 때 AI가 내정 명령을 대신 정합니다.</p>' : ''}${commandsHtml(s, id)}` : ''}
     <h3>장수</h3>${officersHtml(s, id)}
     ${bar('농업', st.agri)}${bar('상업', st.comm)}${bar('성벽', st.wall)}${bar('민심', st.loyalty)}
     <h3>인접 거점</h3>
@@ -118,6 +124,7 @@ export function renderSheet(s, id, h) {
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => h.pick(b.dataset.go, true));
   sheet.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => h.command(b.dataset.cmd));
   sheet.querySelector('[data-cancel]')?.addEventListener('click', h.cancel);
+  sheet.querySelector('[data-deleg]')?.addEventListener('click', h.delegate);
   sheet.querySelectorAll('[data-off]').forEach(b => b.onclick = () => h.officer(b.dataset.off));
   sheet.classList.add('open');
   sheet.scrollTop = keep;
@@ -219,14 +226,20 @@ export function renderFactionSelect(onPick) {
   const list = Object.entries(FACTIONS);
   const modes = `<div class="modes">${Object.entries(MODES).map(([k, m]) =>
     `<button data-mode="${k}"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}</div>`;
-  $('#select-list').innerHTML = `<h3>승리 방식</h3>${modes}` +
+  const diffs = `<div class="modes three">${Object.entries(DIFFICULTY).map(([k, d]) =>
+    `<button data-diff="${k}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}</div>`;
+  $('#select-list').innerHTML = `<h3>승리 방식</h3>${modes}<h3>난이도</h3>${diffs}` +
     `<h3>자유민족</h3><div class="grid">${list.filter(([, f]) => f.side === 'free').map(card).join('')}</div>
      <h3>어둠의 세력</h3><div class="grid">${list.filter(([, f]) => f.side === 'shadow').map(card).join('')}</div>`;
   let mode = 'conquest';
   const markMode = () => $('#select-list').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
   $('#select-list').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; markMode(); });
   markMode();
-  $('#select-list').querySelectorAll('[data-f]').forEach(b => b.onclick = () => onPick(b.dataset.f, mode));
+  let diff = 'normal';
+  const markDiff = () => $('#select-list').querySelectorAll('[data-diff]').forEach(b => b.classList.toggle('on', b.dataset.diff === diff));
+  $('#select-list').querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { diff = b.dataset.diff; markDiff(); });
+  markDiff();
+  $('#select-list').querySelectorAll('[data-f]').forEach(b => b.onclick = () => onPick(b.dataset.f, mode, diff));
 }
 
 // 외교 화면
@@ -269,6 +282,8 @@ export function ringHtml(s) {
   }
   const here = R.region, plan = R.plan;
   const path = safePath(s, here);
+  const auto = `<p><button data-auto class="mini deleg ${s.ringAuto ? 'on' : ''}">🤖 원정대 위임 ${s.ringAuto ? '켜짐' : '꺼짐'}</button>
+    <small>${s.ringAuto ? ' AI가 매달 이동과 숨기를 정합니다.' : ' 켜면 AI가 원정대를 움직입니다.'}</small></p>`;
   const opt = (to, label, risk, on) => `<button data-ring="${to || ''}" data-hide="${to ? 0 : 1}" class="${on ? 'on' : ''}">${label}<small>발각 ${pct(risk)}</small></button>`;
   const moves = ADJ[here].map(n => {
     const f = factionInfo(s.regions[n].owner);
@@ -282,7 +297,7 @@ export function ringHtml(s) {
       (숨으면 ${pct(ringRisk(s, here, true))})<br>운명의 산까지 ${path.length}걸음 (⭐ 추천 경로)
       ${R.climb ? '<br>🌋 <b>등정 중! 한 달만 더 버티면 반지를 파괴합니다</b>' : ''}
       ${eyeDiverted(s) ? '<br>⚔️ 이번 달 사우론의 눈이 전장으로 돌아가 있습니다' : ''}</p>
-    <h4>이번 달 계획</h4><div class="rplan">${opt(null, '🌿 머물며 숨기', ringRisk(s, here, true), !plan.to && plan.hide)}${moves}</div>
+    ${auto}<h4>이번 달 계획</h4><div class="rplan${s.ringAuto ? ' off' : ''}">${opt(null, '🌿 머물며 숨기', ringRisk(s, here, true), !plan.to && plan.hide)}${moves}</div>
     <p class="note">어둠의 땅은 주둔 병력이 많을수록 위험합니다. 운명의 산에서는 사우론의 눈 때문에 발각률이 크게 오르지만,
       같은 달에 자유민족이 모르도르를 공격하면 눈이 전장으로 돌아갑니다.</p>
     <h4>원정대 (${R.members.length}/${MAX_MEMBERS})</h4><ul class="olist2 ring-m">${members}</ul>
@@ -295,4 +310,35 @@ export function endingHtml(s) {
   return `<p class="ending ${won ? 'win' : 'lose'}">${won ? '🌅 승리' : '🌑 패배'}</p>
     <p>${esc(e.reason)}</p>
     <p>제3시대 ${e.year}년 ${e.month}월 · ${e.turn - 1}개월의 여정<br>${esc(FACTIONS[s.player].name)}: 거점 ${t.count} · 병력 ${fmt(t.troops)}</p>`;
+}
+
+// 도움말
+export function helpHtml() {
+  const sec = (t, items) => `<h4>${t}</h4><ul class="help">${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  return sec('기본', [
+      '한 턴은 한 달입니다. 내 거점마다 한 달에 명령 하나를 내리고 <b>턴 종료</b>를 누릅니다.',
+      '위쪽 <b>📜 N곳 대기</b>를 누르면 아직 명령이 없는 거점으로 차례로 이동합니다.',
+      '거점 창의 <b>🤖 위임</b>을 켜면, 명령을 내리지 않은 달에 AI가 내정을 대신 맡습니다. 메뉴에서 한꺼번에 켤 수 있습니다.',
+      '비용과 병력은 명령할 때 빠지고, 취소하면 돌려받습니다. 게임은 매 턴 자동 저장됩니다.' ])
+    + sec('경제', [
+      '금은 매달 상업 × 민심에 비례해 들어옵니다. 군량은 9월 말 수확 때 농업 × 민심만큼 들어옵니다.',
+      '병사는 매달 군량을 먹습니다. 군량이 바닥나면 병사가 흩어집니다.',
+      '민심이 낮으면 수입이 줄어듭니다. 구휼로 올리세요.' ])
+    + sec('전투', [
+      '출진은 인접 거점만 공격할 수 있고, 자동으로 3합을 겨룹니다. 병력, 훈련, 지형, 성벽, 장수가 승패를 가릅니다.',
+      '장수의 통솔은 병사의 질, 무력은 타격, 지력은 계략을 올립니다. 특기(기마, 궁술, 산악, 숲, 축성 등)도 효과가 있습니다.',
+      '양쪽에 장수가 있으면 <b>일기토</b>가 벌어질 수 있습니다. 이긴 쪽의 사기가 오르고, 진 장수는 전사할 수 있습니다.',
+      '공격 측 병력이 2.5배 이상이면 상대가 무너집니다.' ])
+    + sec('장수', [
+      '재야 장수(👤)와 포로는 같은 거점에서 등용할 수 있습니다. 매력이 높을수록 잘 됩니다. 등용 때 지력으로 <b>설전</b>을 벌입니다.',
+      '충성(♥)이 40 아래로 떨어지면 떠나거나 배신할 수 있습니다. 포상으로 올리세요.',
+      '장수는 나이가 들면 세상을 떠나고, 후계자가 등장합니다. 군주가 죽으면 다른 장수가 뒤를 잇습니다.' ])
+    + sec('외교', [
+      '한 달에 한 번 사절을 보냅니다. 같은 진영과는 동맹, 적과는 휴전을 맺을 수 있습니다. 동맹은 원군을 보내 줍니다.',
+      '맹약을 깨면 장수들의 충성이 떨어집니다.' ])
+    + sec('절대반지', [
+      '자유민족은 💍 버튼으로 원정대를 움직여 운명의 산에서 반지를 파괴합니다. 원정대 위임을 켜면 AI가 움직입니다.',
+      '어둠의 세력은 <b>반지 수색</b> 명령으로 원정대를 찾습니다. 나즈굴이 수색하면 효과가 두 배입니다.',
+      '사우론의 그림자(🌑)가 50을 넘으면 자유민족의 사기가 떨어집니다.',
+      '원작의 큰 사건들이 조건이 맞으면 📖 <b>역사의 순간</b>으로 일어납니다.' ]);
 }

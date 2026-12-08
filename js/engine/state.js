@@ -5,12 +5,19 @@ import { initRing, SHADOW_START } from './ring.js';
 import { OFFICERS } from '../data/officers.js';
 import { restoreCustom } from './lifecycle.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 const SAVE_KEY = 'me3a-save';
 
 // 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
 // 거점의 정적 정보(이름, 좌표, 지형)는 data/에 두고 상태에는 변하는 값만 둔다.
-export function newGame(player, mode = 'conquest') {
+// 난이도: 플레이어 수입 배율과, 적 AI가 플레이어 거점을 공격할 때 필요한 승률 보정
+export const DIFFICULTY = {
+  easy:   { name: '쉬움',   desc: '수입 +30%. 적이 우리 영토 공격을 망설인다', income: 1.3,  aiAtk: 0.12 },
+  normal: { name: '보통',   desc: '기본 규칙', income: 1, aiAtk: 0 },
+  hard:   { name: '어려움', desc: '수입 −15%. 적이 우리 영토를 먼저 노린다', income: 0.85, aiAtk: -0.08 },
+};
+
+export function newGame(player, mode = 'conquest', difficulty = 'normal') {
   const regions = {};
   for (const r of Object.values(REGIONS)) {
     regions[r.id] = {
@@ -25,7 +32,7 @@ export function newGame(player, mode = 'conquest') {
   }
   return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0,
     ring: initRing(), shadow: SHADOW_START, ended: null, mode, orders: {}, log: [],
-    customOfficers: [], genSeq: 0, events: [] };
+    customOfficers: [], genSeq: 0, events: [], difficulty, delegate: {} };
 }
 
 const startLeader = fid => Object.values(OFFICERS).find(o => o.leader && o.faction === fid)?.id || null;
@@ -66,6 +73,7 @@ const MIGRATE = {
     }
     s.customOfficers = []; s.genSeq = 0; s.events = [];
   },
+  6: s => { s.difficulty = 'normal'; s.delegate = {}; },
 };
 
 export function factionRegions(s, fid) {

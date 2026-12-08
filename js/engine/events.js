@@ -39,7 +39,7 @@ export const EVENTS = [
     id: 'nazgul_ride', title: '아홉 기사의 출정',
     when: s => after(s, 3018, 9) && ringActive(s) && s.factions.mordor.alive,
     effect: s => {
-      for (const rid of [s.ring.region, ...ADJ[s.ring.region]]) addHunt(s, rid, true);
+      for (const rid of ADJ[s.ring.region]) addHunt(s, rid, false); // 뒤쫓지만 아직 정확한 위치는 모른다
       return ['검은 옷의 기수들이 바랏두르를 떠나 서쪽으로 달려갑니다. 반지를 찾는 눈길이 원정대 근처를 훑습니다.'];
     },
   },
@@ -97,8 +97,8 @@ export const EVENTS = [
     id: 'saruman_army', title: '아이센가드의 군세',
     when: s => after(s, 3019, 2) && owns(s, 'isengard', 'isengard'),
     effect: s => {
-      reinforce(s, 'isengard', 8000, 70);
-      return ['사루만의 용광로에서 우루크하이 대군이 쏟아져 나옵니다. (아이센가드 +8,000)'];
+      reinforce(s, 'isengard', 6000, 70);
+      return ['사루만의 용광로에서 우루크하이 대군이 쏟아져 나옵니다. (아이센가드 +6,000)'];
     },
   },
   {
@@ -123,8 +123,8 @@ export const EVENTS = [
     id: 'pelennor', title: '모르굴의 대군',
     when: s => after(s, 3019, 3) && owns(s, 'minasmorgul', 'mordor'),
     effect: s => {
-      reinforce(s, 'minasmorgul', 10000, 60);
-      return ['미나스 모르굴의 문이 열리고 마술사왕의 대군이 쏟아져 나옵니다. (미나스 모르굴 +10,000)'];
+      reinforce(s, 'minasmorgul', 8000, 60);
+      return ['미나스 모르굴의 문이 열리고 마술사왕의 대군이 쏟아져 나옵니다. (미나스 모르굴 +8,000)'];
     },
   },
   {
@@ -156,8 +156,8 @@ export const EVENTS = [
     id: 'dale_battle', title: '너른골 전투',
     when: s => after(s, 3019, 3) && owns(s, 'rhun', 'rhun'),
     effect: s => {
-      reinforce(s, 'rhun', 6000, 50);
-      return ['동부인의 대군이 너른골을 향해 집결합니다. (룬 +6,000)'];
+      reinforce(s, 'rhun', 4000, 50);
+      return ['동부인의 대군이 너른골을 향해 집결합니다. (룬 +4,000)'];
     },
   },
   {
@@ -166,6 +166,39 @@ export const EVENTS = [
     effect: s => {
       reinforce(s, 'dolguldur', 4000, 50);
       return ['돌 굴두르에서 군대가 일어나 로리엔과 어둠숲을 노립니다. (돌 굴두르 +4,000)'];
+    },
+  },
+  {
+    id: 'grey_company', title: '회색 부대',
+    when: s => after(s, 3019, 2) && serving(s, 'aragorn') && sideOf(s.officers.aragorn.faction) === 'free',
+    effect: s => {
+      const rid = s.officers.aragorn.region;
+      reinforce(s, rid, 1500, 85);
+      return [`할바라드가 이끄는 북부 순찰자들이 남쪽으로 내려와 아라고른과 합류했습니다. (${REGIONS[rid].name} +1,500)`];
+    },
+  },
+  {
+    id: 'muster_rohan', title: '로한의 소집',
+    when: s => after(s, 3019, 3) && owns(s, 'edoras', 'rohan'),
+    effect: s => {
+      reinforce(s, 'edoras', 4000, 60);
+      return ['세오덴 왕이 로한의 모든 기수를 검산오름으로 불러 모았습니다. (에도라스 +4,000)'];
+    },
+  },
+  {
+    id: 'swan_knights', title: '돌 암로스의 백조 기사단',
+    when: s => after(s, 3019, 3) && owns(s, 'dolamroth', 'gondor'),
+    effect: s => {
+      reinforce(s, 'dolamroth', 2500, 75);
+      return ['임라힐 대공의 백조 기사단이 출정 준비를 마쳤습니다. (돌 암로스 +2,500)'];
+    },
+  },
+  {
+    id: 'woodland_war', title: '어둠숲 아래의 전투',
+    when: s => after(s, 3019, 3) && owns(s, 'thranduil', 'mirkwood'),
+    effect: s => {
+      reinforce(s, 'thranduil', 2000, 70);
+      return ['스란두일의 요정들이 숲 아래에서 어둠의 군대를 맞아 싸울 채비를 합니다. (스란두일의 궁 +2,000)'];
     },
   },
   {

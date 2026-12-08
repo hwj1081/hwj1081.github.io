@@ -19,7 +19,7 @@ const ROWS = [
   ['edoras',      '에도라스',       450, 520, 'plain',    'rohan',     5000, 60, 50, 50],
   ['aldburg',     '알드부르그',     515, 535, 'plain',    'rohan',     2000, 60, 30, 30],
   ['eastemnet',   '이스템넷',       530, 455, 'plain',    'rohan',     2500, 50, 20, 10],
-  ['lorien',      '로슬로리엔',     485, 330, 'forest',   'lorien',    3500, 40, 30, 85],
+  ['lorien',      '로슬로리엔',     485, 330, 'forest',   'lorien',    5500, 40, 30, 85],
   ['carrock',     '베오른의 땅',    510, 190, 'plain',    'neutral',    800, 50, 20, 20],
   ['rhosgobel',   '로스고벨',       560, 250, 'forest',   'neutral',      0, 20, 10, 10],
   ['thranduil',   '스란두일의 궁',  620, 140, 'forest',   'mirkwood',  4000, 40, 40, 80],

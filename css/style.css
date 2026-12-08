@@ -186,3 +186,13 @@ button:active { transform: scale(.97); }
 /* M6: 역사의 순간 */
 .report li.ev { background: #f3e2b8; border-left: 3px solid #8a5a1c; padding-left: 6px; font-style: italic; }
 .report li.ev:first-child, .report li.ev + li:not(.ev) { margin-top: 0; }
+
+/* M7: 난이도, 위임, 도움말 */
+.modes.three { grid-template-columns: 1fr 1fr 1fr; }
+#tb-next { font: inherit; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(216,191,128,.4); border-radius: 6px; padding: 1px 6px; min-height: 0; }
+h3.cmdh { display: flex; align-items: center; justify-content: space-between; }
+button.deleg { font-size: 12px; }
+button.deleg.on { background: var(--dark); color: #f3e2b0; border-color: var(--gold); }
+.rplan.off { opacity: .45; pointer-events: none; }
+ul.help { padding-left: 18px; margin: 4px 0 10px; }
+ul.help li { margin: 4px 0; line-height: 1.5; font-size: 14px; }
