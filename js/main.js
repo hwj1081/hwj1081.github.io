@@ -15,6 +15,7 @@ import { estimateWin, defenseMult } from './engine/battle.js';
 import { propose, relation } from './engine/diplomacy.js';
 import { diplomacyHtml, ringHtml, endingHtml } from './ui/panels.js';
 import { setPlan, joinQuest, leaveQuest, morale, playerSide } from './engine/ring.js';
+import { playBattles, animOn, setAnim } from './ui/battle.js';
 
 const $ = sel => document.querySelector(sel);
 let state = null, selected = null, map = null;
@@ -282,18 +283,25 @@ $('#btn-end').onclick = () => {
   const rep = endTurn(state);
   saveGame(state);
   refresh();
+  playBattles(rep.battles || [], () => showReport(rep));
+};
+
+// 턴 보고서. 닫으면 주인이 바뀐 거점이 지도에서 깜빡인다.
+function showReport(rep) {
+  const fx = () => map.flash((rep.changes || []).map(c => ({ rid: c.rid,
+    cls: c.event ? 'event' : c.to === state.player ? 'gain' : c.from === state.player ? 'loss' : 'other' })));
   if (rep.ended && !state.endShown) {
     state.endShown = true;
     saveGame(state);
     return showModal('전쟁의 끝', `${endingHtml(state)}<h4>마지막 보고</h4>${reportHtml(rep.lines)}`, [
-      { label: '계속 플레이', primary: true }, { label: '타이틀로', onClick: title }]);
+      { label: '계속 플레이', primary: true, onClick: fx }, { label: '타이틀로', onClick: title }]);
   }
   if (!state.factions[state.player].alive) {
     return showModal('패망', `${reportHtml(rep.lines)}<p>${esc(FACTIONS[state.player].name)}의 마지막 거점이 함락되었습니다.</p>`,
       [{ label: '타이틀로', primary: true, onClick: title }]);
   }
-  showModal(rep.title, reportHtml(rep.lines));
-};
+  showModal(rep.title, reportHtml(rep.lines), [{ label: '확인', onClick: fx }]);
+}
 $('#btn-ring').onclick = ringPanel;
 $('#btn-menu').onclick = () => {
   const mine = Object.keys(state.regions).filter(id => state.regions[id].owner === state.player);
@@ -307,6 +315,7 @@ $('#btn-menu').onclick = () => {
         ? state.log.slice(0, 6).map(l => `<h4>${l.title}</h4>${reportHtml(l.lines)}`).join('') : '<p>아직 보고가 없습니다.</p>') },
     { label: '전체 지도', onClick: () => map.fit() },
     { label: allDel ? '🤖 모든 거점 위임 해제' : '🤖 모든 거점 위임', onClick: () => { for (const id of mine) state.delegate[id] = !allDel; afterOrder(); } },
+    { label: `⚔️ 전투 연출: ${animOn() ? '켜짐' : '꺼짐'}`, onClick: () => setAnim(!animOn()) },
     { label: '도움말', onClick: () => showModal('도움말', helpHtml()) },
     { label: '💾 저장 슬롯', onClick: () => slotsModal(true) },
     ...(undoInfo(state) ? [{ label: '↩️ 직전 턴 되돌리기', onClick: undoTurn }] : []),

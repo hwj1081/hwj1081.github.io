@@ -164,12 +164,14 @@ export function duel(atkIds, defIds) {
   if (Math.random() > DUEL_CHANCE + (brave ? 0.15 : 0)) return null;
   // 5합: 매 합마다 무력 + 운으로 겨룬다
   let sa = 0, sd = 0;
+  const strikes = []; // 합마다 공격 측이 이겼는지 (연출용)
   for (let i = 0; i < 5; i++) {
     const ra = stat(a, 'war') + Math.random() * 40, rd = stat(d, 'war') + Math.random() * 40;
     if (ra > rd) sa++; else sd++;
+    strikes.push(ra > rd);
   }
   const atkWon = sa > sd;
-  return { a, d, atkWon, winner: atkWon ? a : d, loser: atkWon ? d : a, killed: Math.random() < 0.15, score: `${sa}:${sd}` };
+  return { a, d, atkWon, winner: atkWon ? a : d, loser: atkWon ? d : a, killed: Math.random() < 0.15, score: `${sa}:${sd}`, strikes };
 }
 
 // ─── 설전 ─────────────────────────────────────────────────────

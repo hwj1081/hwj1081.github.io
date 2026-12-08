@@ -86,6 +86,7 @@ export function createMap(svg, onSelect) {
   }
   const orderLayer = el('g', {}, svg);
   const nodeLayer = el('g', {}, svg);
+  const fxLayer = el('g', { class: 'fx' }, svg);
 
   // 시점(viewBox) 관리
   const vb = { x: 0, y: 0, w: W, h: H };
@@ -215,5 +216,16 @@ export function createMap(svg, onSelect) {
     }
   }
 
-  return { render, centerOn, fit: () => { vb.x = 0; vb.y = 0; vb.w = W; clamp(); } };
+  // 주인이 바뀐 거점을 몇 초간 깜빡인다. cls: gain(내가 얻음) / loss(잃음) / other
+  function flash(items) {
+    fxLayer.textContent = '';
+    for (const { rid, cls } of items) {
+      const R = REGIONS[rid];
+      el('circle', { cx: R.x, cy: R.y, r: 18, class: `flash ${cls}` }, fxLayer);
+    }
+    clearTimeout(flash.t);
+    flash.t = setTimeout(() => { fxLayer.textContent = ''; }, 3600);
+  }
+
+  return { render, centerOn, flash, fit: () => { vb.x = 0; vb.y = 0; vb.w = W; clamp(); } };
 }

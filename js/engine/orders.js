@@ -169,7 +169,8 @@ function domestic(s, rid, o, lines) {
 }
 
 // 턴 종료 시 모든 명령을 실행하고, 플레이어와 관련된 보고 줄을 돌려준다.
-export function executeOrders(s) {
+// battles: 플레이어가 관련된 전투 기록을 담을 배열 (전투 연출용, 저장하지 않는다)
+export function executeOrders(s, battles = []) {
   const lines = [], rumors = [];
   const entries = Object.entries(s.orders);
 
@@ -221,11 +222,15 @@ export function executeOrders(s) {
       if (involved) lines.push(duelLine, ...extra.filter(l => !l.startsWith('🕯️')));
       else if (du.killed && rumors.length < 8) rumors.push(`📯 ${oname(du.loser)}이(가) 일기토에서 ${oname(du.winner)}에게 쓰러졌다고 합니다`);
     }
+    const def0 = dst.troops, wall0 = dst.wall;
+    const defChief = battleMods(officersAt(s, o.target, 'serving', defender)).chief;
     const res = resolveBattle({ atk: o.amount, atkTrain: o.train, def: dst.troops, defTrain: dst.train,
                                 terrain: REGIONS[o.target].terrain, wall: dst.wall,
                                 atkMods: battleMods(o.officers), defMods: battleMods(officersAt(s, o.target, 'serving', defender)),
                                 atkMorale, defMorale });
     dst.wall = res.wall;
+    if (involved) battles.push({ from: rid, to: o.target, attacker, defender, atk0: o.amount, def0, wall0, wall: res.wall,
+      atkChief: battleMods(o.officers).chief, defChief, rounds: res.rounds, win: res.win, duel: du || null, mine: attacker === s.player });
     const loss = `(공격 -${fmt(res.atkLoss)} / 방어 -${fmt(res.defLoss)})`;
     const ploy = res.ploys.length ? ` 🔥계략 ${res.ploys.filter(p => p === 'atk').length}:${res.ploys.filter(p => p === 'def').length}` : '';
     if (res.win) {

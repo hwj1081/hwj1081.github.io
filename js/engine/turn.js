@@ -6,7 +6,7 @@ import { DIFFICULTY, snapshot } from './state.js';
 import { tickRelations } from './diplomacy.js';
 import { processRing, shadowTick, checkVictory } from './ring.js';
 import { yearly } from './lifecycle.js';
-import { runEvents } from './events.js';
+import { runEvents, eventRegions } from './events.js';
 
 export const HARVEST_MONTH = 9;
 const GOLD_PER_COMM = 3;      // 상업 1당 월 금 수입
@@ -20,7 +20,9 @@ export function endTurn(s) {
   const delLine = Object.keys(del).length
     ? `🤖 위임 거점 ${Object.values(del).reduce((a, b) => a + b, 0)}곳: ${Object.entries(del).map(([k, n]) => `${COMMANDS[k].name} ${n}`).join(', ')}` : null;
   runAI(s);
-  const orderLines = [...executeOrders(s), ...processRing(s)];
+  const owners0 = Object.fromEntries(Object.entries(s.regions).map(([k, r]) => [k, r.owner]));
+  const battles = [];
+  const orderLines = [...executeOrders(s, battles), ...processRing(s)];
   const harvest = s.month === HARVEST_MONTH;
   const inc = {};
   for (const id of Object.keys(FACTIONS)) inc[id] = { gold: 0, food: 0, upkeep: 0 };
@@ -76,5 +78,8 @@ export function endTurn(s) {
 
   s.log.unshift({ title, lines });
   s.log.length = Math.min(s.log.length, 30);
-  return { title, lines, ended };
+  // 주인이 바뀐 거점 (지도 효과용)
+  const changes = Object.entries(s.regions).filter(([k, r]) => r.owner !== owners0[k]).map(([k, r]) => ({ rid: k, from: owners0[k], to: r.owner }));
+  for (const rid of eventRegions()) if (!changes.some(c => c.rid === rid)) changes.push({ rid, event: true });
+  return { title, lines, ended, battles, changes };
 }

@@ -13,7 +13,12 @@ const owns = (s, rid, fid) => s.regions[rid].owner === fid && s.factions[fid]?.a
 const sideOf = fid => FACTIONS[fid]?.side;
 const serving = (s, id) => s.officers[id]?.status === 'serving';
 
+// 이번 턴 사건이 일어난 거점 (지도 효과용)
+let touched = [];
+export const eventRegions = () => touched;
+
 function reinforce(s, rid, n, train) {
+  touched.push(rid);
   const r = s.regions[rid];
   r.train = Math.round((r.train * r.troops + train * n) / (r.troops + n));
   r.troops += n;
@@ -115,7 +120,7 @@ export const EVENTS = [
       ((serving(s, 'treebeard') && sideOf(s.officers.treebeard.faction) === 'free') || sideOf(s.regions.fangorn.owner) === 'free'),
     effect: s => {
       const r = s.regions.isengard;
-      r.wall = 0; r.troops = Math.floor(r.troops / 2);
+      r.wall = 0; r.troops = Math.floor(r.troops / 2); touched.push('isengard');
       return ['팡고른의 엔트들이 아이센가드로 진군했습니다! 둑이 무너지고 성벽이 물에 잠깁니다. (아이센가드 성벽 0, 병력 절반)'];
     },
   },
@@ -146,7 +151,7 @@ export const EVENTS = [
       reinforce(s, 'erech', 6000, 100);
       const out = ['아라고른이 사자의 길을 지나 맹세를 어긴 자들을 불러냈습니다! (에레크 +6,000, 훈련 최고)'];
       if (sideOf(s.regions.umbar.owner) === 'shadow') {
-        s.regions.umbar.troops = Math.floor(s.regions.umbar.troops / 2);
+        s.regions.umbar.troops = Math.floor(s.regions.umbar.troops / 2); touched.push('umbar');
         out.push('사자의 군대가 움바르의 해적선을 덮쳤습니다. (움바르 병력 절반)');
       }
       return out;
@@ -215,6 +220,7 @@ export const EVENTS = [
 // 매 턴 끝에 호출. 일어난 사건의 줄을 돌려준다.
 export function runEvents(s) {
   s.events = s.events || [];
+  touched = [];
   const lines = [];
   for (const e of EVENTS) {
     if (s.events.includes(e.id) || !e.when(s)) continue;
