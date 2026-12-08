@@ -4,6 +4,7 @@ import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
 import { partyUnits, resolveBattle } from './engine.js';
 import { portrait, unitArtKey } from './art.js';
 import { sfx } from './fx.js';
+import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
 let pref = { speed: 1, auto: false };
@@ -20,6 +21,7 @@ function card(s, f) {
 }
 
 export function runBattle(s, { title, enemies, ctx }) {
+  music('battle');
   return new Promise(resolve => {
     const b = createBattle(s, partyUnits(s), enemies);
     b.autoSkill = pref.auto;

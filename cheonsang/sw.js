@@ -1,0 +1,63 @@
+// 천상 오프라인 지원. 범위는 이 폴더(cheonsang/)뿐이다.
+// 캐시 이름은 모두 'cheonsang-'로 시작하고, 정리할 때도 이 접두어가 붙은 캐시만 지운다.
+// (같은 사이트의 다른 게임 캐시는 건드리지 않는다)
+const PREFIX = 'cheonsang-';
+const CACHE = PREFIX + 'v1';
+const SHELL = [
+  './', 'index.html', 'manifest.json', 'icon.svg', 'css/style.css',
+  'js/main.js', 'js/engine.js', 'js/data.js', 'js/battle.js', 'js/battleview.js', 'js/art.js', 'js/art-list.js',
+  'js/fx.js', 'js/music.js', 'js/kit.js', 'js/storage.js', 'js/economy.js', 'js/smith.js', 'js/gamble.js', 'js/extra.js',
+];
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+// 내 파일: 네트워크 먼저(새 버전이 바로 보이게), 안 되면 캐시. 그림과 글꼴: 캐시 먼저.
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const scope = new URL(self.registration.scope);
+  const mine = url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
+  const font = FONT_HOSTS.includes(url.hostname);
+  if (!mine && !font) return;
+  if (font || url.pathname.includes('/assets/')) e.respondWith(cacheFirst(req));
+  else e.respondWith(networkFirst(req));
+});
+
+async function networkFirst(req) {
+  const c = await caches.open(CACHE);
+  try {
+    const res = await fetchWithTimeout(req, 4000);
+    if (res.ok) c.put(req, res.clone());
+    return res;
+  } catch (err) {
+    const hit = await c.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await c.match('index.html'));
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+async function cacheFirst(req) {
+  const c = await caches.open(CACHE);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+  return res;
+}
+
+function fetchWithTimeout(req, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms);
+    fetch(req).then(r => { clearTimeout(t); resolve(r); }, err => { clearTimeout(t); reject(err); });
+  });
+}

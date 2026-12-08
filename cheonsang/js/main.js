@@ -10,6 +10,7 @@ import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
+import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
 let tab = 'market';
@@ -36,6 +37,7 @@ function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
+  music('city');
   app.innerHTML = `<section class="title">
     ${cityArt('hangzhou')}
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
@@ -78,6 +80,7 @@ function renderCreate() {
 function render() {
   if (!S) return renderTitle();
   if (S.player.travel) return renderTravel();
+  music('city');
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
   const prevScroll = $('.main')?.dataset.tab === tab ? $('.main').scrollTop : 0;
   const tut = E.TUTORIAL[S.player.tutorial];
@@ -330,7 +333,7 @@ function renderCompany() {
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
     <div class="sec">설정</div>
     <div class="card" style="display:grid;gap:8px">
-      <button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button>
+      <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
@@ -364,6 +367,7 @@ function openUnit(uid) {
 
 // ---------------- 이동 ----------------
 function renderTravel() {
+  music('travel');
   const t = S.player.travel;
   const done = t.total - t.left;
   app.innerHTML = `<section class="travel">
@@ -512,6 +516,7 @@ document.addEventListener('click', async ev => {
       E.dismiss(S, u.uid); closeSheet(); render(); break;
     }
     case 'mute': setMuted(!isMuted()); render(); break;
+    case 'bgm': setBgm(!bgmOn()); render(); break;
     case 'export': {
       const code = E.exportCode(S);
       await modal(`<h3>백업 코드</h3><p class="muted">이 코드를 메모장 같은 곳에 저장해 두면, 다른 기기에서 불러올 수 있다.</p><textarea id="code" readonly>${esc(code)}</textarea><button style="width:100%;margin-top:8px" id="copy">복사하기</button>`, [{ label: '닫기', value: true }]);
@@ -550,6 +555,11 @@ function openSupply(w) {
       return `<div class="good" style="width:100%;margin:0 0 6px"><div class="gico">${GOODS[g].icon}</div><div class="gname"><b>${GOODS[g].name}</b><small>${q}개</small></div>
         <button class="pri sm" data-act="deliver" data-w="${w.id}" data-g="${g}">${won(rev)}</button></div>`;
     }).join('') : `<div class="empty">납품할 물건이 없다. ${Object.keys(WAR_BOOM).map(g => GOODS[g].name).join(', ')} 같은 물건을 싣고 오자.</div>`}`);
+}
+
+// 오프라인 지원: 웹사이트(https)로 열었을 때만. 범위는 이 폴더(cheonsang/)로 한정된다.
+if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}));
 }
 
 // 시작
