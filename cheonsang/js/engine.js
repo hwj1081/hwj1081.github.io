@@ -628,13 +628,12 @@ function checkAchievements(s) {
 export function checkNow(s) { checkAchievements(s); }
 
 // ---------- 저장 ----------
-const KEY = 'cheonsang.save.v1';
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가 */ } }
-export function load() { try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+export { save, wipe } from './storage.js';
+import { localLoad } from './storage.js';
+export const load = localLoad;
 export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
 export function importCode(code) {
   const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
   if (!s || s.v !== 1 || !s.player) throw new Error('bad');
   return s;
 }
-export function wipe() { try { localStorage.removeItem(KEY); } catch (e) { /* */ } }

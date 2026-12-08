@@ -8,6 +8,7 @@ import { portrait, cityArt, unitArtKey, factionColor } from './art.js';
 import { runBattle } from './battleview.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
+import { watchLeave, connectCloud } from './storage.js';
 
 let S = E.load();
 let tab = 'market';
@@ -541,3 +542,9 @@ function openSupply(w) {
 
 // 시작
 renderTitle();
+watchLeave(() => S);
+connectCloud().then(cloud => {
+  if (!cloud) return;
+  S = cloud;
+  if ($('.title')) renderTitle();   // 타이틀에 있으면 이어하기를 클라우드 저장으로 바꿔 보여 준다
+});
