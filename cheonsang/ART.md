@@ -1,6 +1,6 @@
-# 천상 — 그림 제작 목록 (MVP)
+# 천상 — 그림 제작 목록
 
-그래픽은 B. 일러스트형(수묵 담채풍)으로 확정. 아래 26장을 AI 이미지 생성 도구로 만들어 `cheonsang/assets/` 폴더에 넣으면 된다.
+그래픽은 B. 일러스트형(수묵 담채풍)으로 확정. 아래 33장을 AI 이미지 생성 도구로 만들어 `cheonsang/assets/` 폴더에 넣으면 된다.
 그림이 없는 항목은 게임에서 임시 그림으로 보이므로, 한 번에 다 만들 필요는 없다. 우선순위 1부터 만든다.
 
 ## 1. 통일감을 위한 규칙
@@ -44,6 +44,14 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `kyoto.webp` | 교토 | Kyoto in the Sengoku period, wooden temples and pagoda, maple trees, autumn |
 | `nagasaki.webp` | 나가사키 | Nagasaki port in the 16th century, Japanese houses and a Portuguese carrack ship in the bay, clear day |
 
+### 3.1b 변방 도시 배경 3장 — 우선순위 2
+
+| 파일 이름 | 도시 | 프롬프트 (앞부분) |
+|---|---|---|
+| `geonju.webp` | 건주 | Jurchen settlement in Manchuria, wooden palisade and yurts, birch forest and snowy mountains, winter |
+| `naha.webp` | 나하 | Naha port of the Ryukyu Kingdom, red tiled roofs and Shuri castle on a hill, turquoise sea, tropical trees |
+| `luzon.webp` | 마닐라 | 16th century Manila bay, Chinese junks and a Spanish galleon, nipa huts and palm trees, humid afternoon |
+
 ### 3.2 병종 용병 8장 — 우선순위 1
 
 | 파일 이름 | 용병 | 프롬프트 (앞부분) |
@@ -56,6 +64,14 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `japan_gunner.webp` | 일본 철포병 | Japanese ashigaru arquebusier, conical jingasa hat, holding a matchlock gun |
 | `japan_samurai.webp` | 일본 무사 | Japanese samurai swordsman, dark lacquered armor, katana at the side |
 | `jurchen_rider.webp` | 여진 기마궁수 | Jurchen horse archer, fur hat, leather armor, bow on the back, steppe warrior |
+
+### 3.2b 변방 용병 3장 — 우선순위 2
+
+| 파일 이름 | 용병 | 프롬프트 (앞부분) |
+|---|---|---|
+| `jurchen_axe.webp` | 여진 도끼병 | Jurchen axe warrior, fur hat, heavy leather and iron armor, holding a large battle axe |
+| `ryukyu_staff.webp` | 류큐 봉술가 | Ryukyu martial artist, simple cotton clothes and headband, holding a long bo staff |
+| `namman_gunner.webp` | 남만 총수 | Southeast Asian mercenary musketeer in 16th century Manila, morion helmet, holding a long musket |
 
 ### 3.3 영웅 3장 (실명) — 우선순위 2
 
@@ -72,6 +88,8 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `gumiho.webp` | 구미호 | nine-tailed fox spirit in the form of a beautiful woman, white hanbok, nine glowing white tails, fox ears, mysterious smile |
 | `dokkaebi.webp` | 도깨비 대장 | Korean dokkaebi goblin chief, horns, wild hair, holding a magic club, mischievous grin |
 | `tengu.webp` | 텐구 | Japanese tengu mountain spirit, long red nose, crow wings, yamabushi robes, holding a feather fan |
+
+| `sangun.webp` | 산군 | giant spirit tiger of Mount Baekdu, white and black fur, glowing eyes, mountain mist and pine trees |
 
 ### 3.5 주인공 6장 — 우선순위 3
 

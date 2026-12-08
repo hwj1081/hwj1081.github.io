@@ -136,7 +136,7 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .prog::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff6; }
 
 /* 지도 */
-.map { margin: 8px 12px 0; background: #18222a; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 360/470; position: relative; }
+.map { margin: 8px 12px 0; background: #18222a; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 360/560; position: relative; }
 .map svg { width: 100%; height: 100%; display: block; }
 .map .city { cursor: pointer; }
 .map text { font-family: var(--serif); fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: #0b0806; stroke-width: 3px; }
@@ -148,7 +148,7 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 
 /* 아래 탭 */
 .nav { display: flex; background: #0b0806; border-top: 1px solid var(--line); padding-bottom: var(--sab); flex: none; }
-.nav button { flex: 1; border: 0; background: none; border-radius: 0; padding: 7px 0 8px; font-size: 11px; color: var(--ink3); display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 52px; }
+.nav button { flex: 1; min-width: 0; border: 0; background: none; border-radius: 0; padding: 7px 0 8px; font-size: 10.5px; white-space: nowrap; letter-spacing: -.3px; color: var(--ink3); display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 52px; }
 .nav button i { font-style: normal; font-family: var(--serif); font-size: 19px; font-weight: 800; }
 .nav button.on { color: var(--gold); }
 .nav button .dot { position: absolute; }
@@ -238,3 +238,20 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .rank-row.me { color: var(--gold); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition: none !important; } }
+
+/* 점포·대장간·도박·교역대 */
+.shopbar { display: block; margin-top: 8px; border-color: #6a5330; }
+.mat { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.mat + .mat { border-top: 1px solid var(--line); }
+.eqrow { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 0 12px 6px; padding: 6px 10px; text-align: left; background: var(--bg2); }
+.eqrow .pt { width: 40px; height: 60px; border-radius: 6px; flex: none; overflow: hidden; background-size: cover; }
+.form { display: grid; gap: 8px; margin-top: 8px; }
+.form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink2); }
+select { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; }
+.tj { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; margin: 10px 0; }
+.tj b { display: block; margin-top: 4px; color: var(--gold); }
+.tcard { display: inline-grid; place-items: center; width: 40px; height: 64px; margin: 4px 3px 0; border-radius: 6px; background: #efe2c4; color: #3a1d12; font: 800 22px var(--serif); border: 2px solid #8a6a3a; animation: flip .35s ease-out; }
+.sticks { display: flex; justify-content: center; gap: 10px; margin: 14px 0 6px; }
+.sticks i { width: 14px; height: 70px; border-radius: 7px; background: #6b4a2a; border: 2px solid #3a2616; animation: flip .4s ease-out; }
+.sticks i.flat { background: #e8d3a8; }
+@keyframes flip { from { transform: rotateY(90deg) translateY(-20px); } to { transform: none; } }
