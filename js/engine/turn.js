@@ -2,7 +2,7 @@ import { FACTIONS } from '../data/factions.js';
 import { executeOrders, COMMANDS } from './orders.js';
 import { monthlyLoyalty } from './officers.js';
 import { runAI, delegateOrders } from './ai.js';
-import { DIFFICULTY } from './state.js';
+import { DIFFICULTY, snapshot } from './state.js';
 import { tickRelations } from './diplomacy.js';
 import { processRing, shadowTick, checkVictory } from './ring.js';
 import { yearly } from './lifecycle.js';
@@ -70,6 +70,7 @@ export function endTurn(s) {
   if (yl.length) lines.push(`🎆 ${s.year}년 새해`, ...yl);
   lines.unshift(...runEvents(s));
 
+  (s.history ||= []).push(snapshot(s));
   const ended = checkVictory(s);
   if (ended) lines.push(`${ended.winner === 'free' ? '🌅' : '🌑'} ${ended.reason}`);
 

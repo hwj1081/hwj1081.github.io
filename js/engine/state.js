@@ -5,7 +5,7 @@ import { initRing, SHADOW_START } from './ring.js';
 import { OFFICERS } from '../data/officers.js';
 import { restoreCustom } from './lifecycle.js';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 const SAVE_KEY = 'me3a-save';
 
 // 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
@@ -30,9 +30,22 @@ export function newGame(player, mode = 'conquest', difficulty = 'normal') {
   for (const [id, f] of Object.entries(FACTIONS)) {
     factions[id] = { gold: f.gold, food: f.food, alive: true, leader: startLeader(id) };
   }
-  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0,
+  const s = { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0,
     ring: initRing(), shadow: SHADOW_START, ended: null, mode, orders: {}, log: [],
-    customOfficers: [], genSeq: 0, events: [], difficulty, delegate: {} };
+    customOfficers: [], genSeq: 0, events: [], difficulty, delegate: {}, tips: true, history: [] };
+  s.history.push(snapshot(s));
+  return s;
+}
+
+// 세력 추이 기록: 진영별·내 세력의 거점 수와 병력 (매 턴 끝에 한 점)
+export function snapshot(s) {
+  const p = { t: s.turn, y: s.year, m: s.month, free: 0, shadow: 0, me: 0, freeT: 0, shadowT: 0, meT: 0 };
+  for (const r of Object.values(s.regions)) {
+    const sd = FACTIONS[r.owner]?.side;
+    if (sd) { p[sd]++; p[sd + 'T'] += r.troops; }
+    if (r.owner === s.player) { p.me++; p.meT += r.troops; }
+  }
+  return p;
 }
 
 const startLeader = fid => Object.values(OFFICERS).find(o => o.leader && o.faction === fid)?.id || null;
@@ -74,6 +87,7 @@ const MIGRATE = {
     s.customOfficers = []; s.genSeq = 0; s.events = [];
   },
   6: s => { s.difficulty = 'normal'; s.delegate = {}; },
+  7: s => { s.tips = false; s.history = [snapshot(s)]; },
 };
 
 export function factionRegions(s, fid) {
@@ -112,3 +126,41 @@ export function parseSave(text) {
   restoreCustom(s);
   return s.v === SAVE_VERSION ? s : null;
 }
+
+// ─── 저장 슬롯과 되돌리기 ──────────────────────────────────────
+// 자동 저장(SAVE_KEY) 외에 수동 슬롯 3개. 되돌리기는 턴 종료 직전 상태 하나를 보관한다.
+export const SLOTS = 3;
+const slotKey = n => `me3a-slot${n}`;
+const UNDO_KEY = 'me3a-undo';
+
+export function saveSlot(n, s) {
+  try { localStorage.setItem(slotKey(n), JSON.stringify(s)); return true; } catch { return false; }
+}
+export function loadSlot(n) {
+  try { return parseSave(localStorage.getItem(slotKey(n))); } catch { return null; }
+}
+export function deleteSlot(n) { localStorage.removeItem(slotKey(n)); }
+// 슬롯 목록에 보여줄 요약 (전체 변환 없이)
+export function slotInfo(n) {
+  try {
+    const s = JSON.parse(localStorage.getItem(slotKey(n)));
+    if (!s || !FACTIONS[s.player]) return null;
+    return { player: s.player, year: s.year, month: s.month, turn: s.turn, mode: s.mode };
+  } catch { return null; }
+}
+
+export function saveUndo(s) {
+  try { localStorage.setItem(UNDO_KEY, JSON.stringify(s)); } catch { /* 저장 공간 부족 시 되돌리기 생략 */ }
+}
+export function undoInfo(s) {
+  try {
+    const u = JSON.parse(localStorage.getItem(UNDO_KEY));
+    return u && u.player === s.player && u.turn === s.turn - 1 ? u : null;
+  } catch { return null; }
+}
+export function takeUndo() {
+  const t = localStorage.getItem(UNDO_KEY);
+  localStorage.removeItem(UNDO_KEY);
+  try { return parseSave(t); } catch { return null; }
+}
+export function clearUndo() { localStorage.removeItem(UNDO_KEY); }

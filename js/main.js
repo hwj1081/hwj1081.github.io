@@ -1,9 +1,11 @@
 import { FACTIONS } from './data/factions.js';
-import { newGame, saveGame, loadGame, hasSave, parseSave, dateLabel, DIFFICULTY } from './engine/state.js';
+import { newGame, saveGame, loadGame, hasSave, parseSave, dateLabel, DIFFICULTY, SLOTS, saveSlot, loadSlot, deleteSlot, slotInfo,
+         saveUndo, undoInfo, takeUndo, clearUndo } from './engine/state.js';
 import { endTurn } from './engine/turn.js';
 import { createMap } from './ui/map.js';
 import { renderTopbar, renderSheet, showModal, reportHtml, overviewHtml, renderFactionSelect, amountDialog, fmt, esc,
-         officerLine, officerDetailHtml, pendingRegions, helpHtml } from './ui/panels.js';
+         officerLine, officerDetailHtml, pendingRegions, helpHtml,
+         trendHtml, bindTrend, tipText } from './ui/panels.js';
 import { OFFICERS } from './data/officers.js';
 import { officersAt, factionOfficers, hireTargets, hireChance, battleMods, release } from './engine/officers.js';
 import { REGIONS, TERRAIN } from './data/regions.js';
@@ -28,6 +30,60 @@ function refresh() {
     cancel: () => { cancel(state, selected); afterOrder(); },
     delegate: () => { state.delegate[selected] = !state.delegate[selected]; afterOrder(); } });
   $('#tb-next').onclick = nextPending;
+  renderTip();
+}
+
+// 첫 3턴 안내 띠
+function renderTip() {
+  const t = tipText(state, selected), el = $('#tip');
+  el.hidden = !t;
+  if (!t) return;
+  el.innerHTML = `💡 ${esc(t)}<button aria-label="안내 끄기">✕</button>`;
+  el.querySelector('button').onclick = () => { state.tips = false; afterOrder(); };
+}
+
+// 저장 슬롯 창. inGame이면 현재 게임을 저장할 수 있다.
+function slotsModal(inGame) {
+  const row = n => {
+    const i = slotInfo(n);
+    const desc = i ? `${FACTIONS[i.player].emblem} ${esc(FACTIONS[i.player].name)} · ${i.year}년 ${i.month}월 <small>(${i.turn - 1}개월째)</small>` : '<small>비어 있음</small>';
+    return `<li><span class="si"><b>슬롯 ${n}</b> ${desc}</span>
+      ${inGame ? `<button data-save="${n}">${i ? '덮어쓰기' : '저장'}</button>` : ''}
+      ${i ? `<button data-load="${n}">불러오기</button><button data-del="${n}">삭제</button>` : ''}</li>`;
+  };
+  showModal('저장 슬롯', `<p class="note">자동 저장과 별도로 3개까지 보관합니다.</p><ul class="slots">${Array.from({ length: SLOTS }, (_, i) => row(i + 1)).join('')}</ul>`,
+    [{ label: '닫기', primary: true }]);
+  const m = $('#modal');
+  m.querySelectorAll('[data-save]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.save;
+    const go = () => { saveSlot(n, state); slotsModal(true); };
+    if (slotInfo(n)) showModal('덮어쓰기', `<p>슬롯 ${n}의 기존 저장을 지우고 현재 게임을 저장할까요?</p>`,
+      [{ label: '덮어쓰기', primary: true, onClick: go }, { label: '취소', onClick: () => slotsModal(true) }]);
+    else go();
+  });
+  m.querySelectorAll('[data-load]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.load;
+    const go = () => {
+      const s = loadSlot(n);
+      if (!s) return showModal('불러오기 실패', '<p>슬롯 데이터를 읽을 수 없습니다.</p>');
+      m.classList.remove('open'); clearUndo(); startGame(s);
+    };
+    if (inGame) showModal('불러오기', `<p>슬롯 ${n}을 불러올까요? 지금 게임은 자동 저장에 남지만, 불러온 게임이 자동 저장을 덮어씁니다.</p>`,
+      [{ label: '불러오기', primary: true, onClick: go }, { label: '취소', onClick: () => slotsModal(true) }]);
+    else go();
+  });
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.del;
+    showModal('삭제', `<p>슬롯 ${n}을 지울까요?</p>`,
+      [{ label: '삭제', primary: true, onClick: () => { deleteSlot(n); slotsModal(inGame); } }, { label: '취소', onClick: () => slotsModal(inGame) }]);
+  });
+}
+
+function undoTurn() {
+  const u = undoInfo(state);
+  if (!u) return showModal('되돌리기', '<p>되돌릴 턴이 없습니다. 바로 직전 턴 하나만 되돌릴 수 있습니다.</p>');
+  showModal('직전 턴 되돌리기', `<p>${u.year}년 ${u.month}월, 턴 종료 직전으로 돌아갑니다. 그때 내린 명령도 그대로 남아 있습니다.<br><small>전투와 사건은 다시 굴리므로 결과가 달라질 수 있습니다.</small></p>`,
+    [{ label: '되돌리기', primary: true, onClick: () => { const s = takeUndo(); if (s) startGame(s); } }, { label: '취소' }]);
 }
 
 // 명령을 기다리는 다음 거점으로 이동
@@ -199,7 +255,7 @@ function importSave() {
     if (!file) return;
     let s = null;
     try { s = parseSave(await file.text()); } catch { /* 잘못된 파일 */ }
-    if (s) startGame(s);
+    if (s) { clearUndo(); startGame(s); }
     else showModal('불러오기 실패', '<p>올바른 저장 파일이 아닙니다.</p>');
   };
   inp.click();
@@ -207,7 +263,7 @@ function importSave() {
 
 // 타이틀
 $('#btn-new').onclick = () => {
-  renderFactionSelect((id, mode, diff) => startGame(newGame(id, mode, diff)));
+  renderFactionSelect((id, mode, diff) => { clearUndo(); startGame(newGame(id, mode, diff)); });
   show('select');
 };
 $('#btn-continue').onclick = () => {
@@ -217,10 +273,12 @@ $('#btn-continue').onclick = () => {
 };
 $('#btn-import').onclick = importSave;
 $('#btn-help').onclick = () => showModal('도움말', helpHtml());
+$('#btn-slots').onclick = () => slotsModal(false);
 $('#btn-back').onclick = title;
 
 // 게임 화면
 $('#btn-end').onclick = () => {
+  saveUndo(state);
   const rep = endTurn(state);
   saveGame(state);
   refresh();
@@ -242,6 +300,7 @@ $('#btn-menu').onclick = () => {
   const allDel = mine.every(id => state.delegate[id]);
   showModal('메뉴', `<p>${dateLabel(state)} · 난이도 ${DIFFICULTY[state.difficulty].name} · 자동 저장됨</p>`, [
     { label: '세력 현황', onClick: () => showModal('세력 현황', overviewHtml(state)) },
+    { label: '📈 세력 추이', onClick: () => { showModal('세력 추이', trendHtml(state)); bindTrend(state); } },
     { label: '외교', onClick: diplomacy },
     { label: '장수 목록', onClick: officerList },
     { label: '지난 보고', onClick: () => showModal('지난 보고', state.log.length
@@ -249,6 +308,8 @@ $('#btn-menu').onclick = () => {
     { label: '전체 지도', onClick: () => map.fit() },
     { label: allDel ? '🤖 모든 거점 위임 해제' : '🤖 모든 거점 위임', onClick: () => { for (const id of mine) state.delegate[id] = !allDel; afterOrder(); } },
     { label: '도움말', onClick: () => showModal('도움말', helpHtml()) },
+    { label: '💾 저장 슬롯', onClick: () => slotsModal(true) },
+    ...(undoInfo(state) ? [{ label: '↩️ 직전 턴 되돌리기', onClick: undoTurn }] : []),
     { label: '저장 파일 내보내기', onClick: exportSave },
     { label: '타이틀로', onClick: () => { saveGame(state); title(); } },
     { label: '닫기', primary: true },

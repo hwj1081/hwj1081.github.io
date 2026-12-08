@@ -196,3 +196,26 @@ button.deleg.on { background: var(--dark); color: #f3e2b0; border-color: var(--g
 .rplan.off { opacity: .45; pointer-events: none; }
 ul.help { padding-left: 18px; margin: 4px 0 10px; }
 ul.help li { margin: 4px 0; line-height: 1.5; font-size: 14px; }
+
+/* M8: 추이 그래프, 안내, 슬롯 */
+.trend { position: relative; }
+.trend svg { width: 100%; height: auto; touch-action: none; display: block; }
+.trend .tg { stroke: #6b563833; stroke-width: 1; }
+.trend .ty, .trend .tx { font-size: 10px; fill: var(--ink2); text-anchor: end; }
+.trend .tx { text-anchor: middle; }
+.trend .tl { font-size: 11px; fill: var(--ink); }
+.trend .tcross { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 3 3; }
+.ttip { position: absolute; top: 4px; width: 130px; background: var(--dark); color: #f3e2b0; font-size: 12px; line-height: 1.5; padding: 6px 8px; border-radius: 8px; pointer-events: none; }
+.ttip i, .tleg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.ttable table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.ttable th, .ttable td { border-bottom: 1px solid var(--parch2); padding: 3px 4px; text-align: right; }
+.ttable th:first-child, .ttable td:first-child { text-align: left; }
+.ttable summary { cursor: pointer; color: var(--ink2); margin-top: 6px; }
+#tip { position: absolute; left: 10px; right: 10px; top: calc(var(--sat) + 92px); z-index: 6; background: var(--dark); color: #f3e2b0; border: 1px solid var(--gold);
+  border-radius: 10px; padding: 8px 34px 8px 10px; font-size: 14px; line-height: 1.45; box-shadow: 0 2px 8px #0006; }
+#tip button { position: absolute; right: 4px; top: 4px; background: none; border: 0; color: #f3e2b0; padding: 4px 8px; }
+.slots { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.slots li { border: 1px solid var(--ink2); border-radius: 10px; padding: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.slots li .si { flex: 1 1 100%; font-size: 14px; }
+.slots li .si small { color: var(--ink2); }
+.slots li button { flex: 1; padding: 6px; }

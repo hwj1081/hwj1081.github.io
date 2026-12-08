@@ -342,3 +342,76 @@ export function helpHtml() {
       '사우론의 그림자(🌑)가 50을 넘으면 자유민족의 사기가 떨어집니다.',
       '원작의 큰 사건들이 조건이 맞으면 📖 <b>역사의 순간</b>으로 일어납니다.' ]);
 }
+
+// ─── 세력 추이 그래프 ──────────────────────────────────────────
+// 세 줄: 자유민족·어둠의 세력·내 세력. 색은 검증된 범주 팔레트 1~3번(양피지 배경, 선 끝 이름표로 대비 보완).
+const TREND = [
+  { k: 'free', name: '자유민족', color: '#257de0' },
+  { k: 'shadow', name: '어둠의 세력', color: '#f47230' },
+  { k: 'me', name: '내 세력', color: '#00b894' },
+];
+export function trendHtml(s) {
+  const H = s.history || [];
+  if (H.length < 2) return '<p>한 달 이상 지나야 추이를 볼 수 있습니다.</p>';
+  const W = 340, Ht = 190, L = 26, R = 96, T = 12, B = 24;
+  const max = Math.max(10, ...H.map(p => Math.max(p.free, p.shadow, p.me)));
+  const yMax = Math.ceil(max / 10) * 10;
+  const x = i => L + (W - L - R) * i / (H.length - 1);
+  const y = v => T + (Ht - T - B) * (1 - v / yMax);
+  const grid = [0, yMax / 2, yMax].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="tg"/><text x="${L - 4}" y="${y(v) + 4}" class="ty">${v}</text>`).join('');
+  // x축: 연도 눈금 (최대 5개)
+  const years = H.map((p, i) => ({ i, p })).filter(({ p }, i) => i === 0 || p.m === 1);
+  const stepY = Math.max(1, Math.ceil(years.length / 5));
+  const xt = years.filter((_, j) => j % stepY === 0).map(({ i, p }) => `<text x="${x(i)}" y="${Ht - 6}" class="tx">${p.y}</text>`).join('');
+  // 선 끝 이름표: 겹치지 않게 세로로 벌린다
+  const ends = TREND.map(t => ({ ...t, v: H[H.length - 1][t.k], ly: y(H[H.length - 1][t.k]) })).sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < ends.length; i++) ends[i].ly = Math.max(ends[i].ly, ends[i - 1].ly + 13);
+  const lines = TREND.map(t => `<polyline fill="none" stroke="${t.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
+    points="${H.map((p, i) => `${x(i).toFixed(1)},${y(p[t.k]).toFixed(1)}`).join(' ')}"/>`).join('');
+  const labels = ends.map(e => `<circle cx="${W - R + 6}" cy="${e.ly - 4}" r="4" fill="${e.color}"/><text x="${W - R + 13}" y="${e.ly}" class="tl">${e.name} ${e.v}</text>`).join('');
+  // 표: 매년 1월(과 마지막 달)
+  const rows = H.filter((p, i) => i === H.length - 1 || p.m === 1 || i === 0);
+  const table = `<details class="ttable"><summary>표로 보기</summary><table><tr><th>시점</th><th>자유민족</th><th>어둠</th><th>내 세력</th></tr>
+    ${rows.map(p => `<tr><td>${p.y}.${p.m}</td><td>${p.free}</td><td>${p.shadow}</td><td>${p.me} <small>(${fmt(p.meT)}명)</small></td></tr>`).join('')}</table></details>`;
+  return `<p class="note">거점 수 (전체 ${Object.keys(s.regions).length}곳). 그래프를 누르거나 끌면 그 달의 수치가 보입니다.</p>
+    <div class="trend"><svg viewBox="0 0 ${W} ${Ht}" data-n="${H.length}" data-l="${L}" data-r="${R}" data-w="${W}">${grid}${xt}${lines}${labels}
+      <line class="tcross" y1="${T}" y2="${Ht - B}" x1="-10" x2="-10"/></svg><div class="ttip" hidden></div></div>${table}`;
+}
+// 그래프 위 손가락/마우스 위치의 달 수치를 보여준다
+export function bindTrend(s) {
+  const svg = document.querySelector('#modal .trend svg');
+  if (!svg) return;
+  const H = s.history, tip = document.querySelector('#modal .ttip'), cross = svg.querySelector('.tcross');
+  const { n, l, r, w } = Object.fromEntries(Object.entries(svg.dataset).map(([k, v]) => [k, +v]));
+  const at = ev => {
+    const b = svg.getBoundingClientRect();
+    const vx = (ev.clientX - b.left) / b.width * w;
+    const i = Math.max(0, Math.min(n - 1, Math.round((vx - l) / (w - l - r) * (n - 1))));
+    const p = H[i], cx = l + (w - l - r) * i / (n - 1);
+    cross.setAttribute('x1', cx); cross.setAttribute('x2', cx);
+    tip.hidden = false;
+    tip.innerHTML = `<b>${p.y}년 ${p.m}월</b><br>${TREND.map(t => `<i style="background:${t.color}"></i>${t.name} ${p[t.k]}곳`).join('<br>')}`;
+    const px = cx / w * b.width; // 십자선 반대편에 띄워 선을 가리지 않게
+    tip.style.left = `${px < b.width / 2 ? Math.min(b.width - 130, px + 10) : Math.max(0, px - 140)}px`;
+  };
+  svg.addEventListener('pointerdown', at);
+  svg.addEventListener('pointermove', ev => (ev.buttons || ev.pointerType === 'mouse') && at(ev));
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('x1', -10); cross.setAttribute('x2', -10); });
+}
+
+// ─── 첫 3턴 안내 ───────────────────────────────────────────────
+export function tipText(s, selected) {
+  if (!s.tips || s.turn > 3) return null;
+  const mine = Object.keys(s.regions).filter(id => s.regions[id].owner === s.player);
+  const ordered = mine.filter(id => s.orders[id]).length;
+  const pending = pendingRegions(s).length;
+  const free = FACTIONS[s.player].side === 'free';
+  if (s.turn === 1 && !ordered && !selected) return '내 거점을 눌러 보세요. 거점마다 한 달에 명령 하나를 내립니다.';
+  if (selected && s.regions[selected].owner === s.player && !s.orders[selected])
+    return '농업·상업 개발로 수입을 늘리고, 징병·훈련으로 군대를 키우세요. 출진은 이웃 거점만 칠 수 있습니다.';
+  if (pending && ordered) return '위쪽 📜 대기를 누르면 명령이 없는 다음 거점으로 갑니다. 🤖 위임을 켜면 AI가 내정을 맡습니다.';
+  if (!pending) return '준비가 끝났으면 턴 종료를 누르세요. 한 달이 지나고 보고서가 나옵니다.';
+  if (s.turn >= 2) return free ? '💍 버튼에서 반지 원정대를 움직입니다. 9월쯤 출발해 깊은골에서 동료를 모으세요.'
+    : '나즈굴이 있는 거점에서 🔎 반지 수색을 명령하면 원정대를 찾기 쉬워집니다.';
+  return '거점을 눌러 명령을 내리세요.';
+}
