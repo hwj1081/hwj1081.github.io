@@ -27,11 +27,6 @@
   <h1>게임 모음</h1>
   <p class="sub">개인용 웹 게임</p>
   <main class="games">
-    <a class="game" href="middle-earth/">
-      <span class="icon"><img src="middle-earth/icons/icon.svg" alt=""></span>
-      <span><span class="t">가운데땅: 반지 전쟁</span>
-        <span class="d" style="display:block">제3시대 3018년, 반지 전쟁을 무대로 한 삼국지식 전략 시뮬레이션</span></span>
-    </a>
     <a class="game" href="cheonsang/">
       <span class="icon"><img src="cheonsang/icon.svg" alt=""></span>
       <span><span class="t">천상(天商)</span>
@@ -39,15 +34,17 @@
     </a>
   </main>
 <script>
-  // 반지 전쟁이 예전에 사이트 맨 위(/)에 설치했던 오프라인 캐시를 정리한다.
-  // 지금은 middle-earth/ 폴더 안에서만 동작한다. 다른 폴더의 서비스 워커는 건드리지 않는다.
+  // 삭제된 게임 '반지 전쟁'(옛 / 와 middle-earth/)이 남긴 서비스 워커와 오프라인 캐시를 정리한다.
+  // 다른 게임 폴더의 서비스 워커와 캐시는 건드리지 않는다.
   if ('serviceWorker' in navigator) {
+    const gone = [location.origin + '/', location.origin + '/middle-earth/'];
     navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => {
-      if (r.scope === location.origin + '/') r.unregister();
+      if (gone.includes(r.scope)) r.unregister();
     })).catch(() => {});
   }
   if ('caches' in window) {
-    caches.keys().then(ks => ks.filter(k => /^m\d+-\d+$/.test(k)).forEach(k => caches.delete(k))).catch(() => {});
+    caches.keys().then(ks => ks.filter(k => /^m\d+-\d+$/.test(k) || k.startsWith('me3a-'))
+      .forEach(k => caches.delete(k))).catch(() => {});
   }
 </script>
 </body>
