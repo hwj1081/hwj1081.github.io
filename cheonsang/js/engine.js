@@ -1,0 +1,640 @@
+// 게임 규칙. DOM에 의존하지 않는다.
+import {
+  START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
+  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, ENEMIES, HUNTS, HUNT_STAGES,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS,
+} from './data.js';
+
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const ri = (a, b) => Math.floor(rnd(a, b + 1));
+export const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fname = f => FACTIONS[f]?.name || f;
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 && c % 28) ? a : b; };
+
+// ---------- 날짜 ----------
+export function dateOf(day) {
+  const t = 60 + day;
+  return { y: START_YEAR + Math.floor(t / 360), m: Math.floor((t % 360) / 30) + 1, d: (t % 30) + 1 };
+}
+export const dateText = day => { const { y, m, d } = dateOf(day); return `${y}년 ${m}월 ${d}일`; };
+
+// ---------- 새 게임 ----------
+function targetStock(c, g) {
+  const m = PRICE_MULT[c][g];
+  const cheap = GOODS[g].base < 60;
+  return Math.round((cheap ? 200 : 110) * (m < 0.9 ? 1.6 : m > 1.5 ? 0.6 : 1));
+}
+
+export function newGame({ name, nation, gender, job, perk }) {
+  const s = {
+    v: 1, day: 0, nextUid: 1, nextId: 1,
+    player: {
+      name, nation, gender, job, perk, gold: 3000, city: START_CITY[nation], cargo: {}, cartLv: 0, travel: null,
+      merit: { joseon: 0, ming: 0, japan: 0 }, standing: { joseon: 0, ming: 0, japan: 0 },
+      seals: [], tutorial: 0, ach: {}, title: '', freeRumor: {},
+    },
+    units: [], party: [],
+    cities: {}, memory: {}, events: [], wars: [], plannedWar: null, sightings: [],
+    hunts: {}, rivals: [], relations: { 'joseon-ming': 40, 'joseon-japan': -25, 'japan-ming': -10 },
+    news: [], collection: {},
+  };
+  for (const c in CITIES) {
+    const stock = {}, prev = {};
+    for (const g in GOODS) stock[g] = targetStock(c, g) * rnd(0.85, 1.15);
+    s.cities[c] = { owner: CITIES[c].owner, stock, prev, tavern: [], tavernDay: -99, scarUntil: 0 };
+  }
+  for (const h in HUNTS) s.hunts[h] = { stage: 0, beaten: false };
+  s.rivals = RIVALS.map(r => ({ id: r.id, gold: r.gold, city: r.city, cargo: {}, travel: null }));
+  const hero = addUnit(s, 'hero_' + job, 1);
+  const first = addUnit(s, { joseon: 'joseon_archer', ming: 'ming_spearman', japan: 'japan_gunner' }[nation], 1);
+  s.party = [hero.uid, first.uid];
+  for (const c in CITIES) { refreshTavern(s, c); snapshotPrices(s, c); }
+  remember(s, s.player.city);
+  log(s, `${name}, ${CITIES[s.player.city].name}에서 상단을 열다.`);
+  return s;
+}
+
+export function log(s, text) { s.news.unshift({ day: s.day, text }); s.news.length = Math.min(s.news.length, 60); }
+
+// ---------- 유닛 ----------
+export function addUnit(s, tid, lv = 1) {
+  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1 };
+  u.hp = unitStats(s, u).hp;
+  s.units.push(u);
+  s.collection[tid] = true;
+  return u;
+}
+export const unitById = (s, uid) => s.units.find(u => u.uid === uid);
+export const isHero = u => u.tid.startsWith('hero_');
+
+export function unitStats(s, u) {
+  const T = UNITS[u.tid];
+  let m = 1 + 0.08 * (u.lv - 1);
+  if (u.promoted) m *= PROMOTE.mult;
+  if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
+  return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd };
+}
+export function unitName(s, u) {
+  if (isHero(u)) return s.player.name;
+  return (u.promoted ? '정예 ' : '') + UNITS[u.tid].name;
+}
+export const unitRarity = u => u.promoted ? 2 : UNITS[u.tid].rarity;
+export const expNeed = lv => lv * 40;
+
+export function gainExp(s, u, n) {
+  const ups = [];
+  u.exp += n;
+  while (u.lv < MAX_LEVEL && u.exp >= expNeed(u.lv)) {
+    u.exp -= expNeed(u.lv); u.lv++; ups.push(u.lv);
+  }
+  if (u.lv >= MAX_LEVEL) u.exp = 0;
+  return ups;
+}
+
+export function rosterCap(s) { return 6 + Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f))); }
+
+export function promote(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || u.promoted || UNITS[u.tid].rarity !== 1) return '전직할 수 없는 용병입니다';
+  if (u.lv < PROMOTE.level) return `레벨 ${PROMOTE.level} 이상이어야 합니다`;
+  if (s.player.gold < PROMOTE.cost) return '돈이 모자랍니다';
+  const before = unitStats(s, u).hp;
+  s.player.gold -= PROMOTE.cost; u.promoted = true;
+  u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  unlock(s, 'promote');
+  return null;
+}
+
+export function dismiss(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || isHero(u)) return;
+  s.units = s.units.filter(x => x !== u);
+  s.party = s.party.filter(x => x !== uid);
+}
+
+export function togglePartyMember(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || isHero(u)) return null;
+  if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
+  if (s.party.length >= 5) return '파티는 주인공 포함 5명까지입니다';
+  s.party.push(uid); return null;
+}
+
+export function monthlyWage(s) {
+  return s.units.reduce((t, u) => t + Math.round(UNITS[u.tid].wage * (u.promoted ? 2 : 1)), 0);
+}
+
+// ---------- 시장 ----------
+export function eventMult(s, c, g) {
+  let m = 1;
+  for (const e of s.events) if (e.city === c && e.start <= s.day && s.day < e.end && e.goods[g]) m *= e.goods[g];
+  const owner = s.cities[c].owner;
+  if (WAR_BOOM[g] && s.wars.some(w => w.att === owner || w.def === owner)) m *= WAR_BOOM[g];
+  return m;
+}
+
+export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
+  const T = targetStock(c, g) * (s.cities[c].scarUntil > s.day && PRICE_MULT[c][g] < 1 ? 0.45 : 1);
+  const f = clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
+  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g)));
+}
+
+export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
+export const cartCap = s => CART[s.player.cartLv];
+export const cartNext = s => s.player.cartLv < CART_COST.length ? { cap: CART[s.player.cartLv + 1], cost: CART_COST[s.player.cartLv] } : null;
+export function upgradeCart(s) {
+  const n = cartNext(s);
+  if (!n) return '더 키울 수 없습니다';
+  if (s.player.gold < n.cost) return '돈이 모자랍니다';
+  s.player.gold -= n.cost; s.player.cartLv++; return null;
+}
+
+export function rankOf(s, f) {
+  let r = 0;
+  RANK_MERIT.forEach((m, i) => { if ((s.player.merit[f] || 0) >= m) r = i; });
+  return r;
+}
+export const rankName = (s, f) => RANKS[f][rankOf(s, f)];
+export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
+
+export function taxRate(s, c) {
+  const f = s.cities[c].owner;
+  if (hostile(s, f)) return 0.15;
+  return Math.max(0, 0.05 - rankOf(s, f) * 0.0125);
+}
+
+// 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
+export function quoteBuy(s, c, g, q) {
+  let st = s.cities[c].stock[g], t = 0;
+  const hg = s.player.perk === 'haggle' ? 0.95 : 1;
+  for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st -= 1; }
+  return t;
+}
+export function quoteSell(s, c, g, q) {
+  let st = s.cities[c].stock[g], t = 0;
+  const hg = s.player.perk === 'haggle' ? 1.05 : 1;
+  for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st += 1; }
+  return Math.round(t * (1 - taxRate(s, c)));
+}
+export function maxBuy(s, c, g) {
+  const room = cartCap(s) - cargoCount(s);
+  let lo = 0, hi = Math.min(room, Math.floor(s.cities[c].stock[g]) - 1);
+  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (quoteBuy(s, c, g, m) <= s.player.gold) lo = m; else hi = m - 1; }
+  return Math.max(0, lo);
+}
+
+export function buy(s, g, q) {
+  const c = s.player.city;
+  if (q <= 0) return { err: '수량을 정하세요' };
+  if (cargoCount(s) + q > cartCap(s)) return { err: '수레가 가득 찼습니다' };
+  const cost = quoteBuy(s, c, g, q);
+  if (cost > s.player.gold) return { err: '돈이 모자랍니다' };
+  s.player.gold -= cost;
+  s.cities[c].stock[g] -= q;
+  const it = s.player.cargo[g] || (s.player.cargo[g] = { q: 0, cost: 0 });
+  it.cost = Math.round((it.cost * it.q + cost) / (it.q + q)); it.q += q;
+  tutorialEvent(s, 'buy');
+  return { cost };
+}
+
+export function sell(s, g, q, { supply = false } = {}) {
+  const c = s.player.city, it = s.player.cargo[g];
+  if (!it || q <= 0 || q > it.q) return { err: '팔 물건이 없습니다' };
+  let rev = quoteSell(s, c, g, q);
+  if (supply) rev = Math.round(quoteSell(s, c, g, q) / (1 - taxRate(s, c)) * 1.15);
+  s.cities[c].stock[g] += q;
+  const profit = rev - it.cost * q;
+  s.player.gold += rev; it.q -= q;
+  if (it.q <= 0) delete s.player.cargo[g];
+  if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
+  if (profit >= 3000) unlock(s, 'big_profit');
+  return { rev, profit, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };
+}
+
+export function snapshotPrices(s, c) { for (const g in GOODS) s.cities[c].prev[g] = priceAt(s, c, g); }
+export function remember(s, c) {
+  const prices = {};
+  for (const g in GOODS) prices[g] = priceAt(s, c, g);
+  s.memory[c] = { day: s.day, prices };
+}
+
+export function assets(s) {
+  return s.player.gold + Object.entries(s.player.cargo).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
+}
+export function ranking(s) {
+  const list = [{ id: 'me', name: s.player.name + ' 상단', value: assets(s), me: true }];
+  for (const r of s.rivals) {
+    const R = RIVALS.find(x => x.id === r.id);
+    list.push({ id: r.id, name: R.name, value: r.gold + Object.entries(r.cargo).reduce((t, [g, q]) => t + q * GOODS[g].base, 0) });
+  }
+  return list.sort((a, b) => b.value - a.value);
+}
+
+// ---------- 이동 ----------
+export function neighbors(c) {
+  return ROUTES.filter(r => r[0] === c || r[1] === c).map(r => ({ to: r[0] === c ? r[1] : r[0], days: r[2], sea: r[3] }));
+}
+export function routeInfo(s, to) {
+  const n = neighbors(s.player.city).find(x => x.to === to);
+  if (!n) return null;
+  const days = n.sea || s.player.perk !== 'swift' ? n.days : Math.max(1, Math.round(n.days * 0.75));
+  return { ...n, days, fee: n.sea ? FERRY_FEE : 0 };
+}
+export function startTravel(s, to) {
+  const r = routeInfo(s, to);
+  if (!r) return '바로 갈 수 없는 곳입니다';
+  if (s.player.gold < r.fee) return '뱃삯이 모자랍니다';
+  s.player.gold -= r.fee;
+  s.player.travel = { from: s.player.city, to, left: r.days, total: r.days, sea: r.sea };
+  return null;
+}
+
+// 하루 이동. {arrived} 또는 {encounter: 적 목록} 또는 {storm}
+export function travelDay(s) {
+  const t = s.player.travel;
+  if (!t) return { arrived: true };
+  const news = tick(s);
+  t.left--;
+  for (const u of partyUnits(s)) u.hp = Math.min(unitStats(s, u).hp, u.hp + Math.round(unitStats(s, u).hp * 0.1));
+  let enc = null, storm = false;
+  if (t.sea) { if (Math.random() < 0.08) { storm = true; t.left++; } }
+  else {
+    const value = Object.entries(s.player.cargo).reduce((a, [g, x]) => a + x.q * GOODS[g].base, 0);
+    if (Math.random() < (value > 8000 ? 0.16 : 0.1)) enc = banditParty(s);
+  }
+  if (t.left <= 0) {
+    s.player.city = t.to; s.player.travel = null;
+    remember(s, t.to); snapshotPrices(s, t.to);
+    tutorialEvent(s, 'arrive');
+    const met = s.rivals.filter(r => r.city === t.to && !r.travel);
+    for (const r of met) { const R = RIVALS.find(x => x.id === r.id); log(s, `${R.name}: "${pick(R.lines)}"`); }
+    return { arrived: true, encounter: enc, news };
+  }
+  return { encounter: enc, storm, news };
+}
+
+export function partyUnits(s) { return s.party.map(id => unitById(s, id)).filter(Boolean); }
+export function avgLevel(s) { const p = partyUnits(s); return Math.round(p.reduce((t, u) => t + u.lv, 0) / p.length); }
+
+function banditParty(s) {
+  const lv = Math.max(1, avgLevel(s) + ri(-1, 0));
+  const n = Math.min(s.party.length + 1, ri(2, 4));
+  return Array.from({ length: n }, () => ({ eid: pick(['bandit', 'bandit', 'bandit_bow', 'bandit_horse']), lv }));
+}
+
+// ---------- 여관, 의원 ----------
+export function healCost(s, instant) {
+  const missing = partyUnits(s).concat(s.units).filter((u, i, a) => a.indexOf(u) === i)
+    .reduce((t, u) => t + (unitStats(s, u).hp - u.hp), 0);
+  return missing <= 0 ? 0 : Math.max(10, Math.round(missing * (instant ? 0.6 : 0.15)));
+}
+export function heal(s, instant) {
+  const cost = healCost(s, instant);
+  if (cost === 0) return '모두 멀쩡합니다';
+  if (s.player.gold < cost) return '돈이 모자랍니다';
+  s.player.gold -= cost;
+  for (const u of s.units) u.hp = unitStats(s, u).hp;
+  if (!instant) tick(s);
+  return null;
+}
+
+// ---------- 주점 ----------
+export function refreshTavern(s, c) {
+  const C = s.cities[c];
+  const pool = TAVERN_POOL[C.owner];
+  const lv = Math.max(1, (s.units.length ? avgLevel(s) : 1) - ri(0, 2));
+  C.tavern = Array.from({ length: 3 }, () => ({ tid: pick(pool), lv: clamp(lv + ri(-1, 1), 1, MAX_LEVEL - 2) }));
+  for (const [h, hc] of Object.entries(HERO_SPAWN)) {
+    const nat = UNITS[h].nation;
+    if (hc === c && C.owner === nat && rankOf(s, nat) >= 1 && !s.units.some(u => u.tid === h) && Math.random() < 0.5)
+      C.tavern.push({ tid: h, lv: clamp(avgLevel(s), 8, MAX_LEVEL) });
+  }
+  C.tavernDay = s.day;
+}
+export function hirePrice(o) { return UNITS[o.tid].price || 400 + o.lv * 60; }
+export function hire(s, idx) {
+  const C = s.cities[s.player.city], o = C.tavern[idx];
+  if (!o) return '이미 떠났습니다';
+  if (s.units.length >= rosterCap(s)) return `용병은 ${rosterCap(s)}명까지 거느릴 수 있습니다 (관직이 오르면 늘어남)`;
+  const p = hirePrice(o);
+  if (s.player.gold < p) return '돈이 모자랍니다';
+  s.player.gold -= p;
+  const u = addUnit(s, o.tid, o.lv);
+  C.tavern.splice(idx, 1);
+  if (s.party.length < 5) s.party.push(u.uid);
+  if (s.units.length - 1 >= 5) unlock(s, 'hire5');
+  if (UNITS[o.tid].rarity === 3) unlock(s, 'hero');
+  tutorialEvent(s, 'hire');
+  return null;
+}
+
+// 소문: 아직 모르는 미래 정보 하나를 알려 준다
+export function rumorCost(s) { return s.player.perk === 'ears' ? 50 : 100; }
+export function buyRumor(s, free = false) {
+  if (!free) {
+    if (s.player.gold < rumorCost(s)) return { err: '돈이 모자랍니다' };
+    s.player.gold -= rumorCost(s);
+  }
+  const ev = s.events.find(e => !e.known && e.start > s.day);
+  if (ev) { ev.known = true; return { text: `${ev.start - s.day}일쯤 뒤에 ${ev.text}고 하더이다.` }; }
+  const si = s.sightings.find(x => !x.known);
+  if (si) { si.known = true; return { text: `${HUNTS[si.hunt].name}에 ${UNITS[si.boss].name}${josa(UNITS[si.boss].name, '이', '가')} 나타났다는구려. ${si.until - s.day}일 안에 가 보시오.` }; }
+  const pw = s.plannedWar;
+  if (pw && !pw.known) { pw.known = true; return { text: `${fname(pw.att)}${josa(fname(pw.att), '이', '가')} ${CITIES[pw.city].name}${josa(CITIES[pw.city].name, "을", "를")} 노리고 군사를 모으고 있다오. ${Math.max(1, pw.day - s.day)}일 안에 전쟁이 날 게요.` }; }
+  const act = s.events.find(e => !e.known && e.start <= s.day && s.day < e.end);
+  if (act) { act.known = true; return { text: `요즘 ${act.text}더군요.` }; }
+  // 그 밖: 지금 가장 이문이 큰 길
+  let best = null;
+  for (const c in CITIES) for (const d in CITIES) if (c !== d) for (const g in GOODS) {
+    const m = priceAt(s, d, g) - priceAt(s, c, g);
+    if (!best || m > best.m) best = { c, d, g, m };
+  }
+  return { text: `${CITIES[best.c].name}에서 ${GOODS[best.g].name}${josa(GOODS[best.g].name, '을', '를')} 사서 ${CITIES[best.d].name}에 팔면 남는다는 얘기가 돌더군요.` };
+}
+
+// ---------- 세계 진행 (하루) ----------
+export function tick(s) {
+  for (const c in CITIES) snapshotPrices(s, c);
+  s.day++;
+  const before = s.news.length;
+  // 시세 흐름
+  for (const c in CITIES) {
+    const C = s.cities[c];
+    for (const g in GOODS) {
+      const T = targetStock(c, g) * (C.scarUntil > s.day && PRICE_MULT[c][g] < 1 ? 0.45 : 1);
+      C.stock[g] = Math.max(2, C.stock[g] + (T - C.stock[g]) * 0.07 + rnd(-2.5, 2.5));
+    }
+  }
+  // 시장 사건
+  for (const e of s.events) if (e.start === s.day) log(s, `[소식] ${e.text}.`);
+  s.events = s.events.filter(e => e.end > s.day);
+  if (s.events.length < 4 && Math.random() < 0.08) scheduleEvent(s);
+  // 요괴 출현
+  s.sightings = s.sightings.filter(x => x.until > s.day);
+  if (!s.sightings.length && Math.random() < 0.015) {
+    const h = pick(Object.keys(HUNTS));
+    s.sightings.push({ hunt: h, boss: HUNTS[h].boss, until: s.day + 20, known: false });
+  }
+  rivalsTick(s);
+  warTick(s);
+  if (s.day - Math.min(...Object.values(s.cities).map(c => c.tavernDay)) >= 10) for (const c in CITIES) if (s.day - s.cities[c].tavernDay >= 10) refreshTavern(s, c);
+  if (s.day % 30 === 0) {
+    const w = monthlyWage(s);
+    if (w > 0) {
+      if (s.player.gold >= w) { s.player.gold -= w; log(s, `용병 급료 ${w.toLocaleString()}냥을 치렀다.`); }
+      else { log(s, `급료 ${w.toLocaleString()}냥 중 ${s.player.gold.toLocaleString()}냥만 치렀다. 용병들이 투덜댄다.`); s.player.gold = 0; }
+    }
+    for (const f in s.player.standing) if (s.player.standing[f] < 0) s.player.standing[f]++;
+    s.player.freeRumor = {};
+  }
+  checkAchievements(s);
+  return s.news.slice(0, s.news.length - before);
+}
+
+function scheduleEvent(s) {
+  const c = pick(Object.keys(CITIES));
+  const start = s.day + ri(5, 12), end = start + ri(12, 25);
+  if (Math.random() < 0.18) {
+    s.events.push({ city: c, goods: DISASTER.goods, start, end, text: DISASTER.text(CITIES[c].name), known: false });
+    return;
+  }
+  const E = pick(MARKET_EVENTS);
+  const goods = Object.keys(GOODS).filter(g => E.kind === 'glut' ? PRICE_MULT[c][g] >= 1 : PRICE_MULT[c][g] >= 0.9);
+  const g = pick(goods);
+  if (s.events.some(e => e.city === c && e.goods[g])) return;
+  s.events.push({ city: c, goods: { [g]: E.mult }, start, end, text: E.text(CITIES[c].name, GOODS[g].name), known: false });
+}
+
+function rivalsTick(s) {
+  for (const r of s.rivals) {
+    const R = RIVALS.find(x => x.id === r.id);
+    r.gold -= Math.round(Math.max(0, r.gold - 5000) * 0.008); // 상단 유지비: 클수록 많이 든다
+    if (r.travel) {
+      if (s.day < r.travel.arrive) continue;
+      r.city = r.travel.to; r.travel = null;
+      for (const [g, q] of Object.entries(r.cargo)) {
+        for (let i = 0; i < q; i++) { r.gold += Math.round(priceAt(s, r.city, g) * 0.95); s.cities[r.city].stock[g] += 1; }
+      }
+      r.cargo = {};
+      continue;
+    }
+    // 다음 장사 계획
+    let best = null;
+    for (const n of neighbors(r.city)) for (const g in GOODS) {
+      const buyP = priceAt(s, r.city, g), sellP = priceAt(s, n.to, g);
+      let score = (sellP - buyP) / n.days;
+      if (R.style === 'opportunist' && WAR_BOOM[g]) score *= 1.5;
+      if (R.style === 'careful' && n.sea) score *= 0.7;
+      if (!best || score > best.score) best = { n, g, score, buyP };
+    }
+    const frac = R.style === 'hoard' ? 0.7 : R.style === 'careful' ? 0.35 : 0.5;
+    const capQ = R.style === 'hoard' ? 70 : 40;
+    const q = best && best.score > 0 ? Math.min(capQ, Math.floor(r.gold * frac / best.buyP), Math.floor(s.cities[r.city].stock[best.g] * 0.5)) : 0;
+    const dest = best ? best.n : pick(neighbors(r.city));
+    if (q > 0) {
+      for (let i = 0; i < q; i++) { r.gold -= priceAt(s, r.city, best.g); s.cities[r.city].stock[best.g] -= 1; }
+      r.cargo[best.g] = q;
+    }
+    r.travel = { to: dest.to, arrive: s.day + dest.days + ri(0, 1) };
+  }
+}
+
+// ---------- 전쟁 ----------
+export function factionPower(s, f) {
+  return FACTIONS[f].basePower + 40 * Object.values(s.cities).filter(c => c.owner === f).length;
+}
+const relKey = (a, b) => [a, b].sort().join('-');
+
+function warTick(s) {
+  const pw = s.plannedWar;
+  if (pw && s.day >= pw.day) {
+    s.plannedWar = null;
+    if (s.cities[pw.city].owner === pw.def && !s.wars.length) {
+      s.wars.push({ id: s.nextId++, att: pw.att, def: pw.def, city: pw.city, progress: 0, start: s.day, side: null, warMerit: 0, siegeDone: false });
+      log(s, `[전쟁] ${fname(pw.att)}${josa(fname(pw.att), '이', '가')} ${fname(pw.def)}의 ${CITIES[pw.city].name}${josa(CITIES[pw.city].name, '을', '를')} 침공했다! 무기·화약·쌀값이 들썩인다.`);
+    }
+  }
+  for (const w of s.wars) {
+    w.progress += (factionPower(s, w.att) - factionPower(s, w.def)) / 45 + 0.4 + rnd(-4, 4);
+    if (w.progress >= 100) endWar(s, w, 'att');
+    else if (w.progress <= -100) endWar(s, w, 'def');
+    else if (s.day - w.start > 90) endWar(s, w, 'truce');
+  }
+  s.wars = s.wars.filter(w => !w.over);
+  if (s.day % 30 === 15 && !s.plannedWar && !s.wars.length) planWar(s);
+}
+
+function planWar(s) {
+  const pairs = Object.entries(s.relations).map(([k, v]) => ({ k, v })).filter(p => p.v < 20);
+  if (!pairs.length) return;
+  const p = pick(pairs);
+  if (Math.random() > (p.v < 0 ? 0.6 : 0.15)) return;
+  let [a, b] = p.k.split('-');
+  if (Math.random() < 0.5) [a, b] = [b, a];
+  const ownA = Object.keys(CITIES).filter(c => s.cities[c].owner === a);
+  const ownB = Object.keys(CITIES).filter(c => s.cities[c].owner === b);
+  if (!ownA.length || ownB.length < 2) return;
+  const targets = ownB.filter(c => neighbors(c).some(n => s.cities[n.to].owner === a));
+  if (!targets.length) return;
+  s.plannedWar = { att: a, def: b, city: pick(targets), day: s.day + ri(8, 16), known: false };
+}
+
+function endWar(s, w, result) {
+  w.over = true;
+  s.relations[relKey(w.att, w.def)] -= 10;
+  const cn = CITIES[w.city].name;
+  if (result === 'att') {
+    s.cities[w.city].owner = w.att;
+    s.cities[w.city].scarUntil = s.day + 60;
+    refreshTavern(s, w.city);
+    log(s, `[전쟁] ${cn}${josa(cn, '이', '가')} ${fname(w.att)}의 손에 떨어졌다. 특산품 생산이 줄고 주점의 용병이 바뀐다.`);
+  } else if (result === 'def') log(s, `[전쟁] ${fname(w.def)}${josa(fname(w.def), '이', '가')} ${cn}에서 ${fname(w.att)}${josa(fname(w.att), '을', '를')} 물리쳤다.`);
+  else log(s, `[전쟁] ${cn}의 싸움이 지루하게 이어지다 휴전으로 끝났다.`);
+  if (w.side) {
+    const mine = w.side === 'att' ? w.att : w.def;
+    const won = (result === 'att' && w.side === 'att') || (result === 'def' && w.side === 'def');
+    if (won) { s.player.merit[mine] += 40; s.player.gold += 2000; log(s, `${fname(mine)}에서 승전 포상으로 2,000냥과 공적을 내렸다.`); }
+  }
+}
+
+export function warOf(s, f) { return s.wars.find(w => w.att === f || w.def === f); }
+
+export function joinWar(s, w, faction) {
+  if (w.side) return '이미 참전했습니다';
+  w.side = w.att === faction ? 'att' : 'def';
+  const enemy = w.side === 'att' ? w.def : w.att;
+  s.player.standing[enemy] = Math.min(s.player.standing[enemy], -20);
+  log(s, `${fname(faction)} 편에 서서 참전했다. ${fname(enemy)}의 도시에서는 세금이 무거워진다.`);
+  return null;
+}
+export const mySide = w => w.side === 'att' ? w.att : w.def;
+export const enemySide = w => w.side === 'att' ? w.def : w.att;
+
+export function warContribute(s, w, amount, merit) {
+  const sign = w.side === 'att' ? 1 : -1;
+  w.progress = clamp(w.progress + sign * amount, -99, 99);
+  s.player.merit[mySide(w)] += merit; w.warMerit += merit;
+  unlock(s, 'war');
+  if (rankOf(s, mySide(w)) >= 2) unlock(s, 'rank2');
+}
+
+export function warSquad(s, w, siege) {
+  const foe = enemySide(w);
+  const lv = avgLevel(s) + (siege ? 3 : 1);
+  const pool = TAVERN_POOL[foe];
+  const list = Array.from({ length: siege ? 3 : ri(3, 4) }, () => ({ tid: pick(pool), lv }));
+  if (siege) list.unshift({ general: foe, lv: lv + 2 });
+  return list;
+}
+
+// ---------- 사냥 ----------
+export function huntParty(s, h, boss) {
+  const H = HUNTS[h], st = s.hunts[h];
+  if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv }, { eid: H.foes[0], lv: H.bossLv - 3 }, { eid: H.foes[1], lv: H.bossLv - 3 }];
+  const lv = H.lv + st.stage * 2;
+  return Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: lv + ri(-1, 1) }));
+}
+export function bossAvailable(s, h) {
+  return s.hunts[h].stage >= HUNT_STAGES || s.sightings.some(x => x.hunt === h && x.known);
+}
+
+// 전투 결과 처리. ctx: {kind:'road'|'hunt'|'boss'|'war'|'siege', hunt, war}
+export function resolveBattle(s, ctx, won, enemies, survivors) {
+  const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
+  for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
+  if (!won) {
+    out.lost = Math.round(s.player.gold * 0.1);
+    s.player.gold -= out.lost;
+    for (const u of partyUnits(s)) u.hp = Math.max(1, Math.round(unitStats(s, u).hp * 0.15));
+    tick(s);
+    return out;
+  }
+  const lvSum = enemies.reduce((t, e) => t + e.lv * (e.boss || e.general ? 4 : 1), 0);
+  out.exp = Math.round(lvSum * 4);
+  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12));
+  s.player.gold += out.gold;
+  for (const u of partyUnits(s)) {
+    const ups = gainExp(s, u, out.exp);
+    if (ups.length) { out.ups.push({ name: unitName(s, u), lv: u.lv }); u.hp = Math.max(u.hp, Math.round(unitStats(s, u).hp * 0.5)); }
+  }
+  if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1); }
+  if (ctx.kind === 'boss') {
+    const st = s.hunts[ctx.hunt], bossId = HUNTS[ctx.hunt].boss;
+    const owned = s.units.some(u => u.tid === bossId) || s.player.seals.includes(bossId);
+    if (!owned) { s.player.seals.push(bossId); out.seal = bossId; }
+    else { s.player.gold += 3000; out.gold += 3000; }
+    st.beaten = true; st.stage = 0;
+    s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
+  }
+  if (ctx.kind === 'war') { warContribute(s, ctx.war, 9, 12); out.merit = 12; }
+  if (ctx.kind === 'siege') { warContribute(s, ctx.war, 35, 40); ctx.war.siegeDone = true; out.merit = 40; }
+  tutorialEvent(s, 'win');
+  if (ctx.kind !== 'road') tick(s);
+  return out;
+}
+
+export function unseal(s, bossId) {
+  if (!s.player.seals.includes(bossId)) return '봉인석이 없습니다';
+  if (s.units.length >= rosterCap(s)) return '용병 자리가 없습니다';
+  if (s.player.gold < UNSEAL_COST) return '해봉 비용이 모자랍니다';
+  s.player.gold -= UNSEAL_COST;
+  s.player.seals = s.player.seals.filter(x => x !== bossId);
+  const u = addUnit(s, bossId, clamp(avgLevel(s), 10, MAX_LEVEL));
+  if (s.party.length < 5) s.party.push(u.uid);
+  unlock(s, 'legend');
+  return null;
+}
+
+// ---------- 전투 준비 ----------
+export function enemyDef(e) {
+  if (e.general) return { name: `${fname(e.general)} 장수`, cls: 'cav', hp: 330, atk: 24, def: 12, spd: 11, mark: '將', skill: 'crane', nation: e.general, boss: true };
+  if (e.tid) return { ...UNITS[e.tid], nation: UNITS[e.tid].nation };
+  if (UNITS[e.eid]) { const T = UNITS[e.eid]; return { ...T, hp: T.hp * 2.6, atk: T.atk * 0.8, boss: true, tid: e.eid }; }
+  return ENEMIES[e.eid];
+}
+
+// ---------- 튜토리얼 ----------
+export const TUTORIAL = [
+  { ev: 'buy',    text: '먼저 시장에서 이 고장 특산품을 사 보게. 「특산」이라 붙은 물건이 싸다네. 다른 나라에 가져가면 값이 훨씬 뛰지.' },
+  { ev: 'arrive', text: '이제 지도 탭에서 이웃 도시로 떠나 보게. 가는 길엔 도적이 나올 수도 있네.' },
+  { ev: 'profit', text: '도착했으면 시장에서 산 물건을 팔아 이문을 남겨 보게.' },
+  { ev: 'hire',   text: '이문이 남았으면 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
+  { ev: 'win',    text: '마지막으로 사냥터에서 한 번 싸워 보게. 한양·부산포·교토의 지도 탭 아래에 사냥터가 있다네.' },
+];
+export function tutorialEvent(s, ev) {
+  const t = TUTORIAL[s.player.tutorial];
+  if (t && t.ev === ev) {
+    s.player.tutorial++;
+    if (s.player.tutorial === TUTORIAL.length) { s.player.gold += 500; log(s, '허 행수: "이제 혼자서도 되겠군. 노자로 500냥을 주지."'); }
+  }
+}
+
+// ---------- 업적 ----------
+export function unlock(s, id) {
+  if (s.player.ach[id]) return;
+  s.player.ach[id] = s.day;
+  const a = ACHIEVEMENTS.find(x => x.id === id);
+  log(s, `[업적] ${a.name} — 칭호 「${a.title}」를 얻었다.`);
+  s.player.title = a.title;
+  s.pendingAch = (s.pendingAch || []).concat(id);
+}
+function checkAchievements(s) {
+  const a = assets(s);
+  if (a >= 10000) unlock(s, 'rich10k');
+  if (a >= 50000) unlock(s, 'rich50k');
+  if (ranking(s)[0].me && s.day > 30) unlock(s, 'top1');
+}
+export function checkNow(s) { checkAchievements(s); }
+
+// ---------- 저장 ----------
+const KEY = 'cheonsang.save.v1';
+export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가 */ } }
+export function load() { try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
+export function importCode(code) {
+  const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+  if (!s || s.v !== 1 || !s.player) throw new Error('bad');
+  return s;
+}
+export function wipe() { try { localStorage.removeItem(KEY); } catch (e) { /* */ } }

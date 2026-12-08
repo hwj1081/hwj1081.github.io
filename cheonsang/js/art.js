@@ -1,0 +1,63 @@
+// 그림. 실제 그림 파일이 AVAILABLE에 있으면 쓰고, 없으면 임시 SVG를 그린다.
+// 그림을 assets/ 폴더에 넣으면 이름을 아래 목록에 추가한다.
+import { CITIES, FACTIONS } from './data.js';
+
+export const AVAILABLE = new Set([
+  // 'joseon_archer', 'hanyang' 처럼 파일 이름(확장자 제외)을 넣는다
+]);
+
+const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, yokai: 330, hero: 42 };
+const CLS_HAT = {
+  inf: 'M-17 -14 L17 -14 L12 -24 L-12 -24Z',
+  rng: 'M-24 -14 L24 -14 L13 -20 L13 -30 L-13 -30 L-13 -20Z',
+  cav: 'M-15 -12 Q0 -38 15 -12Z',
+  mag: 'M-13 -14 L0 -40 L13 -14Z',
+};
+
+// 초상화 HTML. key는 그림 파일 이름, info = {nation, cls, mark}
+export function portrait(key, info, cls = '') {
+  if (AVAILABLE.has(key)) return `<div class="pt ${cls}" style="background-image:url(assets/portraits/${key}.webp)"></div>`;
+  return `<div class="pt ${cls}">${placeholder(info)}</div>`;
+}
+
+function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
+  const h = NATION_HUE[nation] ?? 40;
+  return `<svg viewBox="-50 -75 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><radialGradient id="pg${h}" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="hsl(${h} 35% 30%)"/><stop offset="1" stop-color="hsl(${h} 40% 10%)"/></radialGradient></defs>
+    <rect x="-50" y="-75" width="100" height="150" fill="url(#pg${h})"/>
+    <text x="0" y="22" text-anchor="middle" font-size="86" fill="hsl(${h} 30% 45%)" opacity=".35" font-family="serif">${mark}</text>
+    <path d="M-38 75 Q-36 20 0 14 Q36 20 38 75Z" fill="hsl(${h} 45% 22%)" stroke="hsl(${h} 40% 45%)" stroke-width="1"/>
+    <circle cx="0" cy="-4" r="15" fill="#e9d3b3"/>
+    <path d="${CLS_HAT[cls] || CLS_HAT.inf}" fill="#1a1410" transform="translate(0,4)"/>
+  </svg>`;
+}
+
+export function unitArtKey(s, tid) {
+  if (tid.startsWith('hero_')) return `hero_${s.player.gender}_${tid.slice(5)}`;
+  return tid;
+}
+
+// 도시 배경
+export function cityArt(id) {
+  if (AVAILABLE.has(id)) return `<div class="city-art" style="background-image:url(assets/cities/${id}.webp)"></div>`;
+  const h = CITIES[id]?.hue ?? 30;
+  const bld = {
+    hanyang: 'M40 150 h70 v-12 h-6 l-8 -10 h-42 l-8 10 h-6z M60 128 l15 -10 l15 10z',
+    busanpo: 'M250 158 q22 -18 44 0z M268 140 v18 M268 142 l14 8 h-14z',
+    beijing: 'M30 152 h90 v-20 h-8 l-6 -12 h-62 l-6 12 h-8z M52 120 l23 -14 l23 14z',
+    hangzhou: 'M240 150 v-34 l6 -6 v-8 l6 -6 l6 6 v8 l6 6 v34z M150 158 q40 -16 80 0',
+    nagasaki: 'M230 158 l10 -14 h50 l10 14z M262 144 v-36 M262 110 l20 14 h-20z M248 120 l14 10 h-14z',
+    kyoto: 'M250 152 v-46 l10 -8 l10 8 v46z M244 120 h32 M244 136 h32 M246 106 h28',
+  }[id] || '';
+  return `<div class="city-art"><svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sky-${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(${h} 55% 68%)"/><stop offset=".65" stop-color="hsl(${h + 20} 35% 35%)"/><stop offset="1" stop-color="#1a130d"/></linearGradient></defs>
+    <rect width="360" height="200" fill="url(#sky-${id})"/>
+    <circle cx="290" cy="58" r="22" fill="#f6dfb0" opacity=".75"/>
+    <path d="M0 122 L50 78 L95 112 L160 64 L225 118 L290 84 L360 112 V200 H0Z" fill="hsl(${h} 18% 22%)" opacity=".85"/>
+    <path d="M0 150 Q90 138 180 150 T360 147 V200 H0Z" fill="hsl(${h + 180} 22% 18%)"/>
+    <path d="${bld}" fill="#120d09" stroke="#120d09" stroke-width="2"/>
+  </svg></div>`;
+}
+
+export const factionColor = f => FACTIONS[f]?.color || '#888';
