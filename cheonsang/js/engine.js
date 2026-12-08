@@ -2,8 +2,11 @@
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, ENEMIES, HUNTS, HUNT_STAGES,
-  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY,
 } from './data.js';
+
+// 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
+export const DAILY = [];
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -36,22 +39,41 @@ export function newGame({ name, nation, gender, job, perk }) {
     },
     units: [], party: [],
     cities: {}, memory: {}, events: [], wars: [], plannedWar: null, sightings: [],
-    hunts: {}, rivals: [], relations: { 'joseon-ming': 40, 'joseon-japan': -25, 'japan-ming': -10 },
+    hunts: {}, rivals: [], relations: {},
     news: [], collection: {},
   };
-  for (const c in CITIES) {
-    const stock = {}, prev = {};
-    for (const g in GOODS) stock[g] = targetStock(c, g) * rnd(0.85, 1.15);
-    s.cities[c] = { owner: CITIES[c].owner, stock, prev, tavern: [], tavernDay: -99, scarUntil: 0 };
-  }
-  for (const h in HUNTS) s.hunts[h] = { stage: 0, beaten: false };
+  migrate(s);
   s.rivals = RIVALS.map(r => ({ id: r.id, gold: r.gold, city: r.city, cargo: {}, travel: null }));
   const hero = addUnit(s, 'hero_' + job, 1);
   const first = addUnit(s, { joseon: 'joseon_archer', ming: 'ming_spearman', japan: 'japan_gunner' }[nation], 1);
   s.party = [hero.uid, first.uid];
   for (const c in CITIES) { refreshTavern(s, c); snapshotPrices(s, c); }
   remember(s, s.player.city);
+  s.player.visited = { [s.player.city]: true };
   log(s, `${name}, ${CITIES[s.player.city].name}에서 상단을 열다.`);
+  return s;
+}
+
+// 옛 저장을 새 버전에 맞춘다 (빠진 필드를 채운다). 새 게임도 이것으로 기본값을 채운다.
+const BASE_REL = { 'joseon-ming': 40, 'joseon-japan': -25, 'japan-ming': -10, 'jurchen-ming': -5, 'joseon-jurchen': 5, 'japan-jurchen': 20 };
+export function migrate(s) {
+  if (!s) return s;
+  const P = s.player;
+  for (const f in FACTIONS) { P.merit[f] ??= 0; P.standing[f] ??= 0; }
+  P.mats ??= { iron: 0, hide: 0, spirit: 0 };
+  P.monopoly ??= null;
+  P.visited ??= { [P.city]: true };
+  s.shops ??= {};
+  s.caravans ??= [];
+  s.ledger ??= { rent: 0, consign: 0, caravan: 0 };
+  for (const [k, v] of Object.entries(BASE_REL)) s.relations[k] ??= v;
+  for (const c in CITIES) {
+    if (!s.cities[c]) s.cities[c] = { owner: CITIES[c].owner, stock: {}, prev: {}, tavern: [], tavernDay: -99, scarUntil: 0 };
+    for (const g in GOODS) s.cities[c].stock[g] ??= targetStock(c, g) * rnd(0.85, 1.15);
+    if (s.units.length && s.cities[c].tavernDay < -10) { refreshTavern(s, c); snapshotPrices(s, c); }
+  }
+  for (const h in HUNTS) s.hunts[h] ??= { stage: 0, beaten: false };
+  for (const u of s.units) u.eq ??= { w: null, a: null };
   return s;
 }
 
@@ -59,7 +81,7 @@ export function log(s, text) { s.news.unshift({ day: s.day, text }); s.news.leng
 
 // ---------- 유닛 ----------
 export function addUnit(s, tid, lv = 1) {
-  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1 };
+  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1, eq: { w: null, a: null } };
   u.hp = unitStats(s, u).hp;
   s.units.push(u);
   s.collection[tid] = true;
@@ -73,7 +95,11 @@ export function unitStats(s, u) {
   let m = 1 + 0.08 * (u.lv - 1);
   if (u.promoted) m *= PROMOTE.mult;
   if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
-  return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd };
+  const w = u.eq?.w, a = u.eq?.a;
+  const atkB = w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0;
+  const defB = a ? EQUIP.armor.tier * a.tier + EQUIP.armor.plus * a.plus : 0;
+  const hpB = a ? EQUIP.armor.hp * a.tier + EQUIP.armor.plus * a.plus : 0;
+  return { hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB)), def: Math.round(T.def * m * (1 + defB)), spd: T.spd };
 }
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
@@ -109,6 +135,7 @@ export function promote(s, uid) {
 export function dismiss(s, uid) {
   const u = unitById(s, uid);
   if (!u || isHero(u)) return;
+  for (const c of s.caravans) if (c.escort === uid) c.escort = null;
   s.units = s.units.filter(x => x !== u);
   s.party = s.party.filter(x => x !== uid);
 }
@@ -116,6 +143,7 @@ export function dismiss(s, uid) {
 export function togglePartyMember(s, uid) {
   const u = unitById(s, uid);
   if (!u || isHero(u)) return null;
+  if (s.caravans.some(c => c.escort === uid)) return '교역대 호위를 맡고 있습니다';
   if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
   if (s.party.length >= 5) return '파티는 주인공 포함 5명까지입니다';
   s.party.push(uid); return null;
@@ -150,6 +178,22 @@ export function upgradeCart(s) {
   s.player.gold -= n.cost; s.player.cartLv++; return null;
 }
 
+export const hasMonopoly = (s, c, g) => !!s.player.monopoly && s.player.monopoly.city === c && s.player.monopoly.good === g;
+export function monopolyOptions(s, c) {
+  return Object.keys(GOODS).filter(g => PRICE_MULT[c][g] < 0.9);
+}
+export function buyMonopoly(s, g) {
+  const c = s.player.city, f = s.cities[c].owner;
+  if (rankOf(s, f) < MONOPOLY.rank) return `관직 ${RANKS[f][MONOPOLY.rank]} 이상이어야 합니다`;
+  if (!monopolyOptions(s, c).includes(g)) return '이 도시 특산품만 독점할 수 있습니다';
+  if (s.player.gold < MONOPOLY.cost) return '돈이 모자랍니다';
+  s.player.gold -= MONOPOLY.cost;
+  s.player.monopoly = { city: c, good: g };
+  log(s, `${CITIES[c].name}의 ${GOODS[g].name} 독점 허가를 받았다. 다른 상단은 이곳에서 ${GOODS[g].name}${josa(GOODS[g].name, '을', '를')} 살 수 없다.`);
+  unlock(s, 'monopoly');
+  return null;
+}
+
 export function rankOf(s, f) {
   let r = 0;
   RANK_MERIT.forEach((m, i) => { if ((s.player.merit[f] || 0) >= m) r = i; });
@@ -167,7 +211,8 @@ export function taxRate(s, c) {
 // 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
 export function quoteBuy(s, c, g, q) {
   let st = s.cities[c].stock[g], t = 0;
-  const hg = s.player.perk === 'haggle' ? 0.95 : 1;
+  let hg = s.player.perk === 'haggle' ? 0.95 : 1;
+  if (hasMonopoly(s, c, g)) hg *= MONOPOLY.discount;
   for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st -= 1; }
   return t;
 }
@@ -220,7 +265,13 @@ export function remember(s, c) {
 }
 
 export function assets(s) {
-  return s.player.gold + Object.entries(s.player.cargo).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
+  let v = s.player.gold + Object.entries(s.player.cargo).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
+  for (const [c, sh] of Object.entries(s.shops || {})) {
+    v += Math.round(SHOP.price[c] * 0.5 * sh.lv);
+    v += Object.entries(sh.store).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
+  }
+  for (const cv of s.caravans || []) if (cv.cargo) v += cv.cargo.q * GOODS[cv.cargo.g].base;
+  return v;
 }
 export function ranking(s) {
   const list = [{ id: 'me', name: s.player.name + ' 상단', value: assets(s), me: true }];
@@ -267,6 +318,8 @@ export function travelDay(s) {
     s.player.city = t.to; s.player.travel = null;
     remember(s, t.to); snapshotPrices(s, t.to);
     tutorialEvent(s, 'arrive');
+    s.player.visited[t.to] = true;
+    if (Object.keys(CITIES).every(c => s.player.visited[c])) unlock(s, 'frontier');
     const met = s.rivals.filter(r => r.city === t.to && !r.travel);
     for (const r of met) { const R = RIVALS.find(x => x.id === r.id); log(s, `${R.name}: "${pick(R.lines)}"`); }
     return { arrived: true, encounter: enc, news };
@@ -378,6 +431,7 @@ export function tick(s) {
   }
   rivalsTick(s);
   warTick(s);
+  for (const f of DAILY) f(s);
   if (s.day - Math.min(...Object.values(s.cities).map(c => c.tavernDay)) >= 10) for (const c in CITIES) if (s.day - s.cities[c].tavernDay >= 10) refreshTavern(s, c);
   if (s.day % 30 === 0) {
     const w = monthlyWage(s);
@@ -422,6 +476,7 @@ function rivalsTick(s) {
     // 다음 장사 계획
     let best = null;
     for (const n of neighbors(r.city)) for (const g in GOODS) {
+      if (hasMonopoly(s, r.city, g)) continue;
       const buyP = priceAt(s, r.city, g), sellP = priceAt(s, n.to, g);
       let score = (sellP - buyP) / n.days;
       if (R.style === 'opportunist' && WAR_BOOM[g]) score *= 1.5;
@@ -466,7 +521,7 @@ function warTick(s) {
 }
 
 function planWar(s) {
-  const pairs = Object.entries(s.relations).map(([k, v]) => ({ k, v })).filter(p => p.v < 20);
+  const pairs = Object.entries(s.relations).map(([k, v]) => ({ k, v })).filter(p => p.v < 20 && p.k.split('-').every(f => !FACTIONS[f].neutral));
   if (!pairs.length) return;
   const p = pick(pairs);
   if (Math.random() > (p.v < 0 ? 0.6 : 0.15)) return;
@@ -558,6 +613,14 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     const ups = gainExp(s, u, out.exp);
     if (ups.length) { out.ups.push({ name: unitName(s, u), lv: u.lv }); u.hp = Math.max(u.hp, Math.round(unitStats(s, u).hp * 0.5)); }
   }
+  out.mats = {};
+  for (const e of enemies) {
+    const D = enemyDef(e);
+    let m = D.drop || (e.tid || e.general ? 'iron' : null), n = 0;
+    if (D.boss && UNITS[e.eid]) { m = 'spirit'; n = 3; }
+    else if (m && Math.random() < (m === 'spirit' ? 0.2 : 0.5)) n = 1;
+    if (m && n) { s.player.mats[m] = (s.player.mats[m] || 0) + n; out.mats[m] = (out.mats[m] || 0) + n; }
+  }
   if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1); }
   if (ctx.kind === 'boss') {
     const st = s.hunts[ctx.hunt], bossId = HUNTS[ctx.hunt].boss;
@@ -630,10 +693,10 @@ export function checkNow(s) { checkAchievements(s); }
 // ---------- 저장 ----------
 export { save, wipe } from './storage.js';
 import { localLoad } from './storage.js';
-export const load = localLoad;
+export const load = () => migrate(localLoad());
 export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
 export function importCode(code) {
   const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
   if (!s || s.v !== 1 || !s.player) throw new Error('bad');
-  return s;
+  return migrate(s);
 }
