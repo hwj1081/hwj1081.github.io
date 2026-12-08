@@ -164,6 +164,7 @@ export function createMap(svg, onSelect) {
   window.addEventListener('resize', clamp);
 
   function render(s, selected) {
+    const freeAt = new Set(Object.values(s.officers).filter(o => o.status === 'free').map(o => o.region));
     nodeLayer.textContent = '';
     orderLayer.textContent = '';
     for (const [rid, o] of Object.entries(s.orders)) {
@@ -197,6 +198,7 @@ export function createMap(svg, onSelect) {
                       : { x: R.x, y: R.y + (capital ? 27 : 24), class: 'label' }, g).textContent = R.name;
       const k = st.troops >= 1000 ? (st.troops / 1000).toFixed(st.troops >= 10000 ? 0 : 1) + 'k' : st.troops;
       el('text', { x: R.x + 13, y: R.y - 8, class: 'troop' }, g).textContent = k;
+      if (freeAt.has(R.id)) el('text', { x: R.x - 15, y: R.y + 12, class: 'ordered' }, g).textContent = '👤';
       if (s.orders[R.id] && mine) el('text', { x: R.x - 15, y: R.y - 8, class: 'ordered' }, g).textContent = '📜';
     }
   }

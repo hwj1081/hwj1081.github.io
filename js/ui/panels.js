@@ -2,10 +2,22 @@ import { REGIONS, ADJ, TERRAIN } from '../data/regions.js';
 import { FACTIONS, factionInfo } from '../data/factions.js';
 import { dateLabel, factionTotals } from '../engine/state.js';
 import { COMMANDS, blockReason, orderLabel } from '../engine/orders.js';
+import { OFFICERS, SKILLS, RACE_ICON } from '../data/officers.js';
 
 const $ = sel => document.querySelector(sel);
 const fmt = n => Math.round(n).toLocaleString('ko-KR');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// 조사 자동 처리: "우글룩이(가)" → "우글룩이", "간달프을(를)" → "간달프를"
+const JOSA = { '이(가)': ['이', '가'], '을(를)': ['을', '를'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] };
+export function josa(text) {
+  return String(text).replace(/([가-힣])(이\(가\)|을\(를\)|은\(는\)|과\(와\)|\(으\)로)/g, (_, ch, j) => {
+    const jong = (ch.charCodeAt(0) - 0xac00) % 28;
+    const [a, b] = JOSA[j];
+    if (j === '(으)로') return ch + (jong === 0 || jong === 8 ? b : a); // 받침 없음 또는 ㄹ → 로
+    return ch + (jong ? a : b);
+  });
+}
 
 export { fmt, esc };
 
@@ -20,6 +32,45 @@ export function renderTopbar(s) {
 
 function bar(label, v) {
   return `<div class="stat"><span>${label}</span><div class="bar"><i style="width:${Math.min(100, v)}%"></i></div><b>${v}</b></div>`;
+}
+
+const STATUS = { serving: '', free: '재야', captive: '포로', army: '출진 중', hidden: '숨음', dead: '사망' };
+
+// 장수 한 줄 요약
+export function officerLine(s, id, opts = {}) {
+  const d = OFFICERS[id], o = s.officers[id];
+  const tag = o.status === 'serving' ? (d.leader ? '<em class="tag lead">군주</em>' : '')
+    : `<em class="tag ${o.status}">${STATUS[o.status]}</em>`;
+  const loy = o.status === 'serving' && o.faction === s.player && !d.fixed
+    ? `<span class="loy ${o.loyalty < 40 ? 'low' : ''}">♥${o.loyalty}</span>` : '';
+  return `<span class="on">${RACE_ICON[d.race] || '👤'} ${esc(d.name)}${tag}</span>
+    <span class="os">통${d.lead} 무${d.war} 지${d.int} 매${d.cha}${loy}</span>
+    ${d.skills.length && !opts.short ? `<span class="sk">${d.skills.join('·')}</span>` : ''}`;
+}
+
+function officersHtml(s, rid) {
+  const ids = Object.keys(s.officers).filter(id => {
+    const o = s.officers[id];
+    return o.region === rid && ['serving', 'free', 'captive', 'army'].includes(o.status);
+  });
+  const order = { serving: 0, army: 1, free: 2, captive: 3 };
+  ids.sort((a, b) => order[s.officers[a].status] - order[s.officers[b].status] || OFFICERS[b].lead - OFFICERS[a].lead);
+  if (!ids.length) return '<p class="none">장수 없음</p>';
+  return `<div class="olist">${ids.map(id => `<button data-off="${id}">${officerLine(s, id)}</button>`).join('')}</div>`;
+}
+
+// 장수 상세 창의 본문
+export function officerDetailHtml(s, id) {
+  const d = OFFICERS[id], o = s.officers[id];
+  const f = o.faction ? factionInfo(o.faction) : null;
+  const where = o.status === 'captive' ? `${esc(f.name)}에 억류 · ${esc(REGIONS[o.region].name)}`
+    : f ? `${esc(f.name)} · ${esc(REGIONS[o.region].name)}` : `재야 · ${esc(REGIONS[o.region].name)}`;
+  const age = d.born > 0 ? `${s.year - d.born}세` : '불멸';
+  return `<p>${RACE_ICON[d.race] || '👤'} ${esc(d.race)} · ${age}<br>${where}</p>
+    ${bar('통솔', d.lead)}${bar('무력', d.war)}${bar('지력', d.int)}${bar('매력', d.cha)}
+    ${o.faction === s.player && o.status === 'serving' ? bar('충성', o.loyalty) : ''}
+    ${d.skills.length ? `<h4>특기</h4><ul class="skills">${d.skills.map(k => `<li><b>${k}</b> ${esc(SKILLS[k])}</li>`).join('')}</ul>` : ''}
+    ${d.fixed ? '<p class="note">이 장수는 주군을 결코 배신하지 않습니다.</p>' : ''}`;
 }
 
 function commandsHtml(s, id) {
@@ -53,6 +104,7 @@ export function renderSheet(s, id, h) {
       <span class="terrain">${TERRAIN[R.terrain].icon} ${TERRAIN[R.terrain].name}</span></p>
     <p class="troops">⚔️ 병력 <b>${fmt(st.troops)}</b> <span class="sub">훈련 ${st.train}</span></p>
     ${st.owner === s.player ? `<h3>명령</h3>${commandsHtml(s, id)}` : ''}
+    <h3>장수</h3>${officersHtml(s, id)}
     ${bar('농업', st.agri)}${bar('상업', st.comm)}${bar('성벽', st.wall)}${bar('민심', st.loyalty)}
     <h3>인접 거점</h3>
     <div class="adj">${ADJ[id].map(a => {
@@ -63,20 +115,26 @@ export function renderSheet(s, id, h) {
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => h.pick(b.dataset.go, true));
   sheet.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => h.command(b.dataset.cmd));
   sheet.querySelector('[data-cancel]')?.addEventListener('click', h.cancel);
+  sheet.querySelectorAll('[data-off]').forEach(b => b.onclick = () => h.officer(b.dataset.off));
   sheet.classList.add('open');
   sheet.scrollTop = keep;
 }
 
 // 병력 수와 대상 거점을 고르는 창 (징병, 이동, 출진 공용)
-// opt: { title, targets: [{id, html}] | null, max, step, info(target, amount) -> html, onConfirm(target, amount) }
+// opt: { title, targets: [{id, html}] | null, max, min, step, officers: [id] | null, maxOfficers, preset: [id],
+//        info(target, amount, officers) -> html, valid(amount, officers) -> bool, onConfirm(target, amount, officers) }
 export function amountDialog(opt) {
   const m = $('#modal');
   const step = opt.step || 100;
   let target = opt.targets?.[0]?.id ?? null;
-  let amount = Math.max(step, Math.floor(opt.max / 2 / step) * step);
+  const min = opt.min ?? step;
+  let amount = Math.max(min, Math.floor(opt.max / 2 / step) * step);
+  let picked = [...(opt.preset || [])];
   m.innerHTML = `<div class="box"><h2>${esc(opt.title)}</h2>
     ${opt.targets ? `<div class="tsel">${opt.targets.map(t => `<button data-t="${t.id}">${t.html}</button>`).join('')}</div>` : ''}
-    <label class="amt">병력 <b></b><input type="range" min="${step}" max="${opt.max}" step="${step}" value="${amount}"></label>
+    ${opt.officers?.length ? `<h4>동행 장수 <small>(최대 ${opt.maxOfficers})</small></h4><div class="osel">${opt.officers.map(id =>
+      `<button data-o="${id}">${officerLine(opt.state, id, { short: true })}</button>`).join('')}</div>` : ''}
+    <label class="amt">병력 <b></b><input type="range" min="${min}" max="${opt.max}" step="${step}" value="${amount}"></label>
     <div class="quick"><button data-q=".25">1/4</button><button data-q=".5">1/2</button><button data-q="1">전부</button></div>
     <div class="info"></div>
     <div class="btns"><button class="primary" data-ok>명령</button><button data-no>취소</button></div></div>`;
@@ -84,16 +142,24 @@ export function amountDialog(opt) {
   const update = () => {
     out.textContent = fmt(amount);
     m.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === target));
-    info.innerHTML = opt.info(target, amount);
+    m.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', picked.includes(b.dataset.o)));
+    m.querySelector('[data-ok]').disabled = opt.valid ? !opt.valid(amount, picked) : false;
+    info.innerHTML = opt.info(target, amount, picked);
   };
   range.oninput = () => { amount = +range.value; update(); };
   m.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
-    amount = Math.max(step, Math.floor(opt.max * b.dataset.q / step) * step);
+    amount = Math.max(min, Math.floor(opt.max * b.dataset.q / step) * step);
     if (b.dataset.q === '1') amount = opt.max;
     range.value = amount; update();
   });
   m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { target = b.dataset.t; update(); });
-  m.querySelector('[data-ok]').onclick = () => { m.classList.remove('open'); opt.onConfirm(target, amount); };
+  m.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
+    const id = b.dataset.o;
+    if (picked.includes(id)) picked = picked.filter(x => x !== id);
+    else if (picked.length < (opt.maxOfficers ?? 99)) picked.push(id);
+    update();
+  });
+  m.querySelector('[data-ok]').onclick = () => { m.classList.remove('open'); opt.onConfirm(target, amount, picked); };
   m.querySelector('[data-no]').onclick = () => m.classList.remove('open');
   update();
   m.classList.add('open');
@@ -101,7 +167,7 @@ export function amountDialog(opt) {
 
 export function showModal(title, html, buttons = [{ label: '확인' }]) {
   const m = $('#modal');
-  m.innerHTML = `<div class="box"><h2>${esc(title)}</h2><div class="body">${html}</div><div class="btns"></div></div>`;
+  m.innerHTML = `<div class="box"><h2>${esc(title)}</h2><div class="body">${josa(html)}</div><div class="btns"></div></div>`;
   const btns = m.querySelector('.btns');
   for (const b of buttons) {
     const e = document.createElement('button');
@@ -114,7 +180,7 @@ export function showModal(title, html, buttons = [{ label: '확인' }]) {
 }
 
 export function reportHtml(lines) {
-  return `<ul class="report">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+  return `<ul class="report">${lines.map(l => `<li>${esc(josa(l))}</li>`).join('')}</ul>`;
 }
 
 export function overviewHtml(s) {

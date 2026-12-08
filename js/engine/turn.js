@@ -1,5 +1,6 @@
 import { FACTIONS } from '../data/factions.js';
 import { executeOrders } from './orders.js';
+import { monthlyLoyalty } from './officers.js';
 
 export const HARVEST_MONTH = 9;
 const GOLD_PER_COMM = 3;      // 상업 1당 월 금 수입
@@ -41,7 +42,8 @@ export function endTurn(s) {
 
   const me = inc[s.player];
   const title = `${s.year}년 ${s.month}월 보고`;
-  const lines = [...orderLines, `💰 금 수입 +${me.gold.toLocaleString()}`];
+  const loyaltyLines = monthlyLoyalty(s);
+  const lines = [...orderLines, ...loyaltyLines, `💰 금 수입 +${me.gold.toLocaleString()}`];
   if (harvest) lines.push(`🌾 가을 수확 +${me.food.toLocaleString()}`);
   lines.push(`🍖 군량 소모 -${me.upkeep.toLocaleString()}`);
   if (starving.includes(s.player)) lines.push('⚠️ 군량이 바닥나 병사들이 흩어지고 있습니다!');

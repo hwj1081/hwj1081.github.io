@@ -124,3 +124,22 @@ button:active { transform: scale(.97); }
 .arrow { stroke-width: 4; stroke-linecap: round; } .arrow.attack { stroke: #b3261e; } .arrow.move { stroke: #2f6db3; stroke-dasharray: 8 5; }
 .head.attack { fill: #b3261e; } .head.move { fill: #2f6db3; }
 .node .label.side { text-anchor: start; }
+
+/* M3: 장수 */
+.olist { display: flex; flex-direction: column; gap: 5px; }
+.olist button, .osel button, .olist2 button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; text-align: left; padding: 7px 10px; width: 100%; }
+.on { font-weight: 700; font-size: 14px; }
+.os { font-size: 12px; color: var(--ink2); margin-left: auto; }
+.sk { flex-basis: 100%; font-size: 11px; color: #7a4f1a; }
+.loy { margin-left: 6px; color: #8b1e1e; } .loy.low { font-weight: 700; background: #d99a8e; padding: 0 4px; border-radius: 4px; }
+.tag.lead { background: #e0b84a; } .tag.free { background: #bcd3a2; } .tag.captive { background: #9a8c73; color: #fff; } .tag.army { background: #9fb3d9; }
+.none { font-size: 13px; color: var(--ink2); margin: 4px 0; }
+.osel { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; max-height: 32vh; overflow-y: auto; }
+.osel button.on { background: var(--dark); color: #f3e2b0; border-color: var(--gold); }
+.osel button.on .os { color: #d8bf80; }
+#modal h4 small { font-weight: 400; color: var(--ink2); }
+.olist2 { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.where { flex-basis: 100%; font-size: 11px; color: var(--ink2); }
+.skills { padding-left: 18px; font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.note { font-size: 12px; color: var(--ink2); font-style: italic; }
+#modal .btns button:disabled, [data-ok]:disabled { opacity: .4; }
