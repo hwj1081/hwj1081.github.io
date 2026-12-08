@@ -14,6 +14,7 @@ export function initOfficers() {
     if (FACTIONS[f]) { st.faction = f; st.side = FACTIONS[f].side; }
     else { st.status = f[0] === '?' ? 'hidden' : 'free'; st.side = f.slice(1); }
     if (o.captor) { st.status = 'captive'; st.faction = o.captor; }
+    if (o.id === 'frodo' || o.id === 'sam') st.status = 'quest'; // 반지 원정대 (ring.js)
     out[o.id] = st;
   }
   return out;

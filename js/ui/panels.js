@@ -4,6 +4,7 @@ import { dateLabel, factionTotals } from '../engine/state.js';
 import { COMMANDS, blockReason, orderLabel } from '../engine/orders.js';
 import { OFFICERS, SKILLS, RACE_ICON } from '../data/officers.js';
 import { REL, relation, relInfo, chance, canAct, envoy, DIPLO_COST } from '../engine/diplomacy.js';
+import { ringRisk, ringActive, joinCandidates, safePath, playerSide, eyeDiverted, MODES, BEARER, MAX_MEMBERS, DOOM } from '../engine/ring.js';
 
 const $ = sel => document.querySelector(sel);
 const fmt = n => Math.round(n).toLocaleString('ko-KR');
@@ -28,14 +29,14 @@ export function renderTopbar(s) {
   $('#tb-faction').innerHTML = `<span class="chip" style="background:${f.color}">${f.emblem}</span>${esc(f.name)}`;
   $('#tb-date').textContent = dateLabel(s);
   $('#tb-res').innerHTML =
-    `<span>💰 ${fmt(me.gold)}</span><span>🌾 ${fmt(me.food)}</span><span>⚔️ ${fmt(t.troops)}</span><span>🏯 ${t.count}</span><span>📜 ${Object.keys(s.orders).filter(k => s.regions[k].owner === s.player).length}</span>`;
+    `<span>💰 ${fmt(me.gold)}</span><span>🌾 ${fmt(me.food)}</span><span>⚔️ ${fmt(t.troops)}</span><span>🏯 ${t.count}</span><span class="shadow-g ${s.shadow >= 75 ? 'hi' : s.shadow >= 50 ? 'mid' : ''}" title="사우론의 그림자">🌑 ${Math.round(s.shadow)}</span><span>📜 ${Object.keys(s.orders).filter(k => s.regions[k].owner === s.player).length}</span>`;
 }
 
 function bar(label, v) {
   return `<div class="stat"><span>${label}</span><div class="bar"><i style="width:${Math.min(100, v)}%"></i></div><b>${v}</b></div>`;
 }
 
-const STATUS = { serving: '', free: '재야', captive: '포로', army: '출진 중', hidden: '숨음', dead: '사망' };
+const STATUS = { serving: '', free: '재야', captive: '포로', army: '출진 중', hidden: '숨음', dead: '사망', quest: '원정대' };
 
 // 장수 한 줄 요약
 export function officerLine(s, id, opts = {}) {
@@ -77,7 +78,8 @@ export function officerDetailHtml(s, id) {
 function commandsHtml(s, id) {
   const o = s.orders[id];
   if (o) return `<div class="order"><span>이번 달 명령: <b>${esc(orderLabel(o))}</b></span><button data-cancel>취소</button></div>`;
-  return `<div class="cmds">${Object.entries(COMMANDS).map(([k, c]) => {
+  const side = FACTIONS[s.regions[id].owner].side;
+  return `<div class="cmds">${Object.entries(COMMANDS).filter(([, c]) => !c.side || c.side === side).map(([k, c]) => {
     const why = blockReason(s, id, k);
     const cost = c.gold ? `💰${c.gold}` : c.food ? `🌾${c.food}` : '';
     return `<button data-cmd="${k}" ${why ? `disabled title="${esc(why)}"` : ''}>
@@ -209,10 +211,16 @@ export function renderFactionSelect(onPick) {
       <span class="diff">난이도 ${'★'.repeat(f.difficulty)}${'☆'.repeat(5 - f.difficulty)}</span>
     </button>`;
   const list = Object.entries(FACTIONS);
-  $('#select-list').innerHTML =
+  const modes = `<div class="modes">${Object.entries(MODES).map(([k, m]) =>
+    `<button data-mode="${k}"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}</div>`;
+  $('#select-list').innerHTML = `<h3>승리 방식</h3>${modes}` +
     `<h3>자유민족</h3><div class="grid">${list.filter(([, f]) => f.side === 'free').map(card).join('')}</div>
      <h3>어둠의 세력</h3><div class="grid">${list.filter(([, f]) => f.side === 'shadow').map(card).join('')}</div>`;
-  $('#select-list').querySelectorAll('[data-f]').forEach(b => b.onclick = () => onPick(b.dataset.f));
+  let mode = 'conquest';
+  const markMode = () => $('#select-list').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('#select-list').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; markMode(); });
+  markMode();
+  $('#select-list').querySelectorAll('[data-f]').forEach(b => b.onclick = () => onPick(b.dataset.f, mode));
 }
 
 // 외교 화면
@@ -237,4 +245,48 @@ export function diplomacyHtml(s) {
   };
   const side = sd => others.filter(([, f]) => f.side === sd).map(row).join('');
   return `${head}<h4>자유민족</h4>${side('free')}<h4>어둠의 세력</h4>${side('shadow')}`;
+}
+
+// 반지 원정대 창
+const pct = p => `${Math.round(p * 100)}%`;
+export function ringHtml(s) {
+  const R = s.ring;
+  const head = `<p class="dhead">🌑 사우론의 그림자 <b>${Math.round(s.shadow)}</b> / 100 · ${esc(MODES[s.mode].name)}<br>
+    <small>${s.shadow > 50 ? `자유민족 사기 −${Math.round((s.shadow - 50) / 2.5)}%` : '그림자가 50을 넘으면 자유민족의 사기가 떨어집니다'}</small></p>`;
+  if (!ringActive(s)) {
+    return head + `<p>${R.status === 'destroyed' ? '🔥 절대반지는 운명의 산에서 파괴되었습니다.' : '💀 절대반지는 사우론의 손에 있습니다.'}</p>`;
+  }
+  if (playerSide(s) === 'shadow') {
+    const seen = R.lastSeen ? `마지막 목격: <b>${esc(REGIONS[R.lastSeen.rid].name)}</b> (${s.turn - R.lastSeen.turn}개월 전)` : '아직 반지 운반자의 행방을 모릅니다.';
+    return head + `<p>👁️ ${seen}</p><p class="note">장수가 있는 거점에서 <b>반지 수색</b> 명령을 내리면 주변 2걸음 안에서 원정대가 발각될 확률이 오릅니다.
+      나즈굴이 수색하면 효과가 두 배입니다. 어둠의 땅에서 발각되면 붙잡을 수 있습니다.</p>`;
+  }
+  const here = R.region, plan = R.plan;
+  const path = safePath(s, here);
+  const opt = (to, label, risk, on) => `<button data-ring="${to || ''}" data-hide="${to ? 0 : 1}" class="${on ? 'on' : ''}">${label}<small>발각 ${pct(risk)}</small></button>`;
+  const moves = ADJ[here].map(n => {
+    const f = factionInfo(s.regions[n].owner);
+    const star = n === path[0] ? ' ⭐' : '';
+    return opt(n, `<i style="background:${f.color}"></i>${esc(REGIONS[n].name)}${star}`, ringRisk(s, n), plan.to === n);
+  }).join('');
+  const members = R.members.map(id => `<li>${officerLine(s, id, { short: true })}${id === BEARER ? '<em class="tag lead">운반자</em>'
+    : `<button data-leave="${id}" class="mini">이탈</button>`}</li>`).join('');
+  const cands = joinCandidates(s).map(id => `<li>${officerLine(s, id, { short: true })}<button data-join="${id}" class="mini">합류</button></li>`).join('');
+  return head + `<p>💍 원정대 위치: <b>${esc(REGIONS[here].name)}</b> · 이곳 발각 ${pct(ringRisk(s, here))}
+      (숨으면 ${pct(ringRisk(s, here, true))})<br>운명의 산까지 ${path.length}걸음 (⭐ 추천 경로)
+      ${R.climb ? '<br>🌋 <b>등정 중! 한 달만 더 버티면 반지를 파괴합니다</b>' : ''}
+      ${eyeDiverted(s) ? '<br>⚔️ 이번 달 사우론의 눈이 전장으로 돌아가 있습니다' : ''}</p>
+    <h4>이번 달 계획</h4><div class="rplan">${opt(null, '🌿 머물며 숨기', ringRisk(s, here, true), !plan.to && plan.hide)}${moves}</div>
+    <p class="note">어둠의 땅은 주둔 병력이 많을수록 위험합니다. 운명의 산에서는 사우론의 눈 때문에 발각률이 크게 오르지만,
+      같은 달에 자유민족이 모르도르를 공격하면 눈이 전장으로 돌아갑니다.</p>
+    <h4>원정대 (${R.members.length}/${MAX_MEMBERS})</h4><ul class="olist2 ring-m">${members}</ul>
+    ${cands ? `<h4>합류할 수 있는 장수</h4><ul class="olist2 ring-m">${cands}</ul>` : ''}`;
+}
+
+export function endingHtml(s) {
+  const e = s.ended, won = e.winner === playerSide(s);
+  const t = factionTotals(s, s.player);
+  return `<p class="ending ${won ? 'win' : 'lose'}">${won ? '🌅 승리' : '🌑 패배'}</p>
+    <p>${esc(e.reason)}</p>
+    <p>제3시대 ${e.year}년 ${e.month}월 · ${e.turn - 1}개월의 여정<br>${esc(FACTIONS[s.player].name)}: 거점 ${t.count} · 병력 ${fmt(t.troops)}</p>`;
 }

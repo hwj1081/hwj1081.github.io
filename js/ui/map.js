@@ -167,6 +167,15 @@ export function createMap(svg, onSelect) {
     const freeAt = new Set(Object.values(s.officers).filter(o => o.status === 'free').map(o => o.region));
     nodeLayer.textContent = '';
     orderLayer.textContent = '';
+    // 원정대: 자유민족 플레이어는 위치와 계획을, 어둠의 플레이어는 최근 목격지만 본다
+    const ring = s.ring, active = ring.status === 'hidden' || ring.status === 'travel';
+    const freeSide = FACTIONS[s.player].side === 'free';
+    const ringAt = active && freeSide ? ring.region : null;
+    const seenAt = active && !freeSide && ring.lastSeen && s.turn - ring.lastSeen.turn <= 3 ? ring.lastSeen.rid : null;
+    if (ringAt && ring.plan.to) {
+      const A = REGIONS[ringAt], B = REGIONS[ring.plan.to];
+      el('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: 'arrow ring' }, orderLayer);
+    }
     for (const [rid, o] of Object.entries(s.orders)) {
       if (!o.target || s.regions[rid].owner !== s.player) continue;
       const A = REGIONS[rid], B = REGIONS[o.target];
@@ -198,6 +207,8 @@ export function createMap(svg, onSelect) {
                       : { x: R.x, y: R.y + (capital ? 27 : 24), class: 'label' }, g).textContent = R.name;
       const k = st.troops >= 1000 ? (st.troops / 1000).toFixed(st.troops >= 10000 ? 0 : 1) + 'k' : st.troops;
       el('text', { x: R.x + 13, y: R.y - 8, class: 'troop' }, g).textContent = k;
+      if (R.id === ringAt) el('text', { x: R.x, y: R.y - 28, class: 'ringmark' }, g).textContent = '💍';
+      if (R.id === seenAt) el('text', { x: R.x, y: R.y - 28, class: 'ringmark' }, g).textContent = '👁️';
       if (freeAt.has(R.id)) el('text', { x: R.x - 15, y: R.y + 12, class: 'ordered' }, g).textContent = '👤';
       if (s.orders[R.id] && mine) el('text', { x: R.x - 15, y: R.y - 8, class: 'ordered' }, g).textContent = '📜';
     }

@@ -5,6 +5,7 @@ import { issue, recruitMax } from './orders.js';
 import { officersAt, battleMods, hireTargets, hireChance } from './officers.js';
 import { estimateWin } from './battle.js';
 import { hostile } from './diplomacy.js';
+import { ringActive, hops } from './ring.js';
 
 // 성향별 기준. attack: 출진에 필요한 예상 승률, keep: 남겨둘 최소 병력 비율
 const PROFILE = {
@@ -103,6 +104,17 @@ function domestic(s, fid, rid, thr, upkeep) {
   return false;
 }
 
+// 어둠의 세력: 나즈굴은 반지를 쫓는다. 최근 목격지 근처라면 더 적극적으로.
+function tryHunt(s, fid, rid) {
+  if (FACTIONS[fid].side !== 'shadow' || !ringActive(s)) return false;
+  const offs = officersAt(s, rid, 'serving', fid);
+  if (!offs.length) return false;
+  const nazgul = offs.some(id => OFFICERS[id].race === '나즈굴');
+  const seen = s.ring.lastSeen && s.turn - s.ring.lastSeen.turn <= 3 && hops(s.ring.lastSeen.rid, rid) <= 3;
+  const p = (nazgul ? 0.35 : 0.05) + (seen ? 0.4 : 0);
+  return Math.random() < p && issue(s, rid, 'hunt');
+}
+
 // 플레이어가 아닌 모든 세력의 이번 달 명령을 정한다.
 export function runAI(s) {
   for (const [fid, f] of Object.entries(s.factions)) {
@@ -118,6 +130,7 @@ export function runAI(s) {
       // 인재 등용이 가능하면 먼저
       const hire = hireTargets(s, rid, fid).map(id => ({ id, p: hireChance(s, rid, id) })).sort((a, b) => b.p - a.p)[0];
       if (hire && hire.p >= 0.2 && issue(s, rid, 'hire', hire.id)) continue;
+      if (tryHunt(s, fid, rid)) continue;
       if (tryAttack(s, fid, rid, prof, thr)) continue;
       if (tryMove(s, fid, rid, dist, thr)) continue;
       domestic(s, fid, rid, thr, upkeep);

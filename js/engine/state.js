@@ -1,13 +1,14 @@
 import { REGIONS } from '../data/regions.js';
 import { FACTIONS } from '../data/factions.js';
 import { initOfficers } from './officers.js';
+import { initRing, SHADOW_START } from './ring.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const SAVE_KEY = 'me3a-save';
 
 // 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
 // 거점의 정적 정보(이름, 좌표, 지형)는 data/에 두고 상태에는 변하는 값만 둔다.
-export function newGame(player) {
+export function newGame(player, mode = 'conquest') {
   const regions = {};
   for (const r of Object.values(REGIONS)) {
     regions[r.id] = {
@@ -20,7 +21,8 @@ export function newGame(player) {
   for (const [id, f] of Object.entries(FACTIONS)) {
     factions[id] = { gold: f.gold, food: f.food, alive: true };
   }
-  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0, orders: {}, log: [] };
+  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0,
+    ring: initRing(), shadow: SHADOW_START, ended: null, mode, orders: {}, log: [] };
 }
 
 // 종족별 초기 훈련도
@@ -45,6 +47,10 @@ const MIGRATE = {
     for (const [rid, o] of Object.entries(s.orders)) { o.officers = []; o.faction = s.regions[rid].owner; }
   },
   3: s => { s.relations = {}; s.diploTurn = 0; },
+  4: s => {
+    s.ring = initRing(); s.shadow = SHADOW_START; s.ended = null; s.mode = 'conquest';
+    for (const id of s.ring.members) Object.assign(s.officers[id], { status: 'quest', region: 'hobbiton' });
+  },
 };
 
 export function factionRegions(s, fid) {

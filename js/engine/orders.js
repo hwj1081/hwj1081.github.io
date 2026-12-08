@@ -3,6 +3,7 @@ import { FACTIONS } from '../data/factions.js';
 import { OFFICERS } from '../data/officers.js';
 import { resolveBattle } from './battle.js';
 import { relation, canAttack, declareWar } from './diplomacy.js';
+import { addHunt, morale, onCapture, noteAttack } from './ring.js';
 import { officersAt, battleMods, domesticMult, hireTargets, hireChance, join, onRegionFall, best, stat } from './officers.js';
 
 // 거점마다 한 달에 명령 하나. 비용, 병력, 동행 장수는 명령할 때 빼두고 취소하면 돌려받는다.
@@ -17,6 +18,7 @@ export const COMMANDS = {
   search:  { name: '탐색',     icon: '🔍', gold: 50, officer: true, stat: 'int', desc: '숨은 인재와 재물 찾기 (지력)' },
   hire:    { name: '등용',     icon: '🤝', dialog: true, officer: true, desc: '재야 장수·포로 등용 (매력)' },
   reward:  { name: '포상',     icon: '🎁', gold: 300, officer: true, desc: '이 거점 장수 충성 +8~12' },
+  hunt:    { name: '반지 수색', icon: '👁️', gold: 100, officer: true, side: 'shadow', desc: '주변 2걸음 안의 원정대 발각률 증가 (나즈굴이면 2배)' },
   move:    { name: '이동',     icon: '🚶', dialog: true, desc: '인접한 아군 거점으로' },
   attack:  { name: '출진',     icon: '⚔️', dialog: true, desc: '인접한 다른 세력 거점 공격' },
 };
@@ -40,6 +42,7 @@ export function blockReason(s, rid, type) {
   const r = s.regions[rid], f = s.factions[r.owner], c = COMMANDS[type];
   const here = officersAt(s, rid, 'serving', r.owner);
   if (s.orders[rid]) return '이번 달 명령이 이미 있습니다';
+  if (c.side && FACTIONS[r.owner].side !== c.side) return '어둠의 세력만 쓸 수 있습니다';
   if (c.officer && !here.length) return '장수가 없습니다';
   if (c.gold && f.gold < c.gold) return '금이 부족합니다';
   if (c.food && f.food < c.food) return '군량이 부족합니다';
@@ -125,6 +128,9 @@ function domestic(s, rid, o, lines) {
       }
       if (mine) lines.push(`🎁 ${name(rid)}의 장수들에게 포상을 내렸습니다`);
       break;
+    case 'hunt':
+      addHunt(s, rid, officersAt(s, rid, 'serving', owner).some(id => OFFICERS[id].race === '나즈굴'));
+      break;
     case 'search': {
       if (!d.who) break;
       const hidden = officersAt(s, rid, 'hidden');
@@ -193,14 +199,17 @@ export function executeOrders(s) {
       declareWar(s, attacker, defender);
       if (involved) lines.push(`📣 ${FACTIONS[attacker].name}이(가) ${FACTIONS[defender].name}에 선전포고!`);
     }
+    noteAttack(s, attacker, defender);
     const res = resolveBattle({ atk: o.amount, atkTrain: o.train, def: dst.troops, defTrain: dst.train,
-                                terrain: REGIONS[o.target].terrain, wall: dst.wall, atkMods, defMods });
+                                terrain: REGIONS[o.target].terrain, wall: dst.wall, atkMods, defMods,
+                                atkMorale: morale(s, attacker), defMorale: morale(s, defender) });
     dst.wall = res.wall;
     const loss = `(공격 -${fmt(res.atkLoss)} / 방어 -${fmt(res.defLoss)})`;
     const ploy = res.ploys.length ? ` 🔥계략 ${res.ploys.filter(p => p === 'atk').length}:${res.ploys.filter(p => p === 'def').length}` : '';
     if (res.win) {
       const fled = defender !== 'neutral' ? (res.def > 0 || defIds.length ? retreat(s, o.target, defender, res.def, dst.train) : null) : null;
       const caught = defender !== 'neutral' ? onRegionFall(s, o.target, defender, attacker, fled) : [];
+      onCapture(s, attacker, defender, o.target);
       dst.owner = attacker;
       dst.troops = 0; dst.train = 0;
       merge(dst, res.atk, o.train);

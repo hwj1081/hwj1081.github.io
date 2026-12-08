@@ -19,12 +19,13 @@ const rnd = () => 0.85 + Math.random() * 0.3;
 // 계략 성공률: 지력 차이 + 마법
 const ploy = (m, foe) => Math.max(0, (m.int - foe.int) / 200 + (m.skills.has('마법') ? 0.15 : 0));
 
-// 입력: { atk, atkTrain, def, defTrain, terrain, wall, atkMods, defMods }
+// 입력: { atk, atkTrain, def, defTrain, terrain, wall, atkMods, defMods, atkMorale, defMorale }
 // 출력: { win, atk, def, wall, atkLoss, defLoss, ploys }
 export function resolveBattle(b) {
   let a = b.atk, d = b.def, wall = b.wall;
   const mA = b.atkMods || NONE, mD = b.defMods || NONE;
-  const qA = quality(b.atkTrain, mA, mD), qD = quality(b.defTrain, mD, mA);
+  // 사기 보정 (사우론의 그림자)
+  const qA = quality(b.atkTrain, mA, mD) * (b.atkMorale || 1), qD = quality(b.defTrain, mD, mA) * (b.defMorale || 1);
   const pA = power(mA, b.terrain), pD = power(mD, b.terrain);
   const ploys = [];
   for (let r = 0; r < ROUNDS && a > 0 && d > 0; r++) {

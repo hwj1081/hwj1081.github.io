@@ -159,3 +159,26 @@ button:active { transform: scale(.97); }
 /* 턴 종료 버튼은 거점 창 위에 둔다. 창 아래쪽 여백으로 내용이 가리지 않게 한다. */
 #btn-end { z-index: 5; }
 #sheet { padding-bottom: calc(var(--sab) + 80px); }
+
+/* M5: 절대반지 */
+.shadow-g.mid { color: #e0a050; } .shadow-g.hi { color: #ff6b5b; font-weight: 700; }
+#btn-ring { position: absolute; left: 12px; bottom: calc(var(--sab) + 14px); z-index: 5; font-size: 24px; padding: 8px 12px;
+  background: var(--dark); border-color: var(--gold); box-shadow: 0 3px 10px #0007; }
+.ringmark { font-size: 16px; text-anchor: middle; pointer-events: none; }
+.arrow.ring { stroke: #c9a227; stroke-width: 4; stroke-dasharray: 3 6; stroke-linecap: round; }
+.rplan { display: flex; flex-wrap: wrap; gap: 6px; }
+.rplan button { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 10px; font-size: 13px; }
+.rplan button small { font-size: 11px; color: #8b1e1e; }
+.rplan button.on { background: var(--dark); color: #f3e2b0; border-color: var(--gold); }
+.rplan button.on small { color: #f0a090; }
+.rplan i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; border: 1px solid #0006; }
+.ring-m li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 8px; border: 1px solid var(--parch2); border-radius: 8px; }
+.mini { padding: 3px 8px; font-size: 12px; margin-left: auto; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.modes button { display: flex; flex-direction: column; text-align: left; gap: 4px; }
+.modes button small { font-size: 11px; line-height: 1.4; color: var(--ink2); }
+.modes button.on { background: var(--dark); color: #f3e2b0; border-color: var(--gold); }
+.modes button.on small { color: #d8bf80; }
+.ending { font-size: 30px; font-weight: 700; text-align: center; margin: 4px 0; }
+.ending.win { color: #8a6a10; } .ending.lose { color: #7a1010; }
+.tag.quest { background: #e0b84a; }

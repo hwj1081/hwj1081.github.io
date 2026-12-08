@@ -11,7 +11,8 @@ import { factionInfo } from './data/factions.js';
 import { issue, cancel, targets, recruitMax, RECRUIT_COST, MAX_ESCORT, blockReason } from './engine/orders.js';
 import { estimateWin, defenseMult } from './engine/battle.js';
 import { propose, relation } from './engine/diplomacy.js';
-import { diplomacyHtml } from './ui/panels.js';
+import { diplomacyHtml, ringHtml, endingHtml } from './ui/panels.js';
+import { setPlan, joinQuest, leaveQuest, morale, playerSide } from './engine/ring.js';
 
 const $ = sel => document.querySelector(sel);
 let state = null, selected = null, map = null;
@@ -94,7 +95,8 @@ function command(type) {
         const d = state.regions[t], R = REGIONS[t], f = factionInfo(d.owner);
         const defIds = officersAt(state, t, 'serving', d.owner);
         const p = estimateWin({ atk: n, atkTrain: r.train, def: d.troops, defTrain: d.train, terrain: R.terrain, wall: d.wall,
-                                atkMods: battleMods(offs), defMods: battleMods(defIds) });
+                                atkMods: battleMods(offs), defMods: battleMods(defIds),
+                                atkMorale: morale(state, state.player), defMorale: morale(state, d.owner) });
         const cls = p >= 0.7 ? 'good' : p >= 0.35 ? 'mid' : 'bad';
         const dm = battleMods(defIds);
         return `<p>${f.emblem} ${esc(f.name)} · 병력 ${fmt(d.troops)} · 훈련 ${d.train}<br>
@@ -122,6 +124,15 @@ function diplomacy() {
     showModal('선전포고', `<p>정말 ${esc(FACTIONS[b.dataset.f].name)}에 선전포고하시겠습니까?</p>`,
       [{ label: '선전포고', primary: true, onClick: act }, { label: '그만둔다', onClick: diplomacy }]);
   });
+}
+
+function ringPanel() {
+  showModal('💍 절대반지', ringHtml(state), [{ label: '닫기', primary: true }]);
+  const m = document.querySelector('#modal');
+  const reopen = () => { afterOrder(); ringPanel(); };
+  m.querySelectorAll('[data-ring]').forEach(b => b.onclick = () => { setPlan(state, b.dataset.ring || null, b.dataset.hide === '1'); reopen(); });
+  m.querySelectorAll('[data-join]').forEach(b => b.onclick = () => { joinQuest(state, b.dataset.join); reopen(); });
+  m.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => { leaveQuest(state, b.dataset.leave); reopen(); });
 }
 
 function officerList() {
@@ -184,7 +195,7 @@ function importSave() {
 
 // 타이틀
 $('#btn-new').onclick = () => {
-  renderFactionSelect(id => startGame(newGame(id)));
+  renderFactionSelect((id, mode) => startGame(newGame(id, mode)));
   show('select');
 };
 $('#btn-continue').onclick = () => {
@@ -200,12 +211,19 @@ $('#btn-end').onclick = () => {
   const rep = endTurn(state);
   saveGame(state);
   refresh();
+  if (rep.ended && !state.endShown) {
+    state.endShown = true;
+    saveGame(state);
+    return showModal('전쟁의 끝', `${endingHtml(state)}<h4>마지막 보고</h4>${reportHtml(rep.lines)}`, [
+      { label: '계속 플레이', primary: true }, { label: '타이틀로', onClick: title }]);
+  }
   if (!state.factions[state.player].alive) {
     return showModal('패망', `${reportHtml(rep.lines)}<p>${esc(FACTIONS[state.player].name)}의 마지막 거점이 함락되었습니다.</p>`,
       [{ label: '타이틀로', primary: true, onClick: title }]);
   }
   showModal(rep.title, reportHtml(rep.lines));
 };
+$('#btn-ring').onclick = ringPanel;
 $('#btn-menu').onclick = () => {
   showModal('메뉴', `<p>${dateLabel(state)} · 자동 저장됨</p>`, [
     { label: '세력 현황', onClick: () => showModal('세력 현황', overviewHtml(state)) },
