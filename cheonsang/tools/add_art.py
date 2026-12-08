@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""천상 그림 넣기.
+
+    python3 tools/add_art.py <그림 파일> <이름>     그림 하나를 규격에 맞춰 변환해 넣는다
+    python3 tools/add_art.py --list                  넣을 수 있는 이름과 들어 있는 그림을 보여 준다
+    python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js만 다시 쓴다
+
+이름이 도시면 1280x720 도시 배경, 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
+초상화는 얼굴이 잘리지 않도록 위쪽을 기준으로 자른다. Pillow가 필요하다 (pip install pillow).
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PT_DIR, CITY_DIR = ROOT / 'assets' / 'portraits', ROOT / 'assets' / 'cities'
+PT_SIZE, CITY_SIZE = (512, 768), (1280, 720)
+
+
+def block_keys(src, name):
+    m = re.search(r'export const ' + name + r' = \{(.*?)\n\};', src, re.S)
+    return re.findall(r'^  ([a-z_]+):', m.group(1), re.M) if m else []
+
+
+def known():
+    src = (ROOT / 'js' / 'data.js').read_text(encoding='utf-8')
+    cities = block_keys(src, 'CITIES')
+    jobs = block_keys(src, 'JOBS')
+    units = [u for u in block_keys(src, 'UNITS') if not u.startswith('hero_')]
+    enemies = block_keys(src, 'ENEMIES')
+    heroes = [f'hero_{g}_{j}' for g in 'mf' for j in jobs]
+    return cities, units + heroes + enemies
+
+
+def scan():
+    pts = sorted(p.stem for p in PT_DIR.glob('*.webp'))
+    cts = sorted(p.stem for p in CITY_DIR.glob('*.webp'))
+    fmt = lambda xs: '[' + ', '.join(f"'{x}'" for x in xs) + ']'
+    (ROOT / 'js' / 'art-list.js').write_text(
+        '// 들어 있는 그림 목록. tools/add_art.py가 assets/ 폴더를 보고 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
+        f'export const PORTRAITS = {fmt(pts)};\nexport const CITY_ARTS = {fmt(cts)};\n', encoding='utf-8')
+    return pts, cts
+
+
+def fit(img, size, top_bias):
+    from PIL import Image
+    w, h = img.size
+    tw, th = size
+    scale = max(tw / w, th / h)
+    img = img.resize((max(tw, round(w * scale)), max(th, round(h * scale))), Image.LANCZOS)
+    w, h = img.size
+    x = (w - tw) // 2
+    y = round((h - th) * (0.2 if top_bias else 0.5))
+    return img.crop((x, y, x + tw, y + th))
+
+
+def add(path, name):
+    from PIL import Image
+    cities, portraits = known()
+    if name not in cities and name not in portraits:
+        sys.exit(f'모르는 이름: {name}\n--list로 넣을 수 있는 이름을 확인하세요.')
+    is_city = name in cities
+    img = Image.open(path).convert('RGB')
+    out = fit(img, CITY_SIZE if is_city else PT_SIZE, top_bias=not is_city)
+    dest = (CITY_DIR if is_city else PT_DIR) / f'{name}.webp'
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for q in (82, 74, 66, 58):
+        out.save(dest, 'WEBP', quality=q, method=6)
+        if dest.stat().st_size <= (200_000 if is_city else 100_000):
+            break
+    scan()
+    print(f'{"도시 배경" if is_city else "초상화"} {name} → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
+
+
+def main():
+    a = sys.argv[1:]
+    if a == ['--scan']:
+        pts, cts = scan()
+        print(f'초상화 {len(pts)}장, 도시 배경 {len(cts)}장을 art-list.js에 적었습니다.')
+    elif a == ['--list']:
+        cities, portraits = known()
+        pts, cts = scan()
+        mark = lambda x, have: ('✓ ' if x in have else '  ') + x
+        print('도시 배경:\n' + '\n'.join(mark(c, cts) for c in cities))
+        print('초상화:\n' + '\n'.join(mark(p, pts) for p in portraits))
+    elif len(a) == 2:
+        add(a[0], a[1])
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main()
