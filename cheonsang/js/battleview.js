@@ -1,9 +1,10 @@
 // 전투 화면
-import { SKILLS, UNITS } from './data.js';
+import { SKILLS, UNITS, MATS } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
 import { partyUnits, resolveBattle } from './engine.js';
 import { portrait, unitArtKey } from './art.js';
 import { sfx } from './fx.js';
+import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
 let pref = { speed: 1, auto: false };
@@ -20,6 +21,7 @@ function card(s, f) {
 }
 
 export function runBattle(s, { title, enemies, ctx }) {
+  music('battle');
   return new Promise(resolve => {
     const b = createBattle(s, partyUnits(s), enemies);
     b.autoSkill = pref.auto;
@@ -99,6 +101,7 @@ export function runBattle(s, { title, enemies, ctx }) {
         html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
         if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
         if (out.ups.length) html += `<p>${out.ups.map(u => `${esc(u.name)} Lv${u.lv}`).join(', ')} 레벨 업!</p>`;
+        if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;
         if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 의원·절에서 해봉하면 용병이 된다.</p>`;
       } else {
         html = `<h3>패배</h3><p>일행이 부상을 입고 물러났다.${out.lost ? ` 노자 ${won(out.lost)}을 잃었다.` : ''}</p><p class="muted">의원이나 여관에서 몸을 추스르자.</p>`;

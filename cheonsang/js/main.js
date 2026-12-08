@@ -9,6 +9,8 @@ import { runBattle } from './battleview.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
+import * as XT from './extra.js';
+import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
 let tab = 'market';
@@ -16,6 +18,7 @@ let draft = null;
 let lastRumor = null;
 let traveling = false;
 const app = $('#app');
+XT.init({ getS: () => S, render: () => render() });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
@@ -34,6 +37,7 @@ function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
+  music('city');
   app.innerHTML = `<section class="title">
     ${cityArt('hangzhou')}
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
@@ -56,7 +60,7 @@ function renderCreate() {
     <h3>이름</h3>
     <input id="nm" maxlength="8" value="${esc(d.name)}" placeholder="이름 (8자까지)" autocomplete="off">
     <h3>출신 나라</h3>
-    <div class="opts">${Object.keys(FACTIONS).map(f => opt('nation', f, FACTIONS[f].name, `${startCity[f]}에서 시작`)).join('')}</div>
+    <div class="opts">${Object.keys(startCity).map(f => opt('nation', f, FACTIONS[f].name, `${startCity[f]}에서 시작`)).join('')}</div>
     <h3>성별</h3>
     <div class="opts">${opt('gender', 'm', '남')}${opt('gender', 'f', '여')}</div>
     <h3>직업</h3>
@@ -76,6 +80,7 @@ function renderCreate() {
 function render() {
   if (!S) return renderTitle();
   if (S.player.travel) return renderTravel();
+  music('city');
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
   const prevScroll = $('.main')?.dataset.tab === tab ? $('.main').scrollTop : 0;
   const tut = E.TUTORIAL[S.player.tutorial];
@@ -92,11 +97,13 @@ function render() {
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i>${t.name}</button>`).join('')}</nav>`;
   $('.main').scrollTop = prevScroll;
   commit();
+  XT.checkEnding();
 }
 
 const TABS = {
   market: { icon: '市', name: '시장', render: renderMarket },
   tavern: { icon: '酒', name: '주점', render: renderTavern },
+  smith:  { icon: '鍛', name: '대장간', render: XT.renderSmith },
   office: { icon: '官', name: '관청', render: renderOffice },
   temple: { icon: '寺', name: '의원·절', render: renderTemple },
   map:    { icon: '圖', name: '지도', render: renderMap },
@@ -128,6 +135,7 @@ function renderMarket() {
   }).join('');
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
+    ${XT.shopCard()}${XT.sellAllButton()}
     <div class="sec">시세 · 오늘 기준 어제 대비</div>${rows}`;
 }
 
@@ -183,7 +191,8 @@ function renderTavern() {
     ${rivalsHere.length ? `<div class="sec">같은 주막의 상단</div>${rivalsHere.map(R => `<div class="card"><b>${esc(R.name)}</b> ${fTag(R.nation)}<div class="muted">"${esc(R.lines[S.day % R.lines.length])}"</div></div>`).join('')}` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
-    <div class="dim2" style="margin:4px 12px">영웅은 그 나라에서 관직을 얻으면 특정 도시 주점에 가끔 나타난다.</div>`;
+    <div class="dim2" style="margin:4px 12px">영웅은 그 나라에서 관직을 얻으면 특정 도시 주점에 가끔 나타난다.</div>
+    ${XT.gambleCard()}`;
 }
 
 // ---------------- 관청 ----------------
@@ -220,6 +229,7 @@ function renderOffice() {
   const pw = S.plannedWar;
   if (pw && pw.known) html += `<div class="card war"><b>소문</b> · ${esc(jo(FACTIONS[pw.att].name, '이', '가'))} ${esc(CITIES[pw.city].name)} 침공을 준비 중. 무기와 화약을 미리 사 두면 큰돈이 된다.</div>`;
   if (!wars.length) html += '<div class="empty">지금은 이 나라에 전쟁이 없다.</div>';
+  html += XT.monopolyCard();
   html += `<div class="sec">나라별 관계</div><div class="card">${Object.keys(FACTIONS).map(f => `<div class="row"><span class="sp">${fTag(f)} ${esc(E.rankName(S, f))}</span><span class="dim2">공적 ${S.player.merit[f]}${E.hostile(S, f) ? ' · <span class="up">적대</span>' : ''} · 국력 ${E.factionPower(S, f)}</span></div>`).join('')}</div>`;
   return html;
 }
@@ -241,7 +251,9 @@ function renderTemple() {
 
 // ---------------- 지도 ----------------
 const LAND = [
-  'M0 0 H196 L188 40 L170 64 L150 110 L136 170 L160 214 L142 280 L112 330 L130 380 L102 470 H0Z',
+  'M0 0 H196 L188 40 L170 64 L150 110 L136 170 L160 214 L142 280 L112 330 L130 380 L102 470 L96 520 L70 560 H0Z',
+  'M150 492 L188 486 L200 512 L186 548 L156 556 L144 528Z',
+  'M244 446 L258 440 L264 452 L252 462 L242 458Z',
   'M196 64 L214 72 L208 100 L236 110 L252 150 L276 196 L282 240 L258 262 L234 250 L222 210 L206 178 L190 146 L176 112 L168 84Z',
   'M206 352 L224 326 L250 314 L266 300 L300 290 L340 266 L360 258 V316 L332 336 L300 334 L270 344 L252 372 L224 380Z',
 ];
@@ -271,15 +283,15 @@ function renderMap() {
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>보스 도전</button></div></div>
       <div class="dim2" style="margin-top:6px">${bossOk ? '보스가 기다리고 있다.' : `${HUNT_STAGES}번 이기면 보스가 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
-  return `<div class="map"><svg viewBox="0 0 360 470">
-      <rect width="360" height="470" fill="#1b2a33"/>
+  return `<div class="map"><svg viewBox="0 0 360 560">
+      <rect width="360" height="560" fill="#1b2a33"/>
       ${LAND.map(d => `<path d="${d}" fill="#3a3123" stroke="#5a4a32" stroke-width="1.5"/>`).join('')}
       <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
-      <text x="170" y="430" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
+      <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
       ${routes}${cities}</svg></div>
-    <div class="dim2" style="margin:6px 12px">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</div>
+    <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">요괴 출현 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(UNITS[x.boss].name)} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
-    <div class="sec">근처 사냥터</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다. 한양·부산포·교토에 있다.</div>`}
+    <div class="sec">근처 사냥터</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다. 한양·부산포·교토·건주에 있다.</div>`}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
 }
 
@@ -311,9 +323,10 @@ function renderCompany() {
   const rank = E.ranking(S);
   const party = E.partyUnits(S), bench = S.units.filter(u => !S.party.includes(u.uid));
   const all = Object.keys(UNITS).filter(t => !t.startsWith('hero_'));
-  return `<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
+  return `${XT.goalCard()}<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
     ${bench.length ? `<div class="sec">대기 중</div>${unitGrid(bench)}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
+    ${XT.caravanSection()}${XT.shopsSection()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     <div class="sec">용병 도감 ${all.filter(t => S.collection[t]).length}/${all.length}</div>
     <div class="col-grid">${all.map(t => `<div class="ucard r${UNITS[t].rarity} ${S.collection[t] ? '' : 'no'}" title="${esc(S.collection[t] ? UNITS[t].name : '???')}">${portrait(t, UNITS[t])}<div class="cap" style="font-size:10px">${esc(S.collection[t] ? UNITS[t].name : '???')}</div></div>`).join('')}</div>
@@ -321,7 +334,7 @@ function renderCompany() {
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
     <div class="sec">설정</div>
     <div class="card" style="display:grid;gap:8px">
-      <button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button>
+      <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
@@ -344,15 +357,18 @@ function openUnit(uid) {
         <div class="stat">Lv${u.lv} · 경험 ${u.exp}/${E.expNeed(u.lv)}</div>
         <div class="stat">체력 ${u.hp}/${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
         <div class="stat">필살기 「${SKILLS[T.skill].name}」: ${skillText(T.skill)}</div>
-        ${hero ? '' : `<div class="stat">월급 ${won(T.wage * (u.promoted ? 2 : 1))}</div>`}</div></div>
+        ${hero ? '' : `<div class="stat">월급 ${won(T.wage * (u.promoted ? 2 : 1))}</div>`}
+        ${XT.equipLines(u)}</div></div>
     ${hero ? '<p class="dim2">주인공은 늘 출전한다.</p>' : `<div class="two">
       <button class="pri" data-act="toggle" data-u="${uid}">${S.party.includes(uid) ? '대기로 빼기' : '출전시키기'}</button>
       <button class="warn" data-act="dismiss" data-u="${uid}">내보내기</button></div>`}
+    <button style="width:100%;margin-top:8px" data-act="equip" data-u="${uid}">대장간: 장비 만들기·강화</button>
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>정예로 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}`);
 }
 
 // ---------------- 이동 ----------------
 function renderTravel() {
+  music('travel');
   const t = S.player.travel;
   const done = t.total - t.left;
   app.innerHTML = `<section class="travel">
@@ -395,6 +411,7 @@ document.addEventListener('click', async ev => {
   if (!el) return;
   const a = el.dataset.act;
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };
+  if (S && await XT.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
     case 'title': renderTitle(); break;
@@ -500,6 +517,7 @@ document.addEventListener('click', async ev => {
       E.dismiss(S, u.uid); closeSheet(); render(); break;
     }
     case 'mute': setMuted(!isMuted()); render(); break;
+    case 'bgm': setBgm(!bgmOn()); render(); break;
     case 'export': {
       const code = E.exportCode(S);
       await modal(`<h3>백업 코드</h3><p class="muted">이 코드를 메모장 같은 곳에 저장해 두면, 다른 기기에서 불러올 수 있다.</p><textarea id="code" readonly>${esc(code)}</textarea><button style="width:100%;margin-top:8px" id="copy">복사하기</button>`, [{ label: '닫기', value: true }]);
@@ -540,11 +558,16 @@ function openSupply(w) {
     }).join('') : `<div class="empty">납품할 물건이 없다. ${Object.keys(WAR_BOOM).map(g => GOODS[g].name).join(', ')} 같은 물건을 싣고 오자.</div>`}`);
 }
 
+// 오프라인 지원: 웹사이트(https)로 열었을 때만. 범위는 이 폴더(cheonsang/)로 한정된다.
+if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}));
+}
+
 // 시작
 renderTitle();
 watchLeave(() => S);
 connectCloud().then(cloud => {
   if (!cloud) return;
-  S = cloud;
+  S = E.migrate(cloud);
   if ($('.title')) renderTitle();   // 타이틀에 있으면 이어하기를 클라우드 저장으로 바꿔 보여 준다
 });

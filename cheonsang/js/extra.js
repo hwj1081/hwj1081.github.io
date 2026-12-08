@@ -1,0 +1,350 @@
+// 상단 확장 화면: 점포·창고, 교역대, 대장간, 도박장, 독점 허가
+import { CITIES, GOODS, UNITS, MATS, SHOP, CARAVAN, MONOPOLY, RANKS, PRICE_MULT, EQUIP } from './data.js';
+import * as E from './engine.js';
+import * as X from './economy.js';
+import * as M from './smith.js';
+import * as G from './gamble.js';
+import { portrait, unitArtKey } from './art.js';
+import { sfx, jackpot, bigText, coinShower } from './fx.js';
+import { esc, won, toast, openSheet, closeSheet, modal } from './kit.js';
+
+let H = null;   // main.js가 넘겨주는 { getS, render }
+export function init(h) { H = h; }
+const S = () => H.getS();
+
+// ---------------- 점포 (시장 탭 위) ----------------
+export function shopCard() {
+  const s = S(), c = s.player.city, sh = X.shopAt(s, c);
+  if (!sh) return `<div class="card shopbar"><div class="row"><div class="sp"><b>점포 열기</b><div class="stat">매달 수입 ${won(SHOP.rent[1])}, 창고 ${SHOP.store[1]}칸, 맡긴 물건 자동 판매</div></div>
+    <button class="sm pri" data-act="shop-buy">${won(SHOP.price[c])}</button></div></div>`;
+  const consign = Object.keys(sh.consign).map(g => GOODS[g].name).join(', ');
+  return `<button class="card shopbar" data-act="shop-open" style="width:calc(100% - 24px);text-align:left">
+    <div class="row"><div class="sp"><b>내 점포</b> <span class="dim2">${sh.lv}단계</span>
+      <div class="stat">창고 ${X.storeCount(sh)}/${SHOP.store[sh.lv]} · 이달 수입 예상 ${won(X.shopRent(s, c))}${consign ? ` · 위탁 판매 중: ${esc(consign)}` : ''}</div></div><span class="gold">관리 ›</span></div></button>`;
+}
+
+export function openShop() {
+  const s = S(), c = s.player.city, sh = X.shopAt(s, c);
+  if (!sh) return;
+  const store = Object.entries(sh.store).map(([g, x]) => `<div class="good" style="width:100%;margin:0 0 6px">
+      <div class="gico">${GOODS[g].icon}</div><div class="gname"><b>${GOODS[g].name}</b><small>${x.q}개 · 평균 ${won(x.cost)} · 지금 ${won(E.priceAt(s, c, g))}</small></div>
+      <div style="display:grid;gap:4px"><button class="sm ${sh.consign[g] ? 'pri' : ''}" data-act="consign" data-g="${g}">${sh.consign[g] ? '위탁 판매 중' : '위탁 판매'}</button>
+      <button class="sm" data-act="wd" data-g="${g}">수레로</button></div></div>`).join('');
+  const cargo = Object.entries(s.player.cargo).map(([g, x]) => `<div class="good" style="width:100%;margin:0 0 6px">
+      <div class="gico">${GOODS[g].icon}</div><div class="gname"><b>${GOODS[g].name}</b><small>수레에 ${x.q}개</small></div>
+      <button class="sm" data-act="dep" data-g="${g}">창고에 맡기기</button></div>`).join('');
+  const up = SHOP.upgrade[sh.lv];
+  openSheet(`<h3>${esc(CITIES[c].name)} 점포 <span class="dim2">${sh.lv}단계</span></h3>
+    <div class="stat">매달 1일 수입 ${won(X.shopRent(s, c))} · 창고 ${X.storeCount(sh)}/${SHOP.store[sh.lv]}칸 · 위탁 판매 하루 ${SHOP.consign[sh.lv]}개 (시세의 97%)</div>
+    ${up ? `<button style="width:100%;margin-top:8px" data-act="shop-up">${sh.lv + 1}단계로 키우기 ${won(up)} · 수입 ${won(SHOP.rent[sh.lv + 1])}, 창고 ${SHOP.store[sh.lv + 1]}칸</button>` : ''}
+    <div class="sec" style="margin:14px 0 6px">창고</div>${store || '<div class="empty">비어 있다. 수레의 물건을 맡겨 두면 다음에 와서 찾거나, 위탁 판매로 조금씩 팔 수 있다.</div>'}
+    <div class="sec" style="margin:14px 0 6px">수레</div>${cargo || '<div class="empty">수레가 비었다.</div>'}
+    <div class="dim2">위탁 판매는 비쌀 때 맡겨 두면 내가 없어도 매일 팔아 준다. 전쟁 중이거나 적대 도시면 수입이 줄어든다.</div>`);
+}
+
+// ---------------- 대장간 탭 ----------------
+export function renderSmith() {
+  const s = S(), P = s.player;
+  const mats = Object.entries(MATS).map(([m, x]) => `<div class="mat"><b class="gico" style="width:34px;height:34px;font-size:17px">${x.icon}</b>
+    <div class="sp">${x.name} <b class="num">${P.mats[m] || 0}</b><div class="dim2">${x.price ? `개당 ${won(x.price)}` : '요괴에게서만 얻음'}</div></div>
+    ${x.price ? `<button class="sm" data-act="mat" data-m="${m}" data-n="5">5개 ${won(x.price * 5)}</button>` : ''}</div>`).join('');
+  const list = [...E.partyUnits(s), ...s.units.filter(u => !s.party.includes(u.uid))];
+  const rows = list.map(u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">
+      ${portrait(unitArtKey(s, u.tid), UNITS[u.tid])}
+      <div class="sp"><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}</span>
+      <div class="stat">${esc(M.eqName(u, 'w'))} · ${esc(M.eqName(u, 'a'))}</div></div><span class="gold">›</span></button>`).join('');
+  return `<div class="sec">재료</div><div class="card">${mats}</div>
+    <div class="dim2" style="margin:0 12px 6px">철·가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴(잡귀, 보스)에게서만.</div>
+    <div class="sec">장비 · 실패 없는 강화</div>${rows}`;
+}
+
+export function openEquip(uid) {
+  const s = S(), u = E.unitById(s, uid);
+  if (!u) return;
+  const slot = k => {
+    const cr = M.craftInfo(u, k), en = M.enhanceInfo(u, k);
+    const matTxt = need => Object.entries(need).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
+    return `<div class="card" style="margin:8px 0">
+      <div class="row"><b class="sp">${esc(M.eqName(u, k))}</b><span class="stat">${M.bonusText(u, k) || '보너스 없음'}</span></div>
+      <div class="two">
+        <button data-act="craft" data-u="${uid}" data-k="${k}" ${cr ? '' : 'disabled'}>${cr ? `${cr.name}${k === 'w' ? ' 무기' : ' 갑옷'} 제작<small>${won(cr.cost)} · ${matTxt(cr.mats)}</small>` : '최고 등급'}</button>
+        <button class="pri" data-act="enh" data-u="${uid}" data-k="${k}" ${en ? '' : 'disabled'}>${en ? `+${en.next} 강화<small>${won(en.cost)} · ${MATS[en.mat].name} 1</small>` : (u.eq[k] ? '최대 강화' : '장비 없음')}</button>
+      </div></div>`;
+  };
+  const st = E.unitStats(s, u);
+  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid), UNITS[u.tid])}</div>
+      <div class="sp"><h3>${esc(E.unitName(s, u))}</h3><div class="stat">Lv${u.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def}</div>
+      <div class="dim2">가진 재료: ${Object.entries(MATS).map(([m, x]) => `${x.name} ${s.player.mats[m] || 0}`).join(' · ')}</div></div></div>
+    <div class="sec" style="margin:12px 0 0">무기</div>${slot('w')}<div class="sec" style="margin:12px 0 0">갑옷</div>${slot('a')}
+    <div class="dim2">새 등급을 만들면 지금 강화 수치의 절반을 이어받는다. 강화는 +${EQUIP.maxPlus}까지, 실패하지 않는다.</div>`);
+}
+
+export function equipLines(u) {
+  return `<div class="stat">장비: ${esc(M.eqName(u, 'w'))}${u.eq?.w ? ` (${M.bonusText(u, 'w')})` : ''} · ${esc(M.eqName(u, 'a'))}${u.eq?.a ? ` (${M.bonusText(u, 'a')})` : ''}</div>`;
+}
+
+// ---------------- 도박장 (주점 탭 안) ----------------
+let bet = 100, game = null, last = null, guess = 'gae';
+export function gambleCard() {
+  return `<div class="sec">도박판</div><div class="card"><div class="row">
+    <div class="sp"><b>투전과 윷놀이</b><div class="stat">판돈 10~${G.BET_MAX.toLocaleString()}냥. 집이 조금 유리하다.</div></div>
+    <button class="sm" data-act="gamble" data-g="tujeon">투전</button><button class="sm" data-act="gamble" data-g="yut">윷놀이</button></div></div>`;
+}
+const cardSvg = n => `<span class="tcard">${n}</span>`;
+const sticks = arr => `<div class="sticks">${arr.map(f => `<i class="${f ? 'flat' : ''}"></i>`).join('')}</div>`;
+export function openGamble(kind) {
+  if (kind) { game = kind; last = null; }
+  const s = S();
+  const bets = [100, 500, 1000, 2000].map(b => `<button class="sm ${bet === b ? 'pri' : ''}" data-act="bet" data-b="${b}">${b.toLocaleString()}</button>`).join('');
+  let body = '';
+  if (game === 'tujeon') {
+    body = `<p class="muted">패 두 장씩. 같은 숫자(땡)가 가장 세고, 아니면 두 장 합의 끝자리(끗)가 높으면 이긴다. 비기면 집이 이긴다. 이기면 판돈만큼 번다.</p>
+      ${last ? `<div class="tj"><div><div class="dim2">집</div>${last.house.c.map(cardSvg).join('')}<b>${last.house.label}</b></div><div><div class="dim2">나</div>${last.me.c.map(cardSvg).join('')}<b>${last.me.label}</b></div></div>
+      <p class="${last.win ? 'gold' : 'up'}" style="text-align:center;font-weight:700">${last.win ? `이겼다! +${won(last.delta)}` : `졌다. ${won(-last.delta)}을 잃었다`}</p>` : ''}
+      <button class="pri" style="width:100%" data-act="tj-play">패 받기 (${won(bet)})</button>`;
+  } else {
+    const opts = Object.entries(G.YUT).map(([k, y]) => `<button class="sm ${guess === k ? 'pri' : ''}" data-act="guess" data-k="${k}">${y.name} ×${y.pay}</button>`).join('');
+    body = `<p class="muted">윷가락 넷을 던져 나올 결과를 맞힌다. 맞히면 판돈의 배당만큼 받는다.</p>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${opts}</div>
+      ${last ? `${sticks(last.sticks)}<p class="${last.win ? 'gold' : 'up'}" style="text-align:center;font-weight:700">${G.YUT[last.result].name}! ${last.win ? `맞혔다 +${won(last.delta)}` : `틀렸다 ${won(-last.delta)}`}</p>` : ''}
+      <button class="pri" style="width:100%;margin-top:10px" data-act="yut-play">던지기 (${won(bet)}, ${G.YUT[guess].name})</button>`;
+  }
+  openSheet(`<h3>${game === 'tujeon' ? '투전' : '윷놀이'}</h3><div class="stat">가진 돈 ${won(s.player.gold)}</div>
+    <div class="row" style="margin:10px 0;gap:6px"><span class="dim2">판돈</span>${bets}</div>${body}`);
+}
+
+// ---------------- 교역대 (상단 탭 안) ----------------
+export function caravanSection() {
+  const s = S();
+  const list = s.caravans.map(cv => {
+    const where = cv.at === 'road' ? `${CITIES[cv.dest].name}로 가는 중 (${Math.max(0, cv.arrive - s.day)}일)` : `${CITIES[cv.at].name}에 머무는 중`;
+    const g = k => cv[k] ? GOODS[cv[k]].name : '빈 수레';
+    const guard = cv.escort && E.unitById(s, cv.escort);
+    return `<div class="card"><div class="row"><b class="sp">${esc(CITIES[cv.a].name)} ⇄ ${esc(CITIES[cv.b].name)}</b><button class="sm warn" data-act="cv-stop" data-id="${cv.id}">${cv.stopping ? '해산 대기' : '해산'}</button></div>
+      <div class="stat">가는 길 ${g('ga')} · 오는 길 ${g('gb')} · 한 번에 ${won(cv.budget)}까지 · 호위 ${guard ? esc(E.unitName(s, guard)) : '없음'}</div>
+      <div class="stat">${where} · ${cv.trips}번 거래 · 누적 <b class="${cv.profit >= 0 ? 'gold' : 'up'}">${cv.profit >= 0 ? '+' : ''}${won(cv.profit)}</b></div>
+      ${cv.note ? `<div class="dim2">${esc(cv.note)}</div>` : ''}</div>`;
+  }).join('');
+  return `<div class="sec">교역대 ${s.caravans.length}/${X.caravanSlots(s)}</div>${list || '<div class="empty">교역대를 꾸리면 두 도시를 오가며 알아서 장사한다.</div>'}
+    <div style="margin:0 12px"><button style="width:100%" data-act="cv-new" ${s.caravans.length >= X.caravanSlots(s) ? 'disabled' : ''}>교역대 꾸리기 ${won(CARAVAN.cost)}</button>
+    <div class="dim2" style="margin-top:4px">짐 ${CARAVAN.cap}개 · 시세의 ${CARAVAN.sell * 100}%에 판다 · 매달 유지비 ${won(CARAVAN.upkeep)} · 관직이 오르면 더 꾸릴 수 있다</div></div>`;
+}
+
+export function shopsSection() {
+  const s = S();
+  const rows = Object.entries(s.shops).map(([c, sh]) => `<div class="rank-row"><span class="sp">${esc(CITIES[c].name)} 점포 ${sh.lv}단계</span><span class="dim2">창고 ${X.storeCount(sh)} · 월 ${won(X.shopRent(s, c))}</span></div>`).join('');
+  return rows ? `<div class="sec">점포</div><div class="card">${rows}</div>` : '';
+}
+
+let draft = null;
+export function openCaravanForm() {
+  const s = S();
+  draft ??= { a: s.player.city, b: Object.keys(CITIES).find(c => c !== s.player.city), ga: '', gb: '', budget: 5000, escort: '' };
+  const d = draft;
+  const opt = (v, label, cur) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
+  const cities = cur => Object.keys(CITIES).map(c => opt(c, CITIES[c].name, cur)).join('');
+  const goods = (cur, from) => opt('', '빈 수레', cur) + Object.keys(GOODS).map(g => opt(g, `${GOODS[g].name}${PRICE_MULT[from][g] < 0.9 ? ' (특산)' : ''}`, cur)).join('');
+  const bench = s.units.filter(u => !E.isHero(u) && !s.caravans.some(c => c.escort === u.uid));
+  const p = X.path(d.a, d.b);
+  const est = k => { const v = X.estimate(s, k === 'ga' ? d.a : d.b, k === 'ga' ? d.b : d.a, d[k]); return d[k] ? (v == null ? `${[d.a, d.b].filter(c => c !== s.player.city && !s.memory[c]).map(c => CITIES[c].name).join('·')} 시세를 몰라 예상 불가 (한 번 가 보면 안다)` : `한 번에 약 ${v >= 0 ? '+' : ''}${won(v)}`) : ''; };
+  openSheet(`<h3>교역대 꾸리기</h3>
+    <div class="sec" style="margin:8px 0 6px">추천 경로 (아는 시세 기준)</div>${recommendHtml()}
+    <div class="form">
+      <label>출발 도시<select data-f="a">${cities(d.a)}</select></label>
+      <label>도착 도시<select data-f="b">${cities(d.b)}</select></label>
+      <div class="dim2">${p ? `편도 ${p.days}일${p.seaLegs ? ` · 뱃길 ${p.seaLegs}번(뱃삯 ${won(p.seaLegs * 40)})` : ''}${p.land ? ' · 육로에 도적 위험' : ''}` : ''}</div>
+      <label>가는 길에 실을 물건<select data-f="ga">${goods(d.ga, d.a)}</select></label><div class="dim2">${est('ga')}</div>
+      <label>오는 길에 실을 물건<select data-f="gb">${goods(d.gb, d.b)}</select></label><div class="dim2">${est('gb')}</div>
+      <label>한 번에 쓸 돈<select data-f="budget">${[1000, 3000, 5000, 10000, 20000].map(b => opt(b, won(b), d.budget)).join('')}</select></label>
+      <label>호위 (도적 위험 12% → 3%)<select data-f="escort">${opt('', '없음', d.escort)}${bench.map(u => opt(u.uid, `${E.unitName(s, u)} Lv${u.lv}${s.party.includes(u.uid) ? ' (파티에서 빠짐)' : ''}`, d.escort)).join('')}</select></label>
+    </div>
+    <div class="dim2" style="margin:6px 0">예상 이문은 내가 기억하는 시세 기준이다. 물건값은 출발할 때 내 돈에서 나간다.</div>
+    <button class="pri" style="width:100%" data-act="cv-create">꾸리기 ${won(CARAVAN.cost)}</button>`);
+  document.querySelectorAll('#sheet select').forEach(sel => sel.onchange = () => {
+    const f = sel.dataset.f;
+    d[f] = f === 'budget' ? +sel.value : f === 'escort' ? (sel.value ? +sel.value : '') : sel.value;
+    openCaravanForm();
+  });
+}
+
+// ---------------- 독점 허가 (관청 탭 안) ----------------
+export function monopolyCard() {
+  const s = S(), c = s.player.city, f = s.cities[c].owner;
+  const mono = s.player.monopoly;
+  const opts = E.monopolyOptions(s, c);
+  if (!RANKS[f]) return '';
+  const ok = E.rankOf(s, f) >= MONOPOLY.rank;
+  return `<div class="sec">특산품 독점</div><div class="card">
+    ${mono ? `<div class="gold">지금 독점: ${esc(CITIES[mono.city].name)}의 ${esc(GOODS[mono.good].name)}</div>` : ''}
+    <div class="stat">관직 ${esc(RANKS[f][MONOPOLY.rank])} 이상이면 이 도시 특산품 하나를 독점할 수 있다. 다른 상단은 못 사고, 나는 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다. 독점은 한 번에 하나.</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${opts.map(g => `<button class="sm" data-act="mono" data-g="${g}" ${ok ? '' : 'disabled'}>${GOODS[g].name} ${won(MONOPOLY.cost)}</button>`).join('')}</div></div>`;
+}
+
+// ---------------- 조작 ----------------
+export async function handle(a, el) {
+  const s = S();
+  const fail = m => { if (m) { toast(m); return true; } return false; };
+  switch (a) {
+    case 'shop-buy': if (fail(X.buyShop(s))) break; sfx.bigcoin(); coinShower(16); bigText('개업!', `${CITIES[s.player.city].name} 점포`); H.render(); break;
+    case 'shop-open': openShop(); break;
+    case 'shop-up': if (fail(X.upgradeShop(s))) break; sfx.coin(); H.render(); openShop(); break;
+    case 'dep': if (fail(X.deposit(s, el.dataset.g, Infinity))) break; sfx.tap(); H.render(); openShop(); break;
+    case 'wd': if (fail(X.withdraw(s, el.dataset.g, Infinity))) break; sfx.tap(); H.render(); openShop(); break;
+    case 'consign': X.toggleConsign(s, el.dataset.g); sfx.tap(); H.render(); openShop(); break;
+    case 'mat': if (fail(M.buyMat(s, el.dataset.m, +el.dataset.n))) break; sfx.coin(); H.render(); break;
+    case 'equip': openEquip(+el.dataset.u); break;
+    case 'craft': case 'enh': {
+      const uid = +el.dataset.u, k = el.dataset.k;
+      if (fail(a === 'craft' ? M.craft(s, uid, k) : M.enhance(s, uid, k))) break;
+      const u = E.unitById(s, uid);
+      sfx.skill(); H.render(); openEquip(uid);
+      toast(`${M.eqName(u, k)} 완성!`);
+      break;
+    }
+    case 'gamble': openGamble(el.dataset.g); break;
+    case 'bet': bet = +el.dataset.b; openGamble(); break;
+    case 'guess': guess = el.dataset.k; openGamble(); break;
+    case 'tj-play': case 'yut-play': {
+      const r = a === 'tj-play' ? G.tujeon(s, bet) : G.yut(s, bet, guess);
+      if (fail(r.err)) break;
+      last = r; H.render(); openGamble();
+      if (r.win && r.delta >= 3000) jackpot(r.delta); else (r.win ? sfx.coin : sfx.hit)();
+      break;
+    }
+    case 'cv-new': draft = null; openCaravanForm(); break;
+    case 'cv-create': {
+      if (fail(X.createCaravan(s, draft))) break;
+      sfx.gong(); closeSheet(); H.render(); toast('교역대가 길을 나섰다.'); break;
+    }
+    case 'cv-stop': {
+      const ok = await modal('<h3>교역대 해산</h3><p>길 위에 있으면 짐을 판 뒤 해산한다.</p>', [{ label: '해산', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
+      if (!ok) break;
+      const m = X.stopCaravan(s, +el.dataset.id); if (m) toast(m);
+      H.render(); break;
+    }
+    case 'mono': {
+      const g = el.dataset.g;
+      const ok = await modal(`<h3>독점 허가</h3><p>${esc(GOODS[g].name)} 독점에 ${won(MONOPOLY.cost)}을 낼까?${s.player.monopoly ? ' 지금 가진 독점은 사라진다.' : ''}</p>`, [{ label: '허가 받기', cls: 'pri', value: true }, { label: '그만두기', value: false }]);
+      if (!ok) break;
+      if (fail(E.buyMonopoly(s, g))) break;
+      sfx.gong(); H.render(); break;
+    }
+    case 'cv-rec': {
+      const r = recommendRoutes(s)[+el.dataset.i]; if (!r) break;
+      Object.assign(draft, { a: r.a, b: r.b, ga: r.ga, gb: r.gb }); sfx.tap(); openCaravanForm(); break;
+    }
+    case 'sell-all': sellAll(); break;
+    case 'price-table': openPriceTable(); break;
+    default: return false;
+  }
+  return true;
+}
+
+// ---------------- 천상의 길 (장기 목표와 엔딩) ----------------
+export const GOAL = { assets: 300000, legends: 2 };
+export function goalProgress(s) {
+  const val = E.assets(s);
+  const topRank = Math.max(...Object.keys(RANKS).map(f => E.rankOf(s, f)));
+  const legends = s.units.filter(u => UNITS[u.tid].rarity === 4).length;
+  const first = E.ranking(s)[0].me;
+  return [
+    { label: `자산 ${won(GOAL.assets)}`, done: val >= GOAL.assets, now: `${Math.min(100, Math.floor(val / GOAL.assets * 100))}%` },
+    { label: '어느 나라에서든 최고 관직', done: topRank >= 4, now: `${topRank}/4단계` },
+    { label: `전설 요괴 용병 ${GOAL.legends}명`, done: legends >= GOAL.legends, now: `${legends}명` },
+    { label: '천하 상단 순위 1위', done: first, now: first ? '1위' : `${E.ranking(s).findIndex(x => x.me) + 1}위` },
+  ];
+}
+export function goalCard() {
+  const s = S(), list = goalProgress(s);
+  const done = s.player.ending != null;
+  return `<div class="sec">천상(天商)의 길</div><div class="card goal ${done ? 'won' : ''}">
+    ${done ? `<div class="gold" style="margin-bottom:6px">${E.dateText(s.player.ending)}, 천상에 올랐다. 이제부터는 마음 가는 대로.</div>` : '<div class="dim2" style="margin-bottom:6px">네 가지를 모두 이루면 천하가 그대를 천상이라 부른다.</div>'}
+    ${list.map(x => `<div class="row"><span class="ck ${x.done ? 'on' : ''}">${x.done ? '✓' : ''}</span><span class="sp">${x.label}</span><span class="dim2">${x.now}</span></div>`).join('')}</div>`;
+}
+// 렌더할 때마다 확인. 처음 다 이뤘을 때 한 번 엔딩을 보여 준다.
+export async function checkEnding() {
+  const s = S();
+  if (!s || s.player.ending != null || !goalProgress(s).every(x => x.done)) return;
+  s.player.ending = s.day;
+  E.log(s, `${s.player.name} 상단이 천하제일이 되어 천상(天商)이라 불리게 되었다.`);
+  sfx.bigcoin(); coinShower(60); bigText('天商', '천하제일 상단');
+  const R = E.ranking(s);
+  await modal(`<h3>천상(天商)</h3>
+    <p>${E.dateText(0)}에 3,000냥으로 시작한 상단이, ${E.dateText(s.day)} 천하의 돈줄을 쥐었다.</p>
+    <p class="muted">걸린 날 ${s.day.toLocaleString()}일 · 자산 ${won(E.assets(s))} · 용병 ${s.units.length}명 · 2위 ${esc(R[1]?.name || '')}와의 차이 ${won(R[0].value - (R[1]?.value || 0))}</p>
+    <p class="dim2">이야기는 끝났지만 장사는 계속된다. 그대로 이어서 즐길 수 있다.</p>`, [{ label: '계속하기', cls: 'pri', value: true }]);
+  H.render();
+}
+
+// ---------------- 이문 남는 물건 모두 팔기 (시장) ----------------
+function profitableHere(s) {
+  const c = s.player.city;
+  return Object.entries(s.player.cargo).map(([g, it]) => ({ g, q: it.q, rev: E.quoteSell(s, c, g, it.q), cost: it.cost * it.q }))
+    .filter(x => x.rev > x.cost);
+}
+export function sellAllButton() {
+  const list = profitableHere(S());
+  if (!list.length) return '';
+  const p = list.reduce((t, x) => t + x.rev - x.cost, 0);
+  return `<div style="margin:0 12px"><button class="pri" style="width:100%" data-act="sell-all">이문 남는 것 모두 팔기 (${list.length}가지, +${won(p)})</button></div>`;
+}
+function sellAll() {
+  const s = S(); let rev = 0, profit = 0; const names = [];
+  for (const x of profitableHere(s)) {
+    const r = E.sell(s, x.g, x.q);
+    if (!r.err) { rev += r.rev; profit += r.profit; names.push(GOODS[x.g].name); }
+  }
+  H.render();
+  if (profit >= 1500) jackpot(profit); else sfx.coin();
+  toast(`모두 팔았다: ${names.join(', ')} · ${won(rev)} (이익 ${won(profit)})`);
+}
+
+// ---------------- 시세 비교표 (지도) ----------------
+function knownPrices(s) {
+  const out = {};
+  for (const c of Object.keys(CITIES)) {
+    if (c === s.player.city) out[c] = { day: s.day, prices: Object.fromEntries(Object.keys(GOODS).map(g => [g, E.priceAt(s, c, g)])) };
+    else if (s.memory[c]) out[c] = s.memory[c];
+  }
+  return out;
+}
+export function openPriceTable() {
+  const s = S(), K = knownPrices(s), cs = Object.keys(K);
+  if (cs.length < 2) { toast('두 도시 이상 가 봐야 비교할 수 있다.'); return; }
+  const rows = Object.keys(GOODS).map(g => {
+    const sorted = cs.map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => a.p - b.p);
+    const lo = sorted[0], hi = sorted[sorted.length - 1], m = Math.round((hi.p / lo.p - 1) * 100);
+    return { g, lo, hi, m };
+  }).sort((a, b) => b.m - a.m);
+  const age = c => c === s.player.city ? '지금' : `${s.day - K[c].day}일 전`;
+  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 차이가 큰 순. 오래된 시세는 달라졌을 수 있다.</div>
+    <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
+      <div class="sp"><b>${GOODS[r.g].name}</b><div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
+      <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>`).join('')}</div>
+    <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);
+}
+
+// ---------------- 교역대 추천 경로 ----------------
+export function recommendRoutes(s, n = 3) {
+  const K = knownPrices(s), cs = Object.keys(K), out = [];
+  const best = (a, b) => {
+    let g = '', v = 0;
+    for (const x of Object.keys(GOODS)) { const e = X.estimate(s, a, b, x); if (e != null && e > v) { v = e; g = x; } }
+    return { g, v };
+  };
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+    const a = cs[i], b = cs[j], p = X.path(a, b);
+    if (!p) continue;
+    const go = best(a, b), back = best(b, a);
+    if (!go.g && !back.g) continue;
+    out.push({ a, b, ga: go.g, gb: back.g, trip: go.v + back.v, perDay: Math.round((go.v + back.v) / (p.days * 2)), days: p.days, land: p.land });
+  }
+  return out.sort((x, y) => y.perDay - x.perDay).slice(0, n);
+}
+function recommendHtml() {
+  const list = recommendRoutes(S());
+  if (!list.length) return '<div class="dim2">시세를 아는 도시가 늘면 추천 경로가 나온다.</div>';
+  return list.map((r, i) => `<button class="rec" data-act="cv-rec" data-i="${i}">
+    <b>${esc(CITIES[r.a].name)} ⇄ ${esc(CITIES[r.b].name)}</b> <span class="dim2">편도 ${r.days}일${r.land ? ' · 육로 포함' : ' · 뱃길'}</span>
+    <div class="stat">${r.ga ? GOODS[r.ga].name : '빈 수레'} / ${r.gb ? GOODS[r.gb].name : '빈 수레'} · 하루 약 ${won(r.perDay)}</div></button>`).join('');
+}
