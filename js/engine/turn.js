@@ -1,0 +1,58 @@
+import { FACTIONS } from '../data/factions.js';
+
+export const HARVEST_MONTH = 9;
+const GOLD_PER_COMM = 3;      // 상업 1당 월 금 수입
+const FOOD_PER_AGRI = 150;    // 농업 1당 가을 수확량
+const FOOD_PER_TROOP = 0.1;   // 병사 1명당 월 군량 소모
+const STARVE_LOSS = 0.05;     // 군량 부족 시 병력 이탈 비율
+
+// 한 달을 진행한다. 상태를 직접 변경하고 플레이어용 보고서를 돌려준다.
+export function endTurn(s) {
+  const harvest = s.month === HARVEST_MONTH;
+  const inc = {};
+  for (const id of Object.keys(FACTIONS)) inc[id] = { gold: 0, food: 0, upkeep: 0 };
+
+  for (const r of Object.values(s.regions)) {
+    const i = inc[r.owner];
+    if (!i) continue; // 중립
+    const eff = r.loyalty / 100;
+    i.gold += Math.round(r.comm * GOLD_PER_COMM * eff);
+    if (harvest) i.food += Math.round(r.agri * FOOD_PER_AGRI * eff);
+    i.upkeep += r.troops * FOOD_PER_TROOP * FACTIONS[r.owner].upkeep;
+  }
+
+  const starving = [];
+  for (const [id, f] of Object.entries(s.factions)) {
+    if (!f.alive) continue;
+    const i = inc[id];
+    i.upkeep = Math.round(i.upkeep);
+    f.gold += i.gold;
+    f.food += i.food - i.upkeep;
+    if (f.food < 0) {
+      f.food = 0;
+      starving.push(id);
+      for (const r of Object.values(s.regions)) {
+        if (r.owner === id) r.troops = Math.floor(r.troops * (1 - STARVE_LOSS));
+      }
+    }
+  }
+
+  const me = inc[s.player];
+  const title = `${s.year}년 ${s.month}월 보고`;
+  const lines = [`💰 금 수입 +${me.gold.toLocaleString()}`];
+  if (harvest) lines.push(`🌾 가을 수확 +${me.food.toLocaleString()}`);
+  lines.push(`🍖 군량 소모 -${me.upkeep.toLocaleString()}`);
+  if (starving.includes(s.player)) lines.push('⚠️ 군량이 바닥나 병사들이 흩어지고 있습니다!');
+  for (const id of starving) {
+    if (id !== s.player) lines.push(`📜 ${FACTIONS[id].name}의 군량이 바닥났다는 소문이 들립니다.`);
+  }
+
+  s.month++;
+  if (s.month > 12) { s.month = 1; s.year++; }
+  s.turn++;
+  if (s.month === HARVEST_MONTH) lines.push('🍂 이번 달 말에 가을 수확이 있습니다.');
+
+  s.log.unshift({ title, lines });
+  s.log.length = Math.min(s.log.length, 30);
+  return { title, lines };
+}

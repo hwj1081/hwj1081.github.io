@@ -1,0 +1,23 @@
+// 네트워크 우선, 실패 시 캐시 사용 (오프라인 지원). 파일을 추가하면 FILES와 VERSION을 갱신한다.
+const VERSION = 'm1-1';
+const FILES = [
+  './', 'index.html', 'manifest.json', 'css/style.css',
+  'js/main.js', 'js/engine/state.js', 'js/engine/turn.js',
+  'js/ui/map.js', 'js/ui/panels.js', 'js/data/regions.js', 'js/data/factions.js',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(fetch(e.request).then(res => {
+    const copy = res.clone();
+    caches.open(VERSION).then(c => c.put(e.request, copy));
+    return res;
+  }).catch(() => caches.match(e.request)));
+});

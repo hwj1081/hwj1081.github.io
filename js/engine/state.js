@@ -1,0 +1,57 @@
+import { REGIONS } from '../data/regions.js';
+import { FACTIONS } from '../data/factions.js';
+
+export const SAVE_VERSION = 1;
+const SAVE_KEY = 'me3a-save';
+
+// 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
+// 거점의 정적 정보(이름, 좌표, 지형)는 data/에 두고 상태에는 변하는 값만 둔다.
+export function newGame(player) {
+  const regions = {};
+  for (const r of Object.values(REGIONS)) {
+    regions[r.id] = {
+      owner: r.owner, troops: r.troops, agri: r.agri, comm: r.comm, wall: r.wall,
+      loyalty: r.owner === 'neutral' ? 50 : 70,
+    };
+  }
+  const factions = {};
+  for (const [id, f] of Object.entries(FACTIONS)) {
+    factions[id] = { gold: f.gold, food: f.food, alive: true };
+  }
+  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, log: [] };
+}
+
+export function factionRegions(s, fid) {
+  return Object.keys(s.regions).filter(id => s.regions[id].owner === fid);
+}
+
+export function factionTotals(s, fid) {
+  let troops = 0, count = 0;
+  for (const r of Object.values(s.regions)) {
+    if (r.owner === fid) { troops += r.troops; count++; }
+  }
+  return { troops, count };
+}
+
+export function dateLabel(s) {
+  return `제3시대 ${s.year}년 ${s.month}월`;
+}
+
+export function saveGame(s) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; }
+}
+
+export function loadGame() {
+  try { return parseSave(localStorage.getItem(SAVE_KEY)); } catch { return null; }
+}
+
+export function hasSave() {
+  return !!localStorage.getItem(SAVE_KEY);
+}
+
+export function parseSave(text) {
+  if (!text) return null;
+  const s = JSON.parse(text);
+  if (!s || s.v !== SAVE_VERSION || !s.regions || !FACTIONS[s.player]) return null;
+  return s;
+}
