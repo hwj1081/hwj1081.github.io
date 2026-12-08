@@ -69,6 +69,7 @@ export function ringRisk(s, rid, hide = false) {
     if (OFFICERS[id].skills.includes('마법')) p -= 0.05;
   }
   if (hide) p *= 0.5;
+  if (s.ring.mirror === s.turn) p *= 0.5; // 갈라드리엘의 거울
   return Math.max(0.01, Math.min(0.8, p));
 }
 
@@ -204,7 +205,7 @@ export function addHunt(s, rid, nazgul) {
 
 // ─── 사우론의 그림자 ───────────────────────────────────────────
 export const SHADOW_START = 30;
-const SHADOW_PER_TURN = 0.3;
+const SHADOW_PER_TURN = 0.4;
 
 // 그림자가 짙을수록 자유민족의 사기가 떨어지고 어둠의 세력은 오른다
 export function morale(s, fid) {

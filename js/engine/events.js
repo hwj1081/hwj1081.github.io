@@ -1,7 +1,8 @@
 import { FACTIONS } from '../data/factions.js';
 import { REGIONS, ADJ } from '../data/regions.js';
 import { OFFICERS } from '../data/officers.js';
-import { factionOfficers } from './officers.js';
+import { factionOfficers, join } from './officers.js';
+import { kill } from './lifecycle.js';
 import { relation, set as setRel } from './diplomacy.js';
 import { ringActive, addHunt, BEARER } from './ring.js';
 
@@ -204,6 +205,70 @@ export const EVENTS = [
     effect: s => {
       reinforce(s, 'thranduil', 2000, 70);
       return ['스란두일의 요정들이 숲 아래에서 어둠의 군대를 맞아 싸울 채비를 합니다. (스란두일의 궁 +2,000)'];
+    },
+  },
+  {
+    id: 'theoden_healed', title: '세오덴의 각성',
+    when: s => serving(s, 'gandalf') && sideOf(s.officers.gandalf.faction) === 'free' &&
+      ['edoras', 'helmsdeep', 'aldburg', 'fangorn'].includes(s.officers.gandalf.region) &&
+      serving(s, 'grima') && s.officers.grima.faction === 'rohan' && s.factions.rohan.alive,
+    effect: s => {
+      const g = s.officers.grima;
+      if (s.factions.isengard.alive && owns(s, 'isengard', 'isengard')) Object.assign(g, { faction: 'isengard', region: 'isengard', side: 'shadow', loyalty: 60 });
+      else Object.assign(g, { faction: null, status: 'free', loyalty: 30 });
+      for (const id of factionOfficers(s, 'rohan')) s.officers[id].loyalty = Math.min(100, s.officers[id].loyalty + 10);
+      if (owns(s, 'edoras', 'rohan')) s.regions.edoras.loyalty = Math.min(100, s.regions.edoras.loyalty + 15);
+      return ['간달프가 그리마의 독설을 걷어내자 세오덴 왕이 다시 일어섰습니다. 그리마는 쫓겨났습니다. (로한 장수 충성 +10, 에도라스 민심 +15)'];
+    },
+  },
+  {
+    id: 'denethor_despair', title: '데네소르의 절망',
+    when: s => after(s, 3019, 1) && s.shadow >= 65 && serving(s, 'denethor') && s.officers.denethor.faction === 'gondor',
+    effect: s => {
+      const out = ['팔란티르로 어둠의 대군만을 본 데네소르가 절망 끝에 장작더미에 올랐습니다.'];
+      kill(s, 'denethor', out, '세상을 떠났습니다');
+      for (const r of Object.values(s.regions)) if (r.owner === 'gondor') r.loyalty = Math.max(0, r.loyalty - 5);
+      out.push('곤도르의 민심이 흔들립니다. (곤도르 거점 민심 −5)');
+      return out;
+    },
+  },
+  {
+    id: 'orthanc_fall', title: '오르상크의 몰락',
+    when: s => sideOf(s.regions.isengard.owner) === 'free' && !['dead', 'away'].includes(s.officers.saruman.status),
+    effect: s => {
+      Object.assign(s.officers.saruman, { status: 'away' });
+      s.sarumanFell = s.turn;
+      s.shadow = Math.max(0, s.shadow - 3);
+      return ['아이센가드가 무너지고 사루만의 지팡이가 부러졌습니다. 사루만은 그리마와 함께 어디론가 사라졌습니다. (그림자 −3)'];
+    },
+  },
+  {
+    id: 'scouring_shire', title: '샤이어 소탕',
+    when: s => s.officers.saruman.status === 'away' && s.turn >= (s.sarumanFell || 0) + 6 && owns(s, 'hobbiton', 'shire'),
+    effect: s => {
+      const heroes = ['merry', 'pippin', 'sam', 'frodo'].filter(id => serving(s, id) && s.officers[id].faction === 'shire');
+      const r = s.regions.hobbiton;
+      s.officers.saruman.status = 'dead';
+      if (heroes.length) {
+        r.loyalty = Math.min(100, r.loyalty + 20);
+        for (const id of factionOfficers(s, 'shire')) s.officers[id].loyalty = Math.min(100, s.officers[id].loyalty + 10);
+        return [`"샤키"라 불리던 사루만이 샤이어를 짓밟았지만, ${heroes.map(id => OFFICERS[id].name).join('·')}이(가) 호빗들을 일으켜 몰아냈습니다. 사루만은 그리마의 칼에 쓰러졌습니다. (호빗골 민심 +20, 샤이어 장수 충성 +10)`];
+      }
+      r.loyalty = Math.max(0, r.loyalty - 25); r.troops = Math.floor(r.troops / 2);
+      return ['"샤키"라 불리던 사루만의 패거리가 샤이어를 짓밟았습니다. 맞설 영웅이 없었습니다. (호빗골 민심 −25, 병력 절반)'];
+    },
+  },
+  {
+    id: 'elessar', title: '엘렛사르 왕의 대관식',
+    when: s => serving(s, 'aragorn') && sideOf(s.officers.aragorn.faction) === 'free' && owns(s, 'minastirith', 'gondor') &&
+      (s.ring.status === 'destroyed' || !s.factions.mordor.alive || sideOf(s.regions.minasmorgul.owner) === 'free'),
+    effect: s => {
+      if (s.officers.aragorn.faction !== 'gondor') join(s, 'aragorn', 'gondor', 'minastirith');
+      s.factions.gondor.leader = 'aragorn';
+      s.officers.aragorn.loyalty = 100;
+      for (const id of factionOfficers(s, 'gondor')) s.officers[id].loyalty = Math.min(100, s.officers[id].loyalty + 10);
+      for (const r of Object.values(s.regions)) if (r.owner === 'gondor') r.loyalty = Math.min(100, r.loyalty + 10);
+      return ['아라고른이 미나스 티리스에서 엘렛사르 왕으로 즉위했습니다! 곤도르의 왕좌가 다시 채워졌습니다. (곤도르 군주, 장수 충성·민심 +10)'];
     },
   },
   {

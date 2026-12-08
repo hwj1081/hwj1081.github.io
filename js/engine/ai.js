@@ -7,6 +7,7 @@ import { estimateWin } from './battle.js';
 import { hostile } from './diplomacy.js';
 import { ringActive, hops } from './ring.js';
 import { DIFFICULTY } from './state.js';
+import { SPECIAL, specialBlock } from './special.js';
 
 // 성향별 기준. attack: 출진에 필요한 예상 승률, keep: 남겨둘 최소 병력 비율
 const PROFILE = {
@@ -91,6 +92,8 @@ function domestic(s, fid, rid, thr, upkeep) {
   const offs = officersAt(s, rid, 'serving', fid);
   const foodOk = f.food > upkeep * 8;
   const plan = [];
+  const sp = SPECIAL[fid];
+  if (sp && !specialBlock(s, rid) && sp.ai(s, rid, thr)) plan.push(['special']);
   if (r.loyalty < 45) plan.push(['relief']);
   if (thr > r.troops * 0.8 && foodOk) plan.push(['recruit', Math.min(recruitMax(s, rid), Math.ceil((thr - r.troops) / 100) * 100 + 1000)]);
   if (thr > 0 && r.wall < 70) plan.push(['wall']);

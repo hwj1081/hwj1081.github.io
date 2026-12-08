@@ -2,6 +2,7 @@ import { REGIONS, ADJ, TERRAIN } from '../data/regions.js';
 import { FACTIONS, factionInfo } from '../data/factions.js';
 import { dateLabel, factionTotals, DIFFICULTY } from '../engine/state.js';
 import { COMMANDS, blockReason, orderLabel } from '../engine/orders.js';
+import { SPECIAL } from '../engine/special.js';
 import { OFFICERS, SKILLS, RACE_ICON } from '../data/officers.js';
 import { REL, relation, relInfo, chance, canAct, envoy, DIPLO_COST } from '../engine/diplomacy.js';
 import { ringRisk, ringActive, joinCandidates, safePath, playerSide, eyeDiverted, MODES, BEARER, MAX_MEMBERS, DOOM } from '../engine/ring.js';
@@ -84,11 +85,12 @@ function commandsHtml(s, id) {
   const o = s.orders[id];
   if (o) return `<div class="order"><span>이번 달 명령: <b>${esc(orderLabel(o))}</b></span><button data-cancel>취소</button></div>`;
   const side = FACTIONS[s.regions[id].owner].side;
-  return `<div class="cmds">${Object.entries(COMMANDS).filter(([, c]) => !c.side || c.side === side).map(([k, c]) => {
+  return `<div class="cmds">${Object.entries(COMMANDS).filter(([k, c]) => (!c.side || c.side === side) && (k !== 'special' || SPECIAL[s.regions[id].owner])).map(([k, c]) => {
     const why = blockReason(s, id, k);
+    if (k === 'special') c = { ...c, ...SPECIAL[s.regions[id].owner] };
     const cost = c.gold ? `💰${c.gold}` : c.food ? `🌾${c.food}` : '';
     return `<button data-cmd="${k}" ${why ? `disabled title="${esc(why)}"` : ''}>
-      <span class="ci">${c.icon}</span><span class="cn">${c.name}</span><span class="cc">${cost}</span></button>`;
+      <span class="ci">${c.icon}</span><span class="cn">${c.name}</span><span class="cc">${k === 'special' && why ? esc(why.replace(/개월 뒤에 다시 쓸 수 있습니다/, '개월 대기')) : cost}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -221,6 +223,7 @@ export function renderFactionSelect(onPick) {
       <span class="fn">${esc(f.name)}</span>
       <span class="fl">${esc(f.leader)} · ${esc(f.race)}</span>
       <span class="fd">${esc(f.desc)}</span>
+      ${SPECIAL[id] ? `<span class="fsp">${SPECIAL[id].icon} ${esc(SPECIAL[id].name)}: ${esc(SPECIAL[id].desc)}</span>` : ''}
       <span class="diff">난이도 ${'★'.repeat(f.difficulty)}${'☆'.repeat(5 - f.difficulty)}</span>
     </button>`;
   const list = Object.entries(FACTIONS);
@@ -335,6 +338,9 @@ export function helpHtml() {
       '재야 장수(👤)와 포로는 같은 거점에서 등용할 수 있습니다. 매력이 높을수록 잘 됩니다. 등용 때 지력으로 <b>설전</b>을 벌입니다.',
       '충성(♥)이 40 아래로 떨어지면 떠나거나 배신할 수 있습니다. 포상으로 올리세요.',
       '장수는 나이가 들면 세상을 떠나고, 후계자가 등장합니다. 군주가 죽으면 다른 장수가 뒤를 잇습니다.' ])
+    + sec('고유 명령', [
+      '세력마다 ⭐ 고유 명령이 하나 있습니다(예: 로한 🐎 로히림 소집, 로리엔 🪞 갈라드리엘의 거울, 모르도르 👁️ 어둠의 군세).',
+      '한 번 쓰면 몇 달 동안 그 세력 전체에서 다시 쓸 수 없습니다. 명령 버튼에 남은 기간이 나옵니다.' ])
     + sec('외교', [
       '한 달에 한 번 사절을 보냅니다. 같은 진영과는 동맹, 적과는 휴전을 맺을 수 있습니다. 동맹은 원군을 보내 줍니다.',
       '맹약을 깨면 장수들의 충성이 떨어집니다.' ])

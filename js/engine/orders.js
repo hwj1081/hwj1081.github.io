@@ -6,6 +6,7 @@ import { relation, canAttack, declareWar } from './diplomacy.js';
 import { addHunt, morale, onCapture, noteAttack } from './ring.js';
 import { officersAt, battleMods, domesticMult, hireTargets, hireChance, join, onRegionFall, best, stat, duel, debate } from './officers.js';
 import { kill } from './lifecycle.js';
+import { SPECIAL, specialBlock, paySpecial, runSpecial } from './special.js';
 
 // 거점마다 한 달에 명령 하나. 비용, 병력, 동행 장수는 명령할 때 빼두고 취소하면 돌려받는다.
 // 효과는 턴 종료 때 적용하며, 담당 장수의 능력치가 효과를 좌우한다.
@@ -22,6 +23,7 @@ export const COMMANDS = {
   hunt:    { name: '반지 수색', icon: '👁️', gold: 100, officer: true, side: 'shadow', desc: '주변 2걸음 안의 원정대 발각률 증가 (나즈굴이면 2배)' },
   move:    { name: '이동',     icon: '🚶', dialog: true, desc: '인접한 아군 거점으로' },
   attack:  { name: '출진',     icon: '⚔️', dialog: true, desc: '인접한 다른 세력 거점 공격' },
+  special: { name: '고유 명령', icon: '⭐', desc: '세력마다 다른 특별 명령 (special.js)' },
 };
 export const RECRUIT_COST = 0.3;
 export const RECRUIT_MAX = 5000;
@@ -43,6 +45,7 @@ export function blockReason(s, rid, type) {
   const r = s.regions[rid], f = s.factions[r.owner], c = COMMANDS[type];
   const here = officersAt(s, rid, 'serving', r.owner);
   if (s.orders[rid]) return '이번 달 명령이 이미 있습니다';
+  if (type === 'special') return specialBlock(s, rid);
   if (c.side && FACTIONS[r.owner].side !== c.side) return '어둠의 세력만 쓸 수 있습니다';
   if (c.officer && !here.length) return '장수가 없습니다';
   if (c.gold && f.gold < c.gold) return '금이 부족합니다';
@@ -66,6 +69,7 @@ export function issue(s, rid, type, target = null, amount = 0, officers = []) {
   if (c.gold) f.gold -= c.gold;
   if (c.food) f.food -= c.food;
   if (type === 'recruit') f.gold -= Math.ceil(amount * RECRUIT_COST);
+  if (type === 'special') paySpecial(s, rid);
   if (type === 'move' || type === 'attack') {
     amount = Math.min(amount, r.troops);
     r.troops -= amount;
@@ -83,6 +87,7 @@ export function cancel(s, rid) {
   if (c.gold) f.gold += c.gold;
   if (c.food) f.food += c.food;
   if (o.type === 'recruit') f.gold += Math.ceil(o.amount * RECRUIT_COST);
+  if (o.type === 'special') paySpecial(s, rid, -1);
   if (o.type === 'move' || o.type === 'attack') r.troops += o.amount;
   for (const id of o.officers || []) s.officers[id].status = 'serving';
   delete s.orders[rid];
@@ -100,6 +105,8 @@ const name = id => REGIONS[id].name;
 const oname = id => OFFICERS[id].name;
 const place = (s, ids, rid) => { for (const id of ids) Object.assign(s.officers[id], { region: rid, status: 'serving' }); };
 
+const ambushed = (s, r, m) => { if (r.ambush === s.turn) m.skills = new Set([...m.skills, '궁술', '숲']); return m; };
+
 // 거점을 빼앗긴 쪽의 남은 병력은 인접한 자기 거점으로 후퇴한다. 갈 곳이 없으면 흩어진다.
 function retreat(s, from, owner, amt, train) {
   const to = ADJ[from].find(t => s.regions[t].owner === owner);
@@ -107,7 +114,7 @@ function retreat(s, from, owner, amt, train) {
   return to;
 }
 
-function domestic(s, rid, o, lines) {
+function domestic(s, rid, o, lines, rumors = []) {
   const r = s.regions[rid], owner = r.owner, mine = owner === s.player;
   const c = COMMANDS[o.type];
   const d = c.stat ? domesticMult(s, rid, c.stat, o.type === 'wall' ? '축성' : null) : { mult: 1 };
@@ -129,6 +136,14 @@ function domestic(s, rid, o, lines) {
       }
       if (mine) lines.push(`🎁 ${name(rid)}의 장수들에게 포상을 내렸습니다`);
       break;
+    case 'special': {
+      if (owner !== o.faction) break;
+      const l = runSpecial(s, rid);
+      if (!l) break;
+      if (mine) lines.push(l);
+      else if (FACTIONS[owner].side !== FACTIONS[s.player].side && rumors.length < 3) rumors.push(`📯 ${FACTIONS[owner].name}의 ${l.replace(/^\S+ /, '')}`);
+      break;
+    }
     case 'hunt':
       addHunt(s, rid, officersAt(s, rid, 'serving', owner).some(id => OFFICERS[id].race === '나즈굴'));
       break;
@@ -175,7 +190,7 @@ export function executeOrders(s, battles = []) {
   const entries = Object.entries(s.orders);
 
   // 1) 내정, 징병, 훈련, 인사
-  for (const [rid, o] of entries) if (o.type !== 'move' && o.type !== 'attack') domestic(s, rid, o, lines);
+  for (const [rid, o] of entries) if (o.type !== 'move' && o.type !== 'attack') domestic(s, rid, o, lines, rumors);
   // 2) 이동
   for (const [rid, o] of entries) {
     if (o.type !== 'move') continue;
@@ -193,6 +208,7 @@ export function executeOrders(s, battles = []) {
     const atkMods = battleMods(o.officers);
     const defIds = officersAt(s, o.target, 'serving', defender);
     const defMods = battleMods(defIds);
+    if (dst.ambush === s.turn) defMods.skills = new Set([...defMods.skills, '궁술', '숲']); // 숲의 매복
     const chief = atkMods.chief ? ` [${oname(atkMods.chief)}]` : '';
     const head = `⚔️ ${name(rid)} → ${name(o.target)}${chief}`;
     if (defender === attacker) { merge(dst, o.amount, o.train); place(s, o.officers, o.target); continue; }
@@ -226,7 +242,7 @@ export function executeOrders(s, battles = []) {
     const defChief = battleMods(officersAt(s, o.target, 'serving', defender)).chief;
     const res = resolveBattle({ atk: o.amount, atkTrain: o.train, def: dst.troops, defTrain: dst.train,
                                 terrain: REGIONS[o.target].terrain, wall: dst.wall,
-                                atkMods: battleMods(o.officers), defMods: battleMods(officersAt(s, o.target, 'serving', defender)),
+                                atkMods: battleMods(o.officers), defMods: ambushed(s, dst, battleMods(officersAt(s, o.target, 'serving', defender))),
                                 atkMorale, defMorale });
     dst.wall = res.wall;
     if (involved) battles.push({ from: rid, to: o.target, attacker, defender, atk0: o.amount, def0, wall0, wall: res.wall,
@@ -288,5 +304,6 @@ export function orderLabel(o) {
   if (o.type === 'move' || o.type === 'attack') return `${c.icon} ${c.name} → ${name(o.target)} (${fmt(o.amount)})${who}`;
   if (o.type === 'recruit') return `${c.icon} ${c.name} ${fmt(o.amount)}명`;
   if (o.type === 'hire') return `${c.icon} ${c.name}: ${oname(o.target)}`;
+  if (o.type === 'special' && SPECIAL[o.faction]) return `${SPECIAL[o.faction].icon} ${SPECIAL[o.faction].name}`;
   return `${c.icon} ${c.name}`;
 }
