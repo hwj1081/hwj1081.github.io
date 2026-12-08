@@ -2,7 +2,11 @@ import { FACTIONS } from './data/factions.js';
 import { newGame, saveGame, loadGame, hasSave, parseSave, dateLabel } from './engine/state.js';
 import { endTurn } from './engine/turn.js';
 import { createMap } from './ui/map.js';
-import { renderTopbar, renderSheet, showModal, reportHtml, overviewHtml, renderFactionSelect } from './ui/panels.js';
+import { renderTopbar, renderSheet, showModal, reportHtml, overviewHtml, renderFactionSelect, amountDialog, fmt, esc } from './ui/panels.js';
+import { REGIONS, TERRAIN } from './data/regions.js';
+import { factionInfo } from './data/factions.js';
+import { issue, cancel, targets, recruitMax, RECRUIT_COST } from './engine/orders.js';
+import { estimateWin, defenseMult } from './engine/battle.js';
 
 const $ = sel => document.querySelector(sel);
 let state = null, selected = null, map = null;
@@ -14,7 +18,48 @@ function show(screen) {
 function refresh() {
   renderTopbar(state);
   map.render(state, selected);
-  renderSheet(state, selected, select);
+  renderSheet(state, selected, { pick: select, command, cancel: () => { cancel(state, selected); afterOrder(); } });
+}
+
+function afterOrder() {
+  saveGame(state);
+  refresh();
+}
+
+function targetButton(id) {
+  const r = state.regions[id], f = factionInfo(r.owner);
+  return { id, html: `<i style="background:${f.color}"></i>${esc(REGIONS[id].name)}<small>${fmt(r.troops)}</small>` };
+}
+
+function command(type) {
+  const rid = selected, r = state.regions[rid];
+  if (type === 'recruit') {
+    const max = recruitMax(state, rid);
+    return amountDialog({
+      title: `${REGIONS[rid].name} 징병`, max,
+      info: (_, n) => `<p>비용 💰${fmt(Math.ceil(n * RECRUIT_COST))} · 민심 -${Math.ceil(n / 500)} · 신병 훈련도 20</p>`,
+      onConfirm: (_, n) => { issue(state, rid, 'recruit', null, n); afterOrder(); },
+    });
+  }
+  if (type === 'move' || type === 'attack') {
+    const ts = targets(state, rid, type);
+    return amountDialog({
+      title: `${REGIONS[rid].name} ${type === 'move' ? '이동' : '출진'}`,
+      targets: ts.map(targetButton), max: r.troops,
+      info: (t, n) => {
+        if (type === 'move') return `<p>${esc(REGIONS[t].name)}(으)로 ${fmt(n)}명 이동</p>`;
+        const d = state.regions[t], R = REGIONS[t], f = factionInfo(d.owner);
+        const p = estimateWin({ atk: n, atkTrain: r.train, def: d.troops, defTrain: d.train, terrain: R.terrain, wall: d.wall });
+        const cls = p >= 0.7 ? 'good' : p >= 0.35 ? 'mid' : 'bad';
+        return `<p>${f.emblem} ${esc(f.name)} · 병력 ${fmt(d.troops)} · 훈련 ${d.train}<br>
+          ${TERRAIN[R.terrain].name} · 성벽 ${d.wall} · 방어 배율 ×${defenseMult(R.terrain, d.wall).toFixed(2)}</p>
+          <p class="odds ${cls}">예상 승률 ${Math.round(p * 100)}%</p>`;
+      },
+      onConfirm: (t, n) => { issue(state, rid, type, t, n); afterOrder(); },
+    });
+  }
+  issue(state, rid, type);
+  afterOrder();
 }
 
 function select(id, center) {
@@ -80,6 +125,10 @@ $('#btn-end').onclick = () => {
   const rep = endTurn(state);
   saveGame(state);
   refresh();
+  if (!state.factions[state.player].alive) {
+    return showModal('패망', `${reportHtml(rep.lines)}<p>${esc(FACTIONS[state.player].name)}의 마지막 거점이 함락되었습니다.</p>`,
+      [{ label: '타이틀로', primary: true, onClick: title }]);
+  }
   showModal(rep.title, reportHtml(rep.lines));
 };
 $('#btn-menu').onclick = () => {

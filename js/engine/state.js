@@ -1,7 +1,7 @@
 import { REGIONS } from '../data/regions.js';
 import { FACTIONS } from '../data/factions.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const SAVE_KEY = 'me3a-save';
 
 // 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
@@ -12,14 +12,29 @@ export function newGame(player) {
     regions[r.id] = {
       owner: r.owner, troops: r.troops, agri: r.agri, comm: r.comm, wall: r.wall,
       loyalty: r.owner === 'neutral' ? 50 : 70,
+      train: startTrain(r.owner),
     };
   }
   const factions = {};
   for (const [id, f] of Object.entries(FACTIONS)) {
     factions[id] = { gold: f.gold, food: f.food, alive: true };
   }
-  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, log: [] };
+  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, orders: {}, log: [] };
 }
+
+// 종족별 초기 훈련도
+function startTrain(owner) {
+  const race = FACTIONS[owner]?.race;
+  return race === '요정' ? 70 : race === '드워프' ? 60 : race === '호빗' ? 20 : 45;
+}
+
+// 이전 버전 저장 데이터를 현재 버전으로 변환한다
+const MIGRATE = {
+  1: s => {
+    for (const r of Object.values(s.regions)) r.train = startTrain(r.owner);
+    s.orders = {};
+  },
+};
 
 export function factionRegions(s, fid) {
   return Object.keys(s.regions).filter(id => s.regions[id].owner === fid);
@@ -52,6 +67,7 @@ export function hasSave() {
 export function parseSave(text) {
   if (!text) return null;
   const s = JSON.parse(text);
-  if (!s || s.v !== SAVE_VERSION || !s.regions || !FACTIONS[s.player]) return null;
-  return s;
+  if (!s || !s.regions || !FACTIONS[s.player]) return null;
+  while (s.v < SAVE_VERSION && MIGRATE[s.v]) MIGRATE[s.v++](s);
+  return s.v === SAVE_VERSION ? s : null;
 }

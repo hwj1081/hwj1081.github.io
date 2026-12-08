@@ -4,7 +4,7 @@ import { FACTIONS, factionInfo } from '../data/factions.js';
 const W = 1000, H = 820;
 const NS = 'http://www.w3.org/2000/svg';
 const MIN_W = 220, MAX_W = 1100;
-const LABEL_UP = new Set(['osgiliath', 'helmsdeep']); // 이름표를 위에 표시할 거점
+const LABEL_RIGHT = new Set(['osgiliath']); // 이름표를 오른쪽에 표시할 거점 (겹침 방지)
 
 // 지형 장식 (산맥, 강, 바다, 숲)
 const SEA = '0,0 30,0 25,120 45,200 30,260 70,320 160,440 260,540 360,620 430,690 500,720 570,730 600,760 560,770 480,765 420,800 430,820 0,820';
@@ -84,6 +84,7 @@ export function createMap(svg, onSelect) {
     const A = REGIONS[a], B = REGIONS[b];
     el('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: 'link', 'data-a': a, 'data-b': b }, linkLayer);
   }
+  const orderLayer = el('g', {}, svg);
   const nodeLayer = el('g', {}, svg);
 
   // 시점(viewBox) 관리
@@ -164,6 +165,15 @@ export function createMap(svg, onSelect) {
 
   function render(s, selected) {
     nodeLayer.textContent = '';
+    orderLayer.textContent = '';
+    for (const [rid, o] of Object.entries(s.orders)) {
+      if (!o.target || s.regions[rid].owner !== s.player) continue;
+      const A = REGIONS[rid], B = REGIONS[o.target];
+      const len = Math.hypot(B.x - A.x, B.y - A.y), ux = (B.x - A.x) / len, uy = (B.y - A.y) / len;
+      const x2 = B.x - ux * 16, y2 = B.y - uy * 16;
+      el('line', { x1: A.x + ux * 14, y1: A.y + uy * 14, x2, y2, class: 'arrow ' + o.type }, orderLayer);
+      el('path', { d: `M${x2 + ux * 6},${y2 + uy * 6} L${x2 - ux * 8 - uy * 7},${y2 - uy * 8 + ux * 7} L${x2 - ux * 8 + uy * 7},${y2 - uy * 8 - ux * 7}Z`, class: 'head ' + o.type }, orderLayer);
+    }
     const adj = new Set();
     for (const line of linkLayer.children) {
       const on = selected && (line.dataset.a === selected || line.dataset.b === selected);
@@ -182,8 +192,12 @@ export function createMap(svg, onSelect) {
       const icon = TERRAIN[R.terrain].icon;
       if (icon) el('text', { x: R.x, y: R.y + 4, class: 'ticon' }, g).textContent = icon;
       if (capital) el('text', { x: R.x, y: R.y - 15, class: 'crown' }, g).textContent = '★';
-      const ly = LABEL_UP.has(R.id) ? R.y - 16 : R.y + (capital ? 27 : 24);
-      el('text', { x: R.x, y: ly, class: 'label' }, g).textContent = R.name;
+      const side = LABEL_RIGHT.has(R.id);
+      el('text', side ? { x: R.x + 14, y: R.y + 14, class: 'label side' }
+                      : { x: R.x, y: R.y + (capital ? 27 : 24), class: 'label' }, g).textContent = R.name;
+      const k = st.troops >= 1000 ? (st.troops / 1000).toFixed(st.troops >= 10000 ? 0 : 1) + 'k' : st.troops;
+      el('text', { x: R.x + 13, y: R.y - 8, class: 'troop' }, g).textContent = k;
+      if (s.orders[R.id] && mine) el('text', { x: R.x - 15, y: R.y - 8, class: 'ordered' }, g).textContent = '📜';
     }
   }
 

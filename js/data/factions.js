@@ -27,7 +27,7 @@ export const FACTIONS = {
                desc: '동쪽의 인간들. 너른골과 에레보르를 노린다.', difficulty: 2 },
 };
 
-export const NEUTRAL = { name: '중립', color: '#a09276', emblem: '·' };
+export const NEUTRAL = { name: '중립', color: '#a09276', emblem: '🏳️' };
 
 export function factionInfo(id) {
   return FACTIONS[id] || NEUTRAL;
