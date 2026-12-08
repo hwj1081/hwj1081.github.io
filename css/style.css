@@ -143,3 +143,19 @@ button:active { transform: scale(.97); }
 .skills { padding-left: 18px; font-size: 13px; line-height: 1.6; margin: 4px 0; }
 .note { font-size: 12px; color: var(--ink2); font-style: italic; }
 #modal .btns button:disabled, [data-ok]:disabled { opacity: .4; }
+
+/* M4: 외교 */
+.dhead { font-size: 13px; background: var(--parch2); padding: 8px; border-radius: 8px; }
+.drow { border-bottom: 1px solid var(--parch2); padding: 8px 0; }
+.dname { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 700; }
+.dname small { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--ink2); }
+.rel { font-style: normal; font-size: 11px; font-weight: 400; padding: 2px 6px; border-radius: 6px; background: var(--parch2); }
+.rel.war { background: #d99a8e; } .rel.peace { background: #e6dcc0; } .rel.truce { background: #f0d98a; } .rel.alliance { background: #bcd3a2; }
+.dbtns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.dbtns button { padding: 5px 10px; font-size: 12px; }
+.dbtns button:disabled { opacity: .4; }
+.warn { font-size: 12px; background: #f0d98a; padding: 6px 8px; border-radius: 8px; }
+
+/* 턴 종료 버튼은 거점 창 위에 둔다. 창 아래쪽 여백으로 내용이 가리지 않게 한다. */
+#btn-end { z-index: 5; }
+#sheet { padding-bottom: calc(var(--sab) + 80px); }

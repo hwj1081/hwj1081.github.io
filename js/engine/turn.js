@@ -1,6 +1,8 @@
 import { FACTIONS } from '../data/factions.js';
 import { executeOrders } from './orders.js';
 import { monthlyLoyalty } from './officers.js';
+import { runAI } from './ai.js';
+import { tickRelations } from './diplomacy.js';
 
 export const HARVEST_MONTH = 9;
 const GOLD_PER_COMM = 3;      // 상업 1당 월 금 수입
@@ -10,6 +12,7 @@ const STARVE_LOSS = 0.05;     // 군량 부족 시 병력 이탈 비율
 
 // 한 달을 진행한다. 상태를 직접 변경하고 플레이어용 보고서를 돌려준다.
 export function endTurn(s) {
+  runAI(s);
   const orderLines = executeOrders(s);
   const harvest = s.month === HARVEST_MONTH;
   const inc = {};
@@ -42,7 +45,7 @@ export function endTurn(s) {
 
   const me = inc[s.player];
   const title = `${s.year}년 ${s.month}월 보고`;
-  const loyaltyLines = monthlyLoyalty(s);
+  const loyaltyLines = [...monthlyLoyalty(s), ...tickRelations(s)];
   const lines = [...orderLines, ...loyaltyLines, `💰 금 수입 +${me.gold.toLocaleString()}`];
   if (harvest) lines.push(`🌾 가을 수확 +${me.food.toLocaleString()}`);
   lines.push(`🍖 군량 소모 -${me.upkeep.toLocaleString()}`);

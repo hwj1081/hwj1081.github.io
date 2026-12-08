@@ -1,8 +1,8 @@
 // 네트워크 우선, 실패 시 캐시 사용 (오프라인 지원). 파일을 추가하면 FILES와 VERSION을 갱신한다.
-const VERSION = 'm3-1';
+const VERSION = 'm4-1';
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
-  'js/main.js', 'js/engine/state.js', 'js/engine/turn.js', 'js/engine/orders.js', 'js/engine/battle.js', 'js/engine/officers.js',
+  'js/main.js', 'js/engine/state.js', 'js/engine/turn.js', 'js/engine/orders.js', 'js/engine/battle.js', 'js/engine/officers.js', 'js/engine/ai.js', 'js/engine/diplomacy.js',
   'js/ui/map.js', 'js/ui/panels.js', 'js/data/regions.js', 'js/data/factions.js', 'js/data/officers.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

@@ -2,6 +2,7 @@ import { REGIONS, ADJ } from '../data/regions.js';
 import { FACTIONS } from '../data/factions.js';
 import { OFFICERS } from '../data/officers.js';
 import { resolveBattle } from './battle.js';
+import { relation, canAttack, declareWar } from './diplomacy.js';
 import { officersAt, battleMods, domesticMult, hireTargets, hireChance, join, onRegionFall, best, stat } from './officers.js';
 
 // 거점마다 한 달에 명령 하나. 비용, 병력, 동행 장수는 명령할 때 빼두고 취소하면 돌려받는다.
@@ -31,7 +32,7 @@ export function recruitMax(s, rid) {
 
 export function targets(s, rid, type) {
   const owner = s.regions[rid].owner;
-  return ADJ[rid].filter(t => type === 'move' ? s.regions[t].owner === owner : s.regions[t].owner !== owner);
+  return ADJ[rid].filter(t => type === 'move' ? s.regions[t].owner === owner : canAttack(s, owner, s.regions[t].owner));
 }
 
 // 명령 가능 여부: 불가능하면 이유 문자열을 돌려준다.
@@ -157,7 +158,7 @@ function domestic(s, rid, o, lines) {
 
 // 턴 종료 시 모든 명령을 실행하고, 플레이어와 관련된 보고 줄을 돌려준다.
 export function executeOrders(s) {
-  const lines = [];
+  const lines = [], rumors = [];
   const entries = Object.entries(s.orders);
 
   // 1) 내정, 징병, 훈련, 인사
@@ -182,6 +183,16 @@ export function executeOrders(s) {
     const chief = atkMods.chief ? ` [${oname(atkMods.chief)}]` : '';
     const head = `⚔️ ${name(rid)} → ${name(o.target)}${chief}`;
     if (defender === attacker) { merge(dst, o.amount, o.train); place(s, o.officers, o.target); continue; }
+    if (!canAttack(s, attacker, defender)) {
+      // 그 사이 휴전·동맹이 맺어졌으면 출진을 취소하고 돌아온다
+      const home = src.owner === attacker ? rid : retreat(s, rid, attacker, 0, 0);
+      if (home) { merge(s.regions[home], o.amount, o.train); place(s, o.officers, home); }
+      continue;
+    }
+    if (relation(s, attacker, defender) === 'peace') {
+      declareWar(s, attacker, defender);
+      if (involved) lines.push(`📣 ${FACTIONS[attacker].name}이(가) ${FACTIONS[defender].name}에 선전포고!`);
+    }
     const res = resolveBattle({ atk: o.amount, atkTrain: o.train, def: dst.troops, defTrain: dst.train,
                                 terrain: REGIONS[o.target].terrain, wall: dst.wall, atkMods, defMods });
     dst.wall = res.wall;
@@ -199,6 +210,8 @@ export function executeOrders(s) {
         lines.push(`${head}: ${attacker === s.player ? '승리! 점령했습니다' : '함락당했습니다'} ${loss}${ploy}` +
           (fled && res.def > 0 ? ` · 패잔병 ${fmt(res.def)}명이 ${name(fled)}(으)로 후퇴` : ''));
         lines.push(...caught);
+      } else if (rumors.length < 8) {
+        rumors.push(`📯 ${FACTIONS[attacker].name}이(가) ${defender === 'neutral' ? '' : FACTIONS[defender].name + '의 '}${name(o.target)}을(를) 점령`);
       }
     } else {
       dst.troops = res.def;
@@ -230,7 +243,7 @@ export function executeOrders(s) {
       lines.push(`💀 ${FACTIONS[id].name}이(가) 멸망했습니다!`);
     }
   }
-  return lines;
+  return [...lines, ...rumors];
 }
 
 export function orderLabel(o) {

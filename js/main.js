@@ -10,6 +10,8 @@ import { REGIONS, TERRAIN } from './data/regions.js';
 import { factionInfo } from './data/factions.js';
 import { issue, cancel, targets, recruitMax, RECRUIT_COST, MAX_ESCORT, blockReason } from './engine/orders.js';
 import { estimateWin, defenseMult } from './engine/battle.js';
+import { propose, relation } from './engine/diplomacy.js';
+import { diplomacyHtml } from './ui/panels.js';
 
 const $ = sel => document.querySelector(sel);
 let state = null, selected = null, map = null;
@@ -98,13 +100,28 @@ function command(type) {
         return `<p>${f.emblem} ${esc(f.name)} · 병력 ${fmt(d.troops)} · 훈련 ${d.train}<br>
           ${TERRAIN[R.terrain].name} · 성벽 ${d.wall} · 방어 배율 ×${defenseMult(R.terrain, d.wall, dm).toFixed(2)}<br>
           방어 장수: ${defIds.length ? defIds.map(id => esc(OFFICERS[id].name)).join(', ') : '없음'}</p>
-          <p class="odds ${cls}">예상 승률 ${Math.round(p * 100)}%</p>`;
+          <p class="odds ${cls}">예상 승률 ${Math.round(p * 100)}%</p>
+          ${d.owner !== 'neutral' && relation(state, state.player, d.owner) === 'peace' ? `<p class="warn">⚠️ ${esc(f.name)}과(와)는 평화 상태입니다. 출진하면 선전포고가 됩니다.</p>` : ''}`;
       },
       onConfirm: (t, n, offs) => { issue(state, rid, type, t, n, offs); afterOrder(); },
     });
   }
   issue(state, rid, type);
   afterOrder();
+}
+
+function diplomacy() {
+  showModal('외교', diplomacyHtml(state), [{ label: '닫기', primary: true }]);
+  document.querySelectorAll('#modal [data-dip]').forEach(b => b.onclick = () => {
+    const act = () => {
+      const res = propose(state, state.player, b.dataset.f, b.dataset.dip);
+      afterOrder();
+      showModal('외교 결과', `<p>${esc(res.msg)}</p>`, [{ label: '외교로', onClick: diplomacy }, { label: '닫기', primary: true }]);
+    };
+    if (b.dataset.dip !== 'war') return act();
+    showModal('선전포고', `<p>정말 ${esc(FACTIONS[b.dataset.f].name)}에 선전포고하시겠습니까?</p>`,
+      [{ label: '선전포고', primary: true, onClick: act }, { label: '그만둔다', onClick: diplomacy }]);
+  });
 }
 
 function officerList() {
@@ -192,6 +209,7 @@ $('#btn-end').onclick = () => {
 $('#btn-menu').onclick = () => {
   showModal('메뉴', `<p>${dateLabel(state)} · 자동 저장됨</p>`, [
     { label: '세력 현황', onClick: () => showModal('세력 현황', overviewHtml(state)) },
+    { label: '외교', onClick: diplomacy },
     { label: '장수 목록', onClick: officerList },
     { label: '지난 보고', onClick: () => showModal('지난 보고', state.log.length
         ? state.log.slice(0, 6).map(l => `<h4>${l.title}</h4>${reportHtml(l.lines)}`).join('') : '<p>아직 보고가 없습니다.</p>') },

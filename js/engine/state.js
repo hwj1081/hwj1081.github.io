@@ -2,7 +2,7 @@ import { REGIONS } from '../data/regions.js';
 import { FACTIONS } from '../data/factions.js';
 import { initOfficers } from './officers.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const SAVE_KEY = 'me3a-save';
 
 // 게임 상태는 직렬화 가능한 순수 객체 하나로 관리한다.
@@ -20,7 +20,7 @@ export function newGame(player) {
   for (const [id, f] of Object.entries(FACTIONS)) {
     factions[id] = { gold: f.gold, food: f.food, alive: true };
   }
-  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), orders: {}, log: [] };
+  return { v: SAVE_VERSION, player, year: 3018, month: 7, turn: 1, regions, factions, officers: initOfficers(), relations: {}, diploTurn: 0, orders: {}, log: [] };
 }
 
 // 종족별 초기 훈련도
@@ -44,6 +44,7 @@ const MIGRATE = {
     // 진행 중인 명령은 유지한다 (이미 차감된 비용이 사라지지 않게)
     for (const [rid, o] of Object.entries(s.orders)) { o.officers = []; o.faction = s.regions[rid].owner; }
   },
+  3: s => { s.relations = {}; s.diploTurn = 0; },
 };
 
 export function factionRegions(s, fid) {

@@ -3,6 +3,7 @@ import { FACTIONS, factionInfo } from '../data/factions.js';
 import { dateLabel, factionTotals } from '../engine/state.js';
 import { COMMANDS, blockReason, orderLabel } from '../engine/orders.js';
 import { OFFICERS, SKILLS, RACE_ICON } from '../data/officers.js';
+import { REL, relation, relInfo, chance, canAct, envoy, DIPLO_COST } from '../engine/diplomacy.js';
 
 const $ = sel => document.querySelector(sel);
 const fmt = n => Math.round(n).toLocaleString('ko-KR');
@@ -144,7 +145,7 @@ export function amountDialog(opt) {
     m.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === target));
     m.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', picked.includes(b.dataset.o)));
     m.querySelector('[data-ok]').disabled = opt.valid ? !opt.valid(amount, picked) : false;
-    info.innerHTML = opt.info(target, amount, picked);
+    info.innerHTML = josa(opt.info(target, amount, picked));
   };
   range.oninput = () => { amount = +range.value; update(); };
   m.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
@@ -188,8 +189,9 @@ export function overviewHtml(s) {
     const t = factionTotals(s, id);
     return { id, f, ...t };
   }).sort((a, b) => b.troops - a.troops);
+  const rel = id => id === s.player ? '' : REL[relation(s, s.player, id)].icon;
   const row = r => `<tr class="${r.id === s.player ? 'me' : ''} ${r.count ? '' : 'dead'}">
-      <td><span class="chip" style="background:${r.f.color}">${r.f.emblem}</span>${esc(r.f.name)}</td>
+      <td><span class="chip" style="background:${r.f.color}">${r.f.emblem}</span>${esc(r.f.name)} ${rel(r.id)}</td>
       <td>${r.count}</td><td>${fmt(r.troops)}</td></tr>`;
   const side = sd => rows.filter(r => r.f.side === sd).map(row).join('');
   return `<table class="ov"><thead><tr><th>세력</th><th>거점</th><th>병력</th></tr></thead>
@@ -211,4 +213,28 @@ export function renderFactionSelect(onPick) {
     `<h3>자유민족</h3><div class="grid">${list.filter(([, f]) => f.side === 'free').map(card).join('')}</div>
      <h3>어둠의 세력</h3><div class="grid">${list.filter(([, f]) => f.side === 'shadow').map(card).join('')}</div>`;
   $('#select-list').querySelectorAll('[data-f]').forEach(b => b.onclick = () => onPick(b.dataset.f));
+}
+
+// 외교 화면
+export function diplomacyHtml(s) {
+  const me = s.player, who = envoy(s, me);
+  const head = `<p class="dhead">사절: ${who ? esc(OFFICERS[who].name) + ` (매력 ${OFFICERS[who].cha})` : '없음'} · 비용 💰${DIPLO_COST}<br>
+    ${canAct(s) ? '이번 달 사절을 보낼 수 있습니다.' : '<b>이번 달에는 이미 사절을 보냈습니다.</b>'}</p>`;
+  const others = Object.entries(FACTIONS).filter(([id]) => id !== me && s.factions[id].alive);
+  const row = ([id, f]) => {
+    const rel = relation(s, me, id), ri = relInfo(s, me, id);
+    const extra = rel === 'truce' ? ` (${ri.until - s.turn}개월 남음)` : '';
+    const t = factionTotals(s, id);
+    const btn = (action, label) => {
+      const p = action === 'war' ? (rel === 'war' ? 0 : 1) : chance(s, me, id, action);
+      if (!p) return '';
+      const pct = action === 'war' ? '' : ` ${Math.round(p * 100)}%`;
+      return `<button data-dip="${action}" data-f="${id}" ${canAct(s) ? '' : 'disabled'}>${label}${pct}</button>`;
+    };
+    return `<div class="drow"><div class="dname"><span class="chip" style="background:${f.color}">${f.emblem}</span>${esc(f.name)}
+        <em class="rel ${rel}">${REL[rel].icon} ${REL[rel].name}${extra}</em><small>🏯${t.count} ⚔️${fmt(t.troops)}</small></div>
+      <div class="dbtns">${btn('alliance', '동맹')}${btn('truce', '휴전')}${btn('aid', '원군')}${btn('war', '선전포고')}</div></div>`;
+  };
+  const side = sd => others.filter(([, f]) => f.side === sd).map(row).join('');
+  return `${head}<h4>자유민족</h4>${side('free')}<h4>어둠의 세력</h4>${side('shadow')}`;
 }
