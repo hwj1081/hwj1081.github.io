@@ -83,8 +83,10 @@ export const ROUTES = [
   ['osaka', 'nagasaki', 4, true],
   ['nagasaki', 'kyoto', 5, false],
   ['osaka', 'kyoto', 1, false],
-  ['kyoto', 'edo', 5, false],
+  ['kyoto', 'edo', 4, false],
   ['osaka', 'edo', 4, true],
+  ['edo', 'naha', 6, true, [440, 300]],   // 류큐 사절이 에도로 오가던 바닷길
+  ['edo', 'luzon', 9, true, [430, 400]],  // 마닐라 갤리언이 우라가에 들르던 바닷길
   // 동중국해 · 류큐
   ['hangzhou', 'nagasaki', 5, true],
   ['nagasaki', 'naha', 4, true],
