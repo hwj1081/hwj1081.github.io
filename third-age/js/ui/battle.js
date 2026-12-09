@@ -1,0 +1,214 @@
+// 출전 편성 화면과 전투 재생 화면
+import { h, icon, fmt, modal, toast, fill } from './dom.js';
+import { officerById, UNITS, STAT_NAMES } from '../data/officers.js';
+import { cityById, TERRAIN, neighbors as neighborsOf } from '../data/cities.js';
+import { fac } from '../data/factions.js';
+import { SKILLS } from '../data/skills.js';
+import { portrait, battleArt, emblem } from '../art.js';
+import { ROWS, FORMATIONS, formationOk, attackers, defenseOf, predict, unitMul, UNIT_NOTE, battleTitle } from '../engine/battle.js';
+import { cityFx } from '../engine/domestic.js';
+import { j } from '../josa.js';
+import { level, levelName } from '../engine/diplomacy.js';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// 출정할 수 있는 아군 성 (이 적 성과 이어진 곳)
+export function attackSources(st, target) {
+  return Object.keys(st.cities).filter(id => st.cities[id].owner === st.player
+    && cityById[id] && neighborsOf(id).includes(target) && attackers(st, id, st.player).length);
+}
+
+// 출전 편성 -----------------------------------------------------------
+// preset: 미리 선봉에 둘 장수
+export function planBattle(st, from, target, { preset, onDone } = {}) {
+  const tc = cityById[target], ts = st.cities[target];
+  const def = defenseOf(st, target);
+  // 이미 이 성으로 가는 출정 명령이 있으면 그 편성을 불러온다
+  const cur = Object.entries(st.orders).filter(([id, o]) => o.cmd === 'attack' && o.target === target && st.officers[id].city === from);
+  const ids = [null, null, null];
+  let form = cur[0]?.[1].form || 'atk';
+  for (const [id, o] of cur) ids[o.row] = id;
+  if (preset && !ids.includes(preset)) ids[ids.indexOf(null) >= 0 ? ids.indexOf(null) : 0] = preset;
+  const pool = () => attackers(st, from, st.player);
+  let close;
+  const box = h('div', { class: 'plan' });
+  const frontUnit = def.ids.length ? officerById[def.ids[0]].unit : 'inf';
+
+  function enemyRow() {
+    const cells = def.ids.map((id, i) => h('div', { class: 'pc foe' },
+      h('img', { src: portrait(officerById[id], true), alt: '' }),
+      h('b', {}, officerById[id].name), h('small', {}, `${ROWS[i]} · ${UNITS[officerById[id].unit]} ${fmt(st.officers[id].troops)}`)));
+    cells.push(h('div', { class: 'pc foe gar' }, h('img', { src: emblem(def.fid), alt: '' }),
+      h('b', {}, def.fid ? '수비대' : '민병대'), h('small', {}, `보병 ${fmt(def.ids.length < 3 ? def.garrison : Math.round(def.garrison / 2))}`)));
+    return h('div', { class: 'prow' }, cells);
+  }
+  function slot(i) {
+    const id = ids[i];
+    if (!id) return h('div', { class: 'pc slot empty', role: 'button', tabindex: '0', onclick: () => choose(i) }, h('span', { class: 'plus' }, '+'), h('b', {}, ROWS[i]), h('small', {}, '장수를 고른다'));
+    const o = officerById[id], live = st.officers[id];
+    const m = unitMul(o.unit, frontUnit);
+    return h('div', { class: 'pc slot', role: 'button', tabindex: '0', onclick: () => choose(i) },
+      h('img', { src: portrait(o, true), alt: '' }),
+      h('b', {}, o.name), h('small', {}, `${ROWS[i]} · ${UNITS[o.unit]} ${fmt(live.troops)}`),
+      m !== 1 ? h('em', { class: m > 1 ? 'good' : 'bad' }, m > 1 ? '상성 유리' : '상성 불리') : null);
+  }
+  function choose(i) {
+    let c2;
+    const list = pool().sort((a, b) => st.officers[b].troops - st.officers[a].troops);
+    c2 = modal(h('div', {}, h('h2', {}, `${ROWS[i]}에 누구를`),
+      ids[i] ? h('button', { class: 'cmd', onclick: () => { ids[i] = null; c2(); draw(); } }, h('span', { class: 'cn' }, '비우기')) : null,
+      list.map(id => {
+        const o = officerById[id], live = st.officers[id], k = ids.indexOf(id);
+        const ord = st.orders[id];
+        return h('button', { class: 'cmd' + (k === i ? ' cur' : ''), onclick: () => { if (k >= 0) ids[k] = ids[i]; ids[i] = id; c2(); draw(); } },
+          h('span', { class: 'cn' }, h('img', { class: 'face-s', src: portrait(o, true), alt: '' }), o.name, h('em', {}, `Lv${live.level}`)),
+          h('span', { class: 'cs' }, icon(o.unit, 14), fmt(live.troops)),
+          h('small', {}, `무용 ${live.s[0]} · 통솔 ${live.s[1]} · 훈련 ${live.train} · ${UNIT_NOTE[o.unit]}`
+            + (k >= 0 && k !== i ? ` · 지금 ${ROWS[k]}` : '') + (ord && ord.cmd !== 'attack' ? ' · 다른 명령을 취소한다' : '')));
+      })));
+  }
+  function draw() {
+    const chosen = ids.filter(Boolean);
+    const p = chosen.length ? predict(st, { atk: { fid: st.player, from, ids, form }, def }) : 0;
+    const fx = cityFx(st, target);
+    fill(box, 
+      h('div', { class: 'plan-head', style: { backgroundImage: `url(${battleArt(tc.terrain, (fx.def || 0) > 0 || tc.def >= 4)})` } },
+        h('div', {}, h('small', {}, `${cityById[from].name}에서 출정`), h('h2', {}, `${tc.name} 공략`),
+          h('span', {}, `${fac(ts.owner).name} · ${TERRAIN[tc.terrain]} · 방어 ${'■'.repeat(tc.def)}${fx.def ? ` · 성벽 +${fx.def}` : ''}`))),
+      ts.owner && level(st, st.player, ts.owner) !== 'hostile' ? h('p', { class: 'warn' }, `${j(fac(ts.owner).name, '과/와')}는 지금 ${levelName(level(st, st.player, ts.owner))} 관계다. 출정하면 전쟁이 된다.`) : null,
+      h('h4', { class: 'sec-h' }, '적의 수비'),
+      enemyRow(),
+      h('h4', { class: 'sec-h' }, '우리 편성'),
+      h('div', { class: 'prow' }, [0, 1, 2].map(slot)),
+      h('h4', { class: 'sec-h' }, '진형'),
+      h('div', { class: 'seg forms' }, Object.entries(FORMATIONS).map(([k, f]) => h('button', {
+        class: k === form ? 'on' : '', disabled: !formationOk(k, tc.terrain), onclick: () => { form = k; draw(); },
+      }, f.name))),
+      h('p', { class: 'note' }, FORMATIONS[form].desc),
+      h('div', { class: 'odds' }, h('span', {}, '예상 승률'), h('span', { class: 'meter big ' + (p >= 0.65 ? 'hi' : p >= 0.4 ? 'mid' : 'lo') }, h('i', { style: { width: Math.round(p * 100) + '%' } })), h('b', {}, chosen.length ? Math.round(p * 100) + '%' : '-')),
+      h('p', { class: 'note' }, '선봉이 먼저 맞고, 궁병은 아무 열이나 쏜다. 보병은 기병에, 기병은 궁병에, 궁병은 보병에 강하다. 5합 안에 적을 무너뜨리거나 두 배 넘게 남아야 성을 얻는다. 지면 대개 다치거나 사로잡히고, 드물게 전사한다.'),
+      h('div', { class: 'row2' },
+        cur.length ? h('button', { class: 'btn', onclick: () => { for (const [id] of cur) delete st.orders[id]; close(); onDone?.(); } }, '출정 취소') : h('button', { class: 'btn', onclick: () => close() }, '닫기'),
+        h('button', { class: 'btn gold', disabled: !chosen.length, onclick: () => {
+          for (const [id] of cur) delete st.orders[id];
+          ids.forEach((id, row) => { if (id) st.orders[id] = { cmd: 'attack', target, row, form }; });
+          toast(`${j(tc.name, '으로/로')} 출정을 명했다. 턴을 넘기면 싸운다.`);
+          close(); onDone?.();
+        } }, '출정 명령')));
+  }
+  draw();
+  close = modal(box, { cls: 'tall' });
+}
+
+// 전투 재생 -----------------------------------------------------------
+// 플레이어 편이 아래, 상대가 위
+export function playBattle(st, b, { onEnd } = {}) {
+  const mine = b.def === st.player ? 1 : 0;
+  const els = [], bars = [], nums = [];
+  let speed = 1, skip = false;
+  const cardEl = (c, i) => {
+    const o = c.id && officerById[c.id];
+    const img = o ? portrait(o, true) : emblem(c.side === 0 ? b.atk : b.def);
+    const bar = h('i', { style: { width: '100%' } }), num = h('small', {}, fmt(c.start));
+    const el = h('div', { class: 'bc r-' + c.rank + (o ? '' : ' gar') },
+      h('div', { class: 'bc-pt' }, h('img', { src: img, alt: '' }), h('span', { class: 'bc-u' }, icon(c.unit, 12))),
+      h('b', {}, c.name), h('span', { class: 'meter tr' }, bar), num);
+    els[i] = el; bars[i] = bar; nums[i] = num;
+    return el;
+  };
+  const rows = [0, 1].map(s => h('div', { class: 'bf-row ' + (s === mine ? 'me' : 'foe') },
+    b.cards.map((c, i) => c.side === s ? cardEl(c, i) : null).filter(Boolean)));
+  const fxLayer = h('div', { class: 'bf-fx' });
+  const roundEl = h('div', { class: 'bf-round' });
+  const mor = [0, 1].map(() => h('i', { style: { width: '100%' } }));
+  const sideHead = s => h('div', { class: 'bf-side' }, h('img', { src: emblem(s === 0 ? b.atk : b.def), alt: '' }),
+    h('span', {}, fac(s === 0 ? b.atk : b.def).name), h('span', { class: 'meter mor' }, mor[s]));
+  const speedBtn = h('button', { class: 'btn small', onclick: () => { speed = speed === 1 ? 2.5 : 1; speedBtn.textContent = speed === 1 ? '빠르게' : '보통'; } }, '빠르게');
+  const scr = h('section', { class: 'battle', style: { backgroundImage: `url(${battleArt(b.terrain, b.siege)})` } },
+    h('header', { class: 'bf-top' }, h('b', {}, battleTitle(b)), roundEl),
+    sideHead(1 - mine), rows[1 - mine], fxLayer, rows[mine], sideHead(mine),
+    h('footer', { class: 'bf-ctl' }, speedBtn, h('button', { class: 'btn small', onclick: () => { skip = true; } }, '건너뛰기')));
+  document.body.append(scr);
+  requestAnimationFrame(() => scr.classList.add('in'));
+
+  const wait = ms => skip ? Promise.resolve() : sleep(ms / speed);
+  const setTroops = (i, n) => { bars[i].style.width = Math.max(0, n / b.cards[i].start * 100) + '%'; nums[i].textContent = fmt(Math.max(0, n)); };
+  function float(i, text, cls = '') {
+    if (skip) return;
+    const r = els[i].getBoundingClientRect(), R = scr.getBoundingClientRect();
+    const f = h('span', { class: 'float ' + cls, style: { left: (r.left - R.left + r.width / 2) + 'px', top: (r.top - R.top + r.height * 0.35) + 'px' } }, text);
+    scr.append(f); setTimeout(() => f.remove(), 1100 / speed);
+  }
+  function ribbon(text, sub) {
+    if (skip) return;
+    const rb = h('div', { class: 'ribbon' }, h('b', {}, text), sub ? h('small', {}, sub) : null);
+    fxLayer.replaceChildren(rb); setTimeout(() => rb.remove(), 1100 / speed);
+  }
+  async function lunge(a, t) {
+    if (skip) return;
+    const A = els[a].getBoundingClientRect(), T = els[t].getBoundingClientRect();
+    const dx = (T.left - A.left) * 0.45, dy = (T.top - A.top) * 0.45;
+    els[a].style.transform = `translate(${dx}px, ${dy}px) scale(1.06)`; els[a].classList.add('act');
+    await wait(220);
+    els[t].classList.add('hurt');
+    els[a].style.transform = '';
+    setTimeout(() => { els[t].classList.remove('hurt'); els[a].classList.remove('act'); }, 260 / speed);
+  }
+  async function duel(e) {
+    const A = b.cards[e.a], B = b.cards[e.t], W = e.win;
+    if (skip) { setTroops(e.lose, b.cards[e.lose].start); return; }
+    const big = c => h('div', { class: 'dz' }, h('img', { src: portrait(officerById[c.id]), alt: '' }), h('b', {}, c.name), h('small', {}, `무용 ${c.s[0]}`));
+    const ov = h('div', { class: 'duel' }, h('h3', {}, '일기토!'), h('div', { class: 'dz-row' }, big(A), h('span', { class: 'vs' }, '對'), big(B)));
+    scr.append(ov);
+    await wait(1300);
+    ov.querySelectorAll('.dz')[e.win === e.a ? 1 : 0].classList.add('lost');
+    ov.querySelector('h3').textContent = `${b.cards[W].name} 승리!`;
+    await wait(1100);
+    ov.remove();
+  }
+  const left = b.cards.map(c => c.start);
+  (async () => {
+    await wait(500);
+    for (const e of b.events) {
+      if (e.k === 'round') { roundEl.textContent = `제 ${e.r} 합 / ${5}`; ribbon(`제 ${e.r} 합`); await wait(650); }
+      else if (e.k === 'skill') { els[e.a].classList.add('cast'); ribbon(SKILLS[e.skill]?.name || e.skill, b.cards[e.a].name); await wait(750); els[e.a].classList.remove('cast'); }
+      else if (e.k === 'hit') {
+        await lunge(e.a, e.t);
+        left[e.t] = e.left; setTroops(e.t, e.left);
+        float(e.t, '−' + fmt(e.dmg), e.skill ? 'crit' : '');
+        if (e.down) { els[e.t].classList.add('down'); float(e.t, '패주', 'down'); }
+        await wait(380);
+      } else if (e.k === 'dodge') { float(e.t, '회피', 'dodge'); await wait(350); }
+      else if (e.k === 'rally') { left[e.a] += e.dmg; setTroops(e.a, left[e.a]); float(e.a, '+' + fmt(e.dmg), 'heal'); await wait(400); }
+      else if (e.k === 'duel') { await duel(e); left[e.lose] -= e.dmg; setTroops(e.lose, left[e.lose]); }
+      else if (e.k === 'end') { e.morale.forEach((m, s) => { mor[s].style.width = Math.max(0, m) + '%'; }); await wait(300); }
+    }
+    b.cards.forEach((c, i) => { setTroops(i, c.troops); if (!c.alive) els[i].classList.add('down'); });
+    await (skip ? Promise.resolve() : sleep(400));
+    result();
+  })();
+
+  function result() {
+    const won = b.win === mine;
+    const taken = b.win === 0;
+    const fateTxt = { injured: '부상', captured: '포로', dead: '전사', ok: '무사' };
+    const people = b.cards.filter(c => c.id).map(c => h('div', { class: 'fate f-' + (b.fates?.[c.id] || 'ok') },
+      h('img', { class: 'face-s', src: portrait(officerById[c.id], true), alt: '' }),
+      h('span', {}, c.name), h('small', {}, `${fmt(c.start)} → ${fmt(c.troops)}`), h('b', {}, fateTxt[b.fates?.[c.id] || 'ok'])));
+    const scroll = h('div', { class: 'scroll-res' },
+      h('h2', { class: won ? 'win' : 'lose' }, won ? '승리' : '패배'),
+      h('p', { class: 'sub' }, taken ? `${cityById[b.city].name}에 ${fac(b.atk).name}의 깃발이 올랐다.` : `${cityById[b.city].name}의 성문은 굳게 닫혀 있었다.`),
+      h('div', { class: 'fates' }, people),
+      b.lines?.length ? h('ul', { class: 'rep' }, b.lines.map(t => h('li', {}, t))) : null,
+      h('p', { class: 'note' }, '싸운 장수는 모두 경험치를 얻었다.'),
+      h('button', { class: 'btn gold wide', onclick: () => { scr.classList.remove('in'); setTimeout(() => scr.remove(), 250); onEnd?.(); } }, '확인'));
+    scr.querySelector('.bf-ctl').remove();
+    scr.append(h('div', { class: 'res-back' }, scroll));
+  }
+}
+
+// 여러 전투를 차례로 재생
+export async function playBattles(st, list, done) {
+  for (const b of list) await new Promise(r => playBattle(st, b, { onEnd: r }));
+  done?.();
+}

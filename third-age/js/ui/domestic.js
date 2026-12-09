@@ -8,6 +8,11 @@ import { cityOfficers } from '../engine/state.js';
 import { COMMANDS, POLICIES, canOrder, developOptions, moveTargets, preview, troopCap, cityIncome, cityFx } from '../engine/domestic.js';
 import { j } from '../josa.js';
 import { courtTargets, courtChance, HIRE_COST } from '../engine/officers.js';
+import { ROWS, FORMATIONS, defenseOf } from '../engine/battle.js';
+import { planBattle, playBattle } from './battle.js';
+import { neighbors } from '../data/cities.js';
+import { fac } from '../data/factions.js';
+import { playerCanAttack, level, levelName } from '../engine/diplomacy.js';
 import { RANKS } from '../data/officers.js';
 
 const orderLabel = o => {
@@ -16,6 +21,7 @@ const orderLabel = o => {
   if (o.cmd === 'develop') return `${c}: ${o.label || ''}`;
   if (o.cmd === 'move') return `${c}: ${cityById[o.to].name}`;
   if (o.cmd === 'court') return `${c}: ${officerById[o.target].name}`;
+  if (o.cmd === 'attack') return `출정: ${cityById[o.target].name} (${ROWS[o.row]} · ${FORMATIONS[o.form]?.name || ''})`;
   return c;
 };
 
@@ -41,7 +47,7 @@ export function ordersTab(st, cityId, refresh) {
     return h('div', { class: 'orow' + (ord ? ' done' : '') },
       face(id),
       h('div', { class: 'on' }, h('b', {}, o.name), h('small', {}, ord ? orderLabel(ord) : '명령 대기')),
-      ord ? h('button', { class: 'btn small ghost', onclick: () => { delete st.orders[id]; refresh(); } }, '취소')
+      ord ? h('button', { class: 'btn small ghost', onclick: () => { cancelOrder(st, id); refresh(); } }, '취소')
         : h('button', { class: 'btn small gold', onclick: () => chooseCommand(st, id, refresh) }, '명령'));
   });
   return h('div', {}, policyBar, list.length ? h('div', { class: 'olist' }, rows) : h('p', { class: 'empty' }, '명령할 장수가 없습니다.'),
@@ -69,10 +75,36 @@ function chooseCommand(st, oid, refresh) {
     } },
       h('span', { class: 'cn' }, c.name), h('span', { class: 'cs' }, stat), h('small', {}, sub || c.desc));
   });
+  const foes = neighbors(live.city).filter(n => st.cities[n].owner !== st.player && playerCanAttack(st, st.cities[n].owner));
+  items.push(h('button', { class: 'cmd war', disabled: !foes.length || live.troops < 100, onclick: () => { close(); chooseTarget(st, oid, foes, refresh); } },
+    h('span', { class: 'cn' }, '출정'), h('span', { class: 'cs' }, `통솔 ${live.s[1]}`),
+    h('small', {}, !foes.length ? '칠 수 있는 이웃 성이 없다 (동맹·휴전 제외)' : live.troops < 100 ? '병력이 모자라다' : `이웃한 적 성 ${foes.length}곳 — 편성과 진형을 정한다`)));
   close = modal(h('div', { class: 'cmd-pick' },
     h('div', { class: 'who' }, h('img', { src: portrait(o, true), alt: '' }),
       h('div', {}, h('b', {}, o.name), h('small', {}, `병력 ${fmt(live.troops)} / ${fmt(troopCap(st, oid))} · 훈련 ${live.train}`))),
     h('div', { class: 'cmds' }, items)));
+}
+
+export function cancelOrder(st, id) {
+  const ord = st.orders[id];
+  if (ord?.cmd === 'attack') {
+    const city = st.officers[id].city;
+    for (const [k, x] of Object.entries(st.orders)) if (x.cmd === 'attack' && x.target === ord.target && st.officers[k].city === city) delete st.orders[k];
+  } else delete st.orders[id];
+}
+
+function chooseTarget(st, oid, foes, refresh) {
+  const from = st.officers[oid].city;
+  if (foes.length === 1) return planBattle(st, from, foes[0], { preset: oid, onDone: refresh });
+  let close;
+  close = modal(h('div', {}, h('h2', {}, '어디를 칠까'),
+    foes.map(t => {
+      const d = defenseOf(st, t), troops = d.ids.reduce((n, id) => n + st.officers[id].troops, 0) + d.garrison;
+      return h('button', { class: 'cmd', onclick: () => { close(); planBattle(st, from, t, { preset: oid, onDone: refresh }); } },
+        h('span', { class: 'cn' }, cityById[t].name, h('em', {}, fac(st.cities[t].owner).name)),
+        h('span', { class: 'cs' }, icon('troops', 13), '약 ' + fmt(Math.round(troops / 500) * 500)),
+        h('small', {}, d.ids.length ? '장수 ' + d.ids.map(id => officerById[id].name).join(', ') : '지키는 장수가 없다'));
+    })));
 }
 
 function chooseCourt(st, oid, taken, done) {
@@ -131,7 +163,7 @@ export function buildTab(st, cityId) {
 // 관직 탭 -------------------------------------------------------------
 const OFFICES = [
   ['governor', '태수', 3, '정치가 높을수록 수입이, 매력이 높을수록 민심이 오른다.'],
-  ['general', '장군', 1, '도시를 지키는 전투를 지휘한다(M4).'],
+  ['general', '장군', 1, '적이 쳐들어오면 맨 앞에서 성을 지킨다.'],
   ['advisor', '책사', 2, '계략을 막고 탐색을 돕는다(M3~).'],
 ];
 export function officeTab(st, cityId, refresh) {
@@ -168,6 +200,8 @@ export function showReport(st, rep, { onFound } = {}) {
     rep.found?.length || rep.joined?.length ? h('div', { class: 'found' },
       (rep.joined || []).map(id => h('button', { class: 'chip new', onclick: () => onFound?.(id) }, face(id), j(officerById[id].name, '이/가'), ' 합류')),
       (rep.found || []).map(id => h('button', { class: 'chip', onclick: () => onFound?.(id) }, face(id), j(officerById[id].name, '을/를'), ' 만나 보기'))) : null,
+    rep.battles?.length ? h('div', { class: 'found' }, rep.battles.map(b => h('button', { class: 'chip war', onclick: () => playBattle(st, b) },
+      icon('troops', 14), `${cityById[b.city].name} 전투 다시 보기`))) : null,
     rep.world.length ? h('p', { class: 'world' }, rep.world.join(' ')) : null,
   ];
   return modal(h('div', { class: 'report scroll' }, body));

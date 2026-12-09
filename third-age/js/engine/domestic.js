@@ -5,6 +5,7 @@ import { BUILDINGS, BUILD_ORDER, buildingInfo } from '../data/buildings.js';
 import { factionById } from '../data/factions.js';
 import { DIFFICULTY } from './state.js';
 import { j } from '../josa.js';
+import { level } from './diplomacy.js';
 import { S, skillFx, gainExp as addExp, cmdStat, court, courtTargets, courtChance, HIRE_COST } from './officers.js';
 
 export const SALARY = { L: 30, H: 20, E: 12, N: 8 };
@@ -220,6 +221,7 @@ export function autoOrder(st, oid, policy = 'bal') {
     const foodOk = F.food > ration * (st.date.m >= 9 ? 12 - (st.date.m - 9) + 4 : 9 - st.date.m + 4); // 다음 수확까지 버틸 식량
     return amt >= 100 && foodOk && recruitCost(amt) + reserve <= F.gold && cs.morale > 45 ? { cmd: 'recruit' } : null;
   };
+  if (live.faction !== st.player) { const m = reinforce(st, oid); if (m) return m; }
   if (cs.morale < 50) return { cmd: 'patrol' };
   const tgt = courtTargets(st, oid).filter(t => !Object.values(st.orders).some(x => x.target === t) && !(st.courting || {})[t])
     .map(t => ({ t, p: courtChance(st, oid, t) })).filter(x => x.p >= 0.3 && F.gold >= HIRE_COST[officerById[x.t].rank] + reserve).sort((a, b) => b.p - a.p)[0];
@@ -234,3 +236,31 @@ export function autoOrder(st, oid, policy = 'bal') {
 }
 
 export const ruler = fid => factionById[fid]?.ruler;
+
+// AI: 뒤쪽 성에 남는 장수를 싸움터 쪽 성으로 보낸다 (한 성에서 한 달에 한 명)
+export const isFront = (st, cityId, fid) => neighbors(cityId).some(n => {
+  const o = st.cities[n].owner;
+  return o !== fid && (!o || level(st, fid, o) === 'hostile');
+});
+function reinforce(st, oid) {
+  const live = st.officers[oid], fid = live.faction, from = live.city, cs = st.cities[from];
+  if (isFront(st, from, fid) || cs.governor === oid || live.troops < 300) return null;
+  const here = Object.values(st.officers).filter(o => o.faction === fid && o.city === from && o.status === 'serving').length;
+  if (here < 2 || (st.moving ||= {})[from]) return null;
+  // 우리 성만 지나서 가장 가까운 싸움터 성을 찾는다
+  const prev = { [from]: null }; let q = [from], goal = null;
+  while (q.length && !goal) {
+    const nq = [];
+    for (const c of q) for (const n of neighbors(c)) {
+      if (n in prev || st.cities[n].owner !== fid) continue;
+      prev[n] = c; nq.push(n);
+      if (isFront(st, n, fid)) { goal = n; break; }
+    }
+    q = nq;
+  }
+  if (!goal) return null;
+  let step = goal;
+  while (prev[step] !== from) step = prev[step];
+  st.moving[from] = true;
+  return { cmd: 'move', to: step };
+}

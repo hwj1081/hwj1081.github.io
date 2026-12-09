@@ -8,6 +8,7 @@ import { showReport } from './ui/domestic.js';
 import { officerById } from './data/officers.js';
 import { showCard } from './ui/card.js';
 import { fac } from './data/factions.js';
+import { playBattles } from './ui/battle.js';
 
 const root = document.getElementById('app');
 let st = null, view = null;
@@ -53,9 +54,22 @@ function endTurn() {
 
 function doTurn() {
   const rep = runTurn(st);
-  save(st);
+  if (st.over) localStorage.removeItem('ta-save'); else save(st);
   view.refresh();
-  showReport(st, rep, { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) });
+  const after = () => {
+    if (st.over) return gameOver();
+    showReport(st, rep, { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) });
+  };
+  if (rep.battles?.length) playBattles(st, rep.battles, after); else after();
+}
+
+function gameOver() {
+  const F = fac(st.player);
+  modal(h('div', { class: 'scroll over' },
+    h('h2', {}, '연대기의 끝'),
+    h('p', {}, `${dateText(st.date)}, ${F.name}의 마지막 성이 무너졌다. 남은 이들은 뿔뿔이 흩어져 옛 영광을 노래할 뿐이다.`),
+    h('p', { class: 'note' }, '자동 저장은 지워졌습니다. 슬롯에 남겨 둔 저장이 있으면 불러올 수 있습니다.'),
+    h('button', { class: 'btn gold wide', onclick: () => { document.querySelectorAll('.modal-back').forEach(m => m.remove()); toTitle(); } }, '표지로')));
 }
 
 const slotLabel = k => {

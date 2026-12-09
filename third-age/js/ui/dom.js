@@ -48,8 +48,12 @@ export function modal(content, { onClose, cls = '' } = {}) {
 }
 
 export function toast(text, ms = 1800) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = h('div', { class: 'toast' }, text);
   document.body.append(t);
   setTimeout(() => t.classList.add('out'), ms);
   setTimeout(() => t.remove(), ms + 300);
 }
+
+// replaceChildren인데 null·false는 건너뛴다
+export const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));

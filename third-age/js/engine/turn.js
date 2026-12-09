@@ -5,6 +5,8 @@ import { officerById } from '../data/officers.js';
 import { execute, autoOrder, canOrder, cityIncome, upkeep, cityFx } from './domestic.js';
 import { dateText, season } from './state.js';
 import { monthlyLoyalty, S } from './officers.js';
+import { fight, applyBattle, aiPlans, playerPlans, defenseOf } from './battle.js';
+import { afterBattle, monthlyDiplomacy } from './diplomacy.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
 export function idleOfficers(st) {
@@ -13,14 +15,37 @@ export function idleOfficers(st) {
 }
 
 export function endTurn(st, rnd = Math.random) {
-  const rep = { date: { ...st.date }, title: dateText(st.date), mine: [], world: [], income: null, found: [], joined: [] };
+  const rep = { date: { ...st.date }, title: dateText(st.date), mine: [], world: [], income: null, found: [], joined: [], battles: [] };
   const say = (fid, text) => { if (fid === st.player) rep.mine.push(text); };
+
+  // 0) 전투: 플레이어 출정 → AI 출정. 싸운 장수는 이번 달 다른 일을 하지 않는다
+  const fought = new Set();
+  const battle = plan => {
+    const b = fight(st, plan, rnd);
+    const war = afterBattle(st, plan.atk.fid, plan.def.fid);
+    const res = applyBattle(st, b, rnd);
+    res.lines.unshift(...war);
+    Object.assign(b, { fates: res.fates, lines: res.lines, date: { ...st.date } });
+    for (const c of b.cards) if (c.id) fought.add(c.id);
+    if (plan.atk.fid === st.player || plan.def.fid === st.player) { rep.battles.push(b); rep.mine.push(...res.lines); }
+    else { rep.world.push(...war); if (res.taken) rep.world.push(res.lines[war.length]); }
+  };
+  for (const g of playerPlans(st)) {
+    if (st.cities[g.target].owner === st.player) { rep.mine.push('출정할 곳이 이미 우리 땅이 되어 군사를 거두었다.'); continue; }
+    battle({ atk: g.atk, def: defenseOf(st, g.target) });
+  }
+  for (const plan of aiPlans(st, rnd)) {
+    const ok = id => !id || (st.officers[id].faction === plan.atk.fid && st.officers[id].status === 'serving' && st.officers[id].city === plan.atk.from && !fought.has(id));
+    if (st.cities[plan.def.city].owner === plan.atk.fid || st.cities[plan.atk.from].owner !== plan.atk.fid || !plan.atk.ids.every(ok)) continue;
+    battle({ atk: plan.atk, def: defenseOf(st, plan.def.city) });
+  }
+  if (st.over) { st.reports.unshift(rep); return rep; }
 
   // 1) 명령: 플레이어의 직접 명령 → 위임 도시 → AI 세력 (도시 순서대로)
   const ids = Object.keys(st.officers);
   for (const oid of ids) {
     const order = st.orders[oid];
-    if (!order || !canOrder(st, oid)) continue;
+    if (!order || order.cmd === 'attack' || fought.has(oid) || !canOrder(st, oid)) continue;
     const r = execute(st, oid, order, rnd);
     if (r) say(st.player, r.text || r);
     if (r?.found) rep.found.push(r.found);
@@ -28,7 +53,7 @@ export function endTurn(st, rnd = Math.random) {
   }
   for (const oid of ids) {
     const live = st.officers[oid];
-    if (st.orders[oid] || !canOrder(st, oid, live.faction)) continue;
+    if (st.orders[oid] || fought.has(oid) || !canOrder(st, oid, live.faction)) continue;
     const cs = st.cities[live.city];
     const isPlayer = live.faction === st.player;
     if (isPlayer && !cs.policy) continue;
@@ -38,7 +63,7 @@ export function endTurn(st, rnd = Math.random) {
     if (r?.found && isPlayer) rep.found.push(r.found);
     if (r?.joined && isPlayer) rep.joined.push(r.joined);
   }
-  st.orders = {}; st.devDone = {}; st.courting = {};
+  st.orders = {}; st.devDone = {}; st.courting = {}; st.moving = {};
   for (const n of st.notes || []) say(n.fid, n.text);
   st.notes = [];
 
@@ -79,8 +104,15 @@ export function endTurn(st, rnd = Math.random) {
 
   // 3.5) 충성과 출분
   for (const m of monthlyLoyalty(st, rnd)) say(m.fid, m.text);
-  // 부상 회복 (M4에서 부상이 생긴다)
-  for (const o of Object.values(st.officers)) if (o.status === 'injured' && --o.injured <= 0) o.status = 'serving';
+  // 3.6) 외교
+  const dp = monthlyDiplomacy(st, rnd);
+  rep.mine.push(...dp.mine); rep.world.push(...dp.world);
+  // 부상 회복
+  for (const o of Object.values(st.officers)) {
+    if (o.status !== 'injured') continue;
+    o.injured -= 1 + (o.faction && st.cities[o.city]?.owner === o.faction && cityFx(st, o.city).heal ? 1 : 0); // 치유의 집
+    if (o.injured <= 0) o.status = 'serving';
+  }
 
   // 4) 날짜
   st.date.m++;

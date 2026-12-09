@@ -1,4 +1,4 @@
-// 기술: 전투 기술(전투 효과는 M4)과 내정 기술(지금 적용).
+// 기술: 전투 기술(전투에서 발동)과 내정 기술(지금 적용).
 // 내정 효과 키: gov 태수일 때 금 배율, devCost 개발비 배율, recruit 징병량 배율, train 훈련 배율, patrol 순찰 배율,
 //   search 탐색 확률 가산, persuade 등용·설득 확률 가산, morale 태수일 때 민심 목표 가산
 export const SKILLS = {
@@ -53,7 +53,7 @@ export const OFFICER_SKILLS = {
   beorn: ['beast', null], gollum: ['stealth', 'guile'],
 };
 
-// 인연: 같은 도시에 있으면 충성 목표 +5, 함께 출전하면 전투 보너스(M4)
+// 인연: 같은 도시에 있으면 충성 목표 +5, 함께 출전하면 서로 피해 +10%
 export const BONDS = [
   { a: 'legolas', b: 'gimli', name: '뜻밖의 우정' },
   { a: 'boromir', b: 'faramir', name: '데네소르의 아들들' },
