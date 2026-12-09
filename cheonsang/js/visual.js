@@ -1,0 +1,155 @@
+// 화면 연출: 도시별 날씨 입자, 도시 그림 천천히 흐르기, 돈 숫자 굴리기, 버튼 먹물 번짐, 전투 타격 효과
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// ---------------- 날씨 입자 (머리 그림과 타이틀 위) ----------------
+// 화면을 다시 그려도 끊기지 않게, #app 바깥의 캔버스 하나가 .hero 또는 .title 자리를 따라다닌다
+export const CITY_WEATHER = {
+  hanyang: 'petal', busanpo: 'petal', hangzhou: 'petal', nagasaki: 'petal', beijing: 'dust',
+  kyoto: 'maple', geonju: 'snow', naha: 'glow', luzon: 'glow', title: 'petal',
+};
+let cv = null, cx = null, kind = null, parts = [], raf = 0, lastT = 0;
+
+function spawn(k, w, h, anywhere) {
+  const p = { x: Math.random() * w, y: anywhere ? Math.random() * h : -10, life: 0 };
+  if (k === 'petal') Object.assign(p, { vx: 8 + Math.random() * 14, vy: 14 + Math.random() * 16, r: 2.2 + Math.random() * 2.2, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 3, c: Math.random() < 0.7 ? '#f3c6cf' : '#fbe3e6' });
+  if (k === 'maple') Object.assign(p, { vx: 6 + Math.random() * 12, vy: 18 + Math.random() * 14, r: 3 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4, c: ['#d9572b', '#e8862f', '#b8341f'][Math.floor(Math.random() * 3)] });
+  if (k === 'snow') Object.assign(p, { vx: -4 + Math.random() * 8, vy: 10 + Math.random() * 14, r: 0.8 + Math.random() * 1.8, rot: 0, vr: 0, c: '#ffffff' });
+  if (k === 'dust') Object.assign(p, { vx: 10 + Math.random() * 12, vy: -2 + Math.random() * 4, r: 0.6 + Math.random() * 1.2, rot: 0, vr: 0, c: '#e8cf9a', x: anywhere ? p.x : -10, y: Math.random() * h });
+  if (k === 'glow') Object.assign(p, { vx: (Math.random() - 0.5) * 8, vy: -4 - Math.random() * 6, r: 1 + Math.random() * 1.6, rot: Math.random() * 6, vr: 1 + Math.random() * 2, c: '#ffe9a8', y: anywhere ? p.y : h + 5 });
+  return p;
+}
+
+function draw(t) {
+  raf = requestAnimationFrame(draw);
+  const host = document.querySelector('#app .hero, #app .title');
+  if (!host || !kind || reduced()) { if (cv.width) { cx.clearRect(0, 0, cv.width, cv.height); } return; }
+  const r = host.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.style.left !== r.left + 'px' || cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+    Object.assign(cv.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); parts = [];
+  }
+  const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
+  const w = r.width, h = r.height, want = Math.round(w * h / (kind === 'snow' ? 900 : kind === 'dust' ? 2200 : 3200));
+  while (parts.length < want) parts.push(spawn(kind, w, h, parts.length < want / 2));
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  for (const p of parts) {
+    p.life += dt; p.x += p.vx * dt + Math.sin(p.life * 1.3 + p.rot) * 6 * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    cx.globalAlpha = kind === 'glow' ? 0.35 + 0.45 * Math.abs(Math.sin(p.life * p.vr)) : kind === 'dust' ? 0.35 : 0.85;
+    cx.fillStyle = p.c;
+    if (kind === 'petal' || kind === 'maple') {
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(p.life * 2)));
+      cx.beginPath();
+      if (kind === 'petal') cx.ellipse(0, 0, p.r * 1.4, p.r, 0, 0, Math.PI * 2);
+      else { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; cx.lineTo(Math.cos(a) * p.r * 1.6, Math.sin(a) * p.r * 1.6); cx.lineTo(Math.cos(a + 0.6) * p.r * 0.6, Math.sin(a + 0.6) * p.r * 0.6); } }
+      cx.fill(); cx.restore();
+    } else {
+      if (kind === 'glow') { cx.shadowColor = p.c; cx.shadowBlur = 6; }
+      cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.fill(); cx.shadowBlur = 0;
+    }
+    if (p.y > h + 12 || p.x > w + 12 || p.x < -14 || p.y < -14) Object.assign(p, spawn(kind, w, h, false));
+  }
+  cx.globalAlpha = 1;
+}
+
+export function setWeather(k) {
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.id = 'weather'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv); cx = cv.getContext('2d');
+    raf = requestAnimationFrame(draw);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(raf); else raf = requestAnimationFrame(draw); });
+  }
+  if (k !== kind) { kind = k; parts = []; }
+}
+
+// ---------------- 도시 그림이 천천히 흐르기 (다시 그려도 이어지게) ----------------
+export function keepDrift(root = document) {
+  const s = (performance.now() / 1000) % 70;
+  root.querySelectorAll('.hero .city-art, .title .city-art').forEach(el => { el.style.animationDelay = `-${s}s`; });
+}
+
+// ---------------- 돈 숫자 굴리기 ----------------
+let shownGold = null, goldAnim = 0;
+export function money(el, gold) {
+  if (!el) return;
+  const from = shownGold ?? gold; shownGold = gold;
+  const fmt = n => `${Math.round(n).toLocaleString()}냥`;
+  if (from === gold || reduced()) { el.textContent = fmt(gold); return; }
+  const d = gold - from, t0 = performance.now(), dur = Math.min(900, 300 + Math.abs(d) / 20);
+  cancelAnimationFrame(goldAnim);
+  const f = document.createElement('span'); f.className = 'moneyfloat ' + (d > 0 ? 'plus' : 'minus');
+  f.textContent = `${d > 0 ? '+' : '−'}${Math.abs(Math.round(d)).toLocaleString()}`;
+  el.parentElement.appendChild(f); setTimeout(() => f.remove(), 1300);
+  el.classList.toggle('gain', d > 0);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;
+    el.textContent = fmt(from + d * e);
+    if (k < 1) goldAnim = requestAnimationFrame(step); else el.classList.remove('gain');
+  };
+  el.textContent = fmt(from);
+  goldAnim = requestAnimationFrame(step);
+}
+export const resetMoney = () => { shownGold = null; };
+
+// ---------------- 버튼을 누르면 먹물이 번진다 ----------------
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || reduced()) return;
+  const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 1.6;
+  const i = document.createElement('i'); i.className = 'ink';
+  Object.assign(i.style, { width: s + 'px', height: s + 'px', left: e.clientX - r.left - s / 2 + 'px', top: e.clientY - r.top - s / 2 + 'px' });
+  b.appendChild(i); setTimeout(() => i.remove(), 600);
+}, { passive: true });
+
+// ---------------- 전투 효과 ----------------
+export function slash(card, strong) {
+  const s = document.createElement('i'); s.className = 'slash' + (strong ? ' strong' : '');
+  s.style.setProperty('--r', `${-35 + Math.random() * 70}deg`);
+  card.appendChild(s); setTimeout(() => s.remove(), 420);
+  if (reduced()) return;
+  const n = strong ? 9 : 5;
+  for (let k = 0; k < n; k++) {
+    const p = document.createElement('i'); p.className = 'spark' + (strong ? ' gold' : '');
+    const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * (strong ? 46 : 28);
+    p.style.setProperty('--dx', Math.cos(a) * d + 'px'); p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    card.appendChild(p); setTimeout(() => p.remove(), 520);
+  }
+}
+export function shake(root, big) {
+  if (reduced()) return;
+  root.classList.remove('shake', 'shake2'); void root.offsetWidth; root.classList.add(big ? 'shake2' : 'shake');
+}
+export function cutin(root, portraitHtml, name, enemy) {
+  const c = document.createElement('div'); c.className = 'cutin' + (enemy ? ' e' : '');
+  c.innerHTML = `<div class="cut-band"></div><div class="cut-pt">${portraitHtml}</div><b>${name}</b>`;
+  root.appendChild(c); setTimeout(() => c.remove(), 1100);
+}
+export function stamp(root, win) {
+  const s = document.createElement('div'); s.className = 'stamp ' + (win ? 'win' : 'lose');
+  s.innerHTML = `<b>${win ? '勝' : '敗'}</b><small>${win ? '승리' : '패배'}</small>`;
+  root.appendChild(s);
+}
+
+// ---------------- 이동 화면 풍경 (겹겹이 흐르는 산수화) ----------------
+const svgUrl = (body, vb = '0 0 400 200') => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='${vb}' preserveAspectRatio='none'>${body}</svg>`)}")`;
+const pines = (xs, base, h, col) => xs.map(x => `<path d='M${x} ${base} l${-h * 0.35} 0 l${h * 0.35} ${-h} l${h * 0.35} ${h}z M${x - 1} ${base} h2 v6 h-2z' fill='${col}'/>`).join('');
+const LAYERS = {
+  land: {
+    far: svgUrl(`<path d='M0 118 L35 86 L70 104 L120 58 L165 98 L215 72 L270 108 L325 64 L370 96 L400 118 V200 H0Z' fill='#514233' opacity='.75'/><path d='M120 58 l-14 16 l10 -3 l6 8 l7 -9 l9 3z' fill='#efe6d6' opacity='.5'/><path d='M325 64 l-12 14 l9 -3 l5 7 l6 -8 l8 3z' fill='#efe6d6' opacity='.5'/>`),
+    mid: svgUrl(`<path d='M0 150 Q50 122 100 144 T200 138 T300 132 T400 150 V200 H0Z' fill='#463826'/>${pines([30, 44, 150, 162, 175, 260, 330, 345], 146, 22, '#2e251a')}`),
+    near: svgUrl(`<path d='M0 172 Q100 166 200 172 T400 172 V200 H0Z' fill='#2d2317'/><path d='M0 184 H400' stroke='#786046' stroke-width='3' stroke-dasharray='18 14'/>${[20, 95, 170, 240, 310, 380].map(x => `<path d='M${x} 172 q3 -10 6 0 q3 -8 5 0' stroke='#5a6b3a' stroke-width='2' fill='none'/>`).join('')}`),
+  },
+  sea: {
+    far: svgUrl(`<path d='M0 128 L30 122 L60 110 L90 118 L120 126 L250 126 L280 112 L310 100 L340 114 L370 124 L400 128 V200 H0Z' fill='#4f5a5c' opacity='.6'/>`),
+    mid: svgUrl(`<path d='M0 142 q25 -8 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 V200 H0Z' fill='#3e6578'/><path d='M0 150 q25 -6 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0' fill='none' stroke='#a9cbd8' stroke-width='1.2' opacity='.5'/>`),
+    near: svgUrl(`<path d='M0 168 q33 -12 66 0 t67 0 t67 0 t67 0 t66 0 t67 0 V200 H0Z' fill='#264654'/><path d='M0 176 q33 -9 66 0 t67 0 t67 0 t67 0 t66 0 t67 0' fill='none' stroke='#dfeef2' stroke-width='1.6' opacity='.55'/>`),
+  },
+};
+const CART = `<svg viewBox='0 0 160 80' xmlns='http://www.w3.org/2000/svg'><g fill='#1c140d'><ellipse cx='122' cy='42' rx='26' ry='13'/><path d='M142 34 q14 -4 16 6 q-2 6 -10 6z'/><path d='M150 33 l6 -8 M146 33 l-2 -9' stroke='#1c140d' stroke-width='2.5'/><rect x='102' y='50' width='4' height='20'/><rect x='112' y='50' width='4' height='20'/><rect x='128' y='50' width='4' height='20'/><rect x='138' y='50' width='4' height='20'/><path d='M96 44 L60 46' stroke='#1c140d' stroke-width='3'/><rect x='8' y='26' width='56' height='24' rx='2'/><path d='M8 26 q28 -22 56 0z' fill='#3d2c1a'/></g><g class='wheel'><circle cx='34' cy='56' r='15' fill='none' stroke='#1c140d' stroke-width='4'/><path d='M34 41 V71 M19 56 H49 M23 45 L45 67 M45 45 L23 67' stroke='#1c140d' stroke-width='2'/></g></svg>`;
+const SHIP = `<svg viewBox='0 0 160 110' xmlns='http://www.w3.org/2000/svg'><path d='M10 78 L150 78 L136 98 L28 98Z' fill='#2a1c10'/><path d='M14 78 L150 78' stroke='#6b4a28' stroke-width='3'/><path d='M70 78 V8 M110 78 V28' stroke='#2a1c10' stroke-width='3'/><path d='M72 12 Q104 20 100 74 L72 74Z' fill='#c9a46a' stroke='#2a1c10' stroke-width='1.5'/><path d='M72 24 H100 M72 36 H101 M72 48 H101 M72 60 H101' stroke='#6b4a28' stroke-width='1.2'/><path d='M112 32 Q134 38 132 74 L112 74Z' fill='#b8925a' stroke='#2a1c10' stroke-width='1.5'/><path d='M112 44 H132 M112 56 H133' stroke='#6b4a28' stroke-width='1.2'/><path d='M70 8 l14 4 l-14 4z' fill='#b8402b'/></svg>`;
+export function travelScene(sea, artUrl) {
+  const L = LAYERS[sea ? 'sea' : 'land'];
+  const layer = (k, h) => `<div class="layer ${k}" style="background-image:${L[k]};background-size:50% ${h}%"></div>`;
+  return `<div class="scene ${sea ? 'sea' : 'land'}">
+    ${artUrl ? `<div class="bgart" style="background-image:url(${artUrl})"></div>` : ''}
+    ${layer('far', 100)}${layer('mid', 100)}${sea ? '' : ''}<div class="veh">${sea ? SHIP : CART}</div>${layer('near', 100)}
+  </div>`;
+}

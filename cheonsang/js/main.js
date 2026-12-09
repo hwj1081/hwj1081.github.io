@@ -11,6 +11,8 @@ import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as QU from './quest.js';
+import * as XV from './visual.js';
+import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { TRAITS, CLASS_TRAIT, TRAIT_LEVEL } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
@@ -19,6 +21,7 @@ let S = E.load();
 let tab = 'market';
 let draft = null;
 let lastRumor = null;
+let lastTab = null;
 let traveling = false;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render() });
@@ -40,7 +43,7 @@ function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
-  music('city');
+  music('city'); XV.setWeather('petal'); XV.resetMoney();
   app.innerHTML = `<section class="title">
     ${cityArt('hangzhou')}
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
@@ -100,6 +103,8 @@ function render() {
     <div class="main" data-tab="${tab}">${TABS[tab].render()}</div>
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i>${t.name}</button>`).join('')}</nav>`;
   $('.main').scrollTop = prevScroll;
+  if (lastTab !== tab) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab; }
+  XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
   XT.checkEnding();
 }
@@ -264,14 +269,16 @@ const LAND = [
 function renderMap() {
   const here = S.player.city;
   const adj = E.neighbors(here).map(n => n.to);
-  const routes = ROUTES.map(([a, b, , sea]) => `<line x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#6f9bb8' : '#b39260'}" stroke-width="${(a === here || b === here) ? 3 : 2}" stroke-dasharray="${sea ? '5 5' : ''}" opacity="${(a === here || b === here) ? 1 : .5}"/>`).join('');
+  const routes = ROUTES.map(([a, b, , sea]) => { const on = a === here || b === here; return `<line class="${sea ? 'sea-route' : ''}" x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#8fc0dc' : '#d8b27a'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city" data-act="city" data-c="${id}">
       <circle cx="${C.x}" cy="${C.y}" r="22" fill="transparent"/>
-      ${id === here ? `<circle cx="${C.x}" cy="${C.y}" r="15" fill="none" stroke="#f1cf7a" stroke-width="3"/>` : ''}
+      ${id === here ? `<circle class="here-ring" cx="${C.x}" cy="${C.y}" r="12" fill="none" stroke="#f1cf7a" stroke-width="2"/><circle cx="${C.x}" cy="${C.y}" r="15" fill="none" stroke="#f1cf7a" stroke-width="3" filter="url(#glow)"/>` : ''}
       ${adj.includes(id) ? `<circle cx="${C.x}" cy="${C.y}" r="14" fill="none" stroke="#f1cf7a" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
-      <circle cx="${C.x}" cy="${C.y}" r="9" fill="${factionColor(own)}" stroke="#0b0806" stroke-width="2"/>
+      <circle cx="${C.x}" cy="${C.y + 1.5}" r="9.5" fill="#000" opacity=".45"/>
+      <circle cx="${C.x}" cy="${C.y}" r="9" fill="${factionColor(own)}" stroke="#f3e7cf" stroke-width="1.5"/>
+      <circle cx="${C.x - 2.5}" cy="${C.y - 3}" r="3" fill="#fff" opacity=".35"/>
       <text x="${C.x}" y="${C.y + 26}" text-anchor="middle" font-size="13">${esc(C.name)}</text>
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
     </g>`;
@@ -288,8 +295,17 @@ function renderMap() {
       <div class="dim2" style="margin-top:6px">${bossOk ? '보스가 기다리고 있다.' : `${HUNT_STAGES}번 이기면 보스가 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   return `<div class="map"><svg viewBox="0 0 360 560">
-      <rect width="360" height="560" fill="#1b2a33"/>
-      ${LAND.map(d => `<path d="${d}" fill="#3a3123" stroke="#5a4a32" stroke-width="1.5"/>`).join('')}
+      <defs>
+        <filter id="brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+        <filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <radialGradient id="landg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#5b4a31"/><stop offset=".7" stop-color="#3b2f20"/><stop offset="1" stop-color="#2a2117"/></radialGradient>
+        <radialGradient id="seag" cx=".6" cy=".55" r=".8"><stop offset="0" stop-color="#22394a"/><stop offset="1" stop-color="#101b23"/></radialGradient>
+        <pattern id="waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10 q7 -6 14 0 t14 0" fill="none" stroke="#6f9bb8" stroke-width=".7" opacity=".22"/></pattern>
+      </defs>
+      <rect width="360" height="560" fill="url(#seag)"/><rect width="360" height="560" fill="url(#waves)"/>
+      ${LAND.map(d => `<path d="${d}" fill="#000" opacity=".35" transform="translate(2 4)" filter="url(#brush)"/>`).join('')}
+      ${LAND.map(d => `<path d="${d}" fill="url(#landg)" stroke="#8a7048" stroke-width="1.6" stroke-linejoin="round" filter="url(#brush)"/>`).join('')}
+      <g transform="translate(318 40)" opacity=".6" fill="none" stroke="#d8b27a"><circle r="16" stroke-width="1"/><path d="M0 -22 L4 0 L0 22 L-4 0Z" fill="#d8b27a" stroke="none"/><path d="M-22 0 L0 -3 L22 0 L0 3Z" fill="#8a7048" stroke="none"/><text y="-26" text-anchor="middle" font-size="10" stroke="none" fill="#d8b27a">北</text></g>
       <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
       <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
       ${routes}${cities}</svg></div>
@@ -377,12 +393,21 @@ function openUnit(uid) {
 function renderTravel() {
   music('travel');
   const t = S.player.travel;
-  const done = t.total - t.left;
-  app.innerHTML = `<section class="travel">
-    <div class="dim2">${E.dateText(S.day)}</div>
+  const done = t.total - t.left, key = `${t.from}-${t.to}`;
+  const status = `${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일`;
+  const sec = $('.travel');
+  if (sec && sec.dataset.trip === key) {   // 같은 길이면 풍경은 그대로 두고 글자만 바꾼다
+    sec.querySelector('.tdate').textContent = E.dateText(S.day);
+    sec.querySelector('.tstat').textContent = status;
+    sec.querySelector('.tprog i').style.width = `${100 * done / t.total}%`;
+    return;
+  }
+  app.innerHTML = `<section class="travel" data-trip="${key}">
+    ${XV.travelScene(t.sea, cityArtUrl(t.to))}
+    <div class="dim2 tdate">${E.dateText(S.day)}</div>
     <h2>${esc(CITIES[t.from].name)} → ${esc(CITIES[t.to].name)}</h2>
-    <div class="muted">${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일</div>
-    <div class="road"><div class="wagon" style="left:${8 + 84 * done / t.total}%">${t.sea ? '⛵' : '🐂'}</div></div>
+    <div class="muted tstat">${status}</div>
+    <div class="tprog"><i style="width:${100 * done / t.total}%"></i></div>
     <div class="log" id="tlog"></div>
   </section>`;
   if (!traveling) travelLoop();
