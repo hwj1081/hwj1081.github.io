@@ -15,6 +15,7 @@ import { yearlyAging } from './officers.js';
 import { checkEnding } from './endings.js';
 import { chron } from './chronicle.js';
 import { AWAKEN } from '../data/items.js';
+import { delegatePlans, resetThreat } from './delegate.js';
 import { tradeIncome, monthlyOrder, monthlyRevival, hasGood } from './realm.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
@@ -42,9 +43,19 @@ export function endTurn(st, rnd = Math.random) {
       rep.battles.push(b); rep.mine.push(...res.lines); }
     else { rep.world.push(...war); if (res.taken) rep.world.push(res.lines[war.length]); }
   };
-  for (const g of playerPlans(st)) {
+  resetThreat();
+  const mineP = playerPlans(st);
+  const auto = delegatePlans(st, new Set(mineP.map(g => g.target)));
+  for (const g of mineP) {
     if (st.cities[g.target].owner === st.player) { rep.mine.push('출정할 곳이 이미 우리 땅이 되어 군사를 거두었다.'); continue; }
     battle({ atk: g.atk, def: defenseOf(st, g.target) });
+  }
+  for (const p of auto) {
+    const ok = id => !id || (st.officers[id].faction === st.player && st.officers[id].status === 'serving' && st.officers[id].city === p.atk.from && !fought.has(id));
+    if (st.cities[p.def.city].owner === st.player || !p.atk.ids.every(ok)) continue;
+    rep.mine.push(`${cityName(p.atk.from)}의 태수가 ${j(cityName(p.def.city), '으로/로')} 출정했다. (위임)`);
+    battle({ atk: p.atk, def: defenseOf(st, p.def.city) });
+    if (st.cities[p.def.city].owner === st.player) st.cities[p.def.city].policy = st.cities[p.atk.from].policy; // 맡긴 성이 얻은 성도 같은 방침으로
   }
   for (const plan of aiPlans(st, rnd)) {
     const ok = id => !id || (st.officers[id].faction === plan.atk.fid && st.officers[id].status === 'serving' && st.officers[id].city === plan.atk.from && !fought.has(id));
@@ -53,6 +64,7 @@ export function endTurn(st, rnd = Math.random) {
   }
   if (st.over) { checkEnding(st); st.reports.unshift(rep); return rep; }
 
+  resetThreat(); // 전투가 끝난 뒤의 형세로 다시 읽는다
   // 1) 명령: 플레이어의 직접 명령 → 위임 도시 → AI 세력 (도시 순서대로)
   const ids = Object.keys(st.officers);
   for (const oid of ids) {

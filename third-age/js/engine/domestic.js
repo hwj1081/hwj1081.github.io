@@ -8,6 +8,7 @@ import { j } from '../josa.js';
 import { findLoose } from './items.js';
 import { itemDef } from '../data/items.js';
 import { level } from './diplomacy.js';
+import { threatOf, reinforceTarget, CRISIS, isSpare, threatWithout } from './delegate.js';
 import { hasGood, slotCount, HARBOR_CITIES, orderOf, orderMul } from './realm.js';
 import { S, skillFx, gainExp as addExp, cmdStat, court, courtTargets, courtChance, HIRE_COST } from './officers.js';
 
@@ -88,6 +89,9 @@ export function spendSurplus(st, fid) {
   const F = st.factions[fid];
   const mine = Object.keys(st.cities).filter(c => st.cities[c].owner === fid && (fid !== st.player || st.cities[c].policy));
   if (!mine.length) return;
+  const danger = fid === st.player ? mine.filter(c => threatOf(st, c) >= CRISIS).sort((a, b) => threatOf(st, b) - threatOf(st, a)) : [];
+  // 위태로운 성은 남는 돈이 적어도 수비대부터 채운다 (금 600은 남긴다)
+  for (const c of danger) while (F.gold - LEVY_STEP * LEVY_COST >= 600) { if (!buyLevy(st, c, fid)) break; }
   const reserve = 1500 + mine.length * 500;
   const inc = Object.keys(st.cities).filter(c => st.cities[c].owner === fid).reduce((n, c) => n + cityIncome(st, c, 5).gold, 0);
   let net = inc - upkeep(st, fid).gold;
@@ -269,7 +273,8 @@ export function autoOrder(st, oid, policy = 'bal') {
     const foodOk = F.food > ration * (st.date.m >= 9 ? 12 - (st.date.m - 9) + 4 : 9 - st.date.m + 4); // 다음 수확까지 버틸 식량
     return amt >= 100 && foodOk && recruitCost(amt) + reserve <= F.gold && cs.morale > 45 ? { cmd: 'recruit' } : null;
   };
-  if (live.faction !== st.player || policy !== 'dev') { const m = reinforce(st, oid); if (m) return m; } // 위임한 성도 싸움터로 병력을 보낸다
+  if (live.faction === st.player) { const m = playerDefense(st, oid, policy, rec, cap); if (m) return m; }
+  else { const m = reinforce(st, oid); if (m) return m; }
   if (cs.morale < 50) return { cmd: 'patrol' };
   const tgt = courtTargets(st, oid).filter(t => !Object.values(st.orders).some(x => x.target === t) && !(st.courting || {})[t])
     .map(t => ({ t, p: courtChance(st, oid, t) })).filter(x => x.p >= 0.3 && F.gold >= HIRE_COST[officerById[x.t].rank] + reserve).sort((a, b) => b.p - a.p)[0];
@@ -281,6 +286,30 @@ export function autoOrder(st, oid, policy = 'bal') {
   const d = dev(); if (d) return d;
   if (live.train < 70) return { cmd: 'train' };
   return rec() || { cmd: 'search' };
+}
+
+// 플레이어가 맡긴 성의 방어 판단: 위태로운 성은 병사·훈련·성벽부터, 안전한 성의 남는 장수는 가장 위태로운 성으로
+function playerDefense(st, oid, policy, rec, cap) {
+  const live = st.officers[oid], city = live.city, cs = st.cities[city], F = st.factions[live.faction];
+  const t = threatOf(st, city);
+  if (t >= CRISIS) {
+    // 지키는 셋에 들지 못하는 장수는 다른 위태로운 성에서 셋 안에 들 수 있으면 그리로 간다
+    if (isSpare(st, oid) && cs.governor !== oid && live.troops >= 300 && !(st.moving ||= {})[city]) { const to = reinforceTarget(st, oid, true); if (to) { st.moving[city] = true; return { cmd: 'move', to }; } }
+    if (live.troops < cap * 0.9) { const amt = recruitAmount(st, oid); if (amt >= 100 && F.gold >= recruitCost(amt) + 50 && cs.morale > 25) return { cmd: 'recruit' }; }
+    if (live.train < 85) return { cmd: 'train' };
+    const busy = st.devDone?.[city] || Object.entries(st.orders).some(([id, x]) => x.cmd === 'develop' && st.officers[id].city === city);
+    if (!busy) { const w = developOptions(st, oid).find(x => (x.type === 'wall' || x.type === 'barracks') && x.cost + 100 <= F.gold); if (w) return { cmd: 'develop', type: w.type }; }
+    return cs.morale < 60 ? { cmd: 'patrol' } : { cmd: 'train' };
+  }
+  // 안전한 성: 태수가 아니고 병사가 있으면 위태로운 성으로 간다 (한 성에서 한 달에 한 명)
+  if (cs.governor !== oid && live.troops >= 300 && !(st.moving ||= {})[city]) {
+    const here = Object.values(st.officers).filter(o => o.faction === live.faction && o.city === city && o.status === 'serving').length;
+    const cap0 = factionById[live.faction]?.capital === city;
+    const to = (here >= (cap0 ? 3 : 2) || (!cap0 && threatWithout(st, city, [oid]) < 0.2)) && threatWithout(st, city, [oid]) < CRISIS ? reinforceTarget(st, oid) : null;
+    if (to) { st.moving[city] = true; return { cmd: 'move', to }; }
+  }
+  if (policy !== 'dev') return reinforce(st, oid);
+  return null;
 }
 
 export const ruler = fid => factionById[fid]?.ruler;

@@ -711,3 +711,6 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .goods .good small { color: var(--ink2); font-size: 10.5px; }
 .note.ordp { font-size: 11px; }
 .policy .all { margin-left: auto; font-size: 11px; padding: 4px 8px; }
+.thr { display: inline-block; padding: 0 8px; border-radius: 9px; font-size: 12px; }
+.thr.ok { background: rgba(90,150,90,.25); color: #b8e0a8; } .thr.warn { background: rgba(200,150,40,.25); color: #f0d27a; } .thr.bad { background: rgba(190,60,40,.3); color: #ff9a7a; }
+.kvr > span:first-child { white-space: nowrap; } .kvr .thr { white-space: nowrap; }

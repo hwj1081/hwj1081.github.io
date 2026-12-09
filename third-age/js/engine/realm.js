@@ -78,7 +78,7 @@ export function monthlyOrder(st, cityFx, rnd = Math.random) {
 }
 
 // 성을 새로 얻었을 때
-export function onCapture(st, city) { st.cities[city].order = 20; }
+export function onCapture(st, city) { st.cities[city].order = 20; st.cities[city].levy ||= 0; }
 
 // 부활 -------------------------------------------------------------------
 // 무너진 세력의 옛 장수(재야)가 살아 있고, 그 세력의 옛 성이 흔들리면 옛 왕가가 다시 일어선다.
