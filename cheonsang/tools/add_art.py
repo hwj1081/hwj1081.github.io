@@ -29,7 +29,8 @@ def known():
     units = [u for u in block_keys(src, 'UNITS') if not u.startswith('hero_')]
     enemies = block_keys(src, 'ENEMIES')
     heroes = [f'hero_{g}_{j}' for g in 'mf' for j in jobs]
-    return cities, units + heroes + enemies
+    elites = [f'{u}_elite' for u in units if re.search(r'^  ' + u + r':.*rarity: 1,', src, re.M)]
+    return cities, units + heroes + enemies + elites
 
 
 def scan():

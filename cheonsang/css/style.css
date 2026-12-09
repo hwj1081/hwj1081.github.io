@@ -450,3 +450,5 @@ button .ink { position: absolute; border-radius: 50%; background: radial-gradien
 .bagit.legend > .sp > b { color: #f0cf7a; }
 .pv { font-size: 11.5px; margin: 4px 0 2px; display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .pv .up { color: #8fe08a; } .pv .down { color: #e08a7a; }
+.flip .pt-old { display: block; background: #000; }
+.flip .pt-old .pt { position: absolute; inset: 0; filter: grayscale(.5) brightness(.85); }
