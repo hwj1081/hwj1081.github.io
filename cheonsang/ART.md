@@ -7,9 +7,9 @@
 
 | 종류 | 전체 | 들어감 | 남음 | 우선순위 |
 |---|---|---|---|---|
-| 지도 | 1 | 0 | 1 | 1 |
-| 도시 배경 | 19 | 9 | 10 | 1 |
-| 일반 병종 | 26 | 11 | 15 | 1 |
+| 지도 | 1 | 1 | 0 | 1 |
+| 도시 배경 | 19 | 19 | 0 | 1 |
+| 일반 병종 | 26 | 26 | 0 | 1 |
 | 주인공 | 6 | 6 | 0 | 3 |
 | 떠돌이 장수 | 6 | 0 | 6 | 2 |
 | 전설 요괴(보스) | 16 | 4 | 12 | 2 |
@@ -17,7 +17,7 @@
 | 영웅 전직 | 26 | 0 | 26 | 3 |
 | 전설 전직(역사 인물) | 26 | 3 | 23 | 3 |
 | 적 | 55 | 0 | 55 | 4 (선택) |
-| **합계** | **207** | **33** | **174** | |
+| **합계** | **207** | **59** | **148** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -81,23 +81,23 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |---|---|---|---|
 | ✓ | `hanyang` | 한양 | Hanyang, capital of Joseon, palace roofs and city walls below mountains, morning mist |
 | ✓ | `busanpo` | 부산포 | Busan harbor in Joseon, wooden ships and thatched houses, sunset |
-|  | `pyongyang` | 평양 | Pyongyang walled city on the Taedong river, pavilion on a cliff, willow trees, Joseon era |
-|  | `uiju` | 의주 | Uiju border fortress town on the Yalu river, gate tower, traders crossing with carts, cold morning |
+| ✓ | `pyongyang` | 평양 | Pyongyang walled city on the Taedong river, pavilion on a cliff, willow trees, Joseon era |
+| ✓ | `uiju` | 의주 | Uiju border fortress town on the Yalu river, gate tower, traders crossing with carts, cold morning |
 | ✓ | `beijing` | 북경 | Beijing in the Ming dynasty, grand city gate and red walls, busy market street, dusk |
-|  | `nanjing` | 남경 | Ming southern capital Nanjing, massive city walls, Qinhuai river canal boats, lanterns |
+| ✓ | `nanjing` | 남경 | Ming southern capital Nanjing, massive city walls, Qinhuai river canal boats, lanterns |
 | ✓ | `hangzhou` | 항주 | Hangzhou in the Ming dynasty, West Lake with willow trees and stone bridges, merchant boats, spring |
-|  | `guangzhou` | 광주 | Ming Guangzhou river port, crowded junks on the Pearl river, warehouses, humid haze |
+| ✓ | `guangzhou` | 광주 | Ming Guangzhou river port, crowded junks on the Pearl river, warehouses, humid haze |
 | ✓ | `nagasaki` | 나가사키 | Nagasaki port in the 16th century, Japanese houses and a Portuguese carrack ship in the bay, clear day |
-|  | `osaka` | 오사카 | Osaka castle town under construction, merchant streets, river barges, late 16th century |
+| ✓ | `osaka` | 오사카 | Osaka castle town under construction, merchant streets, river barges, late 16th century |
 | ✓ | `kyoto` | 교토 | Kyoto in the Sengoku period, wooden temples and pagoda, maple trees, autumn |
-|  | `edo` | 에도 | small riverside castle town Edo with marshes and Mount Fuji far away, late 16th century |
+| ✓ | `edo` | 에도 | small riverside castle town Edo with marshes and Mount Fuji far away, late 16th century |
 | ✓ | `geonju` | 건주 | Jurchen settlement in Manchuria, wooden palisade and yurts, birch forest and snowy mountains, winter |
 | ✓ | `naha` | 나하 | Naha port of the Ryukyu Kingdom, red tiled roofs and Shuri castle on a hill, turquoise sea, tropical trees |
 | ✓ | `luzon` | 마닐라 | 16th century Manila bay, Chinese junks and a Spanish galleon, nipa huts and palm trees, humid afternoon |
-|  | `macau` | 마카오 | small Portuguese trading post on a Chinese peninsula, white church on a hill, carracks and junks |
-|  | `hoian` | 호이안 | Hoi An trading port, yellow walls, wooden houses, covered bridge, lanterns, Chinese and Japanese ships |
-|  | `ayutthaya` | 아유타야 | Ayutthaya island capital, golden stupas and prangs, rivers with boats, war elephants |
-|  | `banten` | 반텐 | Banten pepper port on Java, mosque with tiered roof, pepper sacks, many foreign ships |
+| ✓ | `macau` | 마카오 | small Portuguese trading post on a Chinese peninsula, white church on a hill, carracks and junks |
+| ✓ | `hoian` | 호이안 | Hoi An trading port, yellow walls, wooden houses, covered bridge, lanterns, Chinese and Japanese ships |
+| ✓ | `ayutthaya` | 아유타야 | Ayutthaya island capital, golden stupas and prangs, rivers with boats, war elephants |
+| ✓ | `banten` | 반텐 | Banten pepper port on Java, mosque with tiered roof, pepper sacks, many foreign ships |
 
 ### 3.2 일반 병종 26장 — 우선순위 1
 
@@ -113,21 +113,21 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 | ✓ | `jurchen_axe` | 여진 도끼병 | Jurchen axe warrior, fur hat, heavy leather and iron armor, holding a large battle axe |
 | ✓ | `ryukyu_staff` | 류큐 봉술가 | Ryukyu martial artist, simple cotton clothes and headband, holding a long bo staff |
 | ✓ | `namman_gunner` | 남만 총수 | Southeast Asian mercenary musketeer in 16th century Manila, morion helmet, holding a long musket |
-|  | `joseon_infantry` | 조선 보병 | Joseon dynasty infantryman, red-tasseled helmet, padded armor, long spear (changchang) |
-|  | `joseon_militia` | 조선 의병 | Joseon righteous army volunteer on horseback, scholar's robe with red sash, sword, determined look |
-|  | `ming_marine` | 명 수군 창병 | Ming dynasty marine on a warship deck, light armor, boarding spear, rope and sails behind |
-|  | `joseon_cavalry` | 조선 기병 | Joseon dynasty cavalryman, red-tasseled helmet, quilted armor, holding a lance, on horseback |
-|  | `joseon_cannon` | 조선 화포수 | Joseon dynasty gunner beside a small bronze cannon and a hwacha rocket cart, cotton armor, lit fuse |
-|  | `ming_cavalry` | 명 철기 | Ming dynasty heavy cavalryman, iron lamellar armor, round helmet, saber, armored horse |
-|  | `ming_navy` | 명 수군 포수 | Ming dynasty naval gunner on a warship deck, light armor, bronze breech-loading cannon |
-|  | `japan_spear` | 일본 창병 | Japanese ashigaru spearman, jingasa hat, simple armor, very long yari spear |
-|  | `japan_ninja` | 일본 닌자 | Japanese shinobi in dark grey clothes, face mask, holding shuriken, smoke around |
-|  | `japan_cavalry` | 일본 기마무사 | Japanese mounted samurai, lacquered armor, horo cloak on the back, spear, war horse |
-|  | `daiviet_crossbow` | 대월 쇠뇌수 | Dai Viet crossbowman, conical palm-leaf hat, indigo tunic, holding a repeating crossbow |
-|  | `siam_elephant` | 시암 코끼리병 | Siamese war elephant rider, gilded headdress, holding a long ngaw glaive, war elephant behind |
-|  | `portugal_halberd` | 포르투갈 미늘창병 | 16th century Portuguese soldier in Asia, morion helmet, breastplate, holding a halberd |
-|  | `banten_pikeman` | 반텐 창병 | Javanese spearman of the Banten sultanate, batik headcloth, kris at the waist, long spear |
-|  | `luzon_kris` | 루손 칼잡이 | 16th century Philippine warrior, red headcloth, tattooed arms, wielding a long kampilan sword and wooden shield |
+| ✓ | `joseon_infantry` | 조선 보병 | Joseon dynasty infantryman, red-tasseled helmet, padded armor, long spear (changchang) |
+| ✓ | `joseon_militia` | 조선 의병 | Joseon righteous army volunteer on horseback, scholar's robe with red sash, sword, determined look |
+| ✓ | `ming_marine` | 명 수군 창병 | Ming dynasty marine on a warship deck, light armor, boarding spear, rope and sails behind |
+| ✓ | `joseon_cavalry` | 조선 기병 | Joseon dynasty cavalryman, red-tasseled helmet, quilted armor, holding a lance, on horseback |
+| ✓ | `joseon_cannon` | 조선 화포수 | Joseon dynasty gunner beside a small bronze cannon and a hwacha rocket cart, cotton armor, lit fuse |
+| ✓ | `ming_cavalry` | 명 철기 | Ming dynasty heavy cavalryman, iron lamellar armor, round helmet, saber, armored horse |
+| ✓ | `ming_navy` | 명 수군 포수 | Ming dynasty naval gunner on a warship deck, light armor, bronze breech-loading cannon |
+| ✓ | `japan_spear` | 일본 창병 | Japanese ashigaru spearman, jingasa hat, simple armor, very long yari spear |
+| ✓ | `japan_ninja` | 일본 닌자 | Japanese shinobi in dark grey clothes, face mask, holding shuriken, smoke around |
+| ✓ | `japan_cavalry` | 일본 기마무사 | Japanese mounted samurai, lacquered armor, horo cloak on the back, spear, war horse |
+| ✓ | `daiviet_crossbow` | 대월 쇠뇌수 | Dai Viet crossbowman, conical palm-leaf hat, indigo tunic, holding a repeating crossbow |
+| ✓ | `siam_elephant` | 시암 코끼리병 | Siamese war elephant rider, gilded headdress, holding a long ngaw glaive, war elephant behind |
+| ✓ | `portugal_halberd` | 포르투갈 미늘창병 | 16th century Portuguese soldier in Asia, morion helmet, breastplate, holding a halberd |
+| ✓ | `banten_pikeman` | 반텐 창병 | Javanese spearman of the Banten sultanate, batik headcloth, kris at the waist, long spear |
+| ✓ | `luzon_kris` | 루손 칼잡이 | 16th century Philippine warrior, red headcloth, tattooed arms, wielding a long kampilan sword and wooden shield |
 | ✓ | `jurchen_rider` | 여진 기마궁수 | Jurchen horse archer, fur hat, leather armor, bow on the back, steppe warrior |
 
 ### 3.3 주인공 6장 — 우선순위 3

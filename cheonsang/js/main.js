@@ -265,16 +265,6 @@ function renderTemple() {
 }
 
 // ---------------- 지도 ----------------
-const LAND = [
-  'M-130 0 H196 L188 40 L170 64 L150 110 L136 170 L160 214 L142 280 L112 330 L130 380 L102 470 L96 520 L104 560 L96 592 L70 614 L40 624 L12 640 L-4 668 L-8 700 L0 724 L-12 760 L-36 790 L-58 802 L-72 784 L-88 776 L-104 790 L-100 830 L-112 870 L-130 880Z',
-  'M150 492 L188 486 L200 512 L186 548 L156 556 L144 528Z',
-  'M244 446 L258 440 L264 452 L252 462 L242 458Z',
-  'M196 64 L214 72 L208 100 L236 110 L252 150 L276 196 L282 240 L258 262 L234 250 L222 210 L206 178 L190 146 L176 112 L168 84Z',
-  'M206 352 L224 326 L250 314 L266 300 L300 284 L340 260 L380 236 V300 L350 318 L332 336 L300 340 L270 346 L252 372 L224 380Z',
-  'M118 470 L130 462 L136 486 L124 500 L116 488Z',
-  'M18 664 L34 660 L38 676 L22 682Z',
-  'M-130 912 L-60 906 L20 914 L70 926 L30 940 L-60 944 L-130 942Z',
-];
 let mapZoom = 1;
 try { mapZoom = +(localStorage.getItem('cheonsang.mapzoom') || 1); } catch (e) { /* */ }
 // 확대했을 때 지금 있는 도시가 보이게 스크롤
@@ -287,7 +277,7 @@ function scrollMap() {
 function renderMap() {
   const here = S.player.city;
   const adj = E.neighbors(here).map(n => n.to);
-  const routes = ROUTES.map(([a, b, , sea]) => { const on = a === here || b === here; return `<line class="${sea ? 'sea-route' : ''}" x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#8fc0dc' : '#d8b27a'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
+  const routes = ROUTES.map(([a, b, , sea]) => { const on = a === here || b === here; return `<line class="${sea ? 'sea-route' : ''}" x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city" data-act="city" data-c="${id}">
@@ -297,7 +287,7 @@ function renderMap() {
       <circle cx="${C.x}" cy="${C.y + 1.5}" r="9.5" fill="#000" opacity=".45"/>
       <circle cx="${C.x}" cy="${C.y}" r="9" fill="${factionColor(own)}" stroke="#f3e7cf" stroke-width="1.5"/>
       <circle cx="${C.x - 2.5}" cy="${C.y - 3}" r="3" fill="#fff" opacity=".35"/>
-      <text x="${C.x}" y="${C.y + 26}" text-anchor="middle" font-size="13">${esc(C.name)}</text>
+      <text x="${C.x}" y="${C.y + 23}" text-anchor="middle" font-size="11.5">${esc(C.name)}</text>
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
     </g>`;
   }).join('');
@@ -317,21 +307,8 @@ function renderMap() {
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
   return `<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
-      <defs>
-        <filter id="brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
-        <filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        <radialGradient id="landg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#5b4a31"/><stop offset=".7" stop-color="#3b2f20"/><stop offset="1" stop-color="#2a2117"/></radialGradient>
-        <radialGradient id="seag" cx=".6" cy=".55" r=".8"><stop offset="0" stop-color="#22394a"/><stop offset="1" stop-color="#101b23"/></radialGradient>
-        <pattern id="waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10 q7 -6 14 0 t14 0" fill="none" stroke="#6f9bb8" stroke-width=".7" opacity=".22"/></pattern>
-      </defs>
-      <rect x="${B.x}" width="${B.w}" height="${B.h}" fill="url(#seag)"/><rect x="${B.x}" width="${B.w}" height="${B.h}" fill="url(#waves)"/>
-      ${LAND.map(d => `<path d="${d}" fill="#000" opacity=".35" transform="translate(2 4)" filter="url(#brush)"/>`).join('')}
-      ${LAND.map(d => `<path d="${d}" fill="url(#landg)" stroke="#8a7048" stroke-width="1.6" stroke-linejoin="round" filter="url(#brush)"/>`).join('')}
-      <g transform="translate(346 40)" opacity=".6" fill="none" stroke="#d8b27a"><circle r="16" stroke-width="1"/><path d="M0 -22 L4 0 L0 22 L-4 0Z" fill="#d8b27a" stroke="none"/><path d="M-22 0 L0 -3 L22 0 L0 3Z" fill="#8a7048" stroke="none"/><text y="-26" text-anchor="middle" font-size="10" stroke="none" fill="#d8b27a">北</text></g>
-      <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
-      <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
-      <text x="60" y="740" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">남중국해</text>
-      <text x="-20" y="892" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">자바해</text>
+      <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
+      <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${routes}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}

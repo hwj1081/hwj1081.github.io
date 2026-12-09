@@ -30,27 +30,28 @@ export const RANKS = {
 export const RANK_MERIT = [0, 30, 90, 200, 400];
 
 // 지도 좌표 (viewBox -130 0 510 960). 남쪽으로 대월·시암·반텐까지
-export const MAP_BOX = { x: -130, y: 0, w: 510, h: 960 };
+// 지도 그림(assets/map.webp, 962×1635)의 픽셀 좌표 × 0.53. 도시 x, y는 이 좌표계
+export const MAP_BOX = { x: 0, y: 0, w: 510, h: 867, img: 'assets/map.webp' };
 export const CITIES = {
-  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 232, y: 164, hue: 200 },
-  busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 262, y: 240, hue: 20 },
-  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 206, y: 116, hue: 215 },
-  uiju:     { name: '의주',     hanja: '義州', owner: 'joseon', x: 182, y: 78,  hue: 190 },
-  beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 74,  y: 96,  hue: 0 },
-  nanjing:  { name: '남경',     hanja: '南京', owner: 'ming',   x: 66,  y: 318, hue: 40 },
-  hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 82,  y: 392, hue: 120 },
-  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 40,  y: 580, hue: 10 },
-  nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 220, y: 352, hue: 190 },
-  osaka:    { name: '오사카',   hanja: '大坂', owner: 'japan',  x: 280, y: 330, hue: 340 },
-  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 314, y: 300, hue: 30 },
-  edo:      { name: '에도',     hanja: '江戶', owner: 'japan',  x: 360, y: 266, hue: 160 },
-  geonju:   { name: '건주',     hanja: '建州', owner: 'jurchen', x: 132, y: 32, hue: 100 },
-  naha:     { name: '나하',     hanja: '那覇', owner: 'ryukyu', x: 252, y: 452, hue: 170 },
-  luzon:    { name: '마닐라',   hanja: '呂宋', owner: 'luzon',  x: 170, y: 520, hue: 50 },
-  macau:    { name: '마카오',   hanja: '澳門', owner: 'portugal', x: 86, y: 614, hue: 220 },
-  hoian:    { name: '호이안',   hanja: '會安', owner: 'daiviet', x: -14, y: 706, hue: 45 },
-  ayutthaya:{ name: '아유타야', hanja: '大城', owner: 'siam',   x: -98, y: 748, hue: 35 },
-  banten:   { name: '반텐',     hanja: '萬丹', owner: 'banten', x: -92, y: 926, hue: 80 },
+  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 312, y: 209, hue: 200 },
+  busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 339, y: 234, hue: 20 },
+  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 301, y: 178, hue: 215 },
+  uiju:     { name: '의주',     hanja: '義州', owner: 'joseon', x: 286, y: 142,  hue: 190 },
+  beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 180,  y: 119,  hue: 0 },
+  nanjing:  { name: '남경',     hanja: '南京', owner: 'ming',   x: 223,  y: 265, hue: 40 },
+  hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 252,  y: 313, hue: 120 },
+  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 151,  y: 406, hue: 10 },
+  nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 346, y: 277, hue: 190 },
+  osaka:    { name: '오사카',   hanja: '大坂', owner: 'japan',  x: 402, y: 234, hue: 340 },
+  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 426, y: 213, hue: 30 },
+  edo:      { name: '에도',     hanja: '江戶', owner: 'japan',  x: 471, y: 194, hue: 160 },
+  geonju:   { name: '건주',     hanja: '建州', owner: 'jurchen', x: 302, y: 90, hue: 100 },
+  naha:     { name: '나하',     hanja: '那覇', owner: 'ryukyu', x: 363, y: 360, hue: 170 },
+  luzon:    { name: '마닐라',   hanja: '呂宋', owner: 'luzon',  x: 310, y: 551, hue: 50 },
+  macau:    { name: '마카오',   hanja: '澳門', owner: 'portugal', x: 165, y: 430, hue: 220 },
+  hoian:    { name: '호이안',   hanja: '會安', owner: 'daiviet', x: 148, y: 533, hue: 45 },
+  ayutthaya:{ name: '아유타야', hanja: '大城', owner: 'siam',   x: 50, y: 565, hue: 35 },
+  banten:   { name: '반텐',     hanja: '萬丹', owner: 'banten', x: 85, y: 819, hue: 80 },
 };
 
 // [a, b, 일수, 뱃길 여부]
