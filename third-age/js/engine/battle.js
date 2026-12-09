@@ -2,6 +2,7 @@
 // DOM을 쓰지 않는다.
 import { officerById } from '../data/officers.js';
 import { talentFx } from '../data/talents.js';
+import { onCapture, hasGood } from './realm.js';
 import { cityById, neighbors as neighborsOf } from '../data/cities.js';
 import { factionById } from '../data/factions.js';
 import { OFFICER_SKILLS, SKILLS, BONDS } from '../data/skills.js';
@@ -71,9 +72,9 @@ export function defenseOf(st, cityId) {
 
 function card(st, id, row, side) {
   const o = st.officers[id], d = officerById[id];
-  const g = gearFx(o), t = talentFx(o);
+  const g = gearFx(o), t = talentFx(o), hk = d.unit === 'cav' && hasGood(st, o.faction, 'horse') ? 1.06 : 1;
   return { id, name: d.name, side, row, unit: d.unit, rank: o.rank || d.rank, master: t.master, race: d.race, troops: o.troops, start: o.troops, s: stats(o), lv: o.level, train: o.train, skill: battleSkill(st, id), alive: true, dealt: 0,
-    out: g.out * t.out, in: g.in * t.in, vsShadow: g.vsShadow * t.vsShadow, gm: g.morale + t.gm, dodge: g.dodge + t.dodge, fear: g.fear, aw: !!(o.aw || o.fall) };
+    out: g.out * t.out * hk, in: g.in * t.in, vsShadow: g.vsShadow * t.vsShadow, gm: g.morale + t.gm, dodge: g.dodge + t.dodge, fear: g.fear, aw: !!(o.aw || o.fall) };
 }
 function garrisonCard(n, row, side, owner) {
   return { id: null, name: owner ? '수비대' : '민병대', side, row, unit: 'inf', rank: 'N', troops: n, start: n, s: [55, 55, 40, 40, 40], lv: 1, train: owner ? 50 : 35, skill: null, alive: true, dealt: 0,
@@ -248,6 +249,7 @@ export function applyBattle(st, b, rnd = Math.random) {
     cs.governor = cs.general = cs.advisor = null;
     cs.policy = null;
     cs.morale = Math.max(15, cs.morale - 20);
+    onCapture(st, cityId);
     const wall = cs.buildings.find(x => x?.type === 'wall');
     if (wall) { wall.lv--; if (!wall.lv) cs.buildings[cs.buildings.indexOf(wall)] = null; }
     // 특수 건물은 새 주인의 것으로 바뀐다 (효과는 새 세력 기준)

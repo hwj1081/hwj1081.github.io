@@ -2,7 +2,7 @@
 import { h, icon, modal, fmt, toast, fill } from './dom.js';
 import { portrait, itemArt } from '../art.js';
 import { sfx } from '../audio.js';
-import { stats, battleSkill, formName, itemText, canEquip, equip, unequip, smithLevel, craftLeft, canCraft, craft, canEnhance, enhance } from '../engine/items.js';
+import { stats, battleSkill, formName, itemText, canEquip, equip, unequip, smithLevel, craftLeft, canCraft, craft, canEnhance, enhance, enhancePrice, craftPrice } from '../engine/items.js';
 import { SLOTS, CRAFT, itemDef, isTreasure, baseKey, plusOf, MAX_PLUS, enhanceCost } from '../data/items.js';
 import { SKILLS } from '../data/skills.js';
 import { TALENTS } from '../data/talents.js';
@@ -184,7 +184,7 @@ export function showEquip(st, id, { onChange } = {}) {
       h('h2', {}, `${officerById[id].name}의 장비`),
       h('div', { class: 'islots' }, Object.entries(SLOTS).map(([sl, nm]) => live.eq[sl]
         ? row(live.eq[sl], h('div', { class: 'ibtns' },
-            CRAFT[baseKey(live.eq[sl])] && plusOf(live.eq[sl]) < MAX_PLUS && sm.lv ? h('button', { class: 'btn small', disabled: !canEnhance(st, id, sl), onclick: () => { toast(enhance(st, id, sl)); sfx('sword'); draw(); onChange?.(); } }, `강화 ${fmt(enhanceCost(live.eq[sl]))}`) : null,
+            CRAFT[baseKey(live.eq[sl])] && plusOf(live.eq[sl]) < MAX_PLUS && sm.lv ? h('button', { class: 'btn small', disabled: !canEnhance(st, id, sl), onclick: () => { toast(enhance(st, id, sl)); sfx('sword'); draw(); onChange?.(); } }, `강화 ${fmt(enhancePrice(st, live.eq[sl]))}`) : null,
             h('button', { class: 'btn small ghost', onclick: () => { unequip(st, id, sl); draw(); onChange?.(); } }, '벗기')))
         : h('div', { class: 'irow none' }, h('span', { class: 'empty-i' }), h('div', {}, h('b', {}, nm), h('small', {}, '비어 있음'))))),
       h('h4', { class: 'bk-h' }, `창고 (${F.inv.length})`),
@@ -194,7 +194,7 @@ export function showEquip(st, id, { onChange } = {}) {
       sm.lv ? h('div', { class: 'ilist' },
         h('p', { class: 'note' }, `대장간 ${sm.n}곳 · 최고 ${sm.lv}단계 · 이번 달 ${Math.max(0, left)}번 더 만들 수 있다.`),
         Object.entries(CRAFT).filter(([, d]) => d.tier <= sm.lv).map(([k, d]) => row(k,
-          h('button', { class: 'btn small', disabled: !canCraft(st, k), onclick: () => { toast(craft(st, k)); sfx('coin'); draw(); onChange?.(); } }, `금 ${fmt(d.cost)}`))))
+          h('button', { class: 'btn small', disabled: !canCraft(st, k), onclick: () => { toast(craft(st, k)); sfx('coin'); draw(); onChange?.(); } }, `금 ${fmt(craftPrice(st, k))}`))))
         : h('p', { class: 'note' }, '대장간을 지으면 무기와 갑옷을 만들 수 있다. 단계가 높을수록 좋은 장비가 나온다.'));
   };
   draw();

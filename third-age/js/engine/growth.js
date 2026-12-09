@@ -68,7 +68,8 @@ export const GROWTH = {
     title: (st, d) => `떠돌이 손님 — ${nm(d.who)}`, repeat: 5,
     officers: (st, d) => [d.who],
     pickData: (st, rnd) => {
-      if (rnd() > 0.22) return null;
+      const inn = myCities(st).some(c => st.cities[c].buildings.some(b => b?.type === 'inn'));
+      if (rnd() > (inn ? 0.35 : 0.22)) return null;
       const mine = new Set(myCities(st)), near = new Set([...mine].flatMap(c => neighbors(c)));
       const c = Object.keys(st.officers).filter(id => { const o = st.officers[id]; return o.status === 'free' && !o.faction && !o.returnAt && officerById[id] && (near.has(o.city) || mine.has(o.city)); });
       if (!c.length) return null;

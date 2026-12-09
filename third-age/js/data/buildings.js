@@ -1,4 +1,4 @@
-// 건물. 도시마다 6칸, 종류마다 한 칸, 1~3단계.
+// 건물. 도시마다 6~8칸(인구), 종류마다 한 칸, 1~3단계. order 질서
 // 효과(단계당): gold 월 금, food 월 식량, harvest 9월 수확, morale 월 민심, recruit 징병량, cap 병력 상한, train 훈련, search 탐색 확률, def 방어, heal 부상 회복
 export const BUILDINGS = {
   farm: { name: '농지', cost: [300, 600, 1050], fx: { food: 30, harvest: 450 }, desc: '매달 식량, 9월 수확이 늘어난다.' },
@@ -7,9 +7,13 @@ export const BUILDINGS = {
   wall: { name: '성벽', cost: [450, 825, 1350], fx: { def: 1 }, desc: '성을 지킬 때 받는 피해가 줄고 수비대가 늘어난다.' },
   smithy: { name: '대장간', cost: [375, 675, 1125], fx: { train: 4 }, desc: '훈련 효율이 오르고, 장비를 만든다(M7).' },
   library: { name: '서고', cost: [300, 600, 1050], fx: { search: 0.08 }, desc: '탐색과 설득이 쉬워진다.' },
+  inn: { name: '여관', cost: [250, 500, 900], fx: { search: 0.05, gold: 25 }, desc: '나그네가 모인다. 탐색이 쉬워지고 금이 조금 들어오며, 떠돌이 손님이 자주 찾아온다.' },
+  temple: { name: '사당', cost: [300, 600, 1050], fx: { morale: 1, order: 6 }, desc: '민심과 질서가 오른다.' },
+  granary: { name: '곳간', cost: [300, 600, 1050], fx: { food: 20, harvest: 250 }, desc: '식량과 9월 수확이 늘어난다.' },
+  harbor: { name: '항구', cost: [400, 750, 1250], fx: { gold: 30 }, desc: '물가의 성에만. 금이 들어오고 교역 수입이 단계마다 15% 는다.' },
   special: { name: '특수 건물', cost: [450, 900, 1500], fx: {}, desc: '세력마다 다르다.' },
 };
-export const BUILD_ORDER = ['farm', 'market', 'barracks', 'wall', 'smithy', 'library', 'special'];
+export const BUILD_ORDER = ['farm', 'market', 'barracks', 'wall', 'smithy', 'library', 'inn', 'temple', 'granary', 'harbor', 'special'];
 
 // 세력 특수 건물 (단계당 효과)
 export const SPECIAL = {

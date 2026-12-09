@@ -15,6 +15,7 @@ import { yearlyAging } from './officers.js';
 import { checkEnding } from './endings.js';
 import { chron } from './chronicle.js';
 import { AWAKEN } from '../data/items.js';
+import { tradeIncome, monthlyOrder, monthlyRevival, hasGood } from './realm.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
 export function idleOfficers(st) {
@@ -90,8 +91,10 @@ export function endTurn(st, rnd = Math.random) {
       gold += inc.gold; food += inc.food;
     }
     const up = upkeep(st, f.id);
+    const tr = tradeIncome(st, f.id).gold;
+    gold += tr;
     F.gold += gold - up.gold; F.food += food - up.food;
-    if (f.id === st.player) rep.income = { gold, food, salary: up.gold, ration: up.food, harvest: st.date.m === 9 };
+    if (f.id === st.player) rep.income = { gold, food, salary: up.gold, ration: up.food, harvest: st.date.m === 9, trade: tr };
     // 굶주림: 식량이 바닥나면 병사가 달아난다
     if (F.food < 0) {
       F.food = 0;
@@ -120,6 +123,10 @@ export function endTurn(st, rnd = Math.random) {
     cs.morale = Math.max(0, Math.min(100, Math.round(cs.morale)));
   }
 
+  // 3.2) 질서와 소요
+  const od = monthlyOrder(st, cityFx, rnd);
+  rep.world.push(...od.world);
+  for (const c of od.unrest) (st.pending ||= []).push({ id: 'unrest', city: c });
   // 3.5) 충성과 출분
   for (const m of monthlyLoyalty(st, rnd)) say(m.fid, m.text);
   // 3.6) 외교
@@ -128,7 +135,7 @@ export function endTurn(st, rnd = Math.random) {
   // 부상 회복
   for (const o of Object.values(st.officers)) {
     if (o.status !== 'injured') continue;
-    o.injured -= 1 + (o.faction && st.cities[o.city]?.owner === o.faction && cityFx(st, o.city).heal ? 1 : 0) + gearFx(o).heal; // 치유의 집, 저녁별
+    o.injured -= 1 + (o.faction && st.cities[o.city]?.owner === o.faction && cityFx(st, o.city).heal ? 1 : 0) + gearFx(o).heal + (o.faction && hasGood(st, o.faction, 'herb') ? 1 : 0); // 치유의 집, 저녁별, 약초
     if (o.injured <= 0) o.status = 'serving';
   }
 
@@ -139,6 +146,9 @@ export function endTurn(st, rnd = Math.random) {
   const rg = monthlyRing(st, rnd);
   rep.mine.push(...rg.mine); rep.world.push(...rg.world);
   rep.world.push(...checkEvents(st, [...(st.trig || []), ...rg.events], rnd));
+  const rv = monthlyRevival(st, rnd);
+  rep.world.push(...rv.world);
+  for (const e of rv.events) (st.pending ||= []).push(e);
   const it = monthlyItems(st, rnd);
   rep.world.push(...it.world);
   for (const id of it.awaken) (st.pending ||= []).push({ id: 'awaken', who: id });

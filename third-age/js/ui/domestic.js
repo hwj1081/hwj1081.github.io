@@ -14,6 +14,8 @@ import { neighbors } from '../data/cities.js';
 import { fac } from '../data/factions.js';
 import { playerCanAttack, level, levelName } from '../engine/diplomacy.js';
 import { RANKS } from '../data/officers.js';
+import { goodsOf, tradeIncome, GOODS, slotCount } from '../engine/realm.js';
+import { autoOrder } from '../engine/domestic.js';
 
 const orderLabel = o => {
   if (!o) return null;
@@ -36,7 +38,8 @@ export function ordersTab(st, cityId, refresh) {
     h('span', {}, '위임'),
     h('div', { class: 'seg small' },
       h('button', { class: !cs.policy ? 'on' : '', onclick: () => { cs.policy = null; refresh(); } }, '직접'),
-      ...Object.entries(POLICIES).map(([k, n]) => h('button', { class: cs.policy === k ? 'on' : '', onclick: () => { cs.policy = k; for (const id of list) delete st.orders[id]; refresh(); } }, n))));
+      ...Object.entries(POLICIES).map(([k, n]) => h('button', { class: cs.policy === k ? 'on' : '', onclick: () => { cs.policy = k; for (const id of list) delete st.orders[id]; refresh(); } }, n))),
+    h('button', { class: 'btn small ghost all', onclick: () => { const mine = Object.keys(st.cities).filter(c => st.cities[c].owner === st.player); for (const c of mine) { st.cities[c].policy = cs.policy; if (cs.policy) for (const id of cityOfficers(st, c, st.player)) if (st.orders[id]?.cmd !== 'attack') delete st.orders[id]; } refresh(); } }, '모든 성에 같게'));
   if (cs.policy) {
     return h('div', {}, policyBar,
       h('p', { class: 'note' }, `이 도시는 태수에게 맡겼습니다(${POLICIES[cs.policy]}). 턴이 끝날 때 장수 ${list.length}명이 방침에 따라 스스로 명령합니다.`),
@@ -50,8 +53,20 @@ export function ordersTab(st, cityId, refresh) {
       ord ? h('button', { class: 'btn small ghost', onclick: () => { cancelOrder(st, id); refresh(); } }, '취소')
         : h('button', { class: 'btn small gold', onclick: () => chooseCommand(st, id, refresh) }, '명령'));
   });
+  const idle = list.filter(id => !st.orders[id]);
   return h('div', {}, policyBar, list.length ? h('div', { class: 'olist' }, rows) : h('p', { class: 'empty' }, '명령할 장수가 없습니다.'),
+    idle.length ? h('button', { class: 'btn wide', onclick: () => { fillRecommended(st, idle); refresh(); } }, `남은 ${idle.length}명에게 추천 명령`) : null,
     h('p', { class: 'note' }, '장수 한 명이 한 달에 명령 하나를 맡습니다. 개발은 한 도시에 한 달 한 번입니다. 명령은 턴을 끝낼 때 실행됩니다.'));
+}
+
+// 추천 명령: 위임과 같은 판단으로 이번 달 명령만 채운다 (방침은 그대로 '직접')
+export function fillRecommended(st, ids) {
+  for (const id of ids) if (!st.orders[id]) {
+    const o = autoOrder(st, id, 'bal');
+    if (!o) continue;
+    if (o.cmd === 'develop') o.label = buildingInfo(o.type, st.cities[st.officers[id].city].owner)?.name;
+    st.orders[id] = o;
+  }
 }
 
 function chooseCommand(st, oid, refresh) {
@@ -151,8 +166,16 @@ export function buildTab(st, cityId) {
       h('b', {}, info.name), h('span', { class: 'lv' }, '★'.repeat(b.lv) + '☆'.repeat(3 - b.lv)), h('small', {}, info.desc));
   });
   const inc = cityIncome(st, cityId), fx = cityFx(st, cityId);
+  const mine = cs.owner === st.player, tr = mine ? tradeIncome(st, st.player) : null, gs = mine ? [...goodsOf(st, st.player)] : [];
   return h('div', {},
     h('div', { class: 'slots' }, slots),
+    h('p', { class: 'note' }, `건물 칸 ${cs.buildings.filter(Boolean).length} / ${Math.max(cs.buildings.length, slotCount(cityId))} (인구가 많은 성일수록 칸이 많다)`),
+    mine ? h('div', { class: 'trade' },
+      h('h4', { class: 'sec-h' }, '나라의 특산과 교역'),
+      h('div', { class: 'goods' }, gs.map(g => h('span', { class: 'good', title: GOODS[g].desc }, GOODS[g].name, h('small', {}, GOODS[g].desc)))),
+      h('p', { class: 'note' }, tr.partners.length
+        ? `교역 상대 ${tr.partners.length}곳(우호·동맹)에게서 ${tr.goods.length ? tr.goods.map(g => GOODS[g].name).join('·') : '새 특산 없음'}을 받아 매달 금 +${fmt(tr.gold)}${tr.harbor ? ` (항구 +${tr.harbor * 15}%)` : ''}.`
+        : '우호·동맹 세력이 없어 교역이 없다. 외교로 관계를 쌓으면 그들의 특산을 사고팔아 매달 금이 들어온다.')) : null,
     h('div', { class: 'kv one' },
       h('div', { class: 'kvr' }, h('span', {}, '월 수입'), h('b', {}, icon('gold', 14), fmt(inc.gold), ' ', icon('food', 14), fmt(inc.food))),
       h('div', { class: 'kvr' }, h('span', {}, '9월 수확'), h('b', {}, icon('food', 14), fmt(cityIncome(st, cityId, 9).food))),
@@ -194,7 +217,7 @@ export function showReport(st, rep, { onFound } = {}) {
   const body = [
     h('h2', {}, rep.title + ' 보고'),
     inc && h('div', { class: 'rep-inc' },
-      h('span', {}, icon('gold', 15), `+${fmt(inc.gold)} −${fmt(inc.salary)}`, h('small', {}, '수입·유지비')),
+      h('span', {}, icon('gold', 15), `+${fmt(inc.gold)} −${fmt(inc.salary)}`, h('small', {}, inc.trade ? `수입(교역 ${fmt(inc.trade)} 포함)·유지비` : '수입·유지비')),
       h('span', {}, icon('food', 15), `+${fmt(inc.food)} −${fmt(inc.ration)}`, h('small', {}, inc.harvest ? '수확·군량' : '수입·군량'))),
     rep.mine.length ? h('ul', { class: 'rep' }, rep.mine.map(t => h('li', {}, t))) : h('p', { class: 'note' }, '이번 달에는 따로 한 일이 없다.'),
     rep.found?.length || rep.joined?.length ? h('div', { class: 'found' },

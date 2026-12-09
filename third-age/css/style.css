@@ -700,3 +700,14 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 .rv-hint { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 3; color: rgba(232,217,176,.6); font-size: 12px; animation: fade 1s 1.4s both; }
 .reveal .fx-canvas { z-index: 2; }
 [data-fx="off"] .rv-rays, [data-fx="off"] .rv-card::after { display: none; }
+
+/* M14 특산·질서·교역 */
+.meter.ord i { background: linear-gradient(90deg, #6a8fb0, #b9d4ea); }
+.meter.ord.low i { background: linear-gradient(90deg, #a03a2a, #e07a4a); }
+.good { display: inline-block; padding: 1px 8px; border-radius: 10px; background: rgba(201,162,39,.18); border: 1px solid rgba(201,162,39,.45); color: #f0d27a; font-size: 12px; }
+small.gd { color: var(--ink3); font-size: 11px; }
+.goods { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.goods .good { display: flex; flex-direction: column; padding: 4px 10px; border-radius: 8px; }
+.goods .good small { color: var(--ink2); font-size: 10.5px; }
+.note.ordp { font-size: 11px; }
+.policy .all { margin-left: auto; font-size: 11px; padding: 4px 8px; }

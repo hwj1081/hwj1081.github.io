@@ -5,6 +5,9 @@ import { cityById } from '../data/cities.js';
 import { factionById, FACTIONS } from '../data/factions.js';
 import { OFFICER_SKILLS } from '../data/skills.js';
 import { j } from '../josa.js';
+import { hasGood } from './realm.js';
+export const craftPrice = (st, k, fid = st.player) => Math.round((CRAFT[k]?.cost || 0) * (hasGood(st, fid, 'iron') ? 0.8 : 1));
+export const enhancePrice = (st, k, fid = st.player) => Math.round(enhanceCost(k) * (hasGood(st, fid, 'iron') ? 0.8 : 1));
 
 const SL = ['w', 'a', 't'];
 const mk = st => st.date.y * 12 + st.date.m;
@@ -94,17 +97,17 @@ export const craftLeft = (st, fid = st.player) => {
 };
 export function canCraft(st, k, fid = st.player) {
   const d = CRAFT[k];
-  return !!d && smithLevel(st, fid).lv >= d.tier && craftLeft(st, fid) > 0 && st.factions[fid].gold >= d.cost;
+  return !!d && smithLevel(st, fid).lv >= d.tier && craftLeft(st, fid) > 0 && st.factions[fid].gold >= craftPrice(st, k, fid);
 }
 // 강화: 갖춘 만든 장비를 한 단계 (대장간 필요, 이번 달 만들기 횟수를 하나 쓴다)
 export function canEnhance(st, id, slot, fid = st.player) {
   const k = st.officers[id]?.eq?.[slot];
-  return !!k && !!CRAFT[baseKey(k)] && plusOf(k) < MAX_PLUS && smithLevel(st, fid).lv >= 1 && craftLeft(st, fid) > 0 && st.factions[fid].gold >= enhanceCost(k);
+  return !!k && !!CRAFT[baseKey(k)] && plusOf(k) < MAX_PLUS && smithLevel(st, fid).lv >= 1 && craftLeft(st, fid) > 0 && st.factions[fid].gold >= enhancePrice(st, k, fid);
 }
 export function enhance(st, id, slot, fid = st.player) {
   if (!canEnhance(st, id, slot, fid)) return null;
   const o = st.officers[id], k = o.eq[slot], F = st.factions[fid];
-  F.gold -= enhanceCost(k);
+  F.gold -= enhancePrice(st, k, fid);
   F.crafted = { m: mk(st), n: (F.crafted?.m === mk(st) ? F.crafted.n : 0) + 1 };
   o.eq[slot] = baseKey(k) + '+' + (plusOf(k) + 1);
   return `대장장이가 ${j(CRAFT[baseKey(k)].name, '을/를')} 다시 벼려 냈다 (+${plusOf(k) + 1}).`;
@@ -112,7 +115,7 @@ export function enhance(st, id, slot, fid = st.player) {
 export function craft(st, k, fid = st.player) {
   if (!canCraft(st, k, fid)) return null;
   const F = st.factions[fid], d = CRAFT[k];
-  F.gold -= d.cost; F.inv.push(k);
+  F.gold -= craftPrice(st, k, fid); F.inv.push(k);
   F.crafted = { m: mk(st), n: (F.crafted?.m === mk(st) ? F.crafted.n : 0) + 1 };
   return `대장간에서 ${j(d.name, '을/를')} 만들었다.`;
 }
