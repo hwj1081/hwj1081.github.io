@@ -6,6 +6,7 @@ import { officerById } from '../data/officers.js';
 import { factionById } from '../data/factions.js';
 import { eventView, resolveEvent } from '../engine/events.js';
 import { sfx, music } from '../audio.js';
+import { tip } from './advisor.js';
 import { setVariants } from '../art.js';
 import { STAGES, stageOf, danger, ringStatusText, canSupport, support, canHunt, hunt, RING_COST } from '../engine/ring.js';
 
@@ -16,7 +17,7 @@ const eventArt = v => (v.art && artUrl(v.art)) || (v.city && cityById[v.city] &&
 export function showEvents(st, done) {
   const results = [];
   const next = () => {
-    if (!st.pending?.length) { if (results.length) music('map'); return done?.(results); }
+    if (!st.pending?.length) { if (results.length) { music('map'); tip(st, 'event'); } return done?.(results); }
     music('event');
     showEvent(st, 0, t => { if (t) results.push(t); next(); });
   };
@@ -84,7 +85,7 @@ export function ringPanel(st, { onChange } = {}) {
         : '수색하면 이번 달 반지를 빼앗을 확률이 크게 오른다. 반지를 쥐면 전투에서 강해지지만 군주가 타락해 간다.') : null,
       R.stage === 'held' && R.holder !== st.player ? h('p', { class: 'note' }, '반지가 있는 성을 빼앗으면 반지를 손에 넣는다.') : null,
       st.chronicle?.length ? h('details', { class: 'chron' }, h('summary', {}, `연대기 (${st.chronicle.length})`),
-        h('ul', { class: 'rep' }, [...st.chronicle].reverse().map(c => h('li', {}, h('b', {}, `${c.date.y}.${c.date.m} ${c.title}`), ` — ${c.choice}`)))) : null);
+        h('ul', { class: 'rep' }, [...st.chronicle].reverse().map(c => h('li', {}, h('b', {}, `${c.date.y}.${c.date.m} ${c.title}`), ` — ${c.choice || c.text}`)))) : null);
   };
   draw();
   return el;

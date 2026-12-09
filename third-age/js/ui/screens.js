@@ -1,6 +1,7 @@
 // 표지, 세력 선택, 그림 현황
 import { h, modal } from './dom.js';
-import { FACTIONS } from '../data/factions.js';
+import { FACTIONS, factionById } from '../data/factions.js';
+import { j } from '../josa.js';
 import { officerById, OFFICERS } from '../data/officers.js';
 import { CITIES } from '../data/cities.js';
 import { titleArt, emblem, portrait, hasArt } from '../art.js';
@@ -8,7 +9,7 @@ import { DIFFICULTY, hasSave } from '../engine/state.js';
 import { AWAKEN, FALL, TREASURES } from '../data/items.js';
 import { EVENTS } from '../engine/events.js';
 
-export function titleScreen(root, { onNew, onContinue }) {
+export function titleScreen(root, { onNew, onContinue, onCodex, onGallery }) {
   root.replaceChildren(
     h('section', { class: 'screen title-screen' },
       h('img', { class: 'bg', src: titleArt(), alt: '' }),
@@ -19,12 +20,15 @@ export function titleScreen(root, { onNew, onContinue }) {
       h('nav', { class: 'title-menu' },
         hasSave() && h('button', { class: 'btn gold', onclick: onContinue }, '이어하기'),
         h('button', { class: hasSave() ? 'btn' : 'btn gold', onclick: onNew }, '새 연대기'),
+        h('div', { class: 'row2' },
+          h('button', { class: 'btn ghost', onclick: () => onCodex?.() }, '도감'),
+          h('button', { class: 'btn ghost', onclick: () => onGallery?.() }, '갤러리 · 업적')),
         h('button', { class: 'btn ghost', onclick: showArtStatus }, '그림 현황'))));
 }
 
 export function selectScreen(root, { onStart, onBack }) {
   let diff = 'normal';
-  const cards = FACTIONS.map(f => {
+  const cards = FACTIONS.filter(f => !f.custom).map(f => {
     const ruler = officerById[f.ruler];
     return h('article', { class: 'fcard', 'data-id': f.id },
       h('div', { class: 'fcard-art' },
@@ -38,12 +42,12 @@ export function selectScreen(root, { onStart, onBack }) {
         h('div', { class: 'ftrait' }, f.trait, h('span', { class: 'stars', title: '세력 난이도' }, '난이도 ', '★'.repeat(f.stars) + '☆'.repeat(3 - f.stars))),
         h('p', {}, f.desc)));
   });
-  cards.push(h('article', { class: 'fcard locked', 'data-id': 'lord' },
+  cards.push(h('article', { class: 'fcard', 'data-id': 'lord' },
     h('div', { class: 'fcard-art' }, h('img', { class: 'emb solo', src: emblem(null), alt: '' })),
     h('div', { class: 'fcard-body' },
       h('div', { class: 'fhead' }, h('h2', {}, '신생 영주'), h('span', { class: 'side' }, '독자')),
-      h('p', {}, '브리·호빗골·회색항구 가운데 한 곳에서 이름 없는 영주로 시작해, 어느 편에 설지 스스로 정한다.'),
-      h('p', { class: 'lock' }, 'M8에서 열립니다.'))));
+      h('div', { class: 'ftrait' }, '이름·종족·노선을 정한다', h('span', { class: 'stars' }, '난이도 ★★★')),
+      h('p', {}, '브리·호빗골·회색항구 가운데 한 곳에서 이름 없는 영주로 시작해, 어느 편에 설지 스스로 정한다. 성 하나와 가신 둘뿐이지만, 근처에는 이름난 방랑자들이 머문다.'))));
 
   const track = h('div', { class: 'ftrack' }, cards);
   const dots = h('div', { class: 'dots' }, cards.map(() => h('i')));
@@ -60,10 +64,11 @@ export function selectScreen(root, { onStart, onBack }) {
     dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === current));
     const locked = cards[current].classList.contains('locked');
     startBtn.disabled = locked;
-    startBtn.textContent = locked ? '아직 열리지 않았습니다' : `${FACTIONS[current].name}(으)로 시작`;
+    const f = cards[current].dataset.id;
+    startBtn.textContent = locked ? '아직 열리지 않았습니다' : f === 'lord' ? '신생 영주 만들기' : `${j(factionById[f].name, '으로/로')} 시작`;
   };
   track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
-  startBtn.addEventListener('click', () => onStart(FACTIONS[current].id, diff));
+  startBtn.addEventListener('click', () => onStart(cards[current].dataset.id, diff));
 
   root.replaceChildren(h('section', { class: 'screen select-screen' },
     h('header', { class: 'bar top' },

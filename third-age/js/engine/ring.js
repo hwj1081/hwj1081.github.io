@@ -7,6 +7,7 @@ import { bump, link } from './diplomacy.js';
 import { j } from '../josa.js';
 import { fall } from './items.js';
 import { FALL } from '../data/items.js';
+import { chron } from './chronicle.js';
 
 // 원정 길: 단계마다 머무는 곳, 걸리는 달, 기본 위험
 export const STAGES = [
@@ -136,6 +137,7 @@ export function seize(st, f) {
   for (const id of ['frodo', 'sam']) if (st.officers[id]?.status === 'quest' && cap) capture(st, id, f, cap);
   returnFellowship(st);
   const out = [`${where}에서 반지가 ${factionById[f].name}의 손에 떨어졌다!`];
+  chron(st, null, '반지 탈취', out[0]);
   if (f === 'mordor' && rulerOf(st, 'mordor') === 'sauron') out.push('어둠의 군주가 반지를 되찾았다. 동쪽 하늘이 핏빛으로 물든다.');
   if (f !== 'mordor' && alive(st, 'mordor')) { const L = link(st, f, 'mordor'); if (L) { L.ally = false; L.v = Math.min(L.v, -70); } out.push(`${j(factionById[f].name, '이/가')} 반지를 쥐자 모르도르와의 사이가 끊어졌다.`); }
   return out;
@@ -203,6 +205,7 @@ export function destroy(st) {
   returnFellowship(st);
   for (const id of ['frodo', 'sam']) { const o = st.officers[id]; if (o?.status === 'quest') Object.assign(o, { status: 'free', hidden: false, city: 'hobbiton', level: o.level + 2 }); }
   (st.flags ||= {}).ringDestroyed = { ...st.date };
+  chron(st, null, '반지 파괴', '운명의 산에서 절대반지가 파괴되었다.');
   return out;
 }
 

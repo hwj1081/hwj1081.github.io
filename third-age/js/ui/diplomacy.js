@@ -1,4 +1,5 @@
 // 외교 화면: 세력 목록, 제안, 세력별 행동
+import { tip } from './advisor.js';
 import { h, icon, fmt, modal, toast, fill } from './dom.js';
 import { FACTIONS, factionById } from '../data/factions.js';
 import { officerById } from '../data/officers.js';
@@ -16,6 +17,7 @@ const pct = p => Math.round(p * 100) + '%';
 const badge = (st, f) => { const lv = level(st, st.player, f); return h('span', { class: 'rel ' + lv }, levelName(lv)); };
 
 export function diplomacyScreen(st, { onChange } = {}) {
+  tip(st, 'diplomacy');
   const box = h('div', { class: 'dipl' });
   let close;
   const changed = () => { draw(); onChange?.(); };

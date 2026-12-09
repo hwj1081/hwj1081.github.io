@@ -5,11 +5,16 @@ import { officerById } from '../data/officers.js';
 import { execute, autoOrder, canOrder, cityIncome, upkeep, cityFx } from './domestic.js';
 import { dateText, season } from './state.js';
 import { monthlyLoyalty, S } from './officers.js';
+import { j } from '../josa.js';
 import { fight, applyBattle, aiPlans, playerPlans, defenseOf } from './battle.js';
 import { afterBattle, monthlyDiplomacy } from './diplomacy.js';
 import { monthlyRing } from './ring.js';
 import { checkEvents } from './events.js';
 import { monthlyItems, gearFx } from './items.js';
+import { yearlyAging } from './officers.js';
+import { checkEnding } from './endings.js';
+import { chron } from './chronicle.js';
+import { AWAKEN } from '../data/items.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
 export function idleOfficers(st) {
@@ -30,7 +35,10 @@ export function endTurn(st, rnd = Math.random) {
     res.lines.unshift(...war);
     Object.assign(b, { fates: res.fates, lines: res.lines, date: { ...st.date } });
     for (const c of b.cards) if (c.id) fought.add(c.id);
-    if (plan.atk.fid === st.player || plan.def.fid === st.player) { rep.battles.push(b); rep.mine.push(...res.lines); }
+    if (plan.atk.fid === st.player || plan.def.fid === st.player) {
+      const st2 = (st.stats ||= { wins: 0, losses: 0, joined: 0 });
+      if ((b.win === 0) === (plan.atk.fid === st.player)) st2.wins++; else st2.losses++;
+      rep.battles.push(b); rep.mine.push(...res.lines); }
     else { rep.world.push(...war); if (res.taken) rep.world.push(res.lines[war.length]); }
   };
   for (const g of playerPlans(st)) {
@@ -42,7 +50,7 @@ export function endTurn(st, rnd = Math.random) {
     if (st.cities[plan.def.city].owner === plan.atk.fid || st.cities[plan.atk.from].owner !== plan.atk.fid || !plan.atk.ids.every(ok)) continue;
     battle({ atk: plan.atk, def: defenseOf(st, plan.def.city) });
   }
-  if (st.over) { st.reports.unshift(rep); return rep; }
+  if (st.over) { checkEnding(st); st.reports.unshift(rep); return rep; }
 
   // 1) 명령: 플레이어의 직접 명령 → 위임 도시 → AI 세력 (도시 순서대로)
   const ids = Object.keys(st.officers);
@@ -66,6 +74,7 @@ export function endTurn(st, rnd = Math.random) {
     if (r?.found && isPlayer) rep.found.push(r.found);
     if (r?.joined && isPlayer) rep.joined.push(r.joined);
   }
+  (st.stats ||= { wins: 0, losses: 0, joined: 0 }).joined += rep.joined.length;
   st.orders = {}; st.devDone = {}; st.courting = {}; st.moving = {};
   for (const n of st.notes || []) say(n.fid, n.text);
   st.notes = [];
@@ -127,6 +136,11 @@ export function endTurn(st, rnd = Math.random) {
   const it = monthlyItems(st, rnd);
   rep.world.push(...it.world);
   for (const id of it.awaken) (st.pending ||= []).push({ id: 'awaken', who: id });
+  // 6) 해가 바뀌면 모두 한 살씩
+  if (st.date.m === 1) for (const m of yearlyAging(st, rnd)) { if (m.fid === st.player) { rep.mine.push(m.text); chron(st, st.player, '별세', m.text); } else rep.world.push(m.text); }
+  // 7) 엔딩
+  if (st.over === 'fallen') checkEnding(st);
+  else rep.ending = checkEnding(st);
   st.trig = [];
   if (st.date.m === 9) rep.world.push('들판이 누렇게 익어 간다. 이달에 수확이 있다.');
   if (st.date.m === 12) rep.world.push('겨울이 다가온다.');
