@@ -3,6 +3,7 @@ import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
+  REGION_FOES, CHIEF_CHANCE,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -95,6 +96,7 @@ export function migrate(s) {
     if (s.units.length && s.cities[c].tavernDay < -10) { refreshTavern(s, c); snapshotPrices(s, c); }
   }
   for (const h in HUNTS) s.hunts[h] ??= { stage: 0, beaten: false };
+  s.bestiary ??= {};
   for (const u of s.units) u.eq ??= { w: null, a: null };
   return s;
 }
@@ -437,7 +439,7 @@ export function travelDay(s) {
   if (t.sea) { if (Math.random() < 0.08) { storm = true; t.left++; } }
   else {
     const value = Object.entries(s.player.cargo).reduce((a, [g, x]) => a + x.q * GOODS[g].base, 0);
-    if (Math.random() < (value > 8000 ? 0.16 : 0.1)) enc = banditParty(s);
+    if (Math.random() < (value > 8000 ? 0.16 : 0.1)) enc = travelEncounter(s);
   }
   if (t.left <= 0) {
     s.player.city = t.to; s.player.travel = null;
@@ -447,19 +449,35 @@ export function travelDay(s) {
     if (Object.keys(CITIES).every(c => s.player.visited[c])) unlock(s, 'frontier');
     const met = s.rivals.filter(r => r.city === t.to && !r.travel);
     for (const r of met) { const R = RIVALS.find(x => x.id === r.id); log(s, `${R.name}: "${pick(R.lines)}"`); }
-    return { arrived: true, encounter: enc, news };
+    return { arrived: true, encounter: enc?.foes, encTitle: enc?.title, news };
   }
-  return { encounter: enc, storm, news };
+  return { encounter: enc?.foes, encTitle: enc?.title, storm, news };
 }
 
 export function partyUnits(s) { return s.party.map(id => unitById(s, id)).filter(Boolean); }
 export function avgLevel(s) { const p = partyUnits(s); return Math.round(p.reduce((t, u) => t + u.lv, 0) / p.length); }
 
-function banditParty(s) {
-  const lv = Math.max(1, avgLevel(s) + ri(-1, 0));
-  const n = Math.min(s.party.length + 1, ri(2, 4));
-  return Array.from({ length: n }, () => ({ eid: pick(['bandit', 'bandit', 'bandit_bow', 'bandit_horse']), lv }));
+// 지금 있는 곳의 지역: 이동 중이면 도착할 도시의 나라, 뱃길이면 바다
+export function regionOf(s, sea) {
+  const t = s.player.travel;
+  if (sea ?? t?.sea) return 'sea';
+  return CITIES[t ? t.to : s.player.city].owner;
 }
+// 지역의 적 무리. kind: thief / beast / yokai. 넷 이상이면 두목이 섞여 나올 수 있다
+export function regionFoes(s, kind, n, dl = 0, sea) {
+  const R = REGION_FOES[regionOf(s, sea)] || REGION_FOES.joseon;
+  const lv = Math.max(1, avgLevel(s) + dl);
+  const list = Array.from({ length: n }, () => ({ eid: pick(R[kind]), lv: Math.max(1, lv + ri(-1, 0)) }));
+  if (kind === 'thief' && n >= 4 && Math.random() < CHIEF_CHANCE) list[0] = { eid: R.chief, lv: lv + 1 };
+  return list;
+}
+function travelEncounter(s) {
+  const n = Math.min(s.party.length + 1, ri(2, 4)), r = Math.random();
+  if (r < 0.2) return { foes: regionFoes(s, 'beast', n, -1), title: '맹수 습격' };
+  if (r < 0.3) return { foes: regionFoes(s, 'yokai', n, -1), title: '요괴 습격' };
+  return { foes: regionFoes(s, 'thief', n, -1), title: '도적 습격' };
+}
+export const foeName = id => UNITS[id]?.name || ENEMIES[id]?.name || id;
 
 // ---------- 여관, 의원 ----------
 export function healCost(s, instant) {
@@ -524,7 +542,7 @@ export function buyRumor(s, free = false) {
   const ev = s.events.find(e => !e.known && e.start > s.day);
   if (ev) { ev.known = true; return { text: `${ev.start - s.day}일쯤 뒤에 ${ev.text}고 하더이다.` }; }
   const si = s.sightings.find(x => !x.known);
-  if (si) { si.known = true; return { text: `${HUNTS[si.hunt].name}에 ${UNITS[si.boss].name}${josa(UNITS[si.boss].name, '이', '가')} 나타났다는구려. ${si.until - s.day}일 안에 가 보시오.` }; }
+  if (si) { si.known = true; return { text: `${HUNTS[si.hunt].name}에 ${foeName(si.boss)}${josa(foeName(si.boss), '이', '가')} 나타났다는구려. ${si.until - s.day}일 안에 가 보시오.` }; }
   const pw = s.plannedWar;
   if (pw && !pw.known) { pw.known = true; return { text: `${fname(pw.att)}${josa(fname(pw.att), '이', '가')} ${CITIES[pw.city].name}${josa(CITIES[pw.city].name, "을", "를")} 노리고 군사를 모으고 있다오. ${Math.max(1, pw.day - s.day)}일 안에 전쟁이 날 게요.` }; }
   const act = s.events.find(e => !e.known && e.start <= s.day && s.day < e.end);
@@ -724,7 +742,9 @@ export function huntParty(s, h, boss) {
   const H = HUNTS[h], st = s.hunts[h];
   if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv }, { eid: H.foes[0], lv: H.bossLv - 3 }, { eid: H.foes[1], lv: H.bossLv - 3 }];
   const lv = H.lv + st.stage * 2;
-  return Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: lv + ri(-1, 1) }));
+  const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: lv + ri(-1, 1) }));
+  if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: lv + 1 };
+  return list;
 }
 export function bossAvailable(s, h) {
   return s.hunts[h].stage >= HUNT_STAGES || s.sightings.some(x => x.hunt === h && x.known);
@@ -741,7 +761,14 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     tick(s);
     return out;
   }
-  const lvSum = enemies.reduce((t, e) => t + e.lv * (e.boss || e.general ? 4 : 1), 0);
+  const lvSum = enemies.reduce((t, e) => t + e.lv * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
+  // 적 도감
+  const known = Object.keys(s.bestiary).length;
+  for (const e of enemies) if (ENEMIES[e.eid]) s.bestiary[e.eid] = (s.bestiary[e.eid] || 0) + 1;
+  const seen = Object.keys(s.bestiary).length;
+  if (seen > known) (out.notes ??= []).push(`적 도감에 ${seen - known}종이 새로 올랐다. (${seen}/${Object.keys(ENEMIES).length})`);
+  if (seen >= 20) unlock(s, 'beast20');
+  if (seen >= Object.keys(ENEMIES).length) unlock(s, 'beast_all');
   out.exp = Math.round(lvSum * 4);
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12));
   s.player.gold += out.gold;
@@ -754,12 +781,26 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     const D = enemyDef(e);
     let m = D.drop || (e.tid || e.general ? 'iron' : null), n = 0;
     if (D.boss && UNITS[e.eid]) { m = 'spirit'; n = 3; }
+    else if (D.boss || D.chief) n = D.boss ? 3 : 2;
     else if (m && Math.random() < (m === 'spirit' ? 0.2 : 0.5)) n = 1;
     if (m && n) { s.player.mats[m] = (s.player.mats[m] || 0) + n; out.mats[m] = (out.mats[m] || 0) + n; }
   }
   if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1); }
   if (ctx.kind === 'boss') {
     const st = s.hunts[ctx.hunt], bossId = HUNTS[ctx.hunt].boss;
+    if (!UNITS[bossId]) {   // 산채 두령: 현상금과 공적
+      const B = ENEMIES[bossId], f = CITIES[HUNTS[ctx.hunt].city].owner;
+      s.player.gold += B.bounty; out.gold += B.bounty;
+      s.player.merit[f] = (s.player.merit[f] || 0) + 25; out.merit = 25;
+      (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${B.bounty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +25.`);
+      const ck = pick(Object.keys(CHARMS).filter(k => !CHARMS[k].legend));
+      if (Math.random() < 0.5 && toBag(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`산채 창고에서 「${CHARMS[ck].name} +1」을 찾았다.`);
+      st.beaten = true; st.stage = 0;
+      s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
+      if (Object.keys(HUNTS).filter(h => HUNTS[h].den).every(h => s.hunts[h].beaten)) unlock(s, 'den3');
+      tutorialEvent(s, 'win'); tick(s);
+      return out;
+    }
     const owned = s.units.some(u => u.tid === bossId) || s.player.seals.includes(bossId);
     if (!owned) { s.player.seals.push(bossId); out.seal = bossId; }
     else { s.player.gold += 3000; out.gold += 3000; }

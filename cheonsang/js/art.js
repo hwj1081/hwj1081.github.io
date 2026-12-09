@@ -5,7 +5,7 @@ import { PORTRAITS, CITY_ARTS } from './art-list.js';
 
 const HAS_PT = new Set(PORTRAITS), HAS_CITY = new Set(CITY_ARTS);
 
-const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, ryukyu: 175, luzon: 95, yokai: 330, hero: 42 };
+const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, ryukyu: 175, luzon: 95, yokai: 330, hero: 42, thief: 25, pirate: 195, beast: 95 };
 const CLS_HAT = {
   inf: 'M-17 -14 L17 -14 L12 -24 L-12 -24Z',
   rng: 'M-24 -14 L24 -14 L13 -20 L13 -30 L-13 -30 L-13 -20Z',

@@ -44,10 +44,9 @@ export function runBattle(s, { title, enemies, ctx }) {
       </div>`;
     root.hidden = false;
     const els = {};
-    for (const f of [...b.allies, ...b.enemies]) {
-      const el = root.querySelector(`[data-id="${f.id}"]`);
-      els[f.id] = { el, hp: el.querySelector('.hp i'), sp: el.querySelector('.spb i'), f };
-    }
+    const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), sp: el.querySelector('.spb i'), f }; };
+    for (const f of [...b.allies, ...b.enemies]) reg(f);
+    const foesEl = root.querySelector('.side.foes');
     const fxBox = root.querySelector('.bt-fx'), logEl = root.querySelector('.bt-log');
     { const bd = b.bond, parts = [];   // 인연 알림
       if (bd?.nation) parts.push(`${FACTIONS[bd.nation.f]?.name || ''} ${bd.nation.n}명 · 공방 +${Math.round(bd.nation.pct * 100)}%`);
@@ -72,6 +71,13 @@ export function runBattle(s, { title, enemies, ctx }) {
           const now = performance.now();
           if (now - lastSound > 70) { (e.adv > 1 || e.skill ? sfx.crit : sfx.hit)(); lastSound = now; }
         } else if (e.type === 'heal') float(e.id, '+' + e.amt, 'heal');
+        else if (e.type === 'dot') { float(e.id, e.dmg, 'poison'); }
+        else if (e.type === 'spawn') {
+          const f = b.enemies.find(x => x.id === e.id);
+          foesEl.insertAdjacentHTML('beforeend', card(s, f)); reg(f);
+          foesEl.classList.toggle('many', b.enemies.length > 4);
+          els[e.id].el.classList.add('spawned'); logEl.textContent = `${f.name}이(가) 나타났다!`;
+        }
         else if (e.type === 'buff' || e.type === 'tag') float(e.id, e.text, 'heal');
         else if (e.type === 'charge') {
           els[e.id].el.classList.add('charging'); sfx.gong(); root.classList.add('danger');
@@ -86,7 +92,7 @@ export function runBattle(s, { title, enemies, ctx }) {
         } else if (e.type === 'enrage') {
           els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${els[e.id].f.name}이(가) 분노했다`;
         }
-        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); XV.shake(root, false); logEl.textContent = `${els[e.id].f.name} 쓰러짐`; }
+        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); if (!e.fled) XV.shake(root, false); logEl.textContent = `${els[e.id].f.name} ${e.fled ? '달아남' : '쓰러짐'}`; }
         else if (e.type === 'skill') {
           sfx.skill();
           { const F = els[e.id].f; XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SKILLS[F.skill].name), F.side === 'e'); }
@@ -123,7 +129,7 @@ export function runBattle(s, { title, enemies, ctx }) {
       win ? sfx.win() : sfx.lose();
       await new Promise(r => setTimeout(r, 1100));
       const survivors = b.allies.map(f => ({ uid: f.uid, hp: f.hp }));
-      const out = resolveBattle(s, ctx, win, enemies, survivors);
+      const out = resolveBattle(s, ctx, win, enemies.concat(b.extra), survivors);
       for (const h of BATTLE_HOOKS) h(s, ctx, win, out);
       root.hidden = true; root.innerHTML = ''; root.className = '';
       let html;

@@ -137,6 +137,36 @@ export const SKILLS = {
   pike:       { name: '장창진',     kind: 'multi', n: 2, power: 1.3, guard: 0.15 },
   ambush:     { name: '매복 기습',   kind: 'multi', n: 3, power: 1.1 },
   boarding:   { name: '도선 돌격',   kind: 'single', power: 2.5 },
+  // 적 필살기
+  torch:      { name: '화공',       kind: 'all', power: 0.8 },
+  bolt:       { name: '독화살',     kind: 'single', power: 2.0 },
+  cut:        { name: '베기',       kind: 'single', power: 2.0 },
+  snipe:      { name: '저격',       kind: 'single', power: 2.4 },
+  shoot2:     { name: '말 위 활',   kind: 'multi', n: 2, power: 1.1 },
+  plunder:    { name: '약탈 강타',   kind: 'single', power: 2.4 },
+  hook:       { name: '갈고리',     kind: 'multi', n: 2, power: 1.0 },
+  maul:       { name: '앞발 후리기', kind: 'single', power: 2.4 },
+  gore:       { name: '들이받기',   kind: 'single', power: 2.2 },
+  coil:       { name: '휘감기',     kind: 'single', power: 2.0 },
+  pester:     { name: '떼 할퀴기',   kind: 'multi', n: 3, power: 0.7 },
+  sumo:       { name: '물씨름',     kind: 'single', power: 2.0 },
+  bonk:       { name: '혹 방망이',   kind: 'single', power: 2.0 },
+  wail:       { name: '곡소리',     kind: 'all', power: 0.9 },
+  hop:        { name: '강시 도약',   kind: 'single', power: 2.2 },
+  foxlight:   { name: '여우 불씨',   kind: 'multi', n: 3, power: 0.9 },
+  bigclub:    { name: '쇠방망이',   kind: 'single', power: 2.8 },
+  peck:       { name: '쪼아대기',   kind: 'multi', n: 2, power: 1.1 },
+  hex:        { name: '저주',       kind: 'all', power: 0.8 },
+  leech:      { name: '피 빨기',     kind: 'single', power: 2.0 },
+  den_fire:   { name: '산채 불화살', kind: 'all', power: 1.3 },
+  whirl:      { name: '물살 회오리', kind: 'all', power: 1.4 },
+  raid:       { name: '마적 기습',   kind: 'multi', n: 4, power: 1.1 },
+  // 새 요괴 보스 (봉인 해제하면 용병으로도 쓴다)
+  corpse:     { name: '시독 안개',   kind: 'all', power: 1.5, heal: 0.1 },
+  flood:      { name: '수만금산',   kind: 'all', power: 2.0 },
+  tsunami:    { name: '해일',       kind: 'all', power: 1.8 },
+  kijifire:   { name: '키지무나 불', kind: 'multi', n: 6, power: 1.0 },
+  bloodfeast: { name: '피의 연회',   kind: 'single', power: 4.0 },
   // 영웅 각성 필살기 (일반 용병이 3단계에 이르면 바뀜)
   a_volley:   { name: '천궁 연사',   kind: 'multi', n: 4, power: 1.35 },
   a_vajra:    { name: '호국 금강진', kind: 'guard', power: 0.55, heal: 0.25 },
@@ -215,10 +245,15 @@ export const UNITS = {
   nodo:       { name: '노도 봉술사', nation: 'ryukyu', cls: 'inf', rarity: 3, hp: 180, atk: 23, def: 11, spd: 14, skill: 'tidal',   mark: '濤', wage: 115, price: 4800 },
   forte:      { name: '포르테 포수장', nation: 'luzon', cls: 'rng', rarity: 3, hp: 160, atk: 27, def: 8, spd: 9,  skill: 'culverin', mark: '砲', wage: 130, price: 5500 },
 
-  gumiho:   { name: '구미호',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 14, skill: 'foxfire', mark: '狐', wage: 180 },
-  dokkaebi: { name: '도깨비 대장', nation: 'yokai', cls: 'inf', rarity: 4, hp: 260, atk: 28, def: 12, spd: 10, skill: 'club',    mark: '鬼', wage: 180 },
-  sangun:   { name: '산군',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 240, atk: 31, def: 10, spd: 13, skill: 'roar',    mark: '虎', wage: 180 },
-  tengu:    { name: '텐구',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 220, atk: 29, def: 9,  spd: 16, skill: 'gale',    mark: '天', wage: 180 },
+  gumiho:   { name: '구미호',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 14, skill: 'foxfire', mark: '狐', wage: 180, summon: 'fox_spirit' },
+  dokkaebi: { name: '도깨비 대장', nation: 'yokai', cls: 'inf', rarity: 4, hp: 260, atk: 28, def: 12, spd: 10, skill: 'club',    mark: '鬼', wage: 180, summon: 'imp' },
+  sangun:   { name: '산군',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 240, atk: 31, def: 10, spd: 13, skill: 'roar',    mark: '虎', wage: 180, summon: 'tiger' },
+  tengu:    { name: '텐구',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 220, atk: 29, def: 9,  spd: 16, skill: 'gale',    mark: '天', wage: 180, summon: 'crow_tengu' },
+  gangsi:   { name: '강시왕',     nation: 'yokai', cls: 'inf', rarity: 4, hp: 280, atk: 27, def: 14, spd: 8,  skill: 'corpse',  mark: '屍', wage: 180, summon: 'jiangshi' },
+  baeksa:   { name: '백사',       nation: 'yokai', cls: 'mag', rarity: 4, hp: 210, atk: 32, def: 8,  spd: 13, skill: 'flood',   mark: '蛇', wage: 190, summon: 'python' },
+  umibozu:  { name: '우미보즈',   nation: 'yokai', cls: 'inf', rarity: 4, hp: 300, atk: 29, def: 12, spd: 9,  skill: 'tsunami', mark: '海', wage: 190, summon: 'funayurei' },
+  kijimuna: { name: '키지무나',   nation: 'yokai', cls: 'cav', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 17, skill: 'kijifire', mark: '樹', wage: 190, summon: 'mazimun' },
+  aswang:   { name: '아스왕',     nation: 'yokai', cls: 'cav', rarity: 4, hp: 240, atk: 33, def: 10, spd: 14, skill: 'bloodfeast', mark: '血', wage: 200, summon: 'manananggal' },
 
   hero_sword:   { name: '주인공', nation: 'hero', cls: 'inf', rarity: 0, hp: 130, atk: 15, def: 7, spd: 11, skill: 'slash',   mark: '主', wage: 0 },
   hero_bow:     { name: '주인공', nation: 'hero', cls: 'rng', rarity: 0, hp: 100, atk: 16, def: 5, spd: 11, skill: 'arrow3',  mark: '主', wage: 0 },
@@ -327,22 +362,85 @@ export const MIGRATE_HEROES = { yi_sunsin: 'joseon_archer', gwak_jaeu: 'joseon_m
 export const WANDERERS = ['baekun', 'lan_xu', 'mumyo', 'haedong', 'nodo', 'forte'];
 export const WANDER_CHANCE = 0.07;
 
+// 적. fam: thief 도적 / pirate 해적 / beast 짐승 / yokai 요괴
+// ab(특수 능력): flee 도주(체력이 적으면 달아남), poison 독(맞으면 잠시 체력이 깎임), regen 재생(차례마다 회복),
+//   evade 회피(보통 공격을 20% 피함), split 분열(쓰러지면 split의 적이 나옴), summon(체력 절반에 부하를 부름)
+// chief: 두목(무리에 가끔 섞여 나옴, 보상 두 배). boss + bounty: 산채 두령(현상금)
 export const ENEMIES = {
-  bandit:       { name: '산적',     cls: 'inf', hp: 70,  atk: 11, def: 4, spd: 9,  mark: '賊' , drop: 'iron' },
-  bandit_bow:   { name: '산적 궁수', cls: 'rng', hp: 55,  atk: 12, def: 2, spd: 9,  mark: '弓' , drop: 'iron' },
-  bandit_horse: { name: '마적',     cls: 'cav', hp: 75,  atk: 12, def: 4, spd: 12, mark: '馬' , drop: 'hide' },
-  wolf:         { name: '늑대',     cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼' , drop: 'hide' },
-  tiger:        { name: '호랑이',   cls: 'cav', hp: 120, atk: 17, def: 5, spd: 11, mark: '虎', skill: 'claw' , drop: 'hide' },
-  ghost:        { name: '잡귀',     cls: 'mag', hp: 60,  atk: 13, def: 2, spd: 10, mark: '鬼' , drop: 'spirit' },
-  kappa:        { name: '갓파',     cls: 'inf', hp: 85,  atk: 13, def: 6, spd: 9,  mark: '河' , drop: 'iron' },
-  ronin:        { name: '낭인',     cls: 'inf', hp: 90,  atk: 16, def: 5, spd: 10, mark: '浪', skill: 'slash' , drop: 'iron' },
+  // 도적
+  bandit:        { name: '산적',       fam: 'thief', cls: 'inf', hp: 70,  atk: 11, def: 4, spd: 9,  mark: '賊', drop: 'iron', ab: ['flee'] },
+  bandit_bow:    { name: '산적 궁수',   fam: 'thief', cls: 'rng', hp: 55,  atk: 12, def: 2, spd: 9,  mark: '弓', drop: 'iron', ab: ['flee'] },
+  bandit_horse:  { name: '마적',       fam: 'thief', cls: 'cav', hp: 75,  atk: 12, def: 4, spd: 12, mark: '馬', drop: 'hide', ab: ['flee'] },
+  hwajeok:       { name: '화적',       fam: 'thief', cls: 'inf', hp: 80,  atk: 13, def: 4, spd: 9,  mark: '火', skill: 'torch', drop: 'iron', ab: ['flee'] },
+  greenwood:     { name: '녹림 도적',   fam: 'thief', cls: 'inf', hp: 75,  atk: 12, def: 5, spd: 10, mark: '林', skill: 'yari', drop: 'iron', ab: ['flee'] },
+  greenwood_bow: { name: '녹림 노수',   fam: 'thief', cls: 'rng', hp: 55,  atk: 14, def: 2, spd: 8,  mark: '弩', skill: 'bolt', drop: 'iron', ab: ['poison'] },
+  nobushi:       { name: '노부시',     fam: 'thief', cls: 'inf', hp: 85,  atk: 14, def: 5, spd: 10, mark: '野', skill: 'cut', drop: 'iron', ab: ['flee'] },
+  nobushi_gun:   { name: '노부시 철포', fam: 'thief', cls: 'rng', hp: 55,  atk: 16, def: 2, spd: 7,  mark: '砲', skill: 'snipe', drop: 'iron' },
+  mazeok_archer: { name: '마적 궁기병', fam: 'thief', cls: 'cav', hp: 70,  atk: 13, def: 3, spd: 13, mark: '騎', skill: 'shoot2', drop: 'hide' },
+  ronin:         { name: '낭인',       fam: 'thief', cls: 'inf', hp: 90,  atk: 16, def: 5, spd: 10, mark: '浪', skill: 'slash', drop: 'iron' },
+  bandit_chief:  { name: '산적 두목',   fam: 'thief', cls: 'inf', hp: 140, atk: 18, def: 7, spd: 10, mark: '頭', skill: 'plunder', drop: 'iron', chief: true, ab: ['summon'], summon: 'bandit' },
+  // 해적
+  wako:          { name: '왜구',       fam: 'pirate', cls: 'inf', hp: 85, atk: 14, def: 4, spd: 10, mark: '寇', skill: 'cut', drop: 'iron' },
+  wako_gun:      { name: '왜구 철포수', fam: 'pirate', cls: 'rng', hp: 60, atk: 16, def: 2, spd: 7,  mark: '銃', skill: 'snipe', drop: 'iron' },
+  water_bandit:  { name: '수적',       fam: 'pirate', cls: 'inf', hp: 75, atk: 13, def: 3, spd: 11, mark: '水', skill: 'hook', drop: 'iron', ab: ['flee'] },
+  pirate_chief:  { name: '해적 선장',   fam: 'pirate', cls: 'inf', hp: 150, atk: 19, def: 7, spd: 10, mark: '船', skill: 'plunder', drop: 'iron', chief: true, ab: ['summon'], summon: 'wako' },
+  // 짐승
+  wolf:          { name: '늑대',       fam: 'beast', cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼', drop: 'hide' },
+  tiger:         { name: '호랑이',     fam: 'beast', cls: 'cav', hp: 120, atk: 17, def: 5, spd: 11, mark: '虎', skill: 'claw', drop: 'hide' },
+  bear:          { name: '곰',         fam: 'beast', cls: 'inf', hp: 150, atk: 16, def: 7, spd: 7,  mark: '熊', skill: 'maul', drop: 'hide', ab: ['regen'] },
+  boar:          { name: '멧돼지',     fam: 'beast', cls: 'cav', hp: 95,  atk: 14, def: 6, spd: 10, mark: '猪', skill: 'gore', drop: 'hide' },
+  python:        { name: '구렁이',     fam: 'beast', cls: 'mag', hp: 90,  atk: 14, def: 4, spd: 9,  mark: '蛇', skill: 'coil', drop: 'hide' },
+  habu:          { name: '하부 독사',   fam: 'beast', cls: 'rng', hp: 50,  atk: 14, def: 2, spd: 14, mark: '毒', drop: 'hide', ab: ['poison'] },
+  croc:          { name: '악어',       fam: 'beast', cls: 'inf', hp: 130, atk: 17, def: 8, spd: 7,  mark: '鰐', skill: 'maul', drop: 'hide' },
+  monkey:        { name: '원숭이 떼',   fam: 'beast', cls: 'cav', hp: 50,  atk: 10, def: 2, spd: 15, mark: '猿', skill: 'pester', drop: 'hide', ab: ['evade'] },
+  // 요괴
+  ghost:         { name: '잡귀',       fam: 'yokai', cls: 'mag', hp: 60,  atk: 13, def: 2, spd: 10, mark: '鬼', drop: 'spirit' },
+  imp:           { name: '꼬마 도깨비', fam: 'yokai', cls: 'inf', hp: 75,  atk: 13, def: 5, spd: 11, mark: '角', skill: 'bonk', drop: 'spirit' },
+  maiden:        { name: '처녀귀신',   fam: 'yokai', cls: 'mag', hp: 70,  atk: 15, def: 2, spd: 10, mark: '怨', skill: 'wail', drop: 'spirit' },
+  jiangshi:      { name: '강시',       fam: 'yokai', cls: 'inf', hp: 105, atk: 14, def: 7, spd: 6,  mark: '屍', skill: 'hop', drop: 'spirit', ab: ['poison'] },
+  fox_spirit:    { name: '여우 요괴',   fam: 'yokai', cls: 'mag', hp: 70,  atk: 15, def: 3, spd: 13, mark: '狐', skill: 'foxlight', drop: 'spirit', ab: ['evade'] },
+  kappa:         { name: '갓파',       fam: 'yokai', cls: 'inf', hp: 85,  atk: 13, def: 6, spd: 9,  mark: '河', skill: 'sumo', drop: 'iron', ab: ['regen'] },
+  oni:           { name: '오니',       fam: 'yokai', cls: 'inf', hp: 140, atk: 19, def: 7, spd: 8,  mark: '鬼', skill: 'bigclub', drop: 'iron', ab: ['regen'] },
+  crow_tengu:    { name: '까마귀 텐구', fam: 'yokai', cls: 'cav', hp: 75,  atk: 14, def: 3, spd: 15, mark: '烏', skill: 'peck', drop: 'spirit', ab: ['evade'] },
+  funayurei:     { name: '후나유레이', fam: 'yokai', cls: 'mag', hp: 65,  atk: 14, def: 2, spd: 10, mark: '舟', skill: 'wail', drop: 'spirit' },
+  mazimun:       { name: '마지문',     fam: 'yokai', cls: 'mag', hp: 70,  atk: 14, def: 3, spd: 11, mark: '魔', skill: 'hex', drop: 'spirit', ab: ['evade'] },
+  tikbalang:     { name: '틱발랑',     fam: 'yokai', cls: 'cav', hp: 110, atk: 17, def: 5, spd: 13, mark: '蹄', skill: 'gore', drop: 'spirit' },
+  manananggal:   { name: '마나낭갈',   fam: 'yokai', cls: 'mag', hp: 80,  atk: 17, def: 3, spd: 13, mark: '翼', skill: 'leech', drop: 'spirit', ab: ['split'], split: 'mana_upper' },
+  mana_upper:    { name: '마나낭갈 상체', fam: 'yokai', cls: 'mag', hp: 40, atk: 15, def: 1, spd: 16, mark: '翼', drop: 'spirit' },
+  // 산채 두령 (지어낸 인물, 쓰러뜨리면 현상금)
+  den_jiri:      { name: '흑호 두령',   fam: 'thief', cls: 'inf', hp: 600, atk: 22, def: 11, spd: 10, mark: '黑', skill: 'den_fire', drop: 'iron', boss: true, bounty: 2500, ab: ['summon'], summon: 'hwajeok' },
+  den_taihu:     { name: '태호 수적왕', fam: 'pirate', cls: 'inf', hp: 620, atk: 23, def: 10, spd: 11, mark: '湖', skill: 'whirl', drop: 'iron', boss: true, bounty: 3500, ab: ['summon'], summon: 'water_bandit' },
+  den_mazeok:    { name: '장백 마적왕', fam: 'thief', cls: 'cav', hp: 640, atk: 25, def: 10, spd: 13, mark: '狼', skill: 'raid', drop: 'hide', boss: true, bounty: 5000, ab: ['summon'], summon: 'mazeok_archer' },
 };
+export const FOE_FAMS = { thief: '도적', pirate: '해적', beast: '짐승', yokai: '요괴' };
+export const AB_NAMES = { flee: '도주', poison: '독', regen: '재생', evade: '회피', split: '분열', summon: '부하 부르기' };
 
+// 지역마다 나오는 적. 이동 중 습격과 길 사건에 쓴다 (도착하는 도시의 나라 기준, 뱃길은 sea)
+export const REGION_FOES = {
+  joseon:  { thief: ['hwajeok', 'bandit', 'bandit_bow', 'bandit_horse'], beast: ['wolf', 'tiger', 'boar', 'bear'], yokai: ['ghost', 'imp', 'maiden'], chief: 'bandit_chief' },
+  ming:    { thief: ['greenwood', 'greenwood_bow', 'bandit_horse'], beast: ['wolf', 'tiger', 'python'], yokai: ['jiangshi', 'fox_spirit', 'ghost'], chief: 'bandit_chief' },
+  japan:   { thief: ['nobushi', 'nobushi_gun', 'ronin'], beast: ['wolf', 'boar', 'monkey', 'bear'], yokai: ['kappa', 'oni', 'crow_tengu'], chief: 'bandit_chief' },
+  jurchen: { thief: ['bandit_horse', 'mazeok_archer', 'bandit'], beast: ['wolf', 'tiger', 'bear'], yokai: ['ghost', 'fox_spirit'], chief: 'bandit_chief' },
+  ryukyu:  { thief: ['wako', 'water_bandit', 'wako_gun'], beast: ['habu', 'boar'], yokai: ['mazimun', 'funayurei'], chief: 'pirate_chief' },
+  luzon:   { thief: ['wako', 'wako_gun', 'water_bandit'], beast: ['croc', 'monkey', 'python'], yokai: ['manananggal', 'tikbalang'], chief: 'pirate_chief' },
+  sea:     { thief: ['wako', 'wako_gun', 'water_bandit'], beast: ['wako'], yokai: ['funayurei', 'funayurei', 'ghost'], chief: 'pirate_chief' },
+};
+export const CHIEF_CHANCE = 0.3;   // 넷 이상 무리에 두목이 섞여 나올 확률
+
+// 사냥터. den: 도적 산채(두령은 봉인석 대신 현상금·공적). chief: 셋째 판부터 섞여 나오는 두목
 export const HUNTS = {
-  bukhansan: { name: '북한산',   city: 'hanyang', lv: 1,  foes: ['wolf', 'bandit', 'ghost'],        boss: 'dokkaebi', bossLv: 9 },
-  geumjeong: { name: '금정산',   city: 'busanpo', lv: 6,  foes: ['tiger', 'ghost', 'bandit_bow'],   boss: 'gumiho',   bossLv: 14 },
-  baekdu:    { name: '백두산',   city: 'geonju',  lv: 14, foes: ['tiger', 'wolf', 'ghost'],         boss: 'sangun',   bossLv: 23 },
-  kurama:    { name: '구라마산', city: 'kyoto',   lv: 11, foes: ['ronin', 'kappa', 'ghost'],        boss: 'tengu',    bossLv: 19 },
+  bukhansan: { name: '북한산',     city: 'hanyang',  lv: 1,  foes: ['wolf', 'bandit', 'ghost', 'imp'],             boss: 'dokkaebi', bossLv: 9 },
+  jirisan:   { name: '지리산 산채', city: 'busanpo',  lv: 4,  foes: ['hwajeok', 'bandit', 'bandit_bow'],          boss: 'den_jiri', bossLv: 12, den: true, chief: 'bandit_chief' },
+  geumjeong: { name: '금정산',     city: 'busanpo',  lv: 6,  foes: ['tiger', 'ghost', 'boar', 'maiden'],           boss: 'gumiho',   bossLv: 14 },
+  xishan:    { name: '서산 고묘',   city: 'beijing',  lv: 8,  foes: ['jiangshi', 'ghost', 'fox_spirit'],           boss: 'gangsi',   bossLv: 17 },
+  taihu:     { name: '태호 수채',   city: 'hangzhou', lv: 10, foes: ['water_bandit', 'greenwood', 'greenwood_bow'], boss: 'den_taihu', bossLv: 18, den: true, chief: 'pirate_chief' },
+  kurama:    { name: '구라마산',   city: 'kyoto',    lv: 11, foes: ['ronin', 'kappa', 'crow_tengu', 'oni'],        boss: 'tengu',    bossLv: 19 },
+  goto:      { name: '고토 해적섬', city: 'nagasaki', lv: 12, foes: ['wako', 'wako_gun', 'funayurei'],             boss: 'umibozu',  bossLv: 21, chief: 'pirate_chief' },
+  baekdu:    { name: '백두산',     city: 'geonju',   lv: 14, foes: ['tiger', 'wolf', 'bear', 'ghost'],             boss: 'sangun',   bossLv: 23 },
+  yanbaru:   { name: '얀바루 숲',   city: 'naha',     lv: 15, foes: ['habu', 'mazimun', 'boar'],                   boss: 'kijimuna', bossLv: 24 },
+  changbai:  { name: '장백 마적 소굴', city: 'geonju', lv: 16, foes: ['bandit_horse', 'mazeok_archer', 'bandit'],   boss: 'den_mazeok', bossLv: 25, den: true, chief: 'bandit_chief' },
+  leifeng:   { name: '뇌봉탑',     city: 'hangzhou', lv: 18, foes: ['fox_spirit', 'python', 'maiden'],             boss: 'baeksa',   bossLv: 27 },
+  jungle:    { name: '루손 밀림',   city: 'luzon',    lv: 20, foes: ['croc', 'tikbalang', 'manananggal', 'monkey'], boss: 'aswang',   bossLv: 30 },
 };
 export const HUNT_STAGES = 3;
 
@@ -391,6 +489,9 @@ export const ACHIEVEMENTS = [
   { id: 'codex_full',   name: '천하 인물지',   desc: '일반 병종 도감의 네 단계를 모두 채우기', title: '천하의 사관' },
   { id: 'bond',         name: '인연',         desc: '역사 인연 조합으로 출전', title: '인연을 잇는 자' },
   { id: 'hero',         name: '영웅과 함께',   desc: '영웅 용병 영입', title: '영웅의 벗' },
+  { id: 'beast20',      name: '견문록',       desc: '적 도감에 20종 올리기', title: '박물가' },
+  { id: 'beast_all',    name: '천하 요괴록',   desc: '적 도감을 모두 채우기', title: '백귀를 아는 자' },
+  { id: 'den3',         name: '산채 소탕',     desc: '세 산채의 두령을 모두 토벌', title: '포도대장' },
   { id: 'legend',       name: '봉인 해제',     desc: '전설 요괴 용병 획득', title: '요괴 사냥꾼' },
   { id: 'war',          name: '참전',         desc: '전쟁에서 전공 세우기', title: '의병' },
   { id: 'rank2',        name: '벼슬길',       desc: '관직 2단계 달성', title: '나리' },
@@ -447,6 +548,11 @@ export const CHARMS = {
   fox_bead:  { name: '여우 구슬',   icon: '狐', legend: 'gumiho',   base: { drain: 0.12, spd: 0.08 }, plus: { drain: 0.012, spd: 0.015 } },
   tiger_fang:{ name: '산군 송곳니', icon: '牙', legend: 'sangun',   base: { crit: 0.18, ward: 0.06 }, plus: { crit: 0.015, ward: 0.01 } },
   tengu_fan: { name: '텐구 깃부채', icon: '扇', legend: 'tengu',    base: { spd: 0.18, sp: 0.15 },    plus: { spd: 0.02, sp: 0.03 } },
+  jiang_tal: { name: '강시 부적',   icon: '符', legend: 'gangsi',   base: { ward: 0.10, drain: 0.05 }, plus: { ward: 0.01, drain: 0.008 } },
+  white_pearl:{ name: '백사 여의주', icon: '珠', legend: 'baeksa',   base: { sp: 0.25, exp: 0.15 },    plus: { sp: 0.03, exp: 0.02 } },
+  sea_conch: { name: '해령 소라',   icon: '螺', legend: 'umibozu',  base: { ward: 0.08, sp: 0.20 },   plus: { ward: 0.01, sp: 0.03 } },
+  kiji_ember:{ name: '키지무나 불씨', icon: '炎', legend: 'kijimuna', base: { spd: 0.15, crit: 0.10 }, plus: { spd: 0.02, crit: 0.01 } },
+  aswang_claw:{ name: '아스왕 손톱', icon: '爪', legend: 'aswang',   base: { drain: 0.15, crit: 0.08 }, plus: { drain: 0.015, crit: 0.01 } },
 };
 export const CHARM_CRAFT = { cost: 800, mats: { hide: 2, spirit: 1 } };
 export const CHARM_MAX = 5;

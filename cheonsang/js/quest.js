@@ -45,7 +45,7 @@ function makeOffer(s, from) {
   }
   const h = pick(Object.keys(HUNTS)), H = HUNTS[h], n = ri(2, 3);
   return { id, kind: 'hunt', from, to: H.city, hunt: h, n, prog: 0, client, days: 45, reward: 300 + H.lv * 90 * n, merit: ri(4, 8), mats: H.lv >= 10 ? { hide: 2 } : { iron: 2 },
-    title: `${H.name} 요괴·짐승 ${n}번 토벌`, desc: `${H.name}(${CITIES[H.city].name} 근처)에서 사냥을 ${n}번 이기면 된다. 끝내면 바로 보상을 받는다.` };
+    title: `${H.name} ${H.den ? '도적' : '요괴·짐승'} ${n}번 토벌`, desc: `${H.name}(${CITIES[H.city].name} 근처)에서 사냥을 ${n}번 이기면 된다. 끝내면 바로 보상을 받는다.` };
 }
 
 export function board(s, c) {

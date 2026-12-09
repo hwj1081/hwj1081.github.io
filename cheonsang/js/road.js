@@ -2,14 +2,14 @@
 // rollRoad(s)가 사건을 고르고, 화면이 선택지를 보여 준 뒤 choose(s, ev, i)로 결과를 얻는다.
 // 결과: { text, fight?: 적 목록, title?, after?(s, win) → 글 }
 import { GOODS, CITIES } from './data.js';
-import { partyUnits, unitStats, avgLevel, cargoCount, cartCap, log } from './engine.js';
+import { partyUnits, unitStats, avgLevel, cargoCount, cartCap, log, regionFoes } from './engine.js';
 
 export const ROAD_CHANCE = 0.15;   // 사건이 없던 날 하루마다 이 확률, 한 번 길에 한 번까지
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const lvl = s => Math.max(1, avgLevel(s));
-const foes = (s, ids, n, dl = 0) => Array.from({ length: n }, () => ({ eid: pick(ids), lv: Math.max(1, lvl(s) + dl) }));
+const big = s => Math.min(5, s.party.length + 1);
 const room = s => Math.max(0, cartCap(s) - cargoCount(s));
 const addCargo = (s, g, q, cost) => {
   const it = s.player.cargo[g] || (s.player.cargo[g] = { q: 0, cost: 0 });
@@ -50,14 +50,14 @@ const LAND = [
     ],
   },
   {
-    id: 'tollgate', title: '산적의 통행세',
-    text: s => `산길 어귀에 목책이 서 있다. 산적 두목이 외친다. "지나가려면 ${won(toll(s))} 내놔라!"`,
+    id: 'tollgate', title: '도적의 통행세',
+    text: s => `산길 어귀에 목책이 서 있다. 도적 두목이 외친다. "지나가려면 ${won(toll(s))} 내놔라!"`,
     choices: [
       { label: s => `통행세를 낸다 (${won(toll(s))})`, ok: s => s.player.gold >= toll(s),
         run: s => { const t = toll(s); s.player.gold -= t; return { text: `${won(t)}을 내고 무사히 지나갔다.` }; } },
       { label: () => '싸워서 뚫는다',
-        run: s => ({ text: '칼을 뽑았다!', title: '산적 소굴', fight: foes(s, ['bandit', 'bandit_bow', 'bandit_horse'], Math.min(5, s.party.length + 1), 1),
-          after: (s, win) => { if (!win) return '목책을 넘지 못하고 물러났다.'; const g = 600 + lvl(s) * 60; s.player.gold += g; return `산적 소굴에 숨겨 둔 ${won(g)}도 챙겼다.`; } }) },
+        run: s => ({ text: '칼을 뽑았다!', title: '도적 소굴', fight: regionFoes(s, 'thief', big(s), 1),
+          after: (s, win) => { if (!win) return '목책을 넘지 못하고 물러났다.'; const g = 600 + lvl(s) * 60; s.player.gold += g; return `소굴에 숨겨 둔 ${won(g)}도 챙겼다.`; } }) },
     ],
   },
   {
@@ -66,7 +66,7 @@ const LAND = [
     ok: s => s.player.travel.left >= 2,
     choices: [
       { label: () => '산길로 간다 (하루 단축)',
-        run: s => { s.player.travel.left--; if (Math.random() < 0.45) return { text: '수풀에서 짐승들이 뛰쳐나왔다!', title: '산길의 짐승', fight: foes(s, ['wolf', 'wolf', 'tiger'], ri(2, 3)) }; return { text: '산길을 무사히 넘어 하루를 벌었다.' }; } },
+        run: s => { s.player.travel.left--; if (Math.random() < 0.45) return { text: '수풀에서 짐승들이 뛰쳐나왔다!', title: '산길의 짐승', fight: regionFoes(s, 'beast', ri(2, 3), 0) }; return { text: '산길을 무사히 넘어 하루를 벌었다.' }; } },
       { label: () => '큰길로 간다', run: () => ({ text: '안전한 큰길을 따라갔다.' }) },
     ],
   },
@@ -84,9 +84,29 @@ const LAND = [
     text: () => '밤길에 푸른 불이 떠다닌다. 잡귀들이 모인 곳에는 영석이 떨어져 있곤 하다.',
     choices: [
       { label: () => '쫓아가 본다',
-        run: s => ({ text: '불빛을 따라가자 잡귀들이 나타났다!', title: '잡귀 소굴', fight: foes(s, ['ghost', 'ghost', 'wolf'], ri(2, 3)),
-          after: (s, win) => { if (!win) return ''; s.player.mats.spirit = (s.player.mats.spirit || 0) + 1; return '잡귀가 흩어진 자리에서 영석 1개를 주웠다.'; } }) },
+        run: s => ({ text: '불빛을 따라가자 요괴들이 나타났다!', title: '요괴 소굴', fight: regionFoes(s, 'yokai', ri(2, 3), 0),
+          after: (s, win) => { if (!win) return ''; s.player.mats.spirit = (s.player.mats.spirit || 0) + 1; return '요괴가 흩어진 자리에서 영석 1개를 주웠다.'; } }) },
       { label: () => '모른 척한다', run: () => ({ text: '불빛을 등지고 걸음을 서둘렀다.' }) },
+    ],
+  },
+  {
+    id: 'grave', title: '도굴꾼',
+    text: () => '옛 무덤가에서 삽 소리가 난다. 도굴꾼들이 부장품을 자루에 담고 있다.',
+    choices: [
+      { label: () => '쫓아낸다',
+        run: s => ({ text: '"보았으니 살려 둘 수 없지!" 도굴꾼들이 연장을 들었다.', title: '도굴꾼', fight: regionFoes(s, 'thief', Math.min(4, s.party.length + 1), 0),
+          after: (s, win) => { if (!win) return ''; merit(s, 15); const g = 400 + lvl(s) * 50; s.player.gold += g; return `되찾은 부장품을 관아에 넘기고 사례금 ${won(g)}을 받았다. (공적 +15)`; } }) },
+      { label: () => '못 본 척한다', run: () => ({ text: '괜한 일에 끼어들지 않기로 했다.' }) },
+    ],
+  },
+  {
+    id: 'bearden', title: '짐승 굴',
+    text: () => '바위 굴 앞에 커다란 짐승 발자국이 어지럽다. 굴 안쪽에 누군가 숨겨 둔 보따리가 보인다.',
+    choices: [
+      { label: () => '굴로 들어간다',
+        run: s => ({ text: '굴의 주인이 으르렁거리며 일어섰다!', title: '짐승 굴', fight: regionFoes(s, 'beast', ri(2, 3), 1),
+          after: (s, win) => { if (!win) return ''; s.player.mats.hide = (s.player.mats.hide || 0) + 2; const g = 300 + lvl(s) * 40; s.player.gold += g; return `보따리에서 ${won(g)}을 찾고, 가죽 2장도 얻었다.`; } }) },
+      { label: () => '돌아간다', run: () => ({ text: '발자국을 피해 멀찍이 돌아갔다.' }) },
     ],
   },
 ];
@@ -113,7 +133,7 @@ const SEA = [
       { label: s => `돈을 던져 준다 (${won(toll(s))})`, ok: s => s.player.gold >= toll(s),
         run: s => { const t = toll(s); s.player.gold -= t; return { text: '해적선이 돛을 돌려 사라졌다.' }; } },
       { label: () => '맞서 싸운다',
-        run: s => ({ text: '해적들이 배에 뛰어올랐다!', title: '해적 습격', fight: foes(s, ['ronin', 'bandit', 'bandit_bow'], Math.min(5, s.party.length + 1), 1),
+        run: s => ({ text: '해적들이 배에 뛰어올랐다!', title: '해적 습격', fight: regionFoes(s, 'thief', big(s), 1, true),
           after: (s, win) => { if (!win) return ''; const f = merit(s, 20); const g = 800 + lvl(s) * 80; s.player.gold += g; return `해적을 물리쳐 ${won(g)}을 얻고 이름이 났다. (공적 +20)`; } }) },
     ],
   },
@@ -122,6 +142,16 @@ const SEA = [
     text: () => '배 옆으로 고래 떼가 물을 뿜으며 지나간다. 사공이 순풍이 불 징조라며 웃는다.',
     choices: [
       { label: () => '돛을 활짝 편다', run: s => { if (s.player.travel.left >= 2) { s.player.travel.left--; return { text: '바람을 타고 하루 일찍 닿게 되었다.' }; } return { text: '배가 바람을 타고 시원하게 나아갔다.' }; } },
+    ],
+  },
+  {
+    id: 'ghostship', title: '유령선',
+    text: () => '안개 속에서 돛이 찢어진 배가 소리 없이 다가온다. 갑판에서 희미한 곡소리가 들린다.',
+    choices: [
+      { label: () => '올라가 본다',
+        run: s => ({ text: '물에 젖은 망령들이 갑판에서 일어섰다!', title: '유령선', fight: regionFoes(s, 'yokai', Math.min(4, s.party.length + 1), 1, true),
+          after: (s, win) => { if (!win) return ''; s.player.mats.spirit = (s.player.mats.spirit || 0) + 2; const g = 500 + lvl(s) * 60; s.player.gold += g; return `망령이 흩어진 선실에서 ${won(g)}과 영석 2개를 찾았다.`; } }) },
+      { label: () => '멀리 돌아간다 (하루 늦어짐)', run: s => { s.player.travel.left++; return { text: '배를 크게 돌려 안개를 피했다.' }; } },
     ],
   },
   {

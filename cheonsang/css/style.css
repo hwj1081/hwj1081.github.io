@@ -203,6 +203,13 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .bt-ctl button { flex: 1; }
 .bt-ctl button.on { border-color: var(--gold); color: var(--gold); }
 .dmg { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-weight: 800; font-size: 17px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; pointer-events: none; animation: dmg .8s ease-out forwards; z-index: 2; }
+.ucard.foe .cap small { display: block; font-size: 9px; color: var(--ink2); }
+.ucard.foe:disabled { opacity: 1; }
+.dmg.poison { color: #b6e05a; font-size: 14px; }
+.side.foes.many .ft { width: clamp(50px, 16%, 92px); }
+.side.foes.many .ft.dead { display: none; }
+.ft.spawned { animation: spawnin .45s ease-out; }
+@keyframes spawnin { from { opacity: 0; transform: translateY(-14px) scale(.8); } to { opacity: 1; transform: none; } }
 .dmg.adv { color: #ffd36b; font-size: 21px; } .dmg.weak { color: #9ab; font-size: 14px; } .dmg.heal { color: #8fe08a; }
 @keyframes dmg { to { transform: translate(-50%, -34px); opacity: 0; } }
 .hint { font-size: 11px; color: var(--ink3); text-align: center; margin-top: 6px; }
@@ -390,6 +397,8 @@ button .ink { position: absolute; border-radius: 50%; background: radial-gradien
 .ft .pt { border-radius: 6px; }
 .side.foes .ft { width: clamp(64px, 22%, 116px); }
 .side.foes .ft.boss { width: clamp(84px, 30%, 150px); }
+.side.foes .ft { flex: 0 1 auto; min-width: 0; }
+.side.foes.many .ft.boss { width: clamp(70px, 24%, 120px); }
 .ft.dead { animation: inkfade .8s forwards; }
 @keyframes inkfade { to { opacity: .18; filter: grayscale(1) blur(1.5px); transform: translateY(6px) scale(.94); } }
 .slash { position: absolute; left: 50%; top: 45%; width: 150%; height: 4px; margin-left: -75%; z-index: 3; pointer-events: none; transform: rotate(var(--r)) scaleX(0); background: linear-gradient(90deg, transparent, #fff 45%, #fff6d8 55%, transparent); box-shadow: 0 0 10px #fff, 0 0 18px rgba(255,220,150,.8); border-radius: 50%; animation: slash .38s ease-out forwards; }
