@@ -768,3 +768,14 @@ button.warn { background: linear-gradient(#8a352c, #5e231d); border-color: #b452
 #battle.danger::after { background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(120,20,10,.5)); }
 .ft.ready::after { white-space: nowrap; }
 .mentor b { flex: none; }
+/* 파티 6~8명: 아군 카드 두 줄 (앞줄 먼저) */
+.side.allies.two { flex-wrap: wrap; row-gap: 6px; }
+.side.allies.two .ft { width: calc((100% - 15px) / 4); max-width: 84px; }
+.side.allies.two .ft .ftp { aspect-ratio: 1 / 1; width: 100%; flex: none; }
+
+/* v0.13 역할 표시 */
+.rl { display: inline-block; font: 700 9px/13px serif; min-width: 13px; height: 13px; border-radius: 3px; margin-right: 2px; text-align: center; color: #f4ead2; background: #555; vertical-align: 1px; }
+.rl-grd { background: #3d5a80; } .rl-asl { background: #9b2c2c; } .rl-sht { background: #7a5b17; } .rl-tac { background: #5b3d80; } .rl-med { background: #2f6b4f; }
+.rolebar { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 12px; margin: 4px 6px 6px; }
+.rolebar .fm { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(201,162,39,.7); color: #e8c96a; background: rgba(201,162,39,.12); }
+.rolebar .fm.off { border-color: rgba(239,228,204,.18); color: var(--ink2); background: none; opacity: .7; }

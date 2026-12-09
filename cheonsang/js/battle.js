@@ -1,25 +1,32 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { CLASS, SKILLS, UNITS, ENEMIES, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier } from './data.js';
+import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier } from './data.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
 const SP_ATTACK = 22, SP_HIT = 8;
-const MELEE = { inf: 1, cav: 1 };
-export const defaultRow = cls => MELEE[cls] ? 'f' : 'b';
+// 역할: 방패·돌격은 근접(앞줄), 사격·책사·의원은 뒷줄
+const MELEE = { grd: 1, asl: 1 };
+export const defaultRow = role => ROLES[role]?.front ? 'f' : 'b';
+export const TAUNT = 0.5, GUARD_CUT = 0.85;
 export function traitOf(tid, lv, rarity) {
   const T = UNITS[tid]; if (!T) return null;
-  return (rarity >= 3 || lv >= TRAIT_LEVEL) ? CLASS_TRAIT[T.cls] : null;
+  return (rarity >= 3 || lv >= TRAIT_LEVEL) ? ROLE_TRAIT[roleOf(T)] : null;
 }
 
+export const PARTY_SCALE = 0.15;
+const bigUp = (f, big) => { f.maxHp = f.hp = Math.round(f.maxHp * big); f.atk = Math.round(f.atk * (1 + (big - 1) / 3)); };
 export function createBattle(s, partyUnits, enemyList) {
   const allies = partyUnits.map((u, i) => {
     const st = unitStats(s, u), T = UNITS[u.tid];
-    return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, maxHp: st.hp, hp: u.hp,
+    return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, role: roleOf(T), maxHp: st.hp, hp: u.hp,
       atk: st.atk, def: st.def, spd: st.spd, skill: unitSkill(u), rarity: unitRarity(u), tier: unitTier(u), nation: T.nation, mark: T.mark,
-      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, unitRarity(u)), lv: u.lv,
+      row: u.row || defaultRow(roleOf(T)), trait: traitOf(u.tid, u.lv, unitRarity(u)), lv: u.lv,
       crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
   });
   const enemies = enemyList.map((e, i) => mkEnemy(e, 'e' + i));
+  // 파티가 5명보다 많으면 적도 한 명당 체력 +15%, 공격 +5% (큰 공격은 아군 모두를 치므로 공격은 조금만)
+  const big = 1 + PARTY_SCALE * Math.max(0, allies.length - 5);
+  if (big > 1) for (const f of enemies) bigUp(f, big);
   // 인연: 나라 보너스(공격·방어)와 역사 인연 효과를 아군 전체에
   const bond = partyBonds(s, partyUnits);
   const np = bond.nation?.pct || 0, e = bond.eff;
@@ -29,16 +36,28 @@ export function createBattle(s, partyUnits, enemyList) {
     f.spd = Math.round(f.spd * (1 + e.spd) * 10) / 10; f.crit += e.crit; f.drain += e.drain; f.spm += e.sp;
     f.ward = Math.min(0.6, f.ward + e.ward);
   }
-  return { allies, enemies, t: 0, over: null, autoSkill: false, bond, extra: [] };
+  // 부대 편성: 역할 조합 효과
+  const forms = formationsOf(allies.map(f => f.role)), on = id => forms.some(F => F.id === id);
+  for (const f of allies) {
+    let a = 0, d = 0;
+    if (on('wall')) d += 0.15;
+    if (on('five')) { a += 0.1; d += 0.1; }
+    if (on('charge') && f.role === 'asl') { a += 0.15; f.spd = Math.round(f.spd * 1.1 * 10) / 10; }
+    if (on('fire') && f.role === 'sht') a += 0.15;
+    f.atk = Math.round(f.atk * (1 + a)); f.def = Math.round(f.def * (1 + d));
+    if (on('plot')) f.plot = true;
+    if (on('cure')) f.cure = 1.3;
+  }
+  return { allies, enemies, t: 0, over: null, autoSkill: false, bond, extra: [], big, forms };
 }
 
 function mkEnemy(e, id) {
   const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1);
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
-  return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
+  return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, role: roleOf(D), maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
     atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
-    row: defaultRow(D.cls), trait: D.boss ? CLASS_TRAIT[D.cls] : null, ab, summon: D.summon, split: D.split, mult: e.mult });
+    row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult });
 }
 const has = (f, a) => f.ab?.includes(a);
 
@@ -48,6 +67,7 @@ function spawn(b, from, eid, lv, ev) {
   const e = { eid, lv: Math.max(1, lv), spawn: true, mult: from.mult };
   const f = mkEnemy(e, 'e' + b.enemies.length);
   f.gauge = 30;
+  if (b.big > 1) bigUp(f, b.big);
   b.enemies.push(f); b.extra.push(e);
   ev.push({ type: 'spawn', id: f.id });
 }
@@ -96,22 +116,20 @@ const alive = list => list.filter(f => f.hp > 0);
 const foesOf = (b, f) => f.side === 'a' ? b.enemies : b.allies;
 const friendsOf = (b, f) => f.side === 'a' ? b.allies : b.enemies;
 
-export function advantage(att, def) {
-  if (CLASS[att.cls]?.beats === def.cls) return 1.5;
-  if (CLASS[def.cls]?.beats === att.cls) return 0.7;
-  return 1;
-}
+// 상성은 없앴다 (v0.13). 옛 호출 호환용으로 늘 1
+export function advantage() { return 1; }
+const weak = (b, f) => b.t < (f.weakUntil || 0);
 
 // 격전: 싸움이 길어지면 서로 지쳐 피해는 커지고 회복은 줄어든다 (끝없는 버티기 방지)
 export const FATIGUE_T = 90;
 const fatigue = b => 1 + Math.max(0, b.t - FATIGUE_T) / 15;
 function damage(b, att, def, power) {
   const adv = advantage(att, def);
-  const atk = att.atk * (1 + (b.t < att.buffUntil ? att.buffAtk : 0));
-  const dfn = def.def * (1 + (b.t < def.buffUntil ? def.buffDef : 0));
+  const atk = att.atk * (1 + (b.t < att.buffUntil ? att.buffAtk : 0)) * (weak(b, att) ? 0.9 : 1);
+  const dfn = def.def * (1 + (b.t < def.buffUntil ? def.buffDef : 0)) * (weak(b, def) ? 1 - def.weakPct : 1);
   const guard = b.t < def.buffUntil && def.guard ? 1 - def.guard : 1;
   const crit = !!att.crit && Math.random() < att.crit;
-  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0)) * fatigue(b)));
+  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0)) * (def.role === 'grd' ? GUARD_CUT : 1) * fatigue(b)));
   def.hp = Math.max(0, def.hp - d);
   att.dealt = (att.dealt || 0) + d; def.taken = (def.taken || 0) + d;   // 전투 기록
   if (att.drain && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + Math.round(d * att.drain));
@@ -124,10 +142,10 @@ function chooseTarget(b, f, skill = false) {
   if (!foes.length) return null;
   // 큰 공격을 준비하는 보스가 있으면 아군 필살기는 그쪽을 노린다
   if (skill && f.side === 'a') { const c = foes.find(e => e.charging); if (c) return c; }
+  // 방패의 도발: 살아 있는 방패가 있으면 반쯤은 그쪽으로 끌려간다 (필살기는 예외)
+  if (!skill) { const g = foes.filter(e => e.role === 'grd'); if (g.length && Math.random() < TAUNT) return g[Math.floor(Math.random() * g.length)]; }
   // 근접 공격은 앞줄을 먼저 노린다
-  if (MELEE[f.cls]) { const front = foes.filter(e => e.row === 'f'); if (front.length && Math.random() < ROW.frontBias) foes = front; }
-  const good = foes.filter(e => advantage(f, e) > 1);
-  if (good.length && Math.random() < 0.6) return good[Math.floor(Math.random() * good.length)];
+  if (MELEE[f.role]) { const front = foes.filter(e => e.row === 'f'); if (front.length && Math.random() < ROW.frontBias) foes = front; }
   if (Math.random() < 0.4) return foes.reduce((a, e) => e.hp < a.hp ? e : a);
   return foes[Math.floor(Math.random() * foes.length)];
 }
@@ -136,12 +154,17 @@ function attack(b, f, ev, again = false) {
   const t = chooseTarget(b, f);
   if (!t) return;
   if (has(t, 'evade') && Math.random() < 0.2) { spGain(f, SP_ATTACK / 2); ev.push({ type: 'tag', id: t.id, text: '회피' }); return; }
-  let power = MELEE[f.cls] && f.row === 'b' ? ROW.backMelee : 1;
+  let power = MELEE[f.role] && f.row === 'b' ? ROW.backMelee : 1;
   if (f.trait === 'charge' && !f.struck) { power *= 1.5; f.struck = true; }
   const r = damage(b, f, t, power);
   spGain(f, SP_ATTACK);
   ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit });
   if (t.hp <= 0) { ev.push({ type: 'die', id: t.id }); afterHit(b, t, ev); return; }
+  // 책사: 때린 적을 약하게 (연환계면 더 깊고 길게)
+  if (f.role === 'tac') {
+    if (!weak(b, t)) ev.push({ type: 'tag', id: t.id, text: '약화' });
+    t.weakUntil = b.t + (f.plot ? 9 : 6); t.weakPct = f.plot ? 0.3 : 0.2;
+  }
   if (has(f, 'poison') && t.side === 'a') {
     if (!t.poison) ev.push({ type: 'tag', id: t.id, text: '중독' });
     t.poison = { until: b.t + 6, dps: Math.max(1, Math.round(f.atk * 0.2)), acc: t.poison?.acc || 0 };
@@ -241,12 +264,25 @@ export function step(b, dt) {
       if (has(f, 'regen') && f.hp < f.maxHp) { const h = Math.round(f.maxHp * 0.05 / fatigue(b) ** 2); f.hp = Math.min(f.maxHp, f.hp + h); ev.push({ type: 'heal', id: f.id, amt: h }); }
       if (f.boss && bossTurn(b, f, ev)) { checkOver(b, ev); continue; }
       if (canSkill(f) && (f.side === 'e' || b.autoSkill)) ev.push(...useSkill(b, f.id));
-      else attack(b, f, ev);
+      else if (!(f.role === 'med' && mend(b, f, ev))) attack(b, f, ev);
       checkOver(b, ev);
     }
   }
   return ev;
 }
+
+// 의원: 가장 다친 동료(체력 75% 아래)를 치료한다. 없으면 false → 공격
+function mend(b, f, ev) {
+  const hurt = alive(friendsOf(b, f)).filter(t => t.hp < t.maxHp * 0.75);
+  if (!hurt.length) return false;
+  const t = hurt.reduce((a, x) => x.hp / x.maxHp < a.hp / a.maxHp ? x : a);
+  const h = Math.max(1, Math.round(f.atk * MEND * (f.cure || 1) / fatigue(b) ** 2));
+  t.hp = Math.min(t.maxHp, t.hp + h);
+  spGain(f, SP_ATTACK);
+  ev.push({ type: 'heal', id: t.id, amt: h, from: f.id });
+  return true;
+}
+export const MEND = 1.8;
 
 // 화면 없이 끝까지 (건너뛰기)
 export function runToEnd(b) {

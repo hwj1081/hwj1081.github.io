@@ -157,17 +157,17 @@ export function travelScene(sea, artUrl) {
 // ---------------- 필살기 갈래별 효과 ----------------
 // 필살기 이름표(키)로 갈래를 고른다: 불·번개·화살·총포·물·바람·칼·돌격·짐승·저주·땅·치유·방어
 const THEMES = [
-  ['fire', /fire|torch|hwacha|cannon|culverin|jinju|sulayman/],
+  ['fire', /fire|torch|hwacha|cannon|culverin|jinju|sulayman|l_xu/],
   ['gun', /musket|salvo|saika|snipe/],
   ['thunder', /thunder|starfall|dragonstorm/],
   ['arrow', /volley|arrow|horsebow|falcon|haengju|shoot2|bolt/],
   ['water', /tidal|tsunami|flood|whirl|deng|boarding|sumo/],
   ['wind', /gale|cloud|goldwing|smoke|staff|jana/],
   ['beast', /claw|howl|roar|maul|pester|peck|coil|leech/],
-  ['dark', /hex|wail|corpse|bloodfeast|foxlight/],
+  ['dark', /hex|wail|corpse|bloodfeast|foxlight|ruse|anito|lakandula/],
   ['earth', /club|bonk|giantstep/],
   ['blade', /iai|slash|kensei|niten|cut|liu|kampilan|cleave|eidu|redrobe/],
-  ['charge', /charge|lancer|ironhorse|pyongyang|jeong|banner|yari|pike|raid|ambush|plunder|hook|gore|hop/],
+  ['charge', /charge|lancer|ironhorse|pyongyang|jeong|banner|yari|pike|raid|ambush|plunder|hook|gore|hop|ironwall|fiongdon/],
 ];
 export function skillTheme(key, S) {
   if (S?.kind === 'heal') return 'heal';

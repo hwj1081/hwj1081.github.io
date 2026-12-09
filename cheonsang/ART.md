@@ -9,15 +9,15 @@
 |---|---|---|---|---|
 | 지도 | 1 | 1 | 0 | 1 |
 | 도시 배경 | 19 | 19 | 0 | 1 |
-| 일반 병종 | 26 | 26 | 0 | 1 |
+| 일반 병종 | 33 | 26 | 7 | 1 |
 | 주인공 | 6 | 6 | 0 | 3 |
 | 떠돌이 장수 | 6 | 0 | 6 | 2 |
 | 전설 요괴(보스) | 16 | 4 | 12 | 2 |
-| 정예 전직 | 26 | 0 | 26 | 2 |
-| 영웅 전직 | 26 | 0 | 26 | 3 |
-| 전설 전직(역사 인물) | 26 | 3 | 23 | 3 |
+| 정예 전직 | 33 | 0 | 33 | 2 |
+| 영웅 전직 | 33 | 0 | 33 | 3 |
+| 전설 전직(역사 인물) | 33 | 3 | 30 | 3 |
 | 적 | 55 | 0 | 55 | 4 (선택) |
-| **합계** | **207** | **59** | **148** | |
+| **합계** | **235** | **59** | **176** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -100,7 +100,7 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 | ✓ | `ayutthaya` | 아유타야 | Ayutthaya island capital, golden stupas and prangs, rivers with boats, war elephants |
 | ✓ | `banten` | 반텐 | Banten pepper port on Java, mosque with tiered roof, pepper sacks, many foreign ships |
 
-### 3.2 일반 병종 26장 — 우선순위 1
+### 3.2 일반 병종 33장 — 우선순위 1
 
 | | 파일 이름 | 용병 | 프롬프트 (앞부분) |
 |---|---|---|---|
@@ -130,6 +130,13 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 | ✓ | `banten_pikeman` | 반텐 창병 | Javanese spearman of the Banten sultanate, batik headcloth, kris at the waist, long spear |
 | ✓ | `luzon_kris` | 루손 칼잡이 | 16th century Philippine warrior, red headcloth, tattooed arms, wielding a long kampilan sword and wooden shield |
 | ✓ | `jurchen_rider` | 여진 기마궁수 | Jurchen horse archer, fur hat, leather armor, bow on the back, steppe warrior |
+|  | `joseon_strategist` | 조선 참모 | Joseon military staff officer, black gat hat, dark blue scholar robe over light armor, holding a folding fan and a rolled campaign map |
+|  | `ming_strategist` | 명 모사 | Ming dynasty strategist, black scholar cap, long grey robe, holding a feather fan, abacus and war map on a table |
+|  | `japan_shield` | 일본 죽속병 | Japanese ashigaru behind a bundle of bamboo shields (takeba), jingasa hat, simple armor, short spear |
+|  | `japan_yamabushi` | 일본 야마부시 | Japanese yamabushi mountain ascetic, small black tokin cap, checkered robe with pompoms, conch shell horn, herb pouch |
+|  | `jurchen_ironclad` | 여진 철갑기병 | Jurchen heavy armored cavalry, iron lamellar covering rider and horse, fur-trimmed helmet, big round shield and mace |
+|  | `ryukyu_noro` | 류큐 노로 | Ryukyu noro priestess, white robe, sacred bead necklace, headband of leaves, holding a fan at a sacred grove |
+|  | `luzon_babaylan` | 루손 바바이란 | Philippine babaylan shaman, woven cloth, gold earrings, holding a ritual staff, smoke of offerings |
 
 ### 3.3 주인공 6장 — 우선순위 3
 
@@ -176,7 +183,7 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |  | `banaspati` | 바나스파티 | Javanese fire spirit Banaspati, flaming head walking on hands, volcano erupting behind |
 |  | `aswang` | 아스왕 | Philippine aswang shapeshifter in a jungle night, half human half beast, long tongue, red eyes, moonlight |
 
-### 3.6 정예 전직 26장 — 우선순위 2
+### 3.6 정예 전직 33장 — 우선순위 2
 
 일반 용병이 Lv15에 정예로 전직하면 이 그림으로 바뀐다. 없으면 원래 그림을 쓴다.
 **같은 인물로 보이게 만드는 법:** 원래 그림(예: `joseon_archer`)을 함께 올리고 "이 그림과 같은 인물, 같은 화풍으로, 더 높은 계급의 노련한 모습"이라고 한 뒤 아래 프롬프트를 붙인다.
@@ -211,8 +218,15 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |  | `banten_pikeman_elite` | 정예 반텐 창병 | Banten royal spear officer, gold-trimmed batik, ornate spear and kris |
 |  | `luzon_kris_elite` | 정예 루손 칼잡이 | veteran Philippine warrior chief, gold armbands, kampilan sword, carved shield |
 |  | `jurchen_rider_elite` | 정예 여진 기마궁수 | Jurchen elite horse archer captain, fur-trimmed iron helmet with tall spike, lamellar armor, composite bow, eagle feather |
+|  | `joseon_strategist_elite` | 정예 조선 참모 | seasoned Joseon staff officer, red-tasseled gat, armor plates on the robe, commander baton and map case |
+|  | `ming_strategist_elite` | 정예 명 모사 | senior Ming strategist, embroidered official robe, crane fan, scrolls of stratagems |
+|  | `japan_shield_elite` | 정예 일본 죽속병 | veteran ashigaru captain, lacquered armor, sashimono banner, reinforced bamboo shield wall |
+|  | `japan_yamabushi_elite` | 정예 일본 야마부시 | veteran yamabushi, iron-tipped staff, rosary, medicine box on the back, mountain mist |
+|  | `jurchen_ironclad_elite` | 정예 여진 철갑기병 | elite Jurchen armored horseman, gilded lamellar, armored warhorse, banner pole |
+|  | `ryukyu_noro_elite` | 정예 류큐 노로 | senior noro priestess, white and gold robe, jade magatama necklace, offering bowl |
+|  | `luzon_babaylan_elite` | 정예 루손 바바이란 | senior babaylan, beaded headdress, gold ornaments, ancestral carved staff |
 
-### 3.7 영웅 전직 26장 — 우선순위 3
+### 3.7 영웅 전직 33장 — 우선순위 3
 
 정예가 Lv35에 영웅으로 전직하면 이 그림. 없으면 정예 그림(그것도 없으면 원래 그림)을 쓴다. 정예 그림을 참조로 올린다.
 
@@ -246,8 +260,15 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |  | `banten_pikeman_hero` | 술탄 친위대장 | legendary Banten royal guard commander, golden armor, spear, palace of Banten behind |
 |  | `luzon_kris_hero` | 섬의 용사 | legendary Philippine island hero, gold ornaments, twin kampilan swords, ocean behind |
 |  | `jurchen_rider_hero` | 바투르 | legendary Jurchen hero horse archer, golden lamellar armor, eagle on the shoulder, powerful composite bow |
+|  | `joseon_strategist_hero` | 체찰 막료 | legendary Joseon war council officer, crimson robe with armor, commanding troops with a fan, beacon fires behind |
+|  | `ming_strategist_hero` | 신산 군사 | legendary Ming master strategist, flowing robe, star charts glowing, feather fan raised |
+|  | `japan_shield_hero` | 죽속 대장 | legendary ashigaru general, bamboo shield fortress, banners, unshakeable stance |
+|  | `japan_yamabushi_hero` | 대선달 | legendary yamabushi master, blowing a great conch shell, mountain peaks and clouds |
+|  | `jurchen_ironclad_hero` | 철갑 바야라 | legendary Jurchen elite guard, black iron armor, armored horse, wall of shields behind |
+|  | `ryukyu_noro_hero` | 큰 노로 | legendary Ryukyu high priestess, sacred grove light, wind and sea spray, ritual fan |
+|  | `luzon_babaylan_hero` | 큰 바바이란 | legendary Philippine shaman, ancestral spirits swirling, ritual staff glowing |
 
-### 3.8 전설 전직(역사 인물) 26장 — 우선순위 3
+### 3.8 전설 전직(역사 인물) 33장 — 우선순위 3
 
 영웅이 Lv60에 전설 시험을 통과해 전직하면 역사 인물이 된다. 실제 초상과 똑같을 필요는 없고 시대 복식과 분위기만 맞춘다.
 이순신·곽재우·척계광은 이미 있는 `yi_sunsin`·`gwak_jaeu`·`qi_jiguang` 그림을 대신 쓰고 있다(✓(대체)). `_legend` 그림을 넣으면 그것이 먼저.
@@ -282,6 +303,13 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |  | `banten_pikeman_legend` | 하사누딘 | Sultan Hasanuddin, founder of Banten, royal Javanese garments, kris, mosque and pepper port behind |
 |  | `luzon_kris_legend` | 라푸라푸 | Lapulapu, chieftain of Mactan, tattoos, gold ornaments, kampilan sword, shoreline battle |
 |  | `jurchen_rider_legend` | 누르하치 | Nurhaci, founder of the Eight Banners, Jurchen khan in golden armor with fur hat, bow, banners in the wind |
+|  | `joseon_strategist_legend` | 류성룡 | Ryu Seong-ryong, Joseon prime minister and war strategist, official robe, writing a war record, battle map |
+|  | `ming_strategist_legend` | 서광계 | Xu Guangqi, Ming scholar official, black cap, astronomy instruments and a western cannon behind |
+|  | `japan_shield_legend` | 도리이 모토타다 | Torii Mototada, old samurai commander defending Fushimi castle gate, armor, spear, burning castle behind |
+|  | `japan_yamabushi_legend` | 마나세 도산 | Manase Dosan, Japanese physician, dark robe, taking a pulse, medicine shelves |
+|  | `jurchen_ironclad_legend` | 피옹돈 | Fiongdon, Jurchen veteran general in heavy iron armor with fur hat, armored horse, banners |
+|  | `ryukyu_noro_legend` | 기코에오오기미 | Kikoe-ogimi, Ryukyu chief priestess in white and gold, sacred Sefa-utaki grove, sea wind |
+|  | `luzon_babaylan_legend` | 라칸둘라 | Lakandula, king of Tondo, gold ornaments, red headcloth, harbor of boats behind |
 
 ### 3.9 적 55장 — 우선순위 4 (선택)
 

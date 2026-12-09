@@ -27,7 +27,10 @@ export const RANKS = {
   portugal:['평민', '통역', '상관 서기', '카피탕 대리', '카피탕 모르'],
   banten: ['평민', '항무 서기', '샤반다르', '파티', '술탄 고문'],
 };
-export const RANK_MERIT = [0, 30, 90, 200, 400];
+export const RANK_MERIT = [0, 100, 300, 700, 1500];
+// 관직 3단계부터는 그 나라 편으로 전쟁에 한 번 이상 나서야 하고, 최고 관직은 그 나라 편에서 공성전·수성전을 이겨야 오른다
+export const RANK_REQ = { 3: { key: 'war', text: '이 나라 편으로 전쟁에 한 번 참전' }, 4: { key: 'siege', text: '이 나라 편에서 공성전·수성전 승리' } };
+export const OLD_RANK_MERIT = [0, 30, 90, 200, 400];   // 옛 저장: 이미 오른 관직은 그대로 둔다
 
 // 지도 좌표 (viewBox -130 0 510 960). 남쪽으로 대월·시암·반텐까지
 // 지도 그림(assets/map.webp, 962×1635)의 픽셀 좌표 × 0.53. 도시 x, y는 이 좌표계
@@ -56,36 +59,45 @@ export const CITIES = {
 
 // [a, b, 일수, 뱃길 여부]
 export const ROUTES = [
+  // 조선 (육로)
   ['hanyang', 'busanpo', 4, false],
-  ['hanyang', 'beijing', 9, false],
-  ['beijing', 'hangzhou', 8, false],
-  ['busanpo', 'nagasaki', 3, true],
-  ['nagasaki', 'kyoto', 5, false],
-  ['hangzhou', 'nagasaki', 6, true],
-  ['geonju', 'hanyang', 6, false],
-  ['geonju', 'beijing', 7, false],
-  ['nagasaki', 'naha', 4, true],
-  ['hangzhou', 'naha', 5, true],
-  ['naha', 'luzon', 5, true],
-  ['hangzhou', 'luzon', 8, true],
   ['pyongyang', 'hanyang', 3, false],
   ['pyongyang', 'uiju', 3, false],
   ['uiju', 'geonju', 4, false],
-  ['uiju', 'beijing', 8, false],
+  ['pyongyang', 'geonju', 5, false],
+  // 조선 ↔ 명 (요동 육로, 서해 뱃길)
+  ['uiju', 'beijing', 7, false],
+  ['hanyang', 'beijing', 7, true],
+  ['hanyang', 'nanjing', 6, true],
+  ['geonju', 'beijing', 7, false],
+  // 명 (운하·해안 육로)
   ['nanjing', 'beijing', 7, false],
   ['nanjing', 'hangzhou', 3, false],
   ['hangzhou', 'guangzhou', 9, false],
   ['guangzhou', 'macau', 2, false],
-  ['macau', 'hangzhou', 6, true],
-  ['macau', 'luzon', 5, true],
-  ['macau', 'hoian', 5, true],
-  ['hoian', 'ayutthaya', 8, false],
-  ['hoian', 'banten', 9, true],
-  ['ayutthaya', 'banten', 9, true],
-  ['banten', 'luzon', 10, true],
-  ['osaka', 'kyoto', 1, false],
+  ['guangzhou', 'hoian', 8, false],
+  // 대한해협 · 일본
+  ['busanpo', 'nagasaki', 3, true],
+  ['busanpo', 'osaka', 4, true],
   ['osaka', 'nagasaki', 4, true],
-  ['edo', 'kyoto', 6, false],
+  ['nagasaki', 'kyoto', 5, false],
+  ['osaka', 'kyoto', 1, false],
+  ['kyoto', 'edo', 5, false],
+  ['osaka', 'edo', 4, true],
+  // 동중국해 · 류큐
+  ['hangzhou', 'nagasaki', 5, true],
+  ['nagasaki', 'naha', 4, true],
+  ['hangzhou', 'naha', 5, true],
+  // 남쪽 바다
+  ['naha', 'luzon', 5, true],
+  ['macau', 'hangzhou', 6, true],
+  ['macau', 'naha', 6, true],
+  ['macau', 'luzon', 4, true],
+  ['macau', 'hoian', 4, true],
+  ['hoian', 'ayutthaya', 7, false],
+  ['hoian', 'banten', 8, true],
+  ['ayutthaya', 'banten', 8, true],
+  ['banten', 'luzon', 9, true],
 ];
 export const FERRY_FEE = 40;
 export const CART = [60, 90, 130, 180, 250];
@@ -147,6 +159,39 @@ export const CLASS = {
   mag: { name: '술법', beats: null },
 };
 
+// ---------- 역할 (v0.13): 상성 대신 부대 안에서 맡는 일 ----------
+export const ROLES = {
+  grd: { name: '방패', icon: '盾', front: true, desc: '적의 공격을 끌어온다(앞줄에서 노림 받기 쉬움). 받는 피해 −15%' },
+  asl: { name: '돌격', icon: '突', front: true, desc: '앞줄에서 세게 친다. 뒷줄에 서면 힘이 빠진다' },
+  sht: { name: '사격', icon: '射', front: false, desc: '뒷줄에서 쏜다. 앞줄이 버티는 동안 근접 적에게 잘 맞지 않는다' },
+  tac: { name: '책사', icon: '策', front: false, desc: '때린 적을 6초 동안 약하게 만든다 (방어 −20%, 공격 −10%)' },
+  med: { name: '의원', icon: '醫', front: false, desc: '차례마다 가장 다친 아군을 치료한다. 다친 이가 없으면 공격' },
+};
+export const ROLE_ORDER = ['grd', 'asl', 'sht', 'tac', 'med'];
+// 병종에 role이 없으면: 회복 필살기 → 의원, 방어 필살기 → 방패, 그 밖엔 무기 갈래로 (보병·기병 돌격, 원거리 사격, 술법 책사)
+const CLS_ROLE = { inf: 'asl', cav: 'asl', rng: 'sht', mag: 'tac' };
+export function roleOf(D) {
+  if (!D) return 'asl';
+  if (D.role) return D.role;
+  const k = SKILLS[D.skill]?.kind;
+  return k === 'heal' ? 'med' : k === 'guard' ? 'grd' : CLS_ROLE[D.cls] || 'asl';
+}
+// 부대 편성 효과: 출전 파티의 역할 수로 켜진다
+export const FORMATIONS = [
+  { id: 'wall',   name: '철벽진', need: { grd: 2 }, desc: '아군 전체 방어 +15%' },
+  { id: 'charge', name: '돌격진', need: { asl: 3 }, desc: '돌격 공격 +15%, 빠르기 +10%' },
+  { id: 'fire',   name: '화력진', need: { sht: 3 }, desc: '사격 공격 +15%' },
+  { id: 'plot',   name: '연환계', need: { tac: 2 }, desc: '책사의 약화가 더 깊고(방어 −30%) 길다(9초)' },
+  { id: 'cure',   name: '의술',   need: { med: 2 }, desc: '치료량 +30%' },
+  { id: 'five',   name: '오행진', need: { grd: 1, asl: 1, sht: 1, tac: 1, med: 1 }, desc: '다섯 역할이 다 있으면 아군 전체 공격·방어 +10%' },
+];
+
+// 역할 목록(['grd','asl',...])으로 켜지는 편성 효과
+export function formationsOf(roles) {
+  const n = {}; for (const r of roles) n[r] = (n[r] || 0) + 1;
+  return FORMATIONS.filter(F => Object.entries(F.need).every(([r, k]) => (n[r] || 0) >= k));
+}
+
 // 스킬: kind = all(전체 공격) / multi(무작위 n회) / single(강타) / heal(전체 회복) / guard(아군 방어 상승) / rally(아군 공격 상승)
 export const SKILLS = {
   volley:   { name: '연사',       kind: 'multi', n: 3, power: 1.0 },
@@ -185,6 +230,13 @@ export const SKILLS = {
   cannon:     { name: '불랑기포',   kind: 'all', power: 1.05 },
   yari:       { name: '창 찌르기',   kind: 'multi', n: 2, power: 1.4 },
   smoke:      { name: '연막 표창',   kind: 'multi', n: 4, power: 0.95 },
+  scheme:     { name: '방략 지휘',   kind: 'all', power: 0.85, rally: 0.1 },
+  ruse:       { name: '반간계',     kind: 'multi', n: 3, power: 1.05 },
+  takeba:     { name: '죽속 방벽',   kind: 'guard', power: 0.5 },
+  hora:       { name: '법라 기도',   kind: 'heal', power: 0.33 },
+  ironwall:   { name: '철갑 밀기',   kind: 'all', power: 0.8, guard: 0.3 },
+  utaki:      { name: '우타키 축원', kind: 'heal', power: 0.3, rally: 0.1 },
+  anito:      { name: '아니토 저주', kind: 'all', power: 0.9 },
   horsecharge:{ name: '기마 돌격',   kind: 'single', power: 2.7 },
   kampilan:   { name: '캄필란',     kind: 'single', power: 2.8 },
   pike:       { name: '장창진',     kind: 'multi', n: 2, power: 1.3, guard: 0.15 },
@@ -243,6 +295,13 @@ export const SKILLS = {
   a_pike:     { name: '수성 장창진', kind: 'all', power: 1.2, guard: 0.25 },
   a_ambush:   { name: '홍의 기습',   kind: 'multi', n: 4, power: 1.35 },
   a_boarding: { name: '판옥 돌격',   kind: 'single', power: 3.4 },
+  a_scheme:   { name: '군기 방략',   kind: 'all', power: 1.15, rally: 0.15 },
+  a_ruse:     { name: '연환 반간',   kind: 'multi', n: 4, power: 1.3 },
+  a_takeba:   { name: '죽속 성벽',   kind: 'guard', power: 0.6, heal: 0.1 },
+  a_hora:     { name: '봉우리 법라', kind: 'heal', power: 0.45 },
+  a_ironwall: { name: '철갑 장벽',   kind: 'all', power: 1.05, guard: 0.35 },
+  a_utaki:    { name: '성소의 노래', kind: 'heal', power: 0.42, rally: 0.15 },
+  a_anito:    { name: '조상의 분노', kind: 'all', power: 1.2 },
   // 전설 전직 필살기 (역사 인물)
   l_haengju:  { name: '행주 화살비', kind: 'all', power: 1.7, rally: 0.2 },
   l_samyeong: { name: '승군 호법',   kind: 'guard', power: 0.6, heal: 0.35 },
@@ -273,6 +332,13 @@ export const SKILLS = {
   l_naresuan: { name: '코끼리 결투', kind: 'single', power: 5.2 },
   l_pinto:    { name: '동방 편력',   kind: 'multi', n: 5, power: 1.5 },
   l_hasanuddin:{ name: '반텐 성전',  kind: 'all', power: 1.5, guard: 0.3 },
+  l_ryu:      { name: '징비 방략',   kind: 'all', power: 1.5, guard: 0.25 },
+  l_xu:       { name: '홍이포 방략', kind: 'all', power: 1.7 },
+  l_torii:    { name: '후시미 사수', kind: 'guard', power: 0.65, heal: 0.25 },
+  l_dosan:    { name: '계적집 처방', kind: 'heal', power: 0.65 },
+  l_fiongdon: { name: '철갑 방벽',   kind: 'all', power: 1.3, guard: 0.4 },
+  l_noro:     { name: '세화 우타키 기원', kind: 'heal', power: 0.6, rally: 0.2 },
+  l_lakandula:{ name: '톤도의 맹약', kind: 'all', power: 1.5, rally: 0.25 },
   // 새 나라 일반·영웅 필살기
   dvbow:      { name: '연노',       kind: 'multi', n: 3, power: 1.0 },
   trample:    { name: '코끼리 짓밟기', kind: 'all', power: 0.9 },
@@ -302,7 +368,7 @@ export const SKILLS = {
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
 export const UNITS = {
   joseon_archer: { name: '조선 궁수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 80,  atk: 14, def: 4,  spd: 10, skill: 'volley', mark: '弓', wage: 30 },
-  joseon_monk:   { name: '조선 승병', nation: 'joseon', cls: 'inf', rarity: 1, hp: 125, atk: 11, def: 8,  spd: 9,  skill: 'vajra',  mark: '僧', wage: 30 },
+  joseon_monk:   { name: '조선 승병', nation: 'joseon', cls: 'inf', role: 'med', rarity: 1, hp: 125, atk: 11, def: 8,  spd: 9,  skill: 'vajra',  mark: '僧', wage: 30 },
   ming_spearman: { name: '명 창병',   nation: 'ming',   cls: 'inf', rarity: 1, hp: 115, atk: 13, def: 7,  spd: 9,  skill: 'charge', mark: '槍', wage: 30 },
   ming_shield:   { name: '명 등패수', nation: 'ming',   cls: 'inf', rarity: 1, hp: 145, atk: 9,  def: 11, spd: 8,  skill: 'wall',   mark: '盾', wage: 30 },
   ming_taoist:   { name: '명 도사',   nation: 'ming',   cls: 'mag', rarity: 1, hp: 75,  atk: 13, def: 3,  spd: 10, skill: 'talisman', mark: '道', wage: 35 },
@@ -311,9 +377,9 @@ export const UNITS = {
   jurchen_axe:   { name: '여진 도끼병', nation: 'jurchen', cls: 'inf', rarity: 1, hp: 130, atk: 15, def: 6, spd: 9, skill: 'cleave', mark: '斧', wage: 35 },
   ryukyu_staff:  { name: '류큐 봉술가', nation: 'ryukyu', cls: 'inf', rarity: 1, hp: 100, atk: 13, def: 7, spd: 12, skill: 'staff', mark: '棒', wage: 30 },
   namman_gunner: { name: '남만 화승총병', nation: 'luzon', cls: 'rng', rarity: 1, hp: 85, atk: 19, def: 5, spd: 7, skill: 'musket', mark: '南', wage: 45 },
-  joseon_infantry:{ name: '조선 보병', nation: 'joseon', cls: 'inf', rarity: 1, hp: 120, atk: 12, def: 8, spd: 9, skill: 'pike', mark: '兵', wage: 30 },
+  joseon_infantry:{ name: '조선 보병', nation: 'joseon', cls: 'inf', role: 'grd', rarity: 1, hp: 120, atk: 12, def: 8, spd: 9, skill: 'pike', mark: '兵', wage: 30 },
   joseon_militia:{ name: '조선 의병', nation: 'joseon', cls: 'cav', rarity: 1, hp: 105, atk: 14, def: 5, spd: 12, skill: 'ambush', mark: '義', wage: 30 },
-  ming_marine:   { name: '명 수군 창병', nation: 'ming', cls: 'inf', rarity: 1, hp: 125, atk: 12, def: 8, spd: 9, skill: 'boarding', mark: '水', wage: 30 },
+  ming_marine:   { name: '명 수군 창병', nation: 'ming', cls: 'inf', role: 'grd', rarity: 1, hp: 125, atk: 12, def: 8, spd: 9, skill: 'boarding', mark: '水', wage: 30 },
   joseon_cavalry:{ name: '조선 기병', nation: 'joseon', cls: 'cav', rarity: 1, hp: 110, atk: 14, def: 6, spd: 12, skill: 'lancer', mark: '馬', wage: 35 },
   joseon_cannon: { name: '조선 화포수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 80, atk: 15, def: 4, spd: 7, skill: 'hwacha', mark: '火', wage: 35 },
   ming_cavalry:  { name: '명 철기',   nation: 'ming',   cls: 'cav', rarity: 1, hp: 120, atk: 14, def: 7, spd: 11, skill: 'ironhorse', mark: '鐵', wage: 35 },
@@ -322,29 +388,37 @@ export const UNITS = {
   japan_ninja:   { name: '일본 닌자', nation: 'japan',  cls: 'mag', rarity: 1, hp: 70, atk: 15, def: 3, spd: 14, skill: 'smoke', mark: '忍', wage: 40 },
   japan_cavalry: { name: '일본 기마무사', nation: 'japan', cls: 'cav', rarity: 1, hp: 110, atk: 15, def: 6, spd: 12, skill: 'horsecharge', mark: '騎', wage: 40 },
   daiviet_crossbow:{ name: '대월 쇠뇌수', nation: 'daiviet', cls: 'rng', rarity: 1, hp: 90, atk: 17, def: 5, spd: 10, skill: 'dvbow', mark: '弩', wage: 35 },
-  siam_elephant: { name: '시암 코끼리병', nation: 'siam', cls: 'cav', rarity: 1, hp: 150, atk: 15, def: 9, spd: 7, skill: 'trample', mark: '象', wage: 45 },
-  portugal_halberd:{ name: '포르투갈 미늘창병', nation: 'portugal', cls: 'inf', rarity: 1, hp: 115, atk: 15, def: 8, spd: 9, skill: 'halberd', mark: '戟', wage: 40 },
+  siam_elephant: { name: '시암 코끼리병', nation: 'siam', cls: 'cav', role: 'grd', rarity: 1, hp: 150, atk: 15, def: 9, spd: 7, skill: 'trample', mark: '象', wage: 45 },
+  portugal_halberd:{ name: '포르투갈 미늘창병', nation: 'portugal', cls: 'inf', role: 'grd', rarity: 1, hp: 115, atk: 15, def: 8, spd: 9, skill: 'halberd', mark: '戟', wage: 40 },
   banten_pikeman:{ name: '반텐 창병', nation: 'banten', cls: 'inf', rarity: 1, hp: 105, atk: 15, def: 6, spd: 11, skill: 'bpike', mark: '槍', wage: 32 },
   luzon_kris:    { name: '루손 칼잡이', nation: 'luzon', cls: 'inf', rarity: 1, hp: 105, atk: 16, def: 5, spd: 11, skill: 'kampilan', mark: '刃', wage: 35 },
-  jurchen_rider: { name: '여진 기마궁수', nation: 'jurchen', cls: 'cav', rarity: 1, hp: 105, atk: 15, def: 5, spd: 13, skill: 'horsebow', mark: '騎', wage: 40 },
+  jurchen_rider: { name: '여진 기마궁수', nation: 'jurchen', cls: 'cav', role: 'sht', rarity: 1, hp: 105, atk: 15, def: 5, spd: 13, skill: 'horsebow', mark: '騎', wage: 40 },
+  // v0.13 역할 보강: 책사·의원·방패
+  joseon_strategist:{ name: '조선 참모', nation: 'joseon', cls: 'mag', role: 'tac', rarity: 1, hp: 85, atk: 13, def: 4, spd: 11, skill: 'scheme', mark: '策', wage: 35 },
+  ming_strategist:{ name: '명 모사', nation: 'ming', cls: 'mag', role: 'tac', rarity: 1, hp: 80, atk: 14, def: 4, spd: 11, skill: 'ruse', mark: '謀', wage: 35 },
+  japan_shield:  { name: '일본 죽속병', nation: 'japan', cls: 'inf', role: 'grd', rarity: 1, hp: 140, atk: 10, def: 10, spd: 8, skill: 'takeba', mark: '竹', wage: 30 },
+  japan_yamabushi:{ name: '일본 야마부시', nation: 'japan', cls: 'mag', role: 'med', rarity: 1, hp: 100, atk: 11, def: 5, spd: 10, skill: 'hora', mark: '山', wage: 35 },
+  jurchen_ironclad:{ name: '여진 철갑기병', nation: 'jurchen', cls: 'cav', role: 'grd', rarity: 1, hp: 150, atk: 12, def: 10, spd: 9, skill: 'ironwall', mark: '甲', wage: 45 },
+  ryukyu_noro:   { name: '류큐 노로', nation: 'ryukyu', cls: 'mag', role: 'med', rarity: 1, hp: 90, atk: 11, def: 4, spd: 11, skill: 'utaki', mark: '祝', wage: 35 },
+  luzon_babaylan:{ name: '루손 바바이란', nation: 'luzon', cls: 'mag', role: 'tac', rarity: 1, hp: 85, atk: 14, def: 4, spd: 10, skill: 'anito', mark: '巫', wage: 35 },
 
   // 떠돌이 장수: 지어낸 인물. 어느 주점에나 드물게 나타난다 (관직 필요 없음)
   baekun:     { name: '백운 검객', nation: 'joseon',  cls: 'inf', rarity: 3, hp: 185, atk: 25, def: 11, spd: 12, skill: 'cloudcut', mark: '雲', wage: 120, price: 5000 },
   lan_xu:     { name: '남허 도인', nation: 'ming',    cls: 'mag', rarity: 3, hp: 150, atk: 25, def: 7,  spd: 12, skill: 'starfall', mark: '星', wage: 120, price: 5000 },
   mumyo:      { name: '무명 검호', nation: 'japan',   cls: 'inf', rarity: 3, hp: 170, atk: 28, def: 9,  spd: 12, skill: 'kensei',   mark: '無', wage: 125, price: 5200 },
-  haedong:    { name: '해동청 기수', nation: 'jurchen', cls: 'cav', rarity: 3, hp: 175, atk: 26, def: 9, spd: 15, skill: 'falcon',   mark: '鷹', wage: 125, price: 5200 },
-  nodo:       { name: '노도 봉술사', nation: 'ryukyu', cls: 'inf', rarity: 3, hp: 180, atk: 23, def: 11, spd: 14, skill: 'tidal',   mark: '濤', wage: 115, price: 4800 },
+  haedong:    { name: '해동청 기수', nation: 'jurchen', cls: 'cav', role: 'sht', rarity: 3, hp: 175, atk: 26, def: 9, spd: 15, skill: 'falcon',   mark: '鷹', wage: 125, price: 5200 },
+  nodo:       { name: '노도 봉술사', nation: 'ryukyu', cls: 'inf', role: 'grd', rarity: 3, hp: 180, atk: 23, def: 11, spd: 14, skill: 'tidal',   mark: '濤', wage: 115, price: 4800 },
   forte:      { name: '포르테 포수장', nation: 'luzon', cls: 'rng', rarity: 3, hp: 160, atk: 27, def: 8, spd: 9,  skill: 'culverin', mark: '砲', wage: 130, price: 5500 },
 
   gumiho:   { name: '구미호',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 14, skill: 'foxfire', mark: '狐', wage: 180, summon: 'fox_spirit' },
   dokkaebi: { name: '도깨비 대장', nation: 'yokai', cls: 'inf', rarity: 4, hp: 260, atk: 28, def: 12, spd: 10, skill: 'club',    mark: '鬼', wage: 180, summon: 'imp' },
   sangun:   { name: '산군',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 240, atk: 31, def: 10, spd: 13, skill: 'roar',    mark: '虎', wage: 180, summon: 'tiger' },
   tengu:    { name: '텐구',       nation: 'yokai', cls: 'cav', rarity: 4, hp: 220, atk: 29, def: 9,  spd: 16, skill: 'gale',    mark: '天', wage: 180, summon: 'crow_tengu' },
-  gangsi:   { name: '강시왕',     nation: 'yokai', cls: 'inf', rarity: 4, hp: 280, atk: 27, def: 14, spd: 8,  skill: 'corpse',  mark: '屍', wage: 180, summon: 'jiangshi' },
+  gangsi:   { name: '강시왕',     nation: 'yokai', cls: 'inf', role: 'grd', rarity: 4, hp: 280, atk: 27, def: 14, spd: 8,  skill: 'corpse',  mark: '屍', wage: 180, summon: 'jiangshi' },
   baeksa:   { name: '백사',       nation: 'yokai', cls: 'mag', rarity: 4, hp: 210, atk: 32, def: 8,  spd: 13, skill: 'flood',   mark: '蛇', wage: 190, summon: 'python' },
-  umibozu:  { name: '우미보즈',   nation: 'yokai', cls: 'inf', rarity: 4, hp: 300, atk: 29, def: 12, spd: 9,  skill: 'tsunami', mark: '海', wage: 190, summon: 'funayurei' },
+  umibozu:  { name: '우미보즈',   nation: 'yokai', cls: 'inf', role: 'grd', rarity: 4, hp: 300, atk: 29, def: 12, spd: 9,  skill: 'tsunami', mark: '海', wage: 190, summon: 'funayurei' },
   kijimuna: { name: '키지무나',   nation: 'yokai', cls: 'cav', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 17, skill: 'kijifire', mark: '樹', wage: 190, summon: 'mazimun' },
-  bulgasari:{ name: '불가사리',   nation: 'yokai', cls: 'inf', rarity: 4, hp: 320, atk: 28, def: 16, spd: 7,  skill: 'ironmaw',  mark: '鐵', wage: 200 },
+  bulgasari:{ name: '불가사리',   nation: 'yokai', cls: 'inf', role: 'grd', rarity: 4, hp: 320, atk: 28, def: 16, spd: 7,  skill: 'ironmaw',  mark: '鐵', wage: 200 },
   jiutou:   { name: '구두조',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 220, atk: 34, def: 8,  spd: 15, skill: 'ninehead', mark: '九', wage: 210, summon: 'fox_spirit' },
   tsuchigumo:{ name: '쓰치구모',  nation: 'yokai', cls: 'cav', rarity: 4, hp: 260, atk: 32, def: 11, spd: 13, skill: 'web',      mark: '蛛', wage: 210, summon: 'spiderling' },
   thuongluong:{ name: '투엉루엉', nation: 'yokai', cls: 'mag', rarity: 4, hp: 280, atk: 33, def: 10, spd: 12, skill: 'whirlpool', mark: '蛟', wage: 220, summon: 'ma_da' },
@@ -393,37 +467,51 @@ export const LEGEND_FORM = {
   portugal_halberd:{ name: '페르낭 멘데스 핀투', skill: 'l_pinto', tale: '동방의 바다를 스무 해 넘게 떠돌며 상인·병사·사절로 살았던 사내. 그의 편력기는 믿기 어려울 만큼 기이했다.' },
   banten_pikeman:{ name: '하사누딘',       skill: 'l_hasanuddin', tale: '반텐 술탄국을 세운 왕. 후추 무역으로 항구를 일으키고 바다 건너 상인들을 불러 모았다.' },
   luzon_kris:    { name: '라푸라푸',       skill: 'l_lapulapu', tale: '막탄 섬의 우두머리. 바다 건너 온 함대에 맞서 섬을 지켜 낸 그 칼날이 다시 빛난다.' },
+  joseon_strategist:{ name: '류성룡',      skill: 'l_ryu',      tale: '전란을 겪고 「징비록」을 남긴 재상. "지난 일을 징계하여 뒷날의 근심을 막는다." 장부를 꼼꼼히 적던 그대의 참모가 마침내 나라의 방략을 세운다.' },
+  ming_strategist:{ name: '서광계',        skill: 'l_xu',       tale: '서양의 수학과 화포를 들여와 나라를 지키려 한 학자. 계산이 정확한 모사는 전장에서도 틀리지 않는다.' },
+  japan_shield:  { name: '도리이 모토타다', skill: 'l_torii',    tale: '후시미성에서 열 배가 넘는 적을 막다 쓰러진 노장. 대나무 방패 뒤에서 끝까지 물러서지 않은 그 뜻을 잇는다.' },
+  japan_yamabushi:{ name: '마나세 도산',   skill: 'l_dosan',    tale: '전국 시대 최고의 의원. 장수든 농부든 똑같이 맥을 짚던 손이 이제 상단의 사람들을 살린다.' },
+  jurchen_ironclad:{ name: '피옹돈',       skill: 'l_fiongdon', tale: '건주 여진을 일으킨 다섯 대신 가운데 하나. 철갑을 두른 기병들의 맨 앞에서 동료를 막아섰다.' },
+  ryukyu_noro:   { name: '기코에오오기미', skill: 'l_noro',     tale: '류큐 왕국의 모든 노로를 거느린 최고 신녀. 세화 우타키의 바람이 다친 이를 일으키고 겁먹은 이를 북돋운다.' },
+  luzon_babaylan:{ name: '라칸둘라',       skill: 'l_lakandula',tale: '톤도의 왕. 바다 건너 온 이들과 칼 대신 말로 맞서며 섬 사람들의 몫을 지켜 냈다.' },
   jurchen_rider: { name: '누르하치',       skill: 'l_banner',   tale: '흩어진 여진 부족을 모아 팔기를 세운 칸. 그가 깃발을 들면 기병이 바람처럼 내달린다.' },
 };
 // 전설 시험 전투: 영웅 Lv60이 되면 열림. foes: [적 id, 레벨 더하기]. 이기면 전설 전직(돈·영석)이 가능해진다
 // 적 id가 용병(UNITS)이면 그 병종 병사로, 아니면 ENEMIES의 적으로 나온다. 시험에 나서는 용병은 출전 중이어야 한다
 export const TRIALS = {
-  joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.22 },
-  joseon_infantry:{ title: '행주산성 수비',   desc: '몇 배의 적이 산성을 에워쌌다. 끝까지 버텨라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2], ['japan_spear', 2]], mult: 1.18 },
-  joseon_monk:    { title: '승군의 맹세',     desc: '절을 노리는 잡귀와 산짐승, 낭인을 몰아내라.', foes: [['ghost', 4], ['ghost', 4], ['tiger', 4], ['ronin', 4], ['ronin', 4]], mult: 1.76 },
-  joseon_militia: { title: '의령 매복',       desc: '강나루에서 적의 보급대를 기습하라.', foes: [['japan_spear', 2], ['japan_spear', 2], ['japan_gunner', 2], ['ronin', 3], ['bandit_horse', 4]], mult: 1.15 },
-  joseon_cavalry: { title: '상주 구출',       desc: '사로잡힌 장수를 구하러 단기로 적진에 뛰어들어라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_spear', 2], ['japan_spear', 2]], mult: 1.22 },
-  joseon_cannon:  { title: '진주성',         desc: '성벽에 달라붙는 적을 화포로 막아라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 2], ['japan_samurai', 2], ['japan_cavalry', 2]], mult: 1.12 },
-  ming_spearman:  { title: '평양성 탈환',     desc: '성을 지키는 적을 몰아내고 성문을 열어라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.22 },
-  ming_shield:    { title: '왜구 소탕',       desc: '해안을 어지럽히는 왜구를 원앙진으로 쓸어 내라.', foes: [['ronin', 4], ['ronin', 4], ['ronin', 4], ['japan_samurai', 3]], mult: 1.63 },
-  ming_taoist:    { title: '역병의 산',       desc: '약초가 나는 산에 요괴가 들끓는다. 일행을 지키며 이겨라.', foes: [['ghost', 4], ['ghost', 4], ['kappa', 4], ['kappa', 4], ['ghost', 4]], mult: 1.56 },
-  ming_cavalry:   { title: '대도의 시험',     desc: '북방 기병과 정면으로 맞서라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['jurchen_axe', 3]], mult: 1.22 },
-  ming_navy:      { title: '왜구 선단',       desc: '바다 위에서 적선과 포격전을 벌여라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 3], ['ronin', 3]], mult: 1.36 },
-  ming_marine:    { title: '노량의 밤',       desc: '불타는 바다 한가운데서 적선에 올라타라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['japan_samurai', 3], ['ronin', 3], ['ronin', 3]], mult: 1.14 },
-  japan_gunner:   { title: '철포 시합',       desc: '이름난 사수들과 솜씨를 겨뤄라.', foes: [['japan_gunner', 4], ['japan_gunner', 4], ['japan_gunner', 4], ['namman_gunner', 4]], mult: 1.49 },
-  japan_samurai:  { title: '결투',           desc: '이름 높은 낭인 검객이 결투를 청했다.', foes: [['ronin', 9], ['ronin', 4]], mult: 1.92 },
-  japan_spear:    { title: '백전의 창',       desc: '수많은 싸움터를 지나 상처 없이 돌아와라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.26 },
-  japan_ninja:    { title: '이가 넘기',       desc: '산적이 지키는 험한 산길로 주군을 빼내라.', foes: [['bandit', 5], ['bandit', 5], ['bandit_bow', 5], ['bandit_bow', 5], ['ronin', 4]], mult: 1.69 },
-  japan_cavalry:  { title: '붉은 돌격',       desc: '창병의 벽을 기마대로 뚫어라.', foes: [['japan_spear', 3], ['japan_spear', 3], ['japan_spear', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.01 },
-  jurchen_axe:    { title: '부족 통일',       desc: '맞서는 부족의 용사들을 꺾어라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['tiger', 5]], mult: 1.34 },
-  jurchen_rider:  { title: '팔기의 깃발',     desc: '흩어진 부족과 명의 철기를 함께 상대하라.', foes: [['jurchen_axe', 3], ['jurchen_axe', 3], ['jurchen_rider', 3], ['ming_cavalry', 3]], mult: 1.17 },
-  ryukyu_staff:   { title: '슈리성의 밤',     desc: '성에 밀려든 무사들을 막아라.', foes: [['japan_samurai', 3], ['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.26 },
-  namman_gunner:  { title: '마닐라만',       desc: '바다 건너 온 총병들에게 맞서 만을 지켜라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['bandit_horse', 4]], mult: 1.42 },
-  daiviet_crossbow:{ title: '광남의 바다',  desc: '해안 마을을 노리는 해적선을 쇠뇌로 막아라.', foes: [['wako', 4], ['wako', 4], ['wako_gun', 4], ['pirate_chief', 3]], mult: 1.4 },
-  siam_elephant:  { title: '코끼리 결투',    desc: '적의 전투 코끼리 부대와 정면으로 맞붙어라.', foes: [['siam_elephant', 4], ['siam_elephant', 4], ['japan_gunner', 3], ['japan_gunner', 3]], mult: 1.23 },
-  portugal_halberd:{ title: '상관 수비',    desc: '마카오 상관에 밀려든 해적을 물리쳐라.', foes: [['water_bandit', 5], ['water_bandit', 5], ['wako_gun', 4], ['pirate_chief', 3]], mult: 1.38 },
-  banten_pikeman: { title: '후추 항구',      desc: '항구를 노리는 바다 건너 총병들을 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['portugal_halberd', 3], ['portugal_halberd', 3]], mult: 1.09 },
-  luzon_kris:     { title: '막탄 해변',       desc: '해변에 오른 총병들을 칼 한 자루로 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['luzon_kris', 3]], mult: 1.21 },
+  joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.33 },
+  joseon_infantry:{ title: '행주산성 수비',   desc: '몇 배의 적이 산성을 에워쌌다. 끝까지 버텨라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2], ['japan_spear', 2]], mult: 1.3 },
+  joseon_monk:    { title: '승군의 맹세',     desc: '절을 노리는 잡귀와 산짐승, 낭인을 몰아내라.', foes: [['ghost', 4], ['ghost', 4], ['tiger', 4], ['ronin', 4], ['ronin', 4]], mult: 2.15 },
+  joseon_militia: { title: '의령 매복',       desc: '강나루에서 적의 보급대를 기습하라.', foes: [['japan_spear', 2], ['japan_spear', 2], ['japan_gunner', 2], ['ronin', 3], ['bandit_horse', 4]], mult: 1.35 },
+  joseon_cavalry: { title: '상주 구출',       desc: '사로잡힌 장수를 구하러 단기로 적진에 뛰어들어라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_spear', 2], ['japan_spear', 2]], mult: 1.28 },
+  joseon_cannon:  { title: '진주성',         desc: '성벽에 달라붙는 적을 화포로 막아라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 2], ['japan_samurai', 2], ['japan_cavalry', 2]], mult: 1.22 },
+  ming_spearman:  { title: '평양성 탈환',     desc: '성을 지키는 적을 몰아내고 성문을 열어라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.41 },
+  ming_shield:    { title: '왜구 소탕',       desc: '해안을 어지럽히는 왜구를 원앙진으로 쓸어 내라.', foes: [['ronin', 4], ['ronin', 4], ['ronin', 4], ['japan_samurai', 3]], mult: 2 },
+  ming_taoist:    { title: '역병의 산',       desc: '약초가 나는 산에 요괴가 들끓는다. 일행을 지키며 이겨라.', foes: [['ghost', 4], ['ghost', 4], ['kappa', 4], ['kappa', 4], ['ghost', 4]], mult: 2.05 },
+  ming_cavalry:   { title: '대도의 시험',     desc: '북방 기병과 정면으로 맞서라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['jurchen_axe', 3]], mult: 1.2 },
+  ming_navy:      { title: '왜구 선단',       desc: '바다 위에서 적선과 포격전을 벌여라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 3], ['ronin', 3]], mult: 1.5 },
+  ming_marine:    { title: '노량의 밤',       desc: '불타는 바다 한가운데서 적선에 올라타라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['japan_samurai', 3], ['ronin', 3], ['ronin', 3]], mult: 1.3 },
+  japan_gunner:   { title: '철포 시합',       desc: '이름난 사수들과 솜씨를 겨뤄라.', foes: [['japan_gunner', 4], ['japan_gunner', 4], ['japan_gunner', 4], ['namman_gunner', 4]], mult: 1.5 },
+  japan_samurai:  { title: '결투',           desc: '이름 높은 낭인 검객이 결투를 청했다.', foes: [['ronin', 9], ['ronin', 4]], mult: 2.05 },
+  japan_spear:    { title: '백전의 창',       desc: '수많은 싸움터를 지나 상처 없이 돌아와라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.25 },
+  japan_ninja:    { title: '이가 넘기',       desc: '산적이 지키는 험한 산길로 주군을 빼내라.', foes: [['bandit', 5], ['bandit', 5], ['bandit_bow', 5], ['bandit_bow', 5], ['ronin', 4]], mult: 1.9 },
+  japan_cavalry:  { title: '붉은 돌격',       desc: '창병의 벽을 기마대로 뚫어라.', foes: [['japan_spear', 3], ['japan_spear', 3], ['japan_spear', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.24 },
+  jurchen_axe:    { title: '부족 통일',       desc: '맞서는 부족의 용사들을 꺾어라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['tiger', 5]], mult: 1.19 },
+  jurchen_rider:  { title: '팔기의 깃발',     desc: '흩어진 부족과 명의 철기를 함께 상대하라.', foes: [['jurchen_axe', 3], ['jurchen_axe', 3], ['jurchen_rider', 3], ['ming_cavalry', 3]], mult: 1.25 },
+  ryukyu_staff:   { title: '슈리성의 밤',     desc: '성에 밀려든 무사들을 막아라.', foes: [['japan_samurai', 3], ['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.45 },
+  namman_gunner:  { title: '마닐라만',       desc: '바다 건너 온 총병들에게 맞서 만을 지켜라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['bandit_horse', 4]], mult: 1.45 },
+  daiviet_crossbow:{ title: '광남의 바다',  desc: '해안 마을을 노리는 해적선을 쇠뇌로 막아라.', foes: [['wako', 4], ['wako', 4], ['wako_gun', 4], ['pirate_chief', 3]], mult: 1.5 },
+  siam_elephant:  { title: '코끼리 결투',    desc: '적의 전투 코끼리 부대와 정면으로 맞붙어라.', foes: [['siam_elephant', 4], ['siam_elephant', 4], ['japan_gunner', 3], ['japan_gunner', 3]], mult: 1.27 },
+  portugal_halberd:{ title: '상관 수비',    desc: '마카오 상관에 밀려든 해적을 물리쳐라.', foes: [['water_bandit', 5], ['water_bandit', 5], ['wako_gun', 4], ['pirate_chief', 3]], mult: 1.57 },
+  banten_pikeman: { title: '후추 항구',      desc: '항구를 노리는 바다 건너 총병들을 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['portugal_halberd', 3], ['portugal_halberd', 3]], mult: 1.2 },
+  luzon_kris:     { title: '막탄 해변',       desc: '해변에 오른 총병들을 칼 한 자루로 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['luzon_kris', 3]], mult: 1.43 },
+  joseon_strategist:{ title: '징비의 밤',     desc: '무너진 길목에서 흩어진 군사를 다시 모아 적의 선봉을 막아라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2]], mult: 1.4 },
+  ming_strategist:{ title: '영원성 포진',   desc: '성벽 위에 화포를 늘어놓고 몰려오는 철기를 막아라.', foes: [['jurchen_rider', 2], ['jurchen_rider', 2], ['jurchen_axe', 2], ['jurchen_ironclad', 2]], mult: 1 },
+  japan_shield:  { title: '후시미 사수',   desc: '성문 하나를 맡아 끝까지 버텨라.', foes: [['japan_samurai', 3], ['japan_spear', 3], ['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 4]], mult: 1.75 },
+  japan_yamabushi:{ title: '역병 마을',    desc: '역병이 돈 마을을 노리는 잡귀와 도적을 물리쳐라.', foes: [['ghost', 4], ['ghost', 4], ['bandit', 4], ['bandit_bow', 4], ['tengu', 1]], mult: 1.52 },
+  jurchen_ironclad:{ title: '사르후 벌판',  desc: '몰려오는 대군의 화살비를 뚫고 아군을 지켜라.', foes: [['ming_cavalry', 2], ['ming_navy', 2], ['ming_spearman', 2], ['joseon_archer', 2], ['joseon_cannon', 2]], mult: 1.43 },
+  ryukyu_noro:   { title: '우타키의 밤',   desc: '성소를 더럽히려는 바다 요괴를 몰아내라.', foes: [['water_bandit', 3], ['water_bandit', 3], ['greenwood', 3], ['ghost', 4]], mult: 2.95 },
+  luzon_babaylan:{ title: '톤도의 회담',   desc: '회담장을 습격한 무리를 물리치고 맹약을 지켜라.', foes: [['namman_gunner', 3], ['portugal_halberd', 3], ['portugal_halberd', 3], ['luzon_kris', 3]], mult: 1.15 },
 };
 export const ASCEND_FORM = {
   joseon_archer: { name: '신궁',         skill: 'a_volley' },
@@ -448,6 +536,13 @@ export const ASCEND_FORM = {
   japan_ninja:   { name: '그림자 두령',   skill: 'a_smoke' },
   japan_cavalry: { name: '붉은 기마대장', skill: 'a_horsecharge' },
   luzon_kris:    { name: '섬의 용사',     skill: 'a_kampilan' },
+  joseon_strategist:{ name: '체찰 막료',   skill: 'a_scheme' },
+  ming_strategist:{ name: '신산 군사',     skill: 'a_ruse' },
+  japan_shield:  { name: '죽속 대장',     skill: 'a_takeba' },
+  japan_yamabushi:{ name: '대선달',       skill: 'a_hora' },
+  jurchen_ironclad:{ name: '철갑 바야라',  skill: 'a_ironwall' },
+  ryukyu_noro:   { name: '큰 노로',       skill: 'a_utaki' },
+  luzon_babaylan:{ name: '큰 바바이란',   skill: 'a_anito' },
   daiviet_crossbow:{ name: '대월 노수장',  skill: 'a_dvbow' },
   hero_sword:    { name: '검호',         skill: 'h_slash2' },
   hero_bow:      { name: '궁호',         skill: 'h_arrow2' },
@@ -480,12 +575,12 @@ export const LEVEL_REMAP = [[1, 1], [10, 15], [20, 35], [25, 60], [30, 70]];
 
 // 도시 주점에 나오는 병종 (도시 주인 나라 기준)
 export const TAVERN_POOL = {
-  joseon: ['joseon_infantry', 'joseon_archer', 'joseon_monk', 'joseon_militia', 'joseon_cavalry', 'joseon_cannon', 'jurchen_rider'],
-  ming:   ['ming_spearman', 'ming_shield', 'ming_taoist', 'ming_cavalry', 'ming_navy', 'ming_marine', 'jurchen_rider'],
-  japan:  ['japan_gunner', 'japan_samurai', 'japan_spear', 'japan_ninja', 'japan_cavalry'],
-  jurchen:['jurchen_rider', 'jurchen_axe'],
-  ryukyu: ['ryukyu_staff', 'ryukyu_staff', 'japan_samurai', 'ming_taoist', 'ming_navy'],
-  luzon:  ['namman_gunner', 'luzon_kris', 'luzon_kris', 'ming_spearman'],
+  joseon: ['joseon_infantry', 'joseon_archer', 'joseon_monk', 'joseon_militia', 'joseon_cavalry', 'joseon_cannon', 'jurchen_rider', 'joseon_strategist'],
+  ming:   ['ming_spearman', 'ming_shield', 'ming_taoist', 'ming_cavalry', 'ming_navy', 'ming_marine', 'jurchen_rider', 'ming_strategist'],
+  japan:  ['japan_gunner', 'japan_samurai', 'japan_spear', 'japan_ninja', 'japan_cavalry', 'japan_shield', 'japan_yamabushi'],
+  jurchen:['jurchen_rider', 'jurchen_axe', 'jurchen_ironclad'],
+  ryukyu: ['ryukyu_staff', 'ryukyu_staff', 'japan_samurai', 'ming_taoist', 'ming_navy', 'ryukyu_noro'],
+  luzon:  ['namman_gunner', 'luzon_kris', 'luzon_kris', 'ming_spearman', 'luzon_babaylan'],
   daiviet:['daiviet_crossbow', 'daiviet_crossbow', 'ming_navy', 'luzon_kris', 'japan_samurai'],
   siam:   ['siam_elephant', 'siam_elephant', 'japan_samurai', 'daiviet_crossbow', 'luzon_kris'],
   portugal:['portugal_halberd', 'portugal_halberd', 'namman_gunner', 'ming_marine'],
@@ -775,6 +870,7 @@ export const TRAITS = {
   focus:   { name: '기공', desc: '필살 게이지가 1.5배 빨리 찬다' },
 };
 export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 'focus' };
+export const ROLE_TRAIT = { grd: 'counter', asl: 'charge', sht: 'double', tac: 'focus', med: 'focus' };
 export const TRAIT_LEVEL = 15;
 // 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
 export const ROW = { backMelee: 0.6, frontBias: 0.85 };
@@ -794,6 +890,9 @@ export const BONDS = [
   { id: 'banners',  name: '팔기의 시작',   need: ['jurchen_rider', 'jurchen_axe'],    eff: { atk: 0.10 },  desc: '공격 +10%', note: '누르하치와 에이두, 여진을 하나로 묶은 칸과 맹장' },
   { id: 'southsea', name: '남해 교역로',   need: ['portugal_halberd', 'banten_pikeman'], eff: { crit: 0.08 }, desc: '치명타 +8%', note: '핀투와 하사누딘, 후추 바닷길에서 만난 떠돌이와 왕' },
   { id: 'islands',  name: '섬의 왕들',     need: ['namman_gunner', 'luzon_kris'],     eff: { drain: 0.06 }, desc: '흡혈 +6%', note: '라자 술레이만과 라푸라푸, 바다 건너 함대에 맞선 섬의 우두머리들' },
+  { id: 'jingbi',   name: '징비와 의병',   need: ['joseon_strategist', 'joseon_militia'], eff: { sp: 0.15 }, desc: '필살 게이지 +15%', note: '류성룡과 곽재우, 조정과 들판에서 전란을 버틴 두 사람' },
+  { id: 'founders', name: '건주의 기둥',   need: ['jurchen_rider', 'jurchen_ironclad'], eff: { ward: 0.08 }, desc: '받는 피해 −8%', note: '누르하치와 피옹돈, 팔기를 세운 칸과 대신' },
+  { id: 'manila',   name: '마닐라 만의 왕들', need: ['namman_gunner', 'luzon_babaylan'], eff: { atk: 0.08 }, desc: '공격 +8%', note: '라자 술레이만과 라칸둘라, 마닐라 만을 함께 다스린 두 왕' },
 ];
 
 // 규칙 검사: 일반 병종은 모두 영웅·전설(역사 인물) 전직 모습을 가져야 하고, 떠돌이 장수는 지어낸 인물이어야 한다
