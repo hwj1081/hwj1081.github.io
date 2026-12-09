@@ -529,3 +529,10 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 .advisor img { width: 58px; height: 78px; object-fit: cover; border-radius: 6px; border: 1px solid var(--gold3); }
 .adv-body b { color: var(--gold2); font-size: 14px; } .adv-body p { margin: 4px 0 8px; font-size: 13px; line-height: 1.6; color: var(--ink); }
 .adv-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.levy { display: grid; gap: 4px; margin: 10px 0; } .levy .note { font-size: 12px; }
+
+/* ---------- M9 ---------- */
+.boot { position: fixed; inset: 0; display: grid; place-items: center; font: 600 22px var(--serif, serif); letter-spacing: 4px; color: #c9a227; background: #0d0906; animation: bootfade 1.6s ease-in-out infinite alternate; }
+@keyframes bootfade { from { opacity: .35; } to { opacity: 1; } }
+.install-help ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.6; }
+.title-menu [hidden] { display: none; }

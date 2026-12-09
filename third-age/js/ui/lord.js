@@ -7,7 +7,7 @@ import { SKILLS } from '../data/skills.js';
 
 const CITY_NAME = { bree: '브리', hobbiton: '호빗골', 'grey-havens': '회색항구' };
 const CITY_DESC = {
-  bree: '길이 모이는 마을. 순찰자들이 드나들고, 동쪽과 남쪽이 모두 가깝다.',
+  bree: '길이 모이는 마을. 순찰자들이 드나들고 넓히기 좋지만, 남쪽 듄랜드를 통해 아이센가드와 바로 맞닿는다.',
   hobbiton: '조용한 샤이어. 호빗들이 많고, 반지 원정이 시작되는 곳이다.',
   'grey-havens': '서쪽 끝의 항구. 멀고 안전하지만 넓히기 어렵다.',
 };

@@ -238,7 +238,8 @@ export function monthlyDiplomacy(st, rnd = Math.random) {
     if (!A.alive || !B.alive) continue;
     if (L.truce > 0) L.truce--;
     const same = sideOf(a) === sideOf(b);
-    const target = L.ally ? 70 : same ? (k === key('mordor', 'isengard') ? 10 : 30) : -50;
+    const indep = sideOf(a) === 'indep' || sideOf(b) === 'indep';
+    const target = L.ally ? 70 : indep ? -10 : same ? (k === key('mordor', 'isengard') ? 10 : 30) : -50;
     if (L.v !== target) L.v += Math.sign(target - L.v);
     // 인질이 머무는 성을 잃었으면 돌려보낸다
     for (const [f, id] of Object.entries(L.hostage)) {

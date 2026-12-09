@@ -14,7 +14,7 @@ export const TIPS = {
   event: '사건이 일어나면 선택지마다 효과가 적혀 있다. 고른 일은 연대기에 남고, 뒤에 이어지는 사건이 달라진다.',
   equip: '장비는 무기·방어구·보물 세 칸이다. 대장간을 지으면 장비를 만들 수 있고, 보물은 탐색이나 전투, 포로에게서 얻는다.',
   food: '창고의 식량이 석 달을 버티지 못한다. 농지를 짓거나 병사를 줄이지 않으면 병사들이 흩어진다.',
-  gold: '금고에 금이 쌓여 있다. 건물을 짓거나, 장수를 포상하거나, 대장간에서 장비를 만들어 쓰시오.',
+  gold: '금고에 금이 쌓여 있다. 건물을 짓거나, 장수를 포상하거나, 장비를 만들거나, 싸움터에 맞닿은 성의 수비대를 늘리시오(도시 정보 탭).',
   morale: '민심이 낮은 성이 있다. 25 아래로 떨어지면 민란이 일어난다. "순찰" 명령이나 매력 높은 태수가 민심을 올린다.',
   captive: '우리 손에 포로가 있다. 장수 목록 아래 포로 칸에서 설득하면 우리 편이 될 수도 있다.',
   ring: '반지 원정이 시작되었다. 메뉴의 "절대반지 · 연대기"에서 원정의 위치와 위험을 볼 수 있고, 금을 들여 돕거나 수색할 수 있다.',
@@ -45,8 +45,23 @@ function next(st) {
       h('div', { class: 'adv-btns' },
         h('button', { class: 'btn small ghost', onclick: () => { m.tipsOff = true; saveMeta(); queue = []; done(); } }, '안내 끄기'),
         h('button', { class: 'btn small gold', onclick: () => done() }, '알겠다'))));
-  const done = () => { el.classList.add('out'); setTimeout(() => { el.remove(); next(st); }, 200); };
+  let closed = false;
+  const outside = e => { if (!el.contains(e.target)) done(); }; // 말풍선 밖을 누르면 닫히고, 누른 것은 그대로 동작한다
+  const done = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('pointerdown', outside, true);
+    el.classList.add('out'); setTimeout(() => { el.remove(); if (el.isConnected === false && open) next(st); }, 200);
+  };
   document.body.append(el);
+  setTimeout(() => document.addEventListener('pointerdown', outside, true), 300);
+  shut = () => { closed = true; document.removeEventListener('pointerdown', outside, true); el.remove(); };
+}
+let shut = null;
+// 화면을 떠날 때: 말풍선과 남은 안내를 모두 거둔다
+export function closeTips() {
+  queue = []; open = false;
+  shut?.(); shut = null;
 }
 
 // 달이 끝난 뒤 상황을 보고 안내한다

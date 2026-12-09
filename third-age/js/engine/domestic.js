@@ -52,6 +52,7 @@ export function cityIncome(st, cityId, month = st.date.m) {
   let gold = (c.pop * 45 + (fx.gold || 0)) * mf * pf * (1 + (gov ? skillFx(gov, 'gov', 0) : 0));
   let food = (c.pop * 25 + (fx.food || 0)) * mf;
   if (month === 9) food += (c.pop * 350 + (fx.harvest || 0)) * mf * pf;
+  if (cs.owner === 'lord') { gold *= 1.4; food *= 1.2; } // 작은 영지라 영주가 손수 살핀다
   if (cs.owner && cs.owner !== st.player) {
     const k = DIFFICULTY[st.difficulty]?.aiIncome ?? 1;
     gold *= k; food *= k;
@@ -59,14 +60,50 @@ export function cityIncome(st, cityId, month = st.date.m) {
   return { gold: Math.round(gold), food: Math.round(food) };
 }
 
+// 수비대: 금으로 모으는 도시 병력. 장수와 상관없이 성을 지킨다
+export const LEVY_STEP = 500, LEVY_COST = 1;
+export function levyCap(st, cityId) {
+  const c = cityById[cityId], cs = st.cities[cityId];
+  const cap = 600 + c.pop * 400 + c.def * 200 + (cityFx(st, cityId).def || 0) * 400;
+  return factionById[cs.owner]?.capital === cityId ? Math.round(cap * 1.5) : cap; // 수도는 더 많이
+}
+export function canLevy(st, cityId, fid = st.player) {
+  const cs = st.cities[cityId], F = st.factions[fid];
+  const n = Math.min(LEVY_STEP, levyCap(st, cityId) - (cs.levy || 0));
+  return cs.owner === fid && n >= 100 && F.gold >= n * LEVY_COST ? n : 0;
+}
+export function buyLevy(st, cityId, fid = st.player) {
+  const n = canLevy(st, cityId, fid);
+  if (!n) return 0;
+  st.factions[fid].gold -= n * LEVY_COST;
+  st.cities[cityId].levy = (st.cities[cityId].levy || 0) + n;
+  return n;
+}
+// 남는 금을 수비대에 쓴다 (AI, 위임한 플레이어 성). 적과 맞닿은 성부터
+export function spendSurplus(st, fid) {
+  const F = st.factions[fid];
+  const mine = Object.keys(st.cities).filter(c => st.cities[c].owner === fid && (fid !== st.player || st.cities[c].policy));
+  if (!mine.length) return;
+  const reserve = 1500 + mine.length * 500;
+  const inc = Object.keys(st.cities).filter(c => st.cities[c].owner === fid).reduce((n, c) => n + cityIncome(st, c, 5).gold, 0);
+  let net = inc - upkeep(st, fid).gold;
+  const front = c => neighbors(c).some(n => st.cities[n].owner && st.cities[n].owner !== fid) ? 0 : 1;
+  mine.sort((a, b) => front(a) - front(b) || (st.cities[a].levy || 0) - (st.cities[b].levy || 0));
+  for (const c of mine) while (net > 150 && F.gold - LEVY_STEP * LEVY_COST >= reserve) { const n = buyLevy(st, c, fid); if (!n) break; net -= n / 25; }
+}
+
 // 세력 한 달 지출
 export function upkeep(st, fid) {
   let troops = 0, salary = 0;
+  let levy = 0;
+  for (const cs of Object.values(st.cities)) if (cs.owner === fid) levy += cs.levy || 0;
+  troops += levy;
   for (const [id, o] of Object.entries(st.officers)) {
     if (o.faction !== fid || o.status === 'dead' || o.status === 'free') continue;
     troops += o.troops; salary += SALARY[officerById[id].rank];
   }
-  return { food: Math.round(troops / 30), gold: salary };
+  const eat = factionById[fid]?.side === 'shadow' ? 45 : 30; // 오크는 덜 먹는다
+  return { food: Math.round(troops / eat), gold: salary + Math.round((troops - levy) / 80 + levy / 25), salary, army: Math.round((troops - levy) / 80 + levy / 25) };
 }
 
 // 명령을 내릴 수 있는 장수
@@ -225,7 +262,7 @@ export function autoOrder(st, oid, policy = 'bal') {
     const foodOk = F.food > ration * (st.date.m >= 9 ? 12 - (st.date.m - 9) + 4 : 9 - st.date.m + 4); // 다음 수확까지 버틸 식량
     return amt >= 100 && foodOk && recruitCost(amt) + reserve <= F.gold && cs.morale > 45 ? { cmd: 'recruit' } : null;
   };
-  if (live.faction !== st.player) { const m = reinforce(st, oid); if (m) return m; }
+  if (live.faction !== st.player || policy !== 'dev') { const m = reinforce(st, oid); if (m) return m; } // 위임한 성도 싸움터로 병력을 보낸다
   if (cs.morale < 50) return { cmd: 'patrol' };
   const tgt = courtTargets(st, oid).filter(t => !Object.values(st.orders).some(x => x.target === t) && !(st.courting || {})[t])
     .map(t => ({ t, p: courtChance(st, oid, t) })).filter(x => x.p >= 0.3 && F.gold >= HIRE_COST[officerById[x.t].rank] + reserve).sort((a, b) => b.p - a.p)[0];

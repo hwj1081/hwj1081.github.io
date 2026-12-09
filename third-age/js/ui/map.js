@@ -1,5 +1,7 @@
 // 지도 화면: 유화 지도 + 길 + 세력 깃발. 끌어서 이동, 두 손가락(또는 휠)으로 확대.
 import { h, icon, fmt, modal, toast, fill } from './dom.js';
+import { levyCap, canLevy, buyLevy, LEVY_COST } from '../engine/domestic.js';
+import { sfx } from '../audio.js';
 import { CITIES, ROADS, cityById, neighbors, TERRAIN } from '../data/cities.js';
 import { FACTIONS, fac } from '../data/factions.js';
 import { officerById } from '../data/officers.js';
@@ -193,7 +195,15 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
             kv('방어', '■'.repeat(c.def) + '□'.repeat(5 - c.def)),
             kv('민심', h('span', { class: 'meter' }, h('i', { style: { width: cs.morale + '%' } })), ' ' + cs.morale),
             kv('병력', fmt(troops)),
+            cs.owner ? kv('수비대', `${fmt(cs.levy || 0)} / ${fmt(levyCap(st, id))}`) : null,
             kv('태수', gov ? gov.name : '없음')),
+          cs.owner === st.player ? (() => {
+            const n = canLevy(st, id), full = (cs.levy || 0) >= levyCap(st, id) - 100;
+            return h('div', { class: 'levy' },
+              h('button', { class: 'btn wide', disabled: !n, onclick: () => { const got = buyLevy(st, id); if (got) { sfx('coin'); toast(`수비대 ${fmt(got)}명을 모았다.`); refresh(); } } },
+                full ? '수비대가 가득 찼다' : `수비대 모집 +${fmt(n || 500)} (금 ${fmt((n || 500) * LEVY_COST)})`),
+              h('small', { class: 'note' }, '수비대는 장수 없이도 성을 지킨다. 25명당 매달 금 1이 든다.'));
+          })() : null,
           cs.owner && cs.owner !== st.player ? kv('관계', h('span', { class: 'rel ' + level(st, st.player, cs.owner) }, levelName(level(st, st.player, cs.owner))), link(st, st.player, cs.owner).truce > 0 ? ` 휴전 ${link(st, st.player, cs.owner).truce}달` : '') : null,
           cs.owner !== st.player && attackSources(st, id).length && !playerCanAttack(st, cs.owner) ? h('p', { class: 'note' }, `${link(st, st.player, cs.owner).ally ? '동맹' : '휴전'} 중이라 칠 수 없다. 외교에서 먼저 관계를 끊어야 한다.`) : null,
           cs.owner !== st.player && attackSources(st, id).length && playerCanAttack(st, cs.owner) ? h('button', { class: 'btn gold wide war', onclick: () => {

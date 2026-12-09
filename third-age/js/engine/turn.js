@@ -2,7 +2,7 @@
 import { CITIES, cityById } from '../data/cities.js';
 import { FACTIONS } from '../data/factions.js';
 import { officerById } from '../data/officers.js';
-import { execute, autoOrder, canOrder, cityIncome, upkeep, cityFx } from './domestic.js';
+import { execute, autoOrder, canOrder, cityIncome, upkeep, cityFx, spendSurplus } from './domestic.js';
 import { dateText, season } from './state.js';
 import { monthlyLoyalty, S } from './officers.js';
 import { j } from '../josa.js';
@@ -99,7 +99,13 @@ export function endTurn(st, rnd = Math.random) {
       for (const c of CITIES) if (st.cities[c.id].owner === f.id) st.cities[c.id].morale = Math.max(0, st.cities[c.id].morale - 5);
       say(f.id, '식량이 바닥나 병사들이 흩어지고 민심이 흉흉하다!');
     }
-    if (F.gold < 0) F.gold = 0;
+    if (F.gold < 0) { // 군비를 못 대면 수비대가 흩어진다
+      F.gold = 0;
+      let cut = false;
+      for (const c of CITIES) { const cs = st.cities[c.id]; if (cs.owner === f.id && cs.levy) { cs.levy = Math.round(cs.levy * 0.8 / 100) * 100; cut = true; } }
+      if (cut) say(f.id, '군비가 모자라 수비대 일부가 흩어졌다.');
+    }
+    spendSurplus(st, f.id);
   }
   if (rep.income?.harvest) rep.mine.unshift('가을걷이가 끝나 창고가 가득 찼다.');
 

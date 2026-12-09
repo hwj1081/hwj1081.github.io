@@ -11,14 +11,14 @@ import { chron } from './chronicle.js';
 
 // 원정 길: 단계마다 머무는 곳, 걸리는 달, 기본 위험
 export const STAGES = [
-  { k: 'shire', name: '샤이어', city: 'hobbiton', months: 1, risk: 0.03 },
-  { k: 'bree', name: '브리', city: 'bree', months: 1, risk: 0.04 },
-  { k: 'rivendell', name: '깊은골', city: 'rivendell', months: 2, risk: 0 },
-  { k: 'moria', name: '모리아', city: null, months: 1, risk: 0.04 },
-  { k: 'lorien', name: '로슬로리엔', city: 'lothlorien', months: 1, risk: 0 },
-  { k: 'breaking', name: '라우로스', city: 'henneth-annun', months: 1, risk: 0.06 },
-  { k: 'cirith', name: '키리스 웅골', city: 'cirith-ungol', months: 2, risk: 0.07 },
-  { k: 'doom', name: '운명의 산', city: 'barad-dur', months: 1, risk: 0.08 },
+  { k: 'shire', name: '샤이어', city: 'hobbiton', months: 2, risk: 0.012 },
+  { k: 'bree', name: '브리', city: 'bree', months: 2, risk: 0.016 },
+  { k: 'rivendell', name: '깊은골', city: 'rivendell', months: 4, risk: 0 },
+  { k: 'moria', name: '모리아', city: null, months: 3, risk: 0.016 },
+  { k: 'lorien', name: '로슬로리엔', city: 'lothlorien', months: 3, risk: 0 },
+  { k: 'breaking', name: '라우로스', city: 'henneth-annun', months: 3, risk: 0.025 },
+  { k: 'cirith', name: '키리스 웅골', city: 'cirith-ungol', months: 4, risk: 0.028 },
+  { k: 'doom', name: '운명의 산', city: 'barad-dur', months: 3, risk: 0.032 },
 ];
 export const stageOf = k => STAGES.find(s => s.k === k);
 export const START = { y: 3018, m: 9 }; // 프로도가 샤이어를 떠난다
