@@ -14,7 +14,7 @@ try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') |
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
 function card(s, f) {
-  const key = f.side === 'a' ? unitArtKey(s, f.tid, f.rarity === 2) : f.tid;
+  const key = f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid;
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   return `<button class="ft ${f.side} ${f.boss ? 'boss' : ''} ${f.row === 'b' ? 'back' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
     ${portrait(key, info)}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒷줄' : '앞줄'}</span>` : ''}
@@ -84,7 +84,7 @@ export function runBattle(s, { title, enemies, ctx }) {
         else if (e.type === 'die') { els[e.id].el.classList.add('dead'); XV.shake(root, false); logEl.textContent = `${els[e.id].f.name} 쓰러짐`; }
         else if (e.type === 'skill') {
           sfx.skill();
-          { const F = els[e.id].f; XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid, F.rarity === 2) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SKILLS[F.skill].name), F.side === 'e'); }
+          { const F = els[e.id].f; XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SKILLS[F.skill].name), F.side === 'e'); }
           fxBox.innerHTML = `<div class="bt-skill ${e.side === 'e' ? 'e' : ''}">${esc(SKILLS[els[e.id].f.skill].name)}</div>`;
           logEl.textContent = `${els[e.id].f.name}의 필살기!`;
         } else if (e.type === 'end') finish(e.result);

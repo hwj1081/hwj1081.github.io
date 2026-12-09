@@ -2,7 +2,7 @@
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
-  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -105,6 +105,8 @@ export function unitStats(s, u) {
   const T = UNITS[u.tid];
   let m = 1 + 0.08 * (u.lv - 1);
   if (u.promoted) m *= PROMOTE.mult;
+  if (u.ascended) m *= ASCEND.mult;
+  if (u.legend) m *= LEGEND.mult;
   if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
   const w = u.eq?.w, a = u.eq?.a;
   const atkB = w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0;
@@ -129,9 +131,43 @@ export function toBag(s, item) {
 }
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
+  if (u.legend && LEGEND_FORM[u.tid]) return LEGEND_FORM[u.tid].name;
+  if (u.ascended && ASCEND_FORM[u.tid]) return ASCEND_FORM[u.tid].name;
   return (u.promoted ? '정예 ' : '') + UNITS[u.tid].name;
 }
-export const unitRarity = u => u.promoted ? 2 : UNITS[u.tid].rarity;
+export const unitRarity = u => u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
+// 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
+export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
+export const unitSkill = u => (u.legend && LEGEND_FORM[u.tid]?.skill) || (u.ascended && ASCEND_FORM[u.tid]?.skill) || UNITS[u.tid].skill;
+export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
+export function legendUp(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !u.ascended || u.legend || !LEGEND_FORM[u.tid]) return '전설로 전직할 수 없는 용병입니다';
+  if (u.lv < LEGEND.level) return `레벨 ${LEGEND.level} 이상이어야 합니다`;
+  if (s.player.gold < LEGEND.cost) return '돈이 모자랍니다';
+  for (const [m, n] of Object.entries(LEGEND.mats)) if ((s.player.mats[m] || 0) < n) return '영석이 모자랍니다 (요괴에게서 얻음)';
+  const before = unitStats(s, u).hp;
+  s.player.gold -= LEGEND.cost;
+  for (const [m, n] of Object.entries(LEGEND.mats)) s.player.mats[m] -= n;
+  u.legend = true;
+  u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  unlock(s, 'legendary');
+  return null;
+}
+export function ascend(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !u.promoted || u.ascended || !ASCEND_FORM[u.tid]) return '영웅으로 전직할 수 없는 용병입니다';
+  if (u.lv < ASCEND.level) return `레벨 ${ASCEND.level} 이상이어야 합니다`;
+  if (s.player.gold < ASCEND.cost) return '돈이 모자랍니다';
+  for (const [m, n] of Object.entries(ASCEND.mats)) if ((s.player.mats[m] || 0) < n) return '영석이 모자랍니다 (요괴에게서 얻음)';
+  const before = unitStats(s, u).hp;
+  s.player.gold -= ASCEND.cost;
+  for (const [m, n] of Object.entries(ASCEND.mats)) s.player.mats[m] -= n;
+  u.ascended = true;
+  u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  unlock(s, 'ascend');
+  return null;
+}
 export const expNeed = lv => lv * 40;
 
 export function gainExp(s, u, n) {
@@ -179,7 +215,7 @@ export function togglePartyMember(s, uid) {
 }
 
 export function monthlyWage(s) {
-  return s.units.reduce((t, u) => t + Math.round(UNITS[u.tid].wage * (u.promoted ? 2 : 1)), 0);
+  return s.units.reduce((t, u) => t + wageOf(u), 0);
 }
 
 // ---------- 시장 ----------

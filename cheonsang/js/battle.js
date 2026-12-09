@@ -1,6 +1,6 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
 import { CLASS, SKILLS, UNITS, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT } from './data.js';
-import { unitStats, unitName, enemyDef } from './engine.js';
+import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
 const SP_ATTACK = 22, SP_HIT = 8;
@@ -15,8 +15,8 @@ export function createBattle(s, partyUnits, enemyList) {
   const allies = partyUnits.map((u, i) => {
     const st = unitStats(s, u), T = UNITS[u.tid];
     return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, maxHp: st.hp, hp: u.hp,
-      atk: st.atk, def: st.def, spd: st.spd, skill: T.skill, rarity: u.promoted ? 2 : T.rarity, nation: T.nation, mark: T.mark,
-      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, T.rarity),
+      atk: st.atk, def: st.def, spd: st.spd, skill: unitSkill(u), rarity: unitRarity(u), tier: unitTier(u), nation: T.nation, mark: T.mark,
+      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, unitRarity(u)),
       crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
   });
   const enemies = enemyList.map((e, i) => {

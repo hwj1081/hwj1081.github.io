@@ -30,7 +30,8 @@ def known():
     enemies = block_keys(src, 'ENEMIES')
     heroes = [f'hero_{g}_{j}' for g in 'mf' for j in jobs]
     elites = [f'{u}_elite' for u in units if re.search(r'^  ' + u + r':.*rarity: 1,', src, re.M)]
-    return cities, units + heroes + enemies + elites
+    tiers = elites + [e[:-6] + '_hero' for e in elites] + [e[:-6] + '_legend' for e in elites]
+    return cities, units + heroes + enemies + tiers
 
 
 def scan():
