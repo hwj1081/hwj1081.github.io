@@ -4,6 +4,7 @@ import { FACTIONS } from '../data/factions.js';
 import { officerById } from '../data/officers.js';
 import { execute, autoOrder, canOrder, cityIncome, upkeep, cityFx } from './domestic.js';
 import { dateText, season } from './state.js';
+import { monthlyLoyalty, S } from './officers.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
 export function idleOfficers(st) {
@@ -12,7 +13,7 @@ export function idleOfficers(st) {
 }
 
 export function endTurn(st, rnd = Math.random) {
-  const rep = { date: { ...st.date }, title: dateText(st.date), mine: [], world: [], income: null, found: [] };
+  const rep = { date: { ...st.date }, title: dateText(st.date), mine: [], world: [], income: null, found: [], joined: [] };
   const say = (fid, text) => { if (fid === st.player) rep.mine.push(text); };
 
   // 1) 명령: 플레이어의 직접 명령 → 위임 도시 → AI 세력 (도시 순서대로)
@@ -23,6 +24,7 @@ export function endTurn(st, rnd = Math.random) {
     const r = execute(st, oid, order, rnd);
     if (r) say(st.player, r.text || r);
     if (r?.found) rep.found.push(r.found);
+    if (r?.joined) rep.joined.push(r.joined);
   }
   for (const oid of ids) {
     const live = st.officers[oid];
@@ -34,8 +36,11 @@ export function endTurn(st, rnd = Math.random) {
     const r = execute(st, oid, order, rnd);
     if (r && isPlayer) say(st.player, (r.text || r) + ' (위임)');
     if (r?.found && isPlayer) rep.found.push(r.found);
+    if (r?.joined && isPlayer) rep.joined.push(r.joined);
   }
-  st.orders = {}; st.devDone = {};
+  st.orders = {}; st.devDone = {}; st.courting = {};
+  for (const n of st.notes || []) say(n.fid, n.text);
+  st.notes = [];
 
   // 2) 수입과 지출
   for (const f of FACTIONS) {
@@ -65,12 +70,17 @@ export function endTurn(st, rnd = Math.random) {
   for (const c of CITIES) {
     const cs = st.cities[c.id];
     if (!cs.owner) continue;
-    const gov = cs.governor && st.officers[cs.governor]?.city === c.id ? officerById[cs.governor] : null;
-    const target = 45 + (gov ? gov.s[4] / 4 : 0);
+    const gov = cs.governor && st.officers[cs.governor]?.city === c.id ? cs.governor : null;
+    const target = 45 + (gov ? S(st, gov)[4] / 4 + (domesticMorale(gov)) : 0);
     const fx = cityFx(st, c.id);
     cs.morale += Math.sign(target - cs.morale) * Math.min(1, Math.abs(target - cs.morale)) + (fx.morale || 0);
     cs.morale = Math.max(0, Math.min(100, Math.round(cs.morale)));
   }
+
+  // 3.5) 충성과 출분
+  for (const m of monthlyLoyalty(st, rnd)) say(m.fid, m.text);
+  // 부상 회복 (M4에서 부상이 생긴다)
+  for (const o of Object.values(st.officers)) if (o.status === 'injured' && --o.injured <= 0) o.status = 'serving';
 
   // 4) 날짜
   st.date.m++;
@@ -84,4 +94,6 @@ export function endTurn(st, rnd = Math.random) {
 }
 
 export { season };
+import { domesticFx } from '../data/skills.js';
+const domesticMorale = id => domesticFx(id).morale || 0;
 export const cityName = id => cityById[id]?.name;

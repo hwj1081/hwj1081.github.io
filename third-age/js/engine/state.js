@@ -3,7 +3,7 @@ import { FACTIONS } from '../data/factions.js';
 import { CITIES } from '../data/cities.js';
 import { OFFICERS, START_TROOPS } from '../data/officers.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -36,6 +36,7 @@ export function newGame(playerFaction, difficulty = 'normal') {
       troops: o.faction ? START_TROOPS[o.rank] : 0,
       loyalty: o.faction ? 80 : 0,
       level: 1, exp: 0, train: 50,
+      s: [...o.s], // 현재 능력치 (레벨이 오르면 바뀐다)
       status: o.faction ? 'serving' : 'free', // serving 임관 / free 재야 / captive 포로 / injured 부상 / dead 전사
       hidden: !o.faction, // 재야 장수는 탐색으로 찾아야 보인다
     };
@@ -85,6 +86,10 @@ function migrate(s) {
     for (const o of Object.values(s.officers)) o.train = 50;
     s.orders = {}; s.reports = []; delete s.log;
     s.version = 2;
+  }
+  if (s.version === 2) { // M2 → M3: 장수마다 현재 능력치
+    for (const [id, o] of Object.entries(s.officers)) o.s = [...(OFFICERS.find(x => x.id === id)?.s || [50, 50, 50, 50, 50])];
+    s.version = 3;
   }
   return s.version === SAVE_VERSION ? s : null;
 }

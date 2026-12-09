@@ -5,6 +5,7 @@ import { BUILDINGS, BUILD_ORDER, buildingInfo } from '../data/buildings.js';
 import { factionById } from '../data/factions.js';
 import { DIFFICULTY } from './state.js';
 import { j } from '../josa.js';
+import { S, skillFx, gainExp as addExp, cmdStat, court, courtTargets, courtChance, HIRE_COST } from './officers.js';
 
 export const SALARY = { L: 30, H: 20, E: 12, N: 8 };
 export const COMMANDS = {
@@ -13,6 +14,7 @@ export const COMMANDS = {
   train: { name: '훈련', stat: 1, desc: '병사의 훈련도를 올린다.' },
   patrol: { name: '순찰', stat: 4, desc: '민심을 올린다. 매력이 높을수록 많이 오른다.' },
   search: { name: '탐색', stat: 2, desc: '숨은 인재나 재물을 찾는다. 지력이 높을수록 잘 찾는다.' },
+  court: { name: '등용', stat: 4, desc: '이 도시의 재야 장수를 찾아가 데려온다. 매력이 높을수록 잘 된다.' },
   move: { name: '이동', stat: null, desc: '병사와 함께 이웃한 아군 도시로 옮긴다.' },
 };
 export const POLICIES = { dev: '내정', mil: '군사', bal: '균형' };
@@ -33,18 +35,18 @@ export const buildingLv = (st, cityId, type) => st.cities[cityId].buildings.find
 
 // 장수의 병력 상한
 export function troopCap(st, oid) {
-  const o = officerById[oid], live = st.officers[oid];
-  return 1000 + o.s[1] * 30 + (cityFx(st, live.city).cap || 0);
+  const live = st.officers[oid];
+  return 1000 + live.s[1] * 30 + (cityFx(st, live.city).cap || 0);
 }
 
 // 도시 한 달 수입 (금, 식량, 9월이면 수확 포함)
 export function cityIncome(st, cityId, month = st.date.m) {
   const c = cityById[cityId], cs = st.cities[cityId], fx = cityFx(st, cityId);
-  const gov = cs.governor && st.officers[cs.governor]?.city === cityId ? officerById[cs.governor] : null;
-  const pol = gov ? gov.s[3] : 40;
+  const gov = cs.governor && st.officers[cs.governor]?.city === cityId ? cs.governor : null;
+  const pol = gov ? S(st, gov)[3] : 40;
   const mf = 0.5 + cs.morale / 200;
   const pf = 0.8 + pol / 250;
-  let gold = (c.pop * 45 + (fx.gold || 0)) * mf * pf;
+  let gold = (c.pop * 45 + (fx.gold || 0)) * mf * pf * (1 + (gov ? skillFx(gov, 'gov', 0) : 0));
   let food = (c.pop * 25 + (fx.food || 0)) * mf;
   if (month === 9) food += (c.pop * 350 + (fx.harvest || 0)) * mf * pf;
   if (cs.owner && cs.owner !== st.player) {
@@ -74,8 +76,8 @@ export function canOrder(st, oid, fid = st.player) {
 export function developCost(st, oid, type) {
   const city = st.officers[oid].city, lv = buildingLv(st, city, type);
   if (lv >= 3) return null;
-  const pol = officerById[oid].s[3];
-  return Math.round(BUILDINGS[type].cost[lv] * (1.2 - pol / 250));
+  const pol = S(st, oid)[3];
+  return Math.round(BUILDINGS[type].cost[lv] * (1.2 - pol / 250) * skillFx(oid, 'devCost', 1));
 }
 
 // 지을 수 있는 건물 목록 [{type, name, lv, cost}]
@@ -94,7 +96,7 @@ export function developOptions(st, oid) {
 
 export function recruitAmount(st, oid) {
   const o = officerById[oid], live = st.officers[oid], c = cityById[live.city], fx = cityFx(st, live.city);
-  const amt = (300 + c.pop * 100 + (fx.recruit || 0)) * (0.6 + o.s[4] / 250);
+  const amt = (300 + c.pop * 100 + (fx.recruit || 0)) * (0.6 + live.s[4] / 250) * skillFx(oid, 'recruit', 1);
   return Math.max(0, Math.min(Math.round(amt / 10) * 10, troopCap(st, oid) - live.troops));
 }
 export const recruitCost = amount => Math.round(amount * 0.3);
@@ -106,23 +108,25 @@ export function moveTargets(st, oid) {
 
 // 명령의 예상 결과 (UI 미리보기용 짧은 글)
 export function preview(st, oid, cmd) {
-  const o = officerById[oid], live = st.officers[oid], fx = cityFx(st, live.city);
+  const live = st.officers[oid], fx = cityFx(st, live.city), o = { id: oid, s: live.s };
   switch (cmd) {
     case 'recruit': { const a = recruitAmount(st, oid); return a ? `병사 +${a} · 금 −${recruitCost(a)}` : '병력이 상한에 찼다'; }
     case 'train': return `훈련 ${live.train} → ${Math.min(100, live.train + trainGain(o, fx))}`;
     case 'patrol': return `민심 +${patrolGain(o)}`;
     case 'search': return `발견 확률 약 ${Math.round(searchChance(o, fx) * 100)}%`;
+    case 'court': { const t = courtTargets(st, oid); return t.length ? `재야 장수 ${t.length}명` : '이 도시에 알려진 재야 장수가 없다'; }
     default: return '';
   }
 }
-const trainGain = (o, fx) => Math.round(8 + o.s[1] / 10 + (fx.train || 0));
-const patrolGain = o => Math.round(3 + o.s[4] / 12);
-const searchChance = (o, fx) => Math.min(0.9, 0.2 + o.s[2] / 300 + (fx.search || 0));
+const trainGain = (o, fx) => Math.round((8 + o.s[1] / 10 + (fx.train || 0)) * skillFx(o.id, 'train', 1));
+const patrolGain = o => Math.round((3 + o.s[4] / 12) * skillFx(o.id, 'patrol', 1));
+const searchChance = (o, fx) => Math.min(0.9, 0.2 + o.s[2] / 300 + (fx.search || 0) + skillFx(o.id, 'search', 0));
 
 // 명령 실행. 결과 문장을 돌려준다(없으면 null).
 export function execute(st, oid, order, rnd = Math.random) {
-  const o = officerById[oid], live = st.officers[oid];
+  const live = st.officers[oid], o = { id: oid, name: officerById[oid].name, s: live.s };
   if (!canOrder(st, oid, live.faction)) return null;
+  const gainExp = (_st, id, n) => { const m = addExp(st, id, n, cmdStat(order.cmd)); if (m) (st.notes ||= []).push({ fid: live.faction, text: m }); };
   const fid = live.faction, F = st.factions[fid], city = live.city, cs = st.cities[city], cn = cityById[city].name;
   const fx = cityFx(st, city);
   switch (order.cmd) {
@@ -182,6 +186,10 @@ export function execute(st, oid, order, rnd = Math.random) {
       F.gold += g;
       return `${cn} — ${j(o.name, '이/가')} 숨은 재물을 찾았다 (금 +${g}).`;
     }
+    case 'court': {
+      gainExp(st, oid, 10);
+      return court(st, oid, order.target, rnd);
+    }
     case 'move': {
       if (!moveTargets(st, oid).includes(order.to)) return null;
       live.city = order.to;
@@ -190,11 +198,6 @@ export function execute(st, oid, order, rnd = Math.random) {
     }
   }
   return null;
-}
-
-export function gainExp(st, oid, n) {
-  const live = st.officers[oid];
-  live.exp = (live.exp || 0) + n; // 레벨 계산은 M3
 }
 
 // 위임: 방침에 따라 장수 한 명의 명령을 고른다.
@@ -218,6 +221,9 @@ export function autoOrder(st, oid, policy = 'bal') {
     return amt >= 100 && foodOk && recruitCost(amt) + reserve <= F.gold && cs.morale > 45 ? { cmd: 'recruit' } : null;
   };
   if (cs.morale < 50) return { cmd: 'patrol' };
+  const tgt = courtTargets(st, oid).filter(t => !Object.values(st.orders).some(x => x.target === t) && !(st.courting || {})[t])
+    .map(t => ({ t, p: courtChance(st, oid, t) })).filter(x => x.p >= 0.3 && F.gold >= HIRE_COST[officerById[x.t].rank] + reserve).sort((a, b) => b.p - a.p)[0];
+  if (tgt) { (st.courting ||= {})[tgt.t] = true; return { cmd: 'court', target: tgt.t }; }
   if (policy === 'mil') return rec() || (live.train < 90 ? { cmd: 'train' } : dev()) || { cmd: 'patrol' };
   if (policy === 'dev') return dev() || (cs.morale < 85 ? { cmd: 'patrol' } : { cmd: 'search' });
   if (live.troops < cap * 0.5) { const r = rec(); if (r) return r; }

@@ -9,6 +9,7 @@ import { miniCard, showCard } from './card.js';
 import { dateText, season, cityOfficers, factionTroops, factionCities } from '../engine/state.js';
 import { ordersTab, buildTab, officeTab } from './domestic.js';
 import { idleOfficers } from '../engine/turn.js';
+import { rosterScreen } from './roster.js';
 
 const MW = 1536, MH = 1024;
 const capitals = new Set(FACTIONS.map(f => f.capital));
@@ -128,6 +129,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
   const bottom = h('footer', { class: 'hud bottom' },
     h('button', { class: 'btn small', onclick: () => onMenu() }, '메뉴'),
     h('button', { class: 'btn small', onclick: showRealm }, '세력'),
+    h('button', { class: 'btn small', onclick: () => rosterScreen(st, { onChange: () => api.refresh(), onGo: id => { centerOn(id); openCity(id, 'officers'); } }) }, '장수'),
     idleBtn,
     h('button', { class: 'btn gold', onclick: () => onEndTurn() }, '턴 종료'));
   function paintIdle() {
@@ -192,7 +194,15 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       officers: () => {
         const list = offs();
         if (!list.length) return h('p', { class: 'empty' }, '이곳에 알려진 장수가 없습니다.');
-        return h('div', { class: 'card-grid' }, list.map(oid => miniCard(officerById[oid], st.officers[oid], () => showCard(officerById[oid], st.officers[oid]))));
+        const grp = k => list.filter(oid => k(st.officers[oid]));
+        const grid = ids => h('div', { class: 'card-grid' }, ids.map(oid => miniCard(st, oid, () => showCard(st, oid, { onChange: refresh }))));
+        const own = grp(o => o.faction && o.status !== 'captive'), free = grp(o => o.status === 'free'), cap = grp(o => o.status === 'captive');
+        return h('div', {},
+          own.length ? grid(own) : null,
+          free.length ? h('h4', { class: 'sec-h' }, '재야 인재', h('span', { class: 'tag free' }, cs.owner === st.player ? '명령 탭의 "등용"으로 맞아들인다' : '')) : null,
+          free.length ? grid(free) : null,
+          cap.length ? h('h4', { class: 'sec-h' }, '갇힌 포로') : null,
+          cap.length ? grid(cap) : null);
       },
       build: () => buildTab(st, id),
       orders: () => ordersTab(st, id, refresh),
@@ -227,7 +237,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, '세력'), h('th', {}, '도시'), h('th', {}, '병력'), h('th', {}, '금'))), h('tbody', {}, rows))));
   }
 
-  return {
+  const api = {
     refresh() { paintMarkers(); paintTop(); paintIdle(); if (sheet && sheetShow) sheetShow(sheetTab); },
     destroy() {
       window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
@@ -235,4 +245,5 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     },
     closeSheet, openCity, toast,
   };
+  return api;
 }
