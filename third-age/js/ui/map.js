@@ -1,5 +1,6 @@
 // 지도 화면: 유화 지도 + 길 + 세력 깃발. 끌어서 이동, 두 손가락(또는 휠)으로 확대.
-import { h, icon, fmt, modal, toast, fill } from './dom.js';
+import { particles } from '../fx.js';
+import { h, icon, fmt, modal, toast, fill, onBack, swipeClose } from './dom.js';
 import { levyCap, canLevy, buyLevy, LEVY_COST } from '../engine/domestic.js';
 import { sfx } from '../audio.js';
 import { CITIES, ROADS, cityById, neighbors, TERRAIN } from '../data/cities.js';
@@ -31,9 +32,23 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     const A = cityById[a], B = cityById[b];
     return `<line data-a="${a}" data-b="${b}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
   }).join('');
-  layer.append(img, roads);
+  const glow = h('div', { class: 'mordor-glow', style: { left: '1300px', top: '440px' } });
+  const clouds = h('div', { class: 'clouds' });
+  layer.append(img, roads, glow, clouds);
   const marks = h('div', { class: 'marks' });
   vp.append(layer, marks);
+  const tint = h('div', { class: 'season-tint' });
+  vp.append(tint);
+  let snowStop = null, seasonNow = '';
+  function paintSeason() {
+    const s = season(st.date.m);
+    if (s === seasonNow) return;
+    seasonNow = s;
+    vp.dataset.season = s;
+    snowStop?.(); snowStop = null;
+    if (s === '겨울') snowStop = particles(vp, 'snow', { density: 0.7 });
+  }
+  requestAnimationFrame(paintSeason);
 
   const mapUrl = artUrl('map');
   if (mapUrl) img.src = mapUrl; else mapPlaceholder().then(u => { img.src = u; });
@@ -74,9 +89,11 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     vp.classList.toggle('far', scale < 0.8);
     for (const c of CITIES) markers[c.id].style.transform = `translate(${tx + c.x * scale}px,${ty + c.y * scale}px) scale(${k})`;
   }
-  function centerOn(id, s = scale) {
-    const c = cityById[id]; scale = s;
-    tx = vp.clientWidth / 2 - c.x * scale; ty = vp.clientHeight * 0.42 - c.y * scale; apply();
+  function centerOn(id, s = scale, smooth = false) {
+    const c = cityById[id];
+    const ntx = vp.clientWidth / 2 - c.x * s, nty = vp.clientHeight * 0.42 - c.y * s;
+    if (smooth && typeof glide === 'function') return glide(s, ntx, nty);
+    scale = s; tx = ntx; ty = nty; apply();
   }
   const pts = new Map();
   let start = null;
@@ -118,13 +135,41 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     const ns = Math.min(2.2, Math.max(minScale(), scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     tx = mx - (mx - tx) * ns / scale; ty = my - (my - ty) * ns / scale; scale = ns; apply();
   }, { passive: false });
+  // 부드럽게 옮기기
+  let anim = 0;
+  function glide(ns, ntx, nty, ms = 320) {
+    cancelAnimationFrame(anim);
+    const s0 = scale, x0 = tx, y0 = ty, t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      scale = s0 + (ns - s0) * e; tx = x0 + (ntx - x0) * e; ty = y0 + (nty - y0) * e; apply();
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function zoomAt(mx, my, ns) {
+    ns = Math.min(2.2, Math.max(minScale(), ns));
+    glide(ns, mx - (mx - tx) * ns / scale, my - (my - ty) * ns / scale);
+  }
+  let lastTap = 0;
+  vp.addEventListener('click', e => {
+    if (dragged || e.target.closest('.mk,.map-tools')) return;
+    const now = Date.now();
+    if (now - lastTap < 320) {
+      const r = vp.getBoundingClientRect();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, scale < 1.3 ? scale * 1.6 : minScale());
+      lastTap = 0;
+    } else lastTap = now;
+  });
   const onResize = () => apply();
   window.addEventListener('resize', onResize);
 
   // 위·아래 막대 -----------------------------------------------------
   const top = h('header', { class: 'hud top' });
+  let prevRes = null;
   function paintTop() {
     const me = st.factions[st.player];
+    const nowRes = [me.gold, me.food, factionTroops(st, st.player)];
     fill(top, 
       h('img', { class: 'hud-emb', src: emblem(st.player), alt: '' }),
       h('div', { class: 'hud-name' }, h('b', {}, player.name), h('small', {}, `${dateText(st.date)} · ${season(st.date.m)}`)),
@@ -132,18 +177,26 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
         h('span', {}, icon('gold', 15), fmt(me.gold)),
         h('span', {}, icon('food', 15), fmt(me.food)),
         h('span', {}, icon('troops', 15), fmt(factionTroops(st, st.player)))));
+    if (prevRes) top.querySelectorAll('.hud-res > span').forEach((sp, i) => {
+      const d = nowRes[i] - prevRes[i];
+      if (!d) return;
+      sp.append(h('em', { class: 'delta ' + (d > 0 ? 'up' : 'down') }, (d > 0 ? '+' : '−') + fmt(Math.abs(d))));
+    });
+    prevRes = nowRes;
   }
   const idleBtn = h('button', { class: 'btn small idle', onclick: nextIdle });
+  const endBtn = h('button', { class: 'btn gold end', onclick: () => onEndTurn() }, '턴 종료');
   const bottom = h('footer', { class: 'hud bottom' },
     h('button', { class: 'btn small', onclick: () => onMenu() }, '메뉴'),
     h('button', { class: 'btn small', onclick: () => diplomacyScreen(st, { onChange: () => api.refresh() }) }, '외교'),
     h('button', { class: 'btn small', onclick: () => rosterScreen(st, { onChange: () => api.refresh(), onGo: id => { centerOn(id); openCity(id, 'officers'); } }) }, '장수'),
     idleBtn,
-    h('button', { class: 'btn gold', onclick: () => onEndTurn() }, '턴 종료'));
+    endBtn);
   function paintIdle() {
     const n = idleOfficers(st).length;
     idleBtn.replaceChildren(n ? `명령 ${n}` : '명령 완료');
     idleBtn.classList.toggle('has', n > 0);
+    endBtn.classList.toggle('ready', n === 0);
   }
   // 명령이 남은 장수가 있는 다음 도시를 연다
   function nextIdle() {
@@ -154,12 +207,15 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     centerOn(cities[i]); openCity(cities[i], 'orders');
   }
 
-  root.replaceChildren(h('section', { class: 'screen map-screen' }, vp, top, bottom));
+  const tools = h('div', { class: 'map-tools' },
+    h('button', { 'aria-label': '수도로', title: '수도로', onclick: () => centerOn(st.factions[st.player].capital || player.capital, Math.max(scale, 1), true) }, icon('crown', 18)),
+    h('button', { 'aria-label': '전체 지도', title: '전체 지도', onclick: () => scale > minScale() + 0.05 ? glide(minScale(), (vp.clientWidth - MW * minScale()) / 2, (vp.clientHeight - MH * minScale()) / 2) : centerOn(st.factions[st.player].capital || player.capital, 1, true) }, icon('map', 18)));
+  root.replaceChildren(h('section', { class: 'screen map-screen' }, vp, top, tools, bottom));
   paintMarkers(); paintTop(); paintIdle();
   requestAnimationFrame(() => centerOn(player.capital, 1));
 
   // 도시 시트 --------------------------------------------------------
-  let sheet = null, sheetCity = null, sheetTab = null, sheetShow = null;
+  let sheet = null, sheetCity = null, sheetTab = null, sheetShow = null, sheetRelease = null;
   function highlight(id) {
     roads.querySelectorAll('line').forEach(l => l.classList.toggle('hl', !!id && (l.dataset.a === id || l.dataset.b === id)));
     for (const k in markers) markers[k].classList.toggle('sel', k === id);
@@ -240,11 +296,14 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
         h('div', {}, h('h2', {}, c.name), h('small', {}, F.name + (capitals.has(id) && cs.owner && fac(cs.owner).capital === id ? ' · 수도' : '')))),
       h('button', { class: 'x', 'aria-label': '닫기', onclick: closeSheet }, icon('close', 22)));
     sheet = h('div', { class: 'sheet panel' }, art, tabBar, body);
+    swipeClose(art, closeSheet); swipeClose(tabBar, closeSheet);
+    sheetRelease ||= onBack(closeSheet);
     root.querySelector('.map-screen').append(sheet);
     requestAnimationFrame(() => sheet.classList.add('in'));
     show(tab);
   }
   function closeSheet() {
+    sheetRelease?.(); sheetRelease = null;
     if (!sheet) return;
     const s = sheet; sheet = null; sheetCity = null; highlight(null);
     s.classList.remove('in'); setTimeout(() => s.remove(), 220);
@@ -252,8 +311,9 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
   const kv = (k, ...v) => h('div', { class: 'kvr' }, h('span', {}, k), h('b', {}, ...v));
 
   const api = {
-    refresh() { paintMarkers(); paintTop(); paintIdle(); if (sheet && sheetShow) sheetShow(sheetTab); },
+    refresh() { paintSeason(); paintMarkers(); paintTop(); paintIdle(); if (sheet && sheetShow) sheetShow(sheetTab); },
     destroy() {
+      snowStop?.();
       window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onResize);
     },

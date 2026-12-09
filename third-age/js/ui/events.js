@@ -8,6 +8,7 @@ import { eventView, resolveEvent } from '../engine/events.js';
 import { sfx, music } from '../audio.js';
 import { tip } from './advisor.js';
 import { setVariants } from '../art.js';
+import { particles, EVENT_FX, buzz, flash } from '../fx.js';
 import { STAGES, stageOf, danger, ringStatusText, canSupport, support, canHunt, hunt, RING_COST } from '../engine/ring.js';
 
 const eventArt = v => (v.art && artUrl(v.art)) || (v.city && cityById[v.city] && cityArt(cityById[v.city]))
@@ -33,15 +34,18 @@ export function showEvent(st, i, after) {
   const box = h('div', { class: 'modal event' });
   back.append(box);
   document.body.append(back);
-  const close = () => { back.classList.add('out'); setTimeout(() => back.remove(), 180); };
+  let stopFx = () => {};
+  const close = () => { stopFx(); back.classList.add('out'); setTimeout(() => back.remove(), 180); };
   const header = h('div', { class: 'ev-art' },
     h('img', { src: eventArt(v), alt: '' }),
     h('div', { class: 'ev-title' }, h('small', {}, `${st.date.y}년 ${st.date.m}월${v.city && cityById[v.city] ? ' · ' + cityById[v.city].name : ''}`), h('b', {}, v.title)));
   const faces = v.officers.length ? h('div', { class: 'ev-faces' }, v.officers.map(id => h('figure', {},
     h('img', { src: portrait({ id, faction: st.officers[id].faction }, true), alt: '' }), h('figcaption', {}, officerById[id].name)))) : null;
+  stopFx = particles(header, EVENT_FX[v.art] || 'dust', { density: 0.8 });
   const choose = k => {
     const t = resolveEvent(st, i, k);
     if (t == null) { toast('고를 수 없습니다.'); return; }
+    buzz(15); flash(header, 'rgba(255,230,170,.35)');
     fill(box, header, h('div', { class: 'ev-body' },
       h('p', { class: 'ev-chose' }, '— ' + v.choices[k].label),
       h('p', { class: 'ev-text' }, t),

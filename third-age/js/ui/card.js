@@ -136,6 +136,15 @@ function actions(st, id, redraw, close) {
   return out.length ? h('div', { class: 'card-acts' }, out) : null;
 }
 
+// 손가락을 따라 살짝 기우는 카드와 그 위를 지나는 빛
+function tilt(card) {
+  if (document.documentElement.dataset.fx !== 'full') return;
+  const set = (x, y) => { card.style.setProperty('--rx', (y * -8).toFixed(2) + 'deg'); card.style.setProperty('--ry', (x * 10).toFixed(2) + 'deg'); card.style.setProperty('--gx', (50 + x * 60) + '%'); };
+  card.addEventListener('pointermove', e => { const r = card.getBoundingClientRect(); set((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5); });
+  card.addEventListener('pointerleave', () => set(0, 0));
+  card.classList.add('tilt');
+}
+
 // 큰 카드 모달. st가 있으면 기술·인연·행동까지 보인다
 export function showCard(st, id, { onChange } = {}) {
   const o = officerById[id];
@@ -149,6 +158,7 @@ export function showCard(st, id, { onChange } = {}) {
       if (e.target.closest('.face.back') && e.target.closest('.skills,.bonds,.bk-stats')) return; // 뒷면 읽는 중 스크롤 터치는 뒤집지 않음
       flipped = !flipped; card.classList.toggle('flipped', flipped); sfx('flip');
     });
+    if (o.rank === 'L' || o.rank === 'H') tilt(card);
     fill(wrap, card, st ? actions(st, id, () => { draw(); onChange?.(); }, () => close()) : null,
       h('p', { class: 'hint' }, '카드를 누르면 뒤집힙니다'));
   }

@@ -8,9 +8,10 @@ import { titleArt, emblem, portrait, hasArt } from '../art.js';
 import { DIFFICULTY, hasSave } from '../engine/state.js';
 import { AWAKEN, FALL, TREASURES } from '../data/items.js';
 import { EVENTS } from '../engine/events.js';
+import { particles } from '../fx.js';
 
 export function titleScreen(root, { onNew, onContinue, onCodex, onGallery, onImport, install }) {
-  const inst = h('button', { class: 'btn ghost', onclick: () => install?.run() }, '홈 화면에 설치');
+  const inst = h('button', { class: 'btn ghost', onclick: () => install?.run() }, install?.label?.() || '홈 화면에 설치');
   const paint = () => { inst.hidden = !install?.can(); };
   paint(); install?.watch(paint);
   root.replaceChildren(
@@ -30,6 +31,7 @@ export function titleScreen(root, { onNew, onContinue, onCodex, onGallery, onImp
           h('button', { class: 'btn ghost', onclick: showArtStatus }, '그림 현황'),
           h('button', { class: 'btn ghost', onclick: () => onImport?.() }, '저장 가져오기')),
         inst)));
+  particles(root.querySelector('.title-screen'), 'embers', { density: 0.8, area: { x: 0, y: 0.35, w: 1, h: 0.65 } });
 }
 
 export function selectScreen(root, { onStart, onBack }) {

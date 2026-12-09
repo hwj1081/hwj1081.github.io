@@ -9,6 +9,7 @@ import { ENDINGS, summary } from '../engine/endings.js';
 import { meta, ACHIEVEMENTS } from '../engine/meta.js';
 import { showCard } from './card.js';
 import { sfx, music } from '../audio.js';
+import { particles } from '../fx.js';
 
 const dateTxt = d => `${d.y}년 ${d.m}월`;
 
@@ -17,7 +18,8 @@ export function showEnding(st, id, { onContinue, onTitle } = {}) {
   const E = ENDINGS[id], S = summary(st);
   music('event'); sfx(E.kind === 'lose' ? 'drum' : 'bell');
   const back = h('div', { class: 'modal-back ending-back' });
-  const close = () => { back.classList.add('out'); setTimeout(() => back.remove(), 200); };
+  let stopFx = () => {};
+  const close = () => { stopFx(); back.classList.add('out'); setTimeout(() => back.remove(), 200); };
   const key = (st.chronicle || []).filter(c => !c.world || ['반지 파괴', '반지 탈취', '멸망'].includes(c.title)).slice(-8);
   back.append(h('div', { class: 'ending k-' + E.kind },
     h('div', { class: 'end-art' }, h('img', { src: (E.art && artUrl(E.art)) || titleArt(), alt: '' }),
@@ -33,6 +35,7 @@ export function showEnding(st, id, { onContinue, onTitle } = {}) {
       E.kind !== 'lose' || id !== 'fallen' ? h('button', { class: 'btn gold wide', onclick: () => { close(); music('map'); onContinue?.(); } }, '연대기를 이어 간다') : null,
       h('button', { class: 'btn wide ghost', onclick: () => { close(); onTitle?.(); } }, '표지로'))));
   document.body.append(back);
+  stopFx = particles(back, E.kind === 'lose' ? 'ash' : 'gold', { density: 0.9 });
 }
 
 // 연대기 ----------------------------------------------------------------
