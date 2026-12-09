@@ -20,8 +20,8 @@ function card(s, f) {
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
-    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${f.lv}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}</div>
-    <div class="fti"><div class="fnm">${ROLES[f.role] ? `<b class="rl rl-${f.role}">${ROLES[f.role].icon}</b>` : ''}${esc(f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
+    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${f.lv}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}</div>
+    <div class="fti"><div class="fnm">${esc(f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
 // 공격한 카드는 테두리만 빛나고, 맞은 카드는 붉게 번쩍인다 (자리는 그대로)
@@ -40,8 +40,8 @@ export function rankHtml(rec) {
   const best = k => { const m = Math.max(0, ...rec.allies.map(a => a[k] || 0)); return m ? rec.allies.find(a => a[k] === m) : null; };
   const tank = best('taken'), healer = best('healed');
   const n = v => (v || 0).toLocaleString();
-  const mvp = [list[0]?.dealt ? `피해 ★ ${esc(list[0].name)}` : '', tank ? `맞아 줌 盾 ${esc(tank.name)}` : '', healer ? `치료 醫 ${esc(healer.name)}` : ''].filter(Boolean).join(' · ');
-  return `<div class="dmgrank">${mvp ? `<div class="drmvp">${mvp}</div>` : ''}${list.map(a => `<div class="dr"><span>${a.role && ROLES[a.role] ? `<b class="rl rl-${a.role}">${ROLES[a.role].icon}</b>` : ''}${esc(a.name)}</span><i style="width:${Math.round(100 * a.dealt / top)}%"></i><b class="num">${n(a.dealt)}</b>
+  const mvp = [list[0]?.dealt ? `가장 센 피해 ★ ${esc(list[0].name)}` : '', tank ? `가장 많이 맞아 줌 ${esc(tank.name)}` : '', healer ? `가장 많이 치료 ${esc(healer.name)}` : ''].filter(Boolean).join(' · ');
+  return `<div class="dmgrank">${mvp ? `<div class="drmvp">${mvp}</div>` : ''}${list.map(a => `<div class="dr"><span>${a.role && ROLES[a.role] ? `<b class="rl rl-${a.role}">${ROLES[a.role].name}</b>` : ''}${esc(a.name)}</span><i style="width:${Math.round(100 * a.dealt / top)}%"></i><b class="num">${n(a.dealt)}</b>
     <small class="drsub">받음 ${n(a.taken)}${a.healed ? ` · 치료 ${n(a.healed)}` : ''}</small></div>`).join('')}</div>`;
 }
 
@@ -56,7 +56,7 @@ export function runBattle(s, { title, enemies, ctx }) {
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
     const bgUrl = cityArtUrl(bgCity);
     root.innerHTML = `<div class="bt-shk">${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}</div>
-      <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '盾방패 突돌격 射사격 策책사 醫의원'}</span></div>
+      <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '방패 · 돌격 · 사격 · 책사 · 의원'}</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
       <div class="side allies ${b.allies.length > 5 ? 'two' : ''}">${[...b.allies].sort((x, y) => (x.row === 'b') - (y.row === 'b')).map(f => card(s, f)).join('')}</div>
