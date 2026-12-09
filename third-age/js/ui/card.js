@@ -1,11 +1,18 @@
 // 장수 카드: 초상화 전면 + 나무·금테 틀. 큰 카드는 눌러서 뒤집는다.
-import { h, icon, modal, fmt } from './dom.js';
+import { h, icon, modal, fmt, toast } from './dom.js';
 import { portrait } from '../art.js';
 import { fac } from '../data/factions.js';
 import { cityById } from '../data/cities.js';
-import { STAT_NAMES, RANKS, UNITS, RACES } from '../data/officers.js';
+import { officerById, STAT_NAMES, RANKS, UNITS, RACES } from '../data/officers.js';
+import { skillsOf, bondsOf } from '../data/skills.js';
+import {
+  MAX_LV, expNeed, activeBonds, isRuler, loyaltyTarget, canReward, reward, REWARD_COST,
+  persuadeChance, persuade, release, execute, handledThisMonth, courtTargets,
+} from '../engine/officers.js';
+import { j } from '../josa.js';
 
 const STATUS = { serving: '임관', free: '재야', captive: '포로', injured: '부상', dead: '전사' };
+const pct = p => Math.round(p * 100) + '%';
 
 function gems(rank) {
   return h('span', { class: 'gems r-' + rank }, ...Array.from({ length: RANKS[rank].gems }, () => h('i')));
@@ -13,50 +20,122 @@ function gems(rank) {
 
 function front(o, live, big) {
   const F = fac(live?.faction ?? o.faction);
-  return h('div', { class: 'face front' },
+  const s = live?.s || o.s;
+  const tag = live?.status === 'captive' ? '포' : live?.status === 'free' || !(live ? live.faction : o.faction) ? '재' : F.name[0];
+  return h('div', { class: 'face front' + (live?.status === 'captive' ? ' captive' : '') + (live?.status === 'injured' ? ' injured' : '') },
     h('img', { class: 'pt', src: portrait(o, !big), alt: '', loading: 'lazy', decoding: 'async' }),
     h('div', { class: 'top' },
-      h('span', { class: 'flag', style: { background: F.color, color: F.color2 } }, live?.faction || o.faction ? F.name[0] : '재'),
+      h('span', { class: 'flag', style: { background: tag === F.name[0] ? F.color : '#3a2c1c', color: tag === F.name[0] ? F.color2 : '#e8d9b0' } }, tag),
       h('span', { class: 'nm' }, o.name),
       gems(o.rank)),
+    live?.level > 1 && h('span', { class: 'lvb' }, live.level),
     h('div', { class: 'bot' },
       big && h('div', { class: 'ttl' }, o.title),
-      h('div', { class: 'stats' }, ...o.s.map((v, i) =>
-        h('span', { class: 'st' + (v >= 90 ? ' hi' : '') }, h('b', {}, v), h('small', {}, STAT_NAMES[i])))),
+      h('div', { class: 'stats' }, ...s.map((v, i) =>
+        h('span', { class: 'st' + (v >= 90 ? ' hi' : '') + (v > o.s[i] ? ' up' : '') }, h('b', {}, v), h('small', {}, STAT_NAMES[i])))),
       h('div', { class: 'meta' },
         icon(o.unit, big ? 16 : 12), h('span', {}, UNITS[o.unit]),
         live && live.troops > 0 && h('span', { class: 'tr' }, icon('troops', big ? 14 : 11), fmt(live.troops)),
-        live && live.level && big && h('span', { class: 'lv' }, 'Lv ' + live.level))));
+        live && big && h('span', { class: 'lv' }, 'Lv ' + live.level))));
 }
 
-function back(o, live) {
+function back(st, o, live) {
   const F = fac(live?.faction ?? o.faction);
   const where = live?.city ? cityById[live.city]?.name : '-';
+  const s = live?.s || o.s;
+  const id = o.id;
+  const skills = skillsOf(id);
+  const act = st ? new Set(activeBonds(st, id).map(b => b.other)) : new Set();
+  const bonds = bondsOf(id);
+  const lvRow = live && (live.level >= MAX_LV
+    ? h('span', {}, `Lv ${live.level} (최고)`)
+    : h('span', {}, h('span', { class: 'meter xp' }, h('i', { style: { width: Math.min(100, live.exp / expNeed(live.level) * 100) + '%' } })), ` Lv ${live.level} · ${live.exp}/${expNeed(live.level)}`));
+  const loyal = live && live.faction && st && !isRuler(st, id);
   return h('div', { class: 'face back' },
     h('div', { class: 'bk-head' }, h('b', {}, o.name), h('span', {}, o.title)),
     h('table', { class: 'bk' },
-      h('tr', {}, h('th', {}, '소속'), h('td', {}, live?.faction || o.faction ? F.name : '재야')),
-      h('tr', {}, h('th', {}, '종족'), h('td', {}, RACES[o.race])),
-      h('tr', {}, h('th', {}, '등급'), h('td', {}, RANKS[o.rank].name)),
-      h('tr', {}, h('th', {}, '병종'), h('td', {}, UNITS[o.unit])),
-      live && h('tr', {}, h('th', {}, '상태'), h('td', {}, STATUS[live.status] || '')),
-      live && h('tr', {}, h('th', {}, '위치'), h('td', {}, where)),
-      live && h('tr', {}, h('th', {}, '병력'), h('td', {}, fmt(live.troops))),
-      live && live.faction && h('tr', {}, h('th', {}, '충성'), h('td', {}, h('span', { class: 'meter' }, h('i', { style: { width: live.loyalty + '%' } })), ' ' + live.loyalty))),
-    h('div', { class: 'bk-stats' }, ...o.s.map((v, i) =>
-      h('div', { class: 'row' }, h('span', {}, STAT_NAMES[i]), h('span', { class: 'meter' }, h('i', { style: { width: v + '%' } })), h('b', {}, v)))),
-    h('p', { class: 'bk-note' }, '기술·장비·인연은 다음 단계(M3~M7)에서 열립니다.'));
+      h('tr', {}, h('th', {}, '소속'), h('td', {}, live?.status === 'captive' ? `포로 (${fac(live.heldBy).name})` : live?.faction || (!live && o.faction) ? F.name : '재야')),
+      h('tr', {}, h('th', {}, '종족·등급'), h('td', {}, `${RACES[o.race]} · ${RANKS[o.rank].name}`)),
+      h('tr', {}, h('th', {}, '병종'), h('td', {}, UNITS[o.unit] + (live?.troops ? ` · ${fmt(live.troops)}명 · 훈련 ${live.train}` : ''))),
+      live && h('tr', {}, h('th', {}, '상태·위치'), h('td', {}, `${STATUS[live.status] || ''} · ${where}`)),
+      live && h('tr', {}, h('th', {}, '경험'), h('td', {}, lvRow)),
+      loyal && h('tr', {}, h('th', {}, '충성'), h('td', {}, h('span', { class: 'meter' + (live.loyalty < 40 ? ' low' : '') }, h('i', { style: { width: live.loyalty + '%' } })),
+        ` ${live.loyalty}`, h('small', { class: 'tgt' }, ` → ${loyaltyTarget(st, id)}`)))),
+    h('div', { class: 'bk-stats' }, ...s.map((v, i) =>
+      h('div', { class: 'row' }, h('span', {}, STAT_NAMES[i]), h('span', { class: 'meter' }, h('i', { style: { width: Math.min(100, v) + '%' } })),
+        h('b', {}, v, v > o.s[i] ? h('small', { class: 'up' }, `+${v - o.s[i]}`) : null)))),
+    h('h4', { class: 'bk-h' }, '기술'),
+    skills.length ? h('div', { class: 'skills' }, skills.map(k => h('div', { class: 'sk ' + k.kind },
+      h('b', {}, k.name), h('small', {}, (k.kind === 'battle' ? '전투 · ' : '내정 · ') + k.desc))))
+      : h('p', { class: 'bk-note' }, '특별한 기술이 없다.'),
+    bonds.length ? h('h4', { class: 'bk-h' }, '인연') : null,
+    bonds.length ? h('div', { class: 'bonds' }, bonds.map(b => h('div', { class: 'bond' + (act.has(b.other) ? ' on' : '') },
+      h('b', {}, b.name), h('small', {}, officerById[b.other].name + (act.has(b.other) ? ' · 함께 있음 (충성 +5)' : ''))))) : null,
+    h('p', { class: 'bk-note' }, '장비와 각성은 뒤 단계(M7)에서 열립니다.'));
 }
 
 // 작은 카드 (목록용)
-export function miniCard(o, live, onClick) {
-  return h('button', { class: 'card mini r-' + o.rank, onclick: onClick, 'aria-label': o.name }, h('div', { class: 'inner' }, front(o, live, false)));
+export function miniCard(st, id, onClick) {
+  const o = officerById[id], live = st?.officers[id];
+  return h('button', { class: 'card mini r-' + o.rank + (live?.status === 'captive' ? ' is-captive' : '') + (live?.status === 'free' ? ' is-free' : ''), onclick: onClick, 'aria-label': o.name },
+    h('div', { class: 'inner' }, front(o, live, false)));
 }
 
-// 큰 카드 모달
-export function showCard(o, live) {
-  const inner = h('div', { class: 'inner' }, front(o, live, true), back(o, live));
-  const card = h('div', { class: 'card big r-' + o.rank, role: 'button', tabindex: '0', 'aria-label': o.name + ' 카드, 눌러서 뒤집기' }, inner);
-  card.addEventListener('click', () => card.classList.toggle('flipped'));
-  modal(h('div', { class: 'card-wrap' }, card, h('p', { class: 'hint' }, '카드를 누르면 뒤집힙니다')), { cls: 'bare' });
+// 카드 아래 행동 단추
+function actions(st, id, redraw, close) {
+  const live = st.officers[id], o = officerById[id], out = [];
+  if (live.faction === st.player && !isRuler(st, id) && live.status !== 'dead') {
+    const cost = REWARD_COST[o.rank];
+    const ok = canReward(st, id);
+    out.push(h('button', { class: 'btn small gold', disabled: !ok, onclick: () => {
+      const v = reward(st, id);
+      if (v != null) { toast(`${j(o.name, '이/가')} 포상에 감격했다. 충성 ${v}`); redraw(); }
+    } }, `포상 (금 ${fmt(cost)})`));
+    if (!ok && live.rewarded === st.date.y * 12 + st.date.m) out.push(h('small', { class: 'why' }, '이번 달에는 이미 포상했다'));
+  }
+  if (live.status === 'captive' && live.heldBy === st.player) {
+    const done = handledThisMonth(st, id);
+    const p = persuadeChance(st, id);
+    out.push(h('button', { class: 'btn small gold', disabled: done || p <= 0, onclick: () => {
+      const r = persuade(st, id); if (!r) return;
+      toast(r.text); redraw();
+    } }, p <= 0 ? '설득 불가' : `설득 ${pct(p)}`));
+    out.push(h('button', { class: 'btn small', onclick: () => { toast(release(st, id)); close(); } }, '석방'));
+    out.push(h('button', { class: 'btn small danger', onclick: () => {
+      const back = modal(h('div', { class: 'confirm' },
+        h('p', {}, `${j(o.name, '을/를')} 처형하겠습니까? 자유 진영 장수들이 실망할 것입니다.`),
+        h('div', { class: 'row2' },
+          h('button', { class: 'btn', onclick: () => back() }, '그만두기'),
+          h('button', { class: 'btn danger', onclick: () => { back(); toast(execute(st, id)); close(); } }, '처형'))));
+    } }, '처형'));
+    if (done) out.push(h('small', { class: 'why' }, '이번 달에는 이미 설득했다'));
+  }
+  if (live.status === 'free' && !live.hidden) {
+    const here = Object.keys(st.officers).filter(x => st.officers[x].faction === st.player && st.officers[x].status === 'serving' && courtTargets(st, x).includes(id));
+    out.push(h('small', { class: 'why' }, here.length
+      ? `${cityById[live.city].name}에 있는 아군 장수에게 "등용" 명령을 내려 맞아들일 수 있다.`
+      : `${cityById[live.city].name}에 머무는 재야 인재다. 이곳에 아군 장수가 있어야 등용할 수 있다.`));
+  }
+  return out.length ? h('div', { class: 'card-acts' }, out) : null;
+}
+
+// 큰 카드 모달. st가 있으면 기술·인연·행동까지 보인다
+export function showCard(st, id, { onChange } = {}) {
+  const o = officerById[id];
+  const wrap = h('div', { class: 'card-wrap' });
+  let flipped = false, close;
+  function draw() {
+    const live = st?.officers[id];
+    const inner = h('div', { class: 'inner' }, front(o, live, true), back(st, o, live));
+    const card = h('div', { class: 'card big r-' + o.rank + (flipped ? ' flipped' : ''), role: 'button', tabindex: '0', 'aria-label': o.name + ' 카드, 눌러서 뒤집기' }, inner);
+    card.addEventListener('click', e => {
+      if (e.target.closest('.face.back') && e.target.closest('.skills,.bonds,.bk-stats')) return; // 뒷면 읽는 중 스크롤 터치는 뒤집지 않음
+      flipped = !flipped; card.classList.toggle('flipped', flipped);
+    });
+    wrap.replaceChildren(card, st ? actions(st, id, () => { draw(); onChange?.(); }, () => close()) : null,
+      h('p', { class: 'hint' }, '카드를 누르면 뒤집힙니다'));
+  }
+  draw();
+  close = modal(wrap, { cls: 'bare', onClose: onChange });
+  return close;
 }

@@ -55,7 +55,7 @@ function doTurn() {
   const rep = runTurn(st);
   save(st);
   view.refresh();
-  showReport(st, rep, { onFound: id => showCard(officerById[id], st.officers[id]) });
+  showReport(st, rep, { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) });
 }
 
 const slotLabel = k => {
@@ -67,7 +67,7 @@ function openMenu() {
   const close = modal(h('div', { class: 'menu' },
     h('h2', {}, '메뉴'),
     h('button', { class: 'btn wide', onclick: () => { close(); openSlots(); } }, '저장 · 불러오기'),
-    st.reports.length ? h('button', { class: 'btn wide', onclick: () => { close(); showReport(st, st.reports[0]); } }, '지난달 보고 다시 보기') : null,
+    st.reports.length ? h('button', { class: 'btn wide', onclick: () => { close(); showReport(st, st.reports[0], { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) }); } }, '지난달 보고 다시 보기') : null,
     h('button', { class: 'btn wide', onclick: () => { close(); showArtStatus(); } }, '그림 현황'),
     h('button', { class: 'btn wide ghost', onclick: () => { save(st); close(); toTitle(); } }, '저장하고 표지로')));
 }
