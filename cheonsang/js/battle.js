@@ -16,7 +16,7 @@ export function createBattle(s, partyUnits, enemyList) {
     const st = unitStats(s, u), T = UNITS[u.tid];
     return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, maxHp: st.hp, hp: u.hp,
       atk: st.atk, def: st.def, spd: st.spd, skill: unitSkill(u), rarity: unitRarity(u), tier: unitTier(u), nation: T.nation, mark: T.mark,
-      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, unitRarity(u)),
+      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, unitRarity(u)), lv: u.lv,
       crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
   });
   const enemies = enemyList.map((e, i) => mkEnemy(e, 'e' + i));

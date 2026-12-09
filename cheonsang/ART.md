@@ -26,18 +26,19 @@
 - 모든 프롬프트 끝에 아래 **공통 스타일 문구**를 그대로 붙인다
 - 같은 도구, 같은 모델로 만든다 (도구를 바꾸면 화풍이 달라짐)
 - 마음에 드는 첫 장이 나오면 그 그림을 스타일 참조 이미지로 지정해서 나머지를 만든다
+- **기준 화풍(v0.12)**: 이미 들어간 `tengu`, `gumiho`, `dokkaebi`, `hero_f_taoist` 네 장. 새 그림을 만들 때 이 중 한두 장을 스타일 참조로 함께 올린다. 거친 한지 결, 목판 같은 잔 결, 쪽빛·주홍·크림·놋쇠색, 어두운 갈색 바탕, 아래에서 올려다본 반신.
 - 글자, 워터마크, 테두리가 들어간 그림은 버린다 (지도도 글자 없이)
 
 **공통 스타일 문구 (초상화)**
 
 ```
-ink wash painting style with soft watercolor color, muted earth tones, 16th century East Asia, half body portrait, facing slightly to the side, plain dark background, game character card art, no text, no border, vertical 2:3
+textured woodblock print and watercolor on rough paper, fine ink hatching, muted indigo, crimson, cream and brass palette, dark warm brown background, 16th century East Asia, half body portrait, low angle, dramatic pose, facing slightly to the side, plain dark background, game character card art, no text, no border, vertical 2:3
 ```
 
 **공통 스타일 문구 (도시 배경)**
 
 ```
-ink wash painting style with soft watercolor color, muted earth tones, 16th century East Asia, wide landscape, atmospheric, game background art, no people in foreground, no text, horizontal 16:9
+textured woodblock print and watercolor on rough paper, fine ink hatching, muted indigo, crimson, cream and brass palette, 16th century East Asia, wide landscape, atmospheric, game background art, no people in foreground, no text, horizontal 16:9
 ```
 
 ## 2. 파일 규격
@@ -366,7 +367,7 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 표의 앞부분 뒤에 공통 스타일 문구를 붙이면 된다.
 
 ```
-Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bow, ink wash painting style with soft watercolor color, muted earth tones, 16th century East Asia, half body portrait, facing slightly to the side, plain dark background, game character card art, no text, no border, vertical 2:3
+Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bow, textured woodblock print and watercolor on rough paper, fine ink hatching, muted indigo, crimson, cream and brass palette, dark warm brown background, 16th century East Asia, half body portrait, low angle, dramatic pose, facing slightly to the side, plain dark background, game character card art, no text, no border, vertical 2:3
 ```
 
 ## 5. 넣는 방법

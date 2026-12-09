@@ -357,7 +357,7 @@ export function todos(s) {
   const L = [], here = s.player.city;
   const ready = s.units.filter(u => E.nextStep(s, u)?.ready);
   if (ready.length) L.push({ k: '전직', t: `${ready.map(u => E.unitName(s, u)).slice(0, 3).join(', ')}${ready.length > 3 ? ` 외 ${ready.length - 3}명` : ''} — ${ready.length === 1 ? E.nextStep(s, ready[0]).to : '전직·각성'} 가능`, go: 'company' });
-  if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (의원·절)`, go: 'temple' });
+  if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (상단 › 치료)`, go: 'temple' });
   const Q = ensureQuests(s);
   for (const q of Q.active.filter(q => q.deadline - s.day <= 7)) L.push({ k: '의뢰', t: `${q.title} — ${Math.max(0, q.deadline - s.day)}일 남음`, go: 'tavern' });
   for (const cv of s.caravans || []) if (cv.note && /기다리는|빼앗/.test(cv.note)) L.push({ k: '교역대', t: `${CITIES[cv.a].name}↔${CITIES[cv.b].name}: ${cv.note}`, go: 'company' });
@@ -369,8 +369,8 @@ export function todos(s) {
   }
   if (s.plannedWar?.known) L.push({ k: '소문', t: `${fname(s.plannedWar.att)}${josa(fname(s.plannedWar.att), '이', '가')} ${CITIES[s.plannedWar.city].name} 침공 준비 중 — 무기·화약을 미리 사 두자`, go: 'office' });
   for (const x of s.sightings.filter(x => x.known)) L.push({ k: '출몰', t: `${HUNTS[x.hunt].name}(${CITIES[HUNTS[x.hunt].city].name})에 ${E.foeName(x.boss)} · ${x.until - s.day}일 남음`, go: 'map' });
-  if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: W.city === here ? 'map' : 'base' }); }
-  if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'base' }); }
+  if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
+  if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
   if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'company' });
   return L;

@@ -28,7 +28,7 @@ let lastTab = null;
 let traveling = false;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render() });
-LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => { tab = t; render(); }, commit: () => commit() });
+LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit() });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
@@ -93,21 +93,21 @@ function render() {
   music('city');
   for (const n of QU.autoComplete(S)) { sfx.bigcoin(); toast(n, 4200); }
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
-  const prevScroll = $('.main')?.dataset.tab === tab ? $('.main').scrollTop : 0;
+  const prevScroll = $('.main')?.dataset.tab === tab + sub ? $('.main').scrollTop : 0;
   const tut = E.TUTORIAL[S.player.tutorial];
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}
-      <div class="rank">${esc(S.player.title || '초짜 상인')} · ${esc(E.rankName(S, C.owner))}</div>${LV.todoButton()}
-      <div class="money num">${won(S.player.gold)}</div>
-      <div class="ov"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁 중</span>' : ''}</div>
-        <div class="meta">${E.dateText(S.day)} · 세금 ${Math.round(E.taxRate(S, c) * 100)}% · 수레 ${E.cargoCount(S)}/${E.cartCap(S)}</div></div>
+      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
+        <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
+        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${LV.todoButton()}</div></div>
     </header>
     ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span></div>` : ''}
-    <div class="main" data-tab="${tab}">${TABS[tab].render()}</div>
-    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i>${t.name}</button>`).join('')}</nav>`;
+    <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
+    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${k === 'company' && LV.companyAlert() ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
+  foldSections($('.main'));
   $('.main').scrollTop = prevScroll;
-  if (lastTab !== tab) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab; }
+  if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
   XT.checkEnding();
@@ -116,13 +116,49 @@ function render() {
 const TABS = {
   market: { icon: '市', name: '시장', render: renderMarket },
   tavern: { icon: '酒', name: '주점', render: renderTavern },
-  smith:  { icon: '鍛', name: '대장간', render: XT.renderSmith },
-  office: { icon: '官', name: '관청', render: renderOffice },
-  temple: { icon: '寺', name: '의원·절', render: renderTemple },
   map:    { icon: '圖', name: '지도', render: renderMap },
-  company:{ icon: '團', name: '상단', render: renderCompany },
-  base:   { icon: '本', name: '본거지', render: () => LV.renderBase() },
+  company:{ icon: '團', name: '상단', render: () => SUBS[sub].render() },
+  office: { icon: '官', name: '관청', render: renderOffice },
 };
+// 상단 안의 작은 탭
+const SUBS = {
+  units:  { name: '용병', render: renderCompany },
+  smith:  { name: '대장간', render: () => XT.renderSmith() },
+  base:   { name: '본거지', render: () => LV.renderBase() },
+  heal:   { name: '치료', render: renderTemple },
+  record: { name: '기록', render: renderRecord },
+};
+let sub = 'units';
+// 예전 탭 이름도 받아 준다 (할 일 알림 등)
+const ALIAS = { smith: ['company', 'smith'], temple: ['company', 'heal'], heal: ['company', 'heal'], base: ['company', 'base'], record: ['company', 'record'] };
+function goTab(t) {
+  const a = ALIAS[t];
+  if (a) { tab = a[0]; sub = a[1]; } else if (TABS[t]) tab = t;
+  render();
+}
+function subBar() {
+  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${k === 'heal' && S.player.seals.length ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
+}
+
+// 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
+const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|도감|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
+let folds = {};
+try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
+function foldSections(root) {
+  let cur = null;
+  for (const k of [...root.children]) {
+    if (k.classList.contains('sec')) {
+      const title = k.textContent.trim(), key = tab + ':' + title.replace(/[\d/·.,%\s]+/g, '').slice(0, 14);
+      const d = document.createElement('details'); d.className = 'fold'; d.dataset.k = key;
+      const sm = document.createElement('summary'); sm.className = 'sec'; sm.innerHTML = k.innerHTML;
+      d.append(sm); k.replaceWith(d); d.open = folds[key] ?? !FOLD_SHUT.test(title); cur = d;
+    } else if (cur && !k.classList.contains('subtabs')) cur.append(k);
+  }
+}
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.classList?.contains('fold')) return;
+  folds[d.dataset.k] = d.open; try { localStorage.setItem('cheonsang.folds', JSON.stringify(folds)); } catch (er) { /* */ }
+}, true);
 
 // ---------------- 시장 ----------------
 function goodTags(c, g) {
@@ -314,6 +350,7 @@ function renderMap() {
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
+    ${LV.renderChallenges()}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
 }
 
@@ -408,17 +445,20 @@ function openFoe(e) {
     ${D.bounty ? `<p class="gold">현상금 ${won(D.bounty)}</p>` : ''}`);
 }
 function renderCompany() {
-  const rank = E.ranking(S);
   const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
-  return `${XT.goalCard()}<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
+  return `<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
       ${bench.length ? unitGrid(bench) : '<div class="empty">조건에 맞는 용병이 없다.</div>'}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
-    ${XT.caravanSection()}${XT.shopsSection()}
+    ${XT.caravanSection()}${XT.shopsSection()}`;
+}
+function renderRecord() {
+  const rank = E.ranking(S);
+  return `${XT.goalCard()}${LV.renderLog()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     ${codexSection()}
     <div class="sec">업적과 칭호</div>
@@ -583,6 +623,7 @@ document.addEventListener('click', async ev => {
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
     case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;
+    case 'sub': sub = el.dataset.k; sfx.tap(); render(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
     case 'q': {

@@ -1,4 +1,4 @@
-// v0.11 화면: 본거지 탭(할 일·도전·본거지·무역선·투자·특훈·전투 기록), 지도의 강적·신화 카드, 자동 사냥, 관청의 전쟁 작전
+// v0.11 화면: 상단 › 본거지(본거지·무역선·투자·특훈), 지도의 도전(탑·강적·신화), 기록, 자동 사냥, 관청의 전쟁 작전
 import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS } from './data.js';
 import * as E from './engine.js';
 import * as L from './late.js';
@@ -25,14 +25,20 @@ function todoList(list) {
 // ---------------- 본거지 탭 ----------------
 export function renderBase() {
   const s = L.ensure(S()), here = s.player.city;
-  return `<div class="sec">할 일</div><div style="margin:0 12px">${todoList(L.todos(s))}</div>
-    ${challengeSection(s)}${baseSection(s, here)}${shipSection(s)}${investSection(s, here)}${trainSection(s)}${logSection(s)}`;
+  return `${baseSection(s, here)}${shipSection(s)}${investSection(s, here)}${trainSection(s)}`;
+}
+export const renderChallenges = () => challengeSection(L.ensure(S()));
+export const renderLog = () => logSection(S());
+// 아래 탭 '상단'에 붉은 점: 전직할 용병이나 풀 봉인석이 있을 때
+export function companyAlert() {
+  const s = S();
+  return s.player.seals.length > 0 || s.units.some(u => E.nextStep(s, u)?.ready);
 }
 
 function challengeSection(s) {
   const T = s.tower, open = L.towerOpen(s), next = Math.floor(T.claimed / 10) * 10 + 10;
   const R = next <= L.TOWER.max ? L.towerReward(next) : null;
-  let html = `<div class="sec">후반 도전</div>
+  let html = `<div class="sec">후반 도전 · 탑·강적·신화</div>
     <div class="card"><div class="row"><div class="sp"><h4>시련의 탑</h4>
       <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
       <div class="dim2">지면 다음엔 1층부터. 한 번 오르는 데 하루. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
@@ -48,7 +54,7 @@ function challengeSection(s) {
   } else html += `<div class="card dim2">주간 강적은 주인공 Lv${L.WEEKLY.unlock}부터 나타난다.</div>`;
   const beaten = L.bossesBeaten(s);
   html += `<div class="card"><h4>신화 보스</h4>
-    <div class="dim2">${L.mythicOpen(s) ? '사방에 신수가 나타났다. 그 도시 지도 탭에서 도전한다.' : `전설 요괴 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
+    <div class="dim2">${L.mythicOpen(s) ? '사방에 신수가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다.' : `전설 요괴 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
     ${Object.entries(L.MYTHIC).map(([k, M]) => `<div class="row" style="margin-top:6px"><span class="sp">${L.mythicOpen(s) ? `<b>${esc(ENEMIES[k].name)}</b> · ${esc(HUNTS[M.hunt].name)}(${esc(CITIES[HUNTS[M.hunt].city].name)})` : '???'}</span><span class="dim2">${s.mythic[k] ? `${s.mythic[k]}번 이김` : ''}</span></div>`).join('')}
     <div class="dim2" style="margin-top:6px">처음 이기면 신화 장신구와 천외운철. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
   return html;

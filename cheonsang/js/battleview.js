@@ -5,6 +5,7 @@ import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
 import { portrait, unitArtKey, cityArtUrl } from './art.js';
 import * as XV from './visual.js';
+import { skillTheme } from './visual.js';
 import { HUNTS } from './data.js';
 import { sfx } from './fx.js';
 import { play as music } from './music.js';
@@ -17,11 +18,14 @@ const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.str
 function card(s, f) {
   const key = f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid;
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
-  return `<button class="ft ${f.side} ${f.boss ? 'boss' : ''} ${f.row === 'b' ? 'back' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
-    ${portrait(key, info)}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒷줄' : '앞줄'}</span>` : ''}
-    <div class="nm">${esc(f.name)}${f.lv ? ` <span class="dim2">Lv${f.lv}</span>` : ''}<div class="hp"><i></i></div>${f.side === 'a' ? '<div class="spb"><i></i></div>' : ''}</div>
+  const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
+  return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
+    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${f.lv}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}</div>
+    <div class="fti"><div class="fnm">${esc(f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
+// 공격한 카드는 테두리만 빛나고, 맞은 카드는 붉게 번쩍인다 (자리는 그대로)
+function blink(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el['_' + cls]); el['_' + cls] = setTimeout(() => el.classList.remove(cls), ms); }
 
 // 전투 기록: 최근 다섯 판의 피해량 (상단 탭 '지난 전투')
 export function recordBattle(s, title, win, b) {
@@ -43,7 +47,7 @@ export function runBattle(s, { title, enemies, ctx }) {
     const root = $('#battle');
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
     const bgUrl = cityArtUrl(bgCity);
-    root.innerHTML = `${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}
+    root.innerHTML = `<div class="bt-shk">${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}</div>
       <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">상성 보병›기병›원거리›보병</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
@@ -56,9 +60,10 @@ export function runBattle(s, { title, enemies, ctx }) {
       </div>`;
     root.hidden = false;
     const els = {};
-    const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), sp: el.querySelector('.spb i'), f }; };
+    const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
     for (const f of [...b.allies, ...b.enemies]) reg(f);
-    const foesEl = root.querySelector('.side.foes');
+    const foesEl = root.querySelector('.side.foes'), shk = root.querySelector('.bt-shk');
+    let theme = null, themeUntil = 0;
     const fxBox = root.querySelector('.bt-fx'), logEl = root.querySelector('.bt-log');
     { const bd = b.bond, parts = [];   // 인연 알림
       if (bd?.nation) parts.push(`${FACTIONS[bd.nation.f]?.name || ''} ${bd.nation.n}명 · 공방 +${Math.round(bd.nation.pct * 100)}%`);
@@ -73,16 +78,15 @@ export function runBattle(s, { title, enemies, ctx }) {
     const handle = evs => {
       for (const e of evs) {
         if (e.type === 'hit') {
-          const t = els[e.to]; t.el.classList.remove('hitme'); void t.el.offsetWidth; t.el.classList.add('hitme');
-          const a = els[e.from].el; a.classList.add('act'); setTimeout(() => a.classList.remove('act'), 180);
+          const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300);
           float(e.to, e.crit ? `${e.dmg}!` : e.dmg, e.crit ? 'crit' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
-          XV.slash(t.el, e.adv > 1 || e.skill || e.crit);
-          if (e.skill && els[e.from].f.side === 'e' && els[e.from].f.boss) XV.shake(root, true);
-          else if (e.adv > 1 && Math.random() < 0.5) XV.shake(root, false);
+          if (e.skill && theme && b.t <= themeUntil) XV.hitFx(t.el, theme);
+          else XV.slash(t.el, e.adv > 1 || e.crit);
+          if (e.skill && els[e.from].f.side === 'e' && els[e.from].f.boss) XV.shake(shk, true);
           if (e.tag) float(e.from, e.tag, 'heal');
           const now = performance.now();
-          if (now - lastSound > 70) { (e.adv > 1 || e.skill ? sfx.crit : sfx.hit)(); lastSound = now; }
-        } else if (e.type === 'heal') float(e.id, '+' + e.amt, 'heal');
+          if (now - lastSound > 70) { (e.adv > 1 || e.crit ? sfx.crit : sfx.hit)(); lastSound = now; }
+        } else if (e.type === 'heal') { float(e.id, '+' + e.amt, 'heal'); if (theme === 'heal' && b.t <= themeUntil) XV.hitFx(els[e.id].el, 'heal'); }
         else if (e.type === 'dot') { float(e.id, e.dmg, 'poison'); }
         else if (e.type === 'spawn') {
           const f = b.enemies.find(x => x.id === e.id);
@@ -90,34 +94,38 @@ export function runBattle(s, { title, enemies, ctx }) {
           foesEl.classList.toggle('many', b.enemies.length > 4);
           els[e.id].el.classList.add('spawned'); logEl.textContent = `${f.name}이(가) 나타났다!`;
         }
-        else if (e.type === 'buff' || e.type === 'tag') float(e.id, e.text, 'heal');
+        else if (e.type === 'buff' || e.type === 'tag') { float(e.id, e.text, 'heal'); if (e.type === 'buff' && b.t <= themeUntil) XV.hitFx(els[e.id].el, 'guard'); }
         else if (e.type === 'charge') {
           els[e.id].el.classList.add('charging'); sfx.gong(); root.classList.add('danger');
           fxBox.innerHTML = '<div class="bt-warn">큰 공격 준비!<small>필살기로 끊어라</small></div>';
           logEl.textContent = `${els[e.id].f.name}이(가) 힘을 모은다`;
         } else if (e.type === 'stagger') {
-          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); float(e.id, '끊었다!', 'adv'); sfx.crit(); XV.shake(root, true);
+          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); float(e.id, '끊었다!', 'adv'); sfx.crit(); XV.shake(shk, true);
           fxBox.innerHTML = '<div class="bt-skill">끊었다!</div>'; logEl.textContent = '큰 공격을 막아냈다';
         } else if (e.type === 'heavy') {
-          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); XV.shake(root, true);
+          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); XV.shake(shk, true);
           fxBox.innerHTML = '<div class="bt-skill e">일격</div>'; logEl.textContent = `${els[e.id].f.name}의 일격!`;
         } else if (e.type === 'enrage') {
           els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${els[e.id].f.name}이(가) 분노했다`;
         }
-        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); if (!e.fled) XV.shake(root, false); logEl.textContent = `${els[e.id].f.name} ${e.fled ? '달아남' : '쓰러짐'}`; }
+        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); if (!e.fled) XV.shake(shk, false); logEl.textContent = `${els[e.id].f.name} ${e.fled ? '달아남' : '쓰러짐'}`; }
         else if (e.type === 'skill') {
-          sfx.skill();
-          { const F = els[e.id].f; XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SKILLS[F.skill].name), F.side === 'e'); }
-          fxBox.innerHTML = `<div class="bt-skill ${e.side === 'e' ? 'e' : ''}">${esc(SKILLS[els[e.id].f.skill].name)}</div>`;
-          logEl.textContent = `${els[e.id].f.name}의 필살기!`;
+          const F = els[e.id].f, SK = SKILLS[F.skill];
+          theme = skillTheme(F.skill, SK); themeUntil = b.t + 0.05;
+          sfx.theme(theme);
+          XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
+          XV.skillFx(root, theme, F.side === 'e');
+          blink(els[e.id].el, 'atk', 700);
+          fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
+          logEl.textContent = `${F.name}의 필살기!`;
         } else if (e.type === 'end') finish(e.result);
       }
     };
     const paint = () => {
       for (const id in els) {
-        const { f, hp, sp, el } = els[id];
-        hp.style.width = (100 * f.hp / f.maxHp) + '%';
-        if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', canSkill(f) && !b.over); }
+        const o = els[id], { f, hp, sp, el } = o;
+        if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
+        if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', f.side === 'a' && canSkill(f) && !b.over); }
       }
     };
     const loop = now => {
@@ -154,7 +162,7 @@ export function runBattle(s, { title, enemies, ctx }) {
         if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
         html += rankHtml(rec);
-        if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 의원·절에서 해봉하면 용병이 된다.</p>`;
+        if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 상단 › 치료에서 해봉하면 용병이 된다.</p>`;
       } else {
         html = `<h3>패배</h3><p>일행이 부상을 입고 물러났다.${out.lost ? ` 노자 ${won(out.lost)}을 잃었다.` : ''}</p><p class="muted">의원이나 여관에서 몸을 추스르자.</p>`;
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
