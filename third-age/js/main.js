@@ -9,6 +9,7 @@ import { officerById } from './data/officers.js';
 import { showCard } from './ui/card.js';
 import { fac } from './data/factions.js';
 import { playBattles } from './ui/battle.js';
+import { showEvents, ringPanel } from './ui/events.js';
 
 const root = document.getElementById('app');
 let st = null, view = null;
@@ -17,7 +18,7 @@ function toTitle() {
   view?.destroy?.(); view = null;
   titleScreen(root, {
     onNew: () => selectScreen(root, { onStart: start, onBack: toTitle }),
-    onContinue: () => { st = load(); if (st) toMap(); else toast('저장된 연대기가 없습니다.'); },
+    onContinue: () => { st = load(); if (st) { toMap(); pendingEvents(); } else toast('저장된 연대기가 없습니다.'); },
   });
 }
 
@@ -58,9 +59,17 @@ function doTurn() {
   view.refresh();
   const after = () => {
     if (st.over) return gameOver();
-    showReport(st, rep, { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) });
+    showEvents(st, res => {
+      if (res.length) { rep.mine.push(...res); save(st); view.refresh(); }
+      showReport(st, rep, { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) });
+    });
   };
   if (rep.battles?.length) playBattles(st, rep.battles, after); else after();
+}
+
+// 불러온 연대기에 남은 사건
+function pendingEvents() {
+  if (st.pending?.length) showEvents(st, () => { save(st); view.refresh(); });
 }
 
 function gameOver() {
@@ -82,6 +91,7 @@ function openMenu() {
     h('h2', {}, '메뉴'),
     h('button', { class: 'btn wide', onclick: () => { close(); openSlots(); } }, '저장 · 불러오기'),
     st.reports.length ? h('button', { class: 'btn wide', onclick: () => { close(); showReport(st, st.reports[0], { onFound: id => showCard(st, id, { onChange: () => view.refresh() }) }); } }, '지난달 보고 다시 보기') : null,
+    h('button', { class: 'btn wide', onclick: () => { close(); modal(ringPanel(st, { onChange: () => { save(st); view.refresh(); } })); } }, '절대반지 · 연대기'),
     h('button', { class: 'btn wide', onclick: () => { close(); showArtStatus(); } }, '그림 현황'),
     h('button', { class: 'btn wide ghost', onclick: () => { save(st); close(); toTitle(); } }, '저장하고 표지로')));
 }
@@ -95,7 +105,7 @@ function openSlots() {
       h('button', { class: 'btn small', onclick: () => { save(st, k); toast(`슬롯 ${i + 1}에 저장했습니다.`); close(); } }, '저장'),
       h('button', { class: 'btn small ghost', disabled: !slotInfo(k), onclick: () => {
         const s = load(k); if (!s) return;
-        st = s; save(st); close(); toMap(); toast(`슬롯 ${i + 1}을 불러왔습니다.`);
+        st = s; save(st); close(); toMap(); toast(`슬롯 ${i + 1}을 불러왔습니다.`); pendingEvents();
       } }, '불러오기')))));
 }
 

@@ -8,6 +8,7 @@ import { DIFFICULTY } from './state.js';
 import { cityFx } from './domestic.js';
 import { sideOf, isRuler, rulerOf, gainExp, capture, nearestCity } from './officers.js';
 import { PERSONA, AI_WAR, canAttack } from './diplomacy.js';
+import { ringPower, ringCity, transfer } from './ring.js';
 import { j } from '../josa.js';
 
 export const ROWS = ['선봉', '중군', '후위'];
@@ -93,7 +94,7 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
   const startTroops = [0, 1].map(s => cards.filter(c => c.side === s).reduce((n, c) => n + c.troops, 0));
   const morale = [100, 100];
   // 그날의 운(날씨·사기): 양쪽 0.72~1.28
-  const pmul = [0, 1].map(s => (fid[s] === st.player ? diff.playerBattle : 1) * (0.72 + rnd() * 0.56));
+  const pmul = [0, 1].map(s => (fid[s] === st.player ? diff.playerBattle : 1) * ringPower(st, fid[s]) * (0.72 + rnd() * 0.56));
   // 인연: 같은 편에 함께 있으면 서로 +10%
   for (const c of cards) {
     c.bond = c.id && BONDS.some(b => (b.a === c.id || b.b === c.id) && cards.some(x => x.side === c.side && x.id === (b.a === c.id ? b.b : b.a))) ? 1.1 : 1;
@@ -201,6 +202,7 @@ export function applyBattle(st, b, rnd = Math.random) {
   const cityId = b.city, cs = st.cities[cityId], cn = cityById[cityId].name;
   const winF = b.win === 0 ? b.atk : b.def, loseF = b.win === 0 ? b.def : b.atk;
   const taken = b.win === 0;
+  const ringHere = taken && st.ring?.stage === 'held' && st.ring.holder && st.ring.holder === cs.owner && ringCity(st) === cityId;
   const fn = f => factionById[f]?.name || '중립';
   for (const c of b.cards) {
     if (!c.id) continue;
@@ -261,6 +263,11 @@ export function applyBattle(st, b, rnd = Math.random) {
       if (o.prevFaction === b.atk || back) Object.assign(o, { faction: o.prevFaction, status: 'serving', heldBy: null, city: o.prevFaction === b.atk ? cityId : back });
       else Object.assign(o, { faction: null, status: 'free', hidden: false, heldBy: null });
       out.push(`갇혀 있던 ${j(officerById[id].name, '이/가')} 풀려났다.`);
+    }
+    if (ringHere) {
+      out.push(...transfer(st, b.atk));
+      if (b.atk === st.player) (st.trig ||= []).push('ring-found');
+      else if (st.ring.holder === b.atk && factionById[st.player]?.side === 'free') (st.trig ||= []).push('ring-seized');
     }
     if (b.def) out.push(...checkFall(st, b.def));
   } else {

@@ -402,3 +402,42 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 .act .ab { display: flex; flex-wrap: wrap; gap: 6px; }
 .mk.ally::after { box-shadow: 0 0 0 3px rgba(120,170,230,.55); }
 .warn { color: #f1b49a; font-size: 13px; border-left: 3px solid #c4553a; padding: 4px 8px; background: rgba(138,58,38,.15); border-radius: 3px; }
+
+/* ---------- M6 사건 ---------- */
+.modal.event { padding: 0; overflow-x: hidden; max-height: 90vh; }
+.ev-art { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-bottom: 1px solid var(--gold3); }
+.ev-art img { width: 100%; height: 100%; object-fit: cover; display: block; animation: evzoom 9s ease-out both; }
+@keyframes evzoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+.ev-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 16px 10px; background: linear-gradient(transparent, rgba(8,5,3,.92)); }
+.ev-title small { display: block; color: var(--ink2); font-size: 12px; letter-spacing: 1px; }
+.ev-title b { font: 700 23px var(--serif); color: var(--gold2); text-shadow: 0 2px 6px #000; }
+.ev-body { padding: 14px 16px 16px; }
+.ev-text { font-family: var(--serif); line-height: 1.85; color: #e8d8b2; margin: 0 0 12px; font-size: 15px; }
+.ev-chose { color: var(--gold2); font-family: var(--serif); margin: 0 0 6px; }
+.ev-faces { display: flex; gap: 8px; margin: 0 0 12px; }
+.ev-faces figure { margin: 0; width: 52px; text-align: center; }
+.ev-faces img { width: 52px; height: 70px; object-fit: cover; border-radius: 5px; border: 1px solid var(--gold3); display: block; }
+.ev-faces figcaption { font-size: 11px; color: var(--ink2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-choices { display: grid; gap: 8px; }
+.ev-choice { text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--gold3); background: linear-gradient(180deg, rgba(70,50,28,.9), rgba(38,26,15,.95)); cursor: pointer; }
+.ev-choice b { display: block; color: var(--ink); font-size: 15px; }
+.ev-choice small { display: block; color: var(--ink3); font-size: 12px; margin-top: 3px; line-height: 1.45; }
+.ev-choice:active { transform: translateY(1px); border-color: var(--gold); }
+.ev-choice:disabled { opacity: .45; cursor: default; }
+
+/* ---------- M6 반지 ---------- */
+.ring { display: grid; gap: 10px; }
+.ring h2 { margin-bottom: 0; }
+.ring-art { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 1px solid var(--gold3); }
+.ring-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ring-status { font-family: var(--serif); color: #e8d8b2; text-align: center; margin: 0; }
+.ring-path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
+.ring-path li { display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--ink3); text-align: center; }
+.ring-path li i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--gold3); background: #1a120b; }
+.ring-path li.done { color: var(--ink2); } .ring-path li.done i { background: var(--gold3); }
+.ring-path li.here { color: var(--gold2); font-weight: 600; } .ring-path li.here i { background: var(--gold2); box-shadow: 0 0 10px var(--gold); }
+.ring-path li small { color: var(--ink2); font-weight: 400; }
+.ring-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; }
+.ring-kv span { color: var(--ink2); } .ring-kv b { font-weight: 600; } .ring-kv b.bad { color: #e07a5f; }
+.chron summary { color: var(--ink2); cursor: pointer; font-size: 14px; }
+.chron li b { color: var(--gold2); font-weight: 600; }

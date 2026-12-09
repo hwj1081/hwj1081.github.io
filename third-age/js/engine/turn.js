@@ -7,6 +7,8 @@ import { dateText, season } from './state.js';
 import { monthlyLoyalty, S } from './officers.js';
 import { fight, applyBattle, aiPlans, playerPlans, defenseOf } from './battle.js';
 import { afterBattle, monthlyDiplomacy } from './diplomacy.js';
+import { monthlyRing } from './ring.js';
+import { checkEvents } from './events.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
 export function idleOfficers(st) {
@@ -117,6 +119,11 @@ export function endTurn(st, rnd = Math.random) {
   // 4) 날짜
   st.date.m++;
   if (st.date.m > 12) { st.date.m = 1; st.date.y++; }
+  // 5) 반지와 사건 (새 달 첫머리에 일어난다)
+  const rg = monthlyRing(st, rnd);
+  rep.mine.push(...rg.mine); rep.world.push(...rg.world);
+  rep.world.push(...checkEvents(st, [...(st.trig || []), ...rg.events], rnd));
+  st.trig = [];
   if (st.date.m === 9) rep.world.push('들판이 누렇게 익어 간다. 이달에 수확이 있다.');
   if (st.date.m === 12) rep.world.push('겨울이 다가온다.');
 
