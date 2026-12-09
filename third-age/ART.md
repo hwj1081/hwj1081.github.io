@@ -327,6 +327,27 @@ python3 tools/add_art.py              # WebP 로 바꿔 게임에 붙인다
 | `it-rohan-shield.png` | 로한의 방패 | A round green shield with a painted white horse and gold rim. |
 | `it-ring.png` | 절대반지 | A plain gold ring glowing faintly with fiery light, on black stone. |
 
+## 묶음 H — 새 장수 (14장, M13)
+
+**형식.** 묶음 C와 같다. `Format: 1024x1536 portrait. A heroic half-length portrait of one character for a collectible card, three-quarter view, face clearly lit, background suggesting their homeland. Keep the top 10% and bottom 25% of the image as background only (no head or hands there) for card overlays.` 화풍도 묶음 C와 같은 유화풍.
+
+| 파일명 | 장수 | 내용 |
+|---|---|---|
+| `o-arwen.png` | 아르웬 | Dark-haired elven noblewoman with grey eyes and a pale starlike jewel at her throat, midnight-blue riding cloak, waterfall valley at dusk. |
+| `o-mablung.png` | 마블룽 | Hooded ranger of the southern woods in green and brown, face half-masked, longbow drawn, ferns and dappled light. |
+| `o-forlong.png` | 포를롱 | Big, broad old lord with a white beard and a huge axe, simple mail, farmland hills behind a white city. |
+| `o-hama.png` | 하마 | Grim door-warden of a golden hall in mail and a green cloak, long spear held across the doorway, carved wooden pillars. |
+| `o-orophin.png` | 오로핀 | Silver-haired elf scout on a platform high in golden trees, grey cloak, slender bow, evening light. |
+| `o-bofur.png` | 보푸르 | Cheerful dwarf miner with a floppy hat with ear flaps, braided moustache, mattock on his shoulder, lantern-lit mine. |
+| `o-shelob.png` | 쉴롭 | Monstrous ancient spider with clusters of glowing eyes in a black stone tunnel thick with webs, terrifying but painterly. |
+| `o-lugdush.png` | 루그두시 | Heavily armoured big orc warrior with a white hand painted on his helm, cleaver-sword, smoke and furnaces. |
+| `o-hasharin.png` | 하샤린 | Southern desert cavalry captain in red and gold lacquered armour with a black serpent banner, curved sword, sunlit dunes. |
+| `o-cirdan.png` | 키르단 | Very old, tall elf lord with a long silver beard and kind starry eyes, grey robes, white ships in a twilight harbour. |
+| `o-bilbo.png` | 빌보 | Very old white-haired hobbit with a twinkle in his eye, red waistcoat, writing a book by a fire in an elven house. |
+| `o-gwaihir.png` | 과이히르 | Gigantic golden-brown eagle with fierce eyes, wings half open on a mountain crag above the clouds. |
+| `o-ghan.png` | 간부리간 | Short stocky wild man of the woods, wrinkled face, grass skirt and necklace of carved charms, ancient forest with stone statues. |
+| `o-king-dead.png` | 망자의 왕 | Ghostly translucent king with a broken crown and a green-grey glow, spectral host behind him in a dark mountain passage. |
+
 ---
 
 ### 진행 체크
@@ -338,3 +359,4 @@ python3 tools/add_art.py              # WebP 로 바꿔 게임에 붙인다
 - [ ] E 사건 (20)
 - [ ] F 각성·타락 (12)
 - [ ] G 보물 (16)
+- [ ] H 새 장수 (14)

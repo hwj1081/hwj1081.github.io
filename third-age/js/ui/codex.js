@@ -5,6 +5,7 @@ import { OFFICERS, officerById, RANKS, RACES } from '../data/officers.js';
 import { fac } from '../data/factions.js';
 import { TREASURES, AWAKEN, FALL } from '../data/items.js';
 import { EVENTS } from '../engine/events.js';
+import { storyProgress } from '../engine/stories.js';
 import { ENDINGS, summary } from '../engine/endings.js';
 import { meta, ACHIEVEMENTS } from '../engine/meta.js';
 import { showCard } from './card.js';
@@ -43,6 +44,7 @@ export function chronicleScreen(st) {
   const list = [...(st.chronicle || [])].reverse();
   return modal(h('div', { class: 'chronicle' },
     h('h2', {}, `${fac(st.player).name}의 연대기`),
+    (() => { const p = storyProgress(st); return p.total ? h('p', { class: 'note story-prog' }, `세력 이야기 ${p.ch} / ${p.total}장${p.ch >= p.total ? ' · 끝맺음' : p.ch ? ' · 다음 장은 몇 달 뒤에 온다' : ' · 아직 시작되지 않았다'}`) : null; })(),
     list.length ? h('ol', { class: 'chron-list' }, list.map(c => h('li', { class: c.world ? 'world' : '' },
       h('span', { class: 'cd' }, dateTxt(c.date)),
       h('div', {}, h('b', {}, c.title), c.choice ? h('small', { class: 'ch' }, '— ' + c.choice) : null, c.text ? h('p', {}, c.text) : null))))

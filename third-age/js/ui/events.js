@@ -8,7 +8,8 @@ import { eventView, resolveEvent } from '../engine/events.js';
 import { sfx, music } from '../audio.js';
 import { tip } from './advisor.js';
 import { setVariants } from '../art.js';
-import { particles, EVENT_FX, buzz, flash } from '../fx.js';
+import { particles, EVENT_FX, buzz, flash, burst } from '../fx.js';
+import { RANKS } from '../data/officers.js';
 import { STAGES, stageOf, danger, ringStatusText, canSupport, support, canHunt, hunt, RING_COST } from '../engine/ring.js';
 
 const eventArt = v => (v.art && artUrl(v.art)) || (v.city && cityById[v.city] && cityArt(cityById[v.city]))
@@ -20,9 +21,32 @@ export function showEvents(st, done) {
   const next = () => {
     if (!st.pending?.length) { if (results.length) { music('map'); tip(st, 'event'); } return done?.(results); }
     music('event');
-    showEvent(st, 0, t => { if (t) results.push(t); next(); });
+    const p = st.pending[0];
+    const go = () => showEvent(st, 0, t => { if (t) results.push(t); next(); });
+    if (REVEAL[p.id] && st.officers[p.who]) reveal(st, p, go); else go();
   };
   next();
+}
+
+// 각성·승급·재능: 사건 창 앞에 카드가 빛나며 떠오르는 연출
+const REVEAL = { awaken: { k: '각성', cls: 'aw' }, promote: { k: '승급', cls: 'pr' }, talent: { k: '재능', cls: 'ta' } };
+function reveal(st, p, then) {
+  setVariants(st);
+  const R = REVEAL[p.id], o = officerById[p.who];
+  const sub = p.id === 'promote' ? `${RANKS[p.rank].name}의 반열에 오르다` : p.id === 'talent' ? `Lv ${p.lv} · 새로운 재능` : '새로운 모습으로 일어서다';
+  const el = h('div', { class: 'reveal ' + R.cls, role: 'dialog', 'aria-label': `${o.name} ${R.k}` },
+    h('div', { class: 'rv-rays' }),
+    h('div', { class: 'rv-card r-' + (st.officers[p.who].rank || o.rank) }, h('img', { src: portrait({ id: p.who, faction: st.officers[p.who].faction }), alt: '' })),
+    h('div', { class: 'rv-text' }, h('small', {}, R.k), h('b', {}, o.name), h('span', {}, sub)),
+    h('p', { class: 'rv-hint' }, '눌러서 계속'));
+  document.body.append(el);
+  sfx('fanfare'); buzz([20, 40, 60]);
+  const stop = particles(el, 'gold', { density: 1.4 });
+  setTimeout(() => { const r = el.querySelector('.rv-card')?.getBoundingClientRect(); if (r) burst(el, r.left + r.width / 2, r.top + r.height / 2, { n: 40, speed: 7, life: 50, size: 3 }); flash(el, 'rgba(255,236,180,.7)', 500); }, 450);
+  let done = false;
+  const end = () => { if (done) return; done = true; stop(); el.classList.add('out'); setTimeout(() => el.remove(), 350); then(); };
+  setTimeout(() => el.addEventListener('click', end), 600);
+  setTimeout(end, 4200);
 }
 
 export function showEvent(st, i, after) {

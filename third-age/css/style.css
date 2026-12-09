@@ -676,3 +676,27 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
   animation: rays 90s linear infinite; mix-blend-mode: screen; }
 @keyframes rays { to { transform: rotate(360deg); } }
 .title-screen { overflow: hidden; }
+.ibtns{display:flex;gap:4px;flex-direction:column} .sk.tal{border-color:rgba(120,190,255,.35)}
+
+/* M13 각성·승급·재능 연출 */
+.reveal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 18px; background: radial-gradient(circle at 50% 42%, #3a2a10 0%, #0b0703 70%); animation: fade .35s; overflow: hidden; }
+.reveal.out { animation: fadeout .35s both; }
+.reveal.pr { background: radial-gradient(circle at 50% 42%, #102a3a 0%, #04070b 70%); }
+.reveal.ta { background: radial-gradient(circle at 50% 42%, #1d2a12 0%, #050803 70%); }
+.rv-rays { position: absolute; left: 50%; top: 42%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax; background: repeating-conic-gradient(from 0deg, rgba(255,220,140,.16) 0 6deg, transparent 6deg 18deg); animation: rvspin 18s linear infinite; mask: radial-gradient(circle, #000 0 20%, transparent 55%); -webkit-mask: radial-gradient(circle, #000 0 20%, transparent 55%); }
+.reveal.pr .rv-rays { background: repeating-conic-gradient(from 0deg, rgba(150,210,255,.16) 0 6deg, transparent 6deg 18deg); }
+.reveal.ta .rv-rays { background: repeating-conic-gradient(from 0deg, rgba(190,255,150,.14) 0 6deg, transparent 6deg 18deg); }
+@keyframes rvspin { to { transform: rotate(360deg); } }
+.rv-card { position: relative; z-index: 3; width: min(54vw, 240px); aspect-ratio: 3/4; border-radius: 12px; overflow: hidden; border: 3px solid var(--gold, #c9a227); box-shadow: 0 0 40px rgba(255,210,120,.6), 0 10px 30px #000; animation: rvcard .9s cubic-bezier(.2,1.4,.4,1) both; }
+.rv-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 48%, transparent 62%); transform: translateX(-120%); animation: rvshine 1.6s .7s ease-out both; }
+@keyframes rvcard { 0% { transform: scale(.3) rotateY(180deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotateY(0); } }
+@keyframes rvshine { to { transform: translateX(120%); } }
+.rv-text { position: relative; z-index: 3; text-align: center; animation: rvtext .6s .6s both; }
+.rv-text small { display: block; letter-spacing: .5em; color: #f0d27a; font-size: 13px; }
+.rv-text b { display: block; font-family: var(--serif); font-size: 32px; color: #fff3d0; text-shadow: 0 0 18px rgba(255,200,90,.9), 0 3px 8px #000; }
+.rv-text span { color: #e8d9b0; font-size: 14px; }
+@keyframes rvtext { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.rv-hint { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 3; color: rgba(232,217,176,.6); font-size: 12px; animation: fade 1s 1.4s both; }
+.reveal .fx-canvas { z-index: 2; }
+[data-fx="off"] .rv-rays, [data-fx="off"] .rv-card::after { display: none; }

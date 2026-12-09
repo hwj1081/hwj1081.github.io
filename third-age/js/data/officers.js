@@ -1,4 +1,4 @@
-// 장수 70명. s = [무용, 통솔, 지력, 정치, 매력]
+// 장수 84명 (M13에 14명 더함). s = [무용, 통솔, 지력, 정치, 매력]
 // rank: L 전설, H 영웅, E 정예, N 보통 / unit: inf 보병, cav 기병, arc 궁병, sie 공성, spc 특수
 // race: man elf dwarf hobbit maia orc wraith ent beast / faction null = 재야(방랑자)
 const O = (id, name, title, faction, city, race, rank, unit, s) => ({ id, name, title, faction, city, race, rank, unit, s });
@@ -86,6 +86,21 @@ export const OFFICERS = [
   O('treebeard', '나무수염', '엔트의 우두머리', null, 'helms-deep', 'ent', 'L', 'spc', [95, 80, 85, 60, 70]),
   O('beorn', '베오른', '곰으로 변하는 자', null, 'carrock', 'man', 'L', 'spc', [96, 75, 60, 55, 60]),
   O('gollum', '골룸', '반지에 사로잡힌 자', null, 'woodland-realm', 'hobbit', 'N', 'inf', [55, 20, 60, 10, 5]),
+  // M13에 더한 장수
+  O('arwen', '아르웬', '저녁별', 'rivendell', 'rivendell', 'elf', 'H', 'cav', [62, 64, 82, 70, 96]),
+  O('mablung', '마블룽', '이실리엔의 순찰자', 'gondor', 'henneth-annun', 'man', 'E', 'arc', [76, 68, 60, 45, 58]),
+  O('forlong', '포를롱', '로사르나크의 영주', 'gondor', 'minas-tirith', 'man', 'E', 'inf', [80, 70, 45, 55, 72]),
+  O('hama', '하마', '왕궁 문지기', 'rohan', 'edoras', 'man', 'E', 'inf', [74, 66, 55, 50, 62]),
+  O('orophin', '오로핀', '할디르의 아우', 'lorien', 'lothlorien', 'elf', 'E', 'arc', [72, 60, 66, 50, 60]),
+  O('bofur', '보푸르', '광부이자 장난꾼', 'erebor', 'iron-hills', 'dwarf', 'E', 'inf', [70, 55, 55, 62, 76]),
+  O('shelob', '쉴롭', '어둠의 거미', 'mordor', 'cirith-ungol', 'beast', 'L', 'spc', [97, 40, 72, 10, 5]),
+  O('lugdush', '루그두시', '우루크하이 백인대장', 'isengard', 'orthanc', 'orc', 'E', 'inf', [76, 60, 40, 30, 30]),
+  O('hasharin', '하샤린', '검은 뱀 기병대장', 'harad', 'near-harad', 'man', 'E', 'cav', [80, 74, 50, 45, 58]),
+  O('cirdan', '키르단', '배 만드는 이', null, 'grey-havens', 'elf', 'L', 'spc', [70, 80, 94, 82, 90]),
+  O('bilbo', '빌보', '늙은 반지 운반자', null, 'rivendell', 'hobbit', 'E', 'inf', [38, 32, 82, 62, 80]),
+  O('gwaihir', '과이히르', '바람의 왕', null, 'carrock', 'beast', 'L', 'spc', [90, 78, 75, 50, 82]),
+  O('ghan', '간부리간', '드루아단의 우두머리', null, 'dunharrow', 'man', 'E', 'inf', [58, 62, 80, 50, 60]),
+  O('king-dead', '망자의 왕', '검산오름의 맹세 깨뜨린 자', null, 'dunharrow', 'wraith', 'L', 'spc', [90, 90, 60, 20, 30]),
 ];
 
 export const officerById = Object.fromEntries(OFFICERS.map(o => [o.id, o]));

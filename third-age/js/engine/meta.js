@@ -40,7 +40,7 @@ const owned = st => Object.values(st.cities).filter(c => c.owner === st.player).
 const treasures = st => {
   const inv = st.factions[st.player]?.inv || [];
   const eq = Object.values(st.officers).filter(o => o.faction === st.player).flatMap(o => Object.values(o.eq || {}));
-  return new Set([...inv, ...eq].filter(k => TREASURES[k])).size;
+  return new Set([...inv, ...eq].filter(k => TREASURES[String(k).replace(/\+\d$/, '')])).size;
 };
 
 // 한 달이 끝날 때 기록을 모은다. 새로 얻은 업적 목록을 돌려준다
@@ -53,8 +53,8 @@ export function recordMeta(st, D) {
   for (const id of st.events?.seen || []) add(m.events, id);
   for (const [id, o] of Object.entries(st.officers)) if (o.faction === st.player && o.aw && AWAKEN[id]) add(m.events, 'aw:' + AWAKEN[id].key);
   const inv = st.factions[st.player]?.inv || [];
-  for (const k of inv) if (TREASURES[k]) add(m.items, k);
-  for (const o of Object.values(st.officers)) if (o.faction === st.player) for (const k of Object.values(o.eq || {})) if (TREASURES[k]) add(m.items, k);
+  for (const k of inv) if (TREASURES[String(k).replace(/\+\d$/, '')]) add(m.items, String(k).replace(/\+\d$/, ''));
+  for (const o of Object.values(st.officers)) if (o.faction === st.player) for (const k of Object.values(o.eq || {})) if (TREASURES[String(k).replace(/\+\d$/, '')]) add(m.items, String(k).replace(/\+\d$/, ''));
   for (const e of st.endings || []) if (add(m.endings, e) && !['darkness', 'shadow-broken', 'fallen'].includes(e)) m.wins++;
   const got = [];
   for (const a of ACHIEVEMENTS) if (!m.ach.includes(a.id)) { try { if (a.check(st, m, D)) { m.ach.push(a.id); got.push(a); } } catch { /* 옛 저장 */ } }

@@ -35,8 +35,19 @@ export const TREASURES = {
   // 절대반지는 장비가 아니다. 반지 창의 그림으로만 쓴다(it-ring)
 };
 
-export const itemDef = k => CRAFT[k] || TREASURES[k] || null;
+// 강화: 만든 장비만, 'w2+1'처럼 뒤에 +n (최대 +3). 무기는 피해 +4%·무용 +2, 방어구는 받는 피해 −4%·통솔 +2
+export const baseKey = k => String(k || '').replace(/\+\d$/, '');
+export const plusOf = k => +(/\+(\d)$/.exec(k || '')?.[1] || 0);
+export const MAX_PLUS = 3;
+export function itemDef(k) {
+  if (TREASURES[k]) return TREASURES[k];
+  const b = CRAFT[baseKey(k)] || null, n = plusOf(k);
+  if (!b || !n) return b;
+  const s = b.s.map((v, i) => v + (b.slot === 'w' ? (i === 0 ? 2 * n : 0) : b.slot === 'a' ? (i === 1 ? 2 * n : 0) : n));
+  return { ...b, name: `${b.name} +${n}`, s, out: b.slot === 'w' ? (b.out || 1) + 0.04 * n : b.out, in: b.slot === 'a' ? (b.in || 1) - 0.04 * n : b.in, plus: n };
+}
 export const isTreasure = k => !!TREASURES[k];
+export const enhanceCost = k => { const b = CRAFT[baseKey(k)]; return b ? Math.round(b.cost * (0.6 + 0.4 * plusOf(k))) : 0; };
 
 // 각성 9종: 조건(엔진에서 확인), 능력치 상승, 바뀌는 전투 기술, 그림(aw-*)
 export const AWAKEN = {

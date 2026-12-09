@@ -8,6 +8,7 @@ export const AGES = {
   surad: [55, 72], ankar: [40, 70], tark: [38, 70], kuzam: [45, 70], zamira: [33, 72],
   borgast: [52, 72], ulfang: [48, 70], karden: [36, 70], iret: [34, 70], osto: [44, 70],
   aragorn: [87, 210], beorn: [110, 150],
+  forlong: [70, 80], hama: [50, 70], mablung: [40, 90], ghan: [60, 80], bilbo: [128, 131], bofur: [180, 250], hasharin: [40, 70], lugdush: [20, 60],
   frodo: [50, 120], sam: [38, 102], merry: [36, 102], pippin: [28, 104], gollum: [589, 999],
   dain: [252, 262], gimli: [139, 262], gloin: [235, 255], dwalin: [249, 340], thorin3: [64, 250],
 };

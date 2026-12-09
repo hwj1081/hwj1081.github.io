@@ -1,5 +1,5 @@
 // 장비·보물, 각성·타락. DOM을 쓰지 않는다.
-import { CRAFT, TREASURES, AWAKEN, FALL, itemDef, isTreasure } from '../data/items.js';
+import { CRAFT, TREASURES, AWAKEN, FALL, itemDef, isTreasure, baseKey, plusOf, MAX_PLUS, enhanceCost } from '../data/items.js';
 import { officerById } from '../data/officers.js';
 import { cityById } from '../data/cities.js';
 import { factionById, FACTIONS } from '../data/factions.js';
@@ -95,6 +95,19 @@ export const craftLeft = (st, fid = st.player) => {
 export function canCraft(st, k, fid = st.player) {
   const d = CRAFT[k];
   return !!d && smithLevel(st, fid).lv >= d.tier && craftLeft(st, fid) > 0 && st.factions[fid].gold >= d.cost;
+}
+// 강화: 갖춘 만든 장비를 한 단계 (대장간 필요, 이번 달 만들기 횟수를 하나 쓴다)
+export function canEnhance(st, id, slot, fid = st.player) {
+  const k = st.officers[id]?.eq?.[slot];
+  return !!k && !!CRAFT[baseKey(k)] && plusOf(k) < MAX_PLUS && smithLevel(st, fid).lv >= 1 && craftLeft(st, fid) > 0 && st.factions[fid].gold >= enhanceCost(k);
+}
+export function enhance(st, id, slot, fid = st.player) {
+  if (!canEnhance(st, id, slot, fid)) return null;
+  const o = st.officers[id], k = o.eq[slot], F = st.factions[fid];
+  F.gold -= enhanceCost(k);
+  F.crafted = { m: mk(st), n: (F.crafted?.m === mk(st) ? F.crafted.n : 0) + 1 };
+  o.eq[slot] = baseKey(k) + '+' + (plusOf(k) + 1);
+  return `대장장이가 ${j(CRAFT[baseKey(k)].name, '을/를')} 다시 벼려 냈다 (+${plusOf(k) + 1}).`;
 }
 export function craft(st, k, fid = st.player) {
   if (!canCraft(st, k, fid)) return null;

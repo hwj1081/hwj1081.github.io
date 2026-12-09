@@ -51,11 +51,26 @@ export const OFFICER_SKILLS = {
   gandalf: ['light', 'lore'], aragorn: ['command', 'benevolent'], frodo: ['stealth', 'eloquence'], sam: ['unyielding', 'benevolent'],
   merry: ['stealth', null], pippin: ['stealth', 'eloquence'], radagast: ['beast', 'lore'], treebeard: ['beast', 'builder'],
   beorn: ['beast', null], gollum: ['stealth', 'guile'],
+  arwen: ['light', 'benevolent'], mablung: ['ambush', null], forlong: ['valor', 'levy'], hama: ['shieldwall', null], orophin: ['sniper', null],
+  bofur: ['unyielding', 'trade'], shelob: ['beast', 'dread'], lugdush: ['unyielding', null], hasharin: ['charge', null],
+  cirdan: ['light', 'foresight'], bilbo: ['stealth', 'lore'], gwaihir: ['beast', 'foresight'], ghan: ['ambush', 'lore'], 'king-dead': ['terror', null],
 };
 
 // 인연: 같은 도시에 있으면 충성 목표 +5, 함께 출전하면 서로 피해 +10%
 export const BONDS = [
   { a: 'legolas', b: 'gimli', name: '뜻밖의 우정' },
+  { a: 'elrond', b: 'arwen', name: '아버지와 딸' },
+  { a: 'aragorn', b: 'arwen', name: '저녁별의 약속' },
+  { a: 'faramir', b: 'mablung', name: '이실리엔 순찰대' },
+  { a: 'theoden', b: 'hama', name: '왕과 문지기' },
+  { a: 'haldir', b: 'orophin', name: '형제 파수꾼' },
+  { a: 'frodo', b: 'bilbo', name: '삼촌과 조카' },
+  { a: 'gimli', b: 'bofur', name: '산의 친구' },
+  { a: 'gandalf', b: 'gwaihir', name: '바람의 빚' },
+  { a: 'aragorn', b: 'king-dead', name: '맹세의 주인' },
+  { a: 'imrahil', b: 'forlong', name: '남쪽 영주들' },
+  { a: 'surad', b: 'hasharin', name: '왕과 검은 뱀' },
+  { a: 'ugluk', b: 'lugdush', name: '하얀 손의 대장들' },
   { a: 'boromir', b: 'faramir', name: '데네소르의 아들들' },
   { a: 'denethor', b: 'boromir', name: '섭정과 맏아들' },
   { a: 'theoden', b: 'eomer', name: '왕과 조카' },
@@ -82,6 +97,9 @@ export const BONDS = [
   { a: 'gorbag', b: 'shagrat', name: '앙숙' },
   { a: 'surad', b: 'tark', name: '왕과 조련사' },
   { a: 'borgast', b: 'ulfang', name: '족장과 도끼' },
+  { a: 'boromir', b: 'faramir', name: '형제' },
+  { a: 'faramir', b: 'eowyn', name: '치유의 집' },
+  { a: 'legolas', b: 'gimli', name: '뜻밖의 우정' },
 ];
 
 export const bondsOf = id => BONDS.filter(b => b.a === id || b.b === id).map(b => ({ ...b, other: b.a === id ? b.b : b.a }));
@@ -95,4 +113,5 @@ export const domesticFx = id => {
 export const ALLEGIANCE = {
   gandalf: 'free', aragorn: 'free', frodo: 'free', sam: 'free', merry: 'free', pippin: 'free',
   radagast: 'free', treebeard: 'free', beorn: 'free', gollum: 'any',
+  cirdan: 'free', bilbo: 'free', gwaihir: 'free', ghan: 'free', 'king-dead': 'any',
 };

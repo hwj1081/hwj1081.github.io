@@ -200,6 +200,7 @@ export const portrait = (o, thumb) => (variants[o.id] && artUrl(variants[o.id], 
 
 // 보물·장비 (정사각). 그림이 없으면 코드로 그린 표식
 export function itemArt(k) {
+  k = String(k).replace(/\+\d$/, '');
   const a = artUrl('it-' + k, true);
   if (a) return a;
   const key = 'i:' + k;

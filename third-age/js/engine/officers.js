@@ -5,6 +5,7 @@ import { cityById, neighbors } from '../data/cities.js';
 import { bondsOf, domesticFx, ALLEGIANCE } from '../data/skills.js';
 import { j } from '../josa.js';
 import { stats, strip } from './items.js';
+import { TALENTS, TALENT_LV, PROMOTE, PROMOTE_BONUS, talentChoices } from '../data/talents.js';
 
 export const S = (st, id) => stats(st.officers[id]);         // 현재 능력치 (레벨업·장비 반영)
 export const sideOf = id => ALLEGIANCE[id] || factionById[officerById[id].faction]?.side || 'any';
@@ -17,10 +18,37 @@ export const MAX_LV = 10;
 export const expNeed = lv => 40 * lv;          // lv → lv+1 에 필요한 경험치
 const STAT_FROM_CMD = { develop: 3, recruit: 1, train: 1, patrol: 4, search: 2, court: 4, move: null };
 
+// 지금 등급 (승급하면 바뀐다)
+export const rankOf = (st, id) => st?.officers[id]?.rank || officerById[id]?.rank;
+// 재능을 갖는다
+export function takeTalent(st, oid, k) {
+  const live = st.officers[oid], t = TALENTS[k];
+  if (!t || (live.tal || []).includes(k)) return null;
+  (live.tal ||= []).push(k);
+  if (t.s) live.s = live.s.map((v, i) => Math.min(100, v + t.s[i]));
+  return `${j(officerById[oid].name, '이/가')} 재능 "${t.name}"을 익혔다. (${t.desc})`;
+}
+// 레벨 3·5·8: 재능 고르기 (플레이어는 사건으로, AI는 바로) / 레벨 6·9: 승급
+function levelMilestone(st, oid, lv) {
+  const live = st.officers[oid];
+  const mine = live.faction && live.faction === st.player;
+  if (TALENT_LV.includes(lv)) {
+    if (mine) (st.pending ||= []).push({ id: 'talent', who: oid, lv });
+    else { const c = talentChoices(live, oid, lv); if (c[0]) takeTalent(st, oid, c[0]); }
+  }
+  const to = PROMOTE[lv]?.[rankOf(st, oid)];
+  if (to) {
+    live.rank = to;
+    live.s = live.s.map((v, i) => Math.min(100, v + PROMOTE_BONUS[i]));
+    if (mine) (st.pending ||= []).push({ id: 'promote', who: oid, rank: to });
+  }
+}
+
 // 경험치를 더하고, 레벨이 오르면 문장을 돌려준다
 export function gainExp(st, oid, n, statIdx = null, rnd = Math.random) {
   const live = st.officers[oid];
   if (live.level >= MAX_LV) return null;
+  if (live.tal?.includes('learner')) n = Math.round(n * TALENTS.learner.exp);
   live.exp = (live.exp || 0) + n;
   const ups = [];
   while (live.level < MAX_LV && live.exp >= expNeed(live.level)) {
@@ -34,6 +62,7 @@ export function gainExp(st, oid, n, statIdx = null, rnd = Math.random) {
     s[a] = Math.min(100, s[a] + 1 + (rnd() < 0.5 ? 1 : 0));
     s[b] = Math.min(100, s[b] + 1);
     ups.push(live.level);
+    levelMilestone(st, oid, live.level);
   }
   if (!ups.length) return null;
   return `${j(officerById[oid].name, '이/가')} 레벨 ${live.level}에 올랐다!`;
@@ -116,7 +145,8 @@ export const HIRE_COST = { L: 600, H: 350, E: 180, N: 100 };
 // 이 장수(oid)가 재야 장수(tid)를 데려올 확률
 export function courtChance(st, oid, tid, captive = false) {
   const t = officerById[tid], live = st.officers[tid], fid = st.officers[oid].faction;
-  const side = sideOf(tid), fside = factionById[fid].side;
+  if (tid === 'king-dead' && !(st.officers.aragorn?.faction === fid && st.officers.aragorn.status === 'serving')) return 0;
+  const side = sideOf(tid), fside = factionById[fid]?.side;
   let p = BASE[t.rank] + (S(st, oid)[4] - 60) / 150 + skillFx(oid, 'persuade', 0) + (live.courted || 0) * 0.05;
   if (side === fside) p += 0.15; else if (side !== 'any') p -= 0.45;
   if (captive) {
@@ -151,7 +181,7 @@ export function court(st, oid, tid, rnd = Math.random) {
   return `${cn} — ${j(me.name, '이/가')} ${j(t.name, '을/를')} 찾아갔으나 거절당했다. (다음엔 조금 더 쉬워진다)`;
 }
 
-function join(st, tid, fid, loyalty) {
+export function join(st, tid, fid, loyalty) {
   Object.assign(st.officers[tid], { faction: fid, status: 'serving', hidden: false, loyalty, troops: 0, train: 30, courted: 0, heldBy: null });
 }
 
