@@ -10,6 +10,7 @@ import { cityFx } from '../engine/domestic.js';
 import { j } from '../josa.js';
 import { level, levelName } from '../engine/diplomacy.js';
 import { sfx, music } from '../audio.js';
+import { tip } from './advisor.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -22,6 +23,7 @@ export function attackSources(st, target) {
 // 출전 편성 -----------------------------------------------------------
 // preset: 미리 선봉에 둘 장수
 export function planBattle(st, from, target, { preset, onDone } = {}) {
+  tip(st, 'battle');
   const tc = cityById[target], ts = st.cities[target];
   const def = defenseOf(st, target);
   // 이미 이 성으로 가는 출정 명령이 있으면 그 편성을 불러온다

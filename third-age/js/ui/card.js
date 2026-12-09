@@ -11,8 +11,9 @@ import { officerById, STAT_NAMES, RANKS, UNITS, RACES } from '../data/officers.j
 import { skillsOf, bondsOf } from '../data/skills.js';
 import {
   MAX_LV, expNeed, activeBonds, isRuler, loyaltyTarget, canReward, reward, REWARD_COST,
-  persuadeChance, persuade, release, execute, handledThisMonth, courtTargets,
+  persuadeChance, persuade, release, execute, handledThisMonth, courtTargets, canHeir, setHeir,
 } from '../engine/officers.js';
+import { tip } from './advisor.js';
 import { j } from '../josa.js';
 
 const STATUS = { serving: '임관', free: '재야', captive: '포로', injured: '부상', dead: '전사', hostage: '인질' };
@@ -65,6 +66,7 @@ function back(st, o, live) {
       h('tr', {}, h('th', {}, '병종'), h('td', {}, UNITS[o.unit] + (live?.troops ? ` · ${fmt(live.troops)}명 · 훈련 ${live.train}` : ''))),
       live && h('tr', {}, h('th', {}, '상태·위치'), h('td', {}, `${STATUS[live.status] || ''} · ${where}`)),
       live && h('tr', {}, h('th', {}, '경험'), h('td', {}, lvRow)),
+      live?.age != null && live.status !== 'dead' && h('tr', {}, h('th', {}, '나이'), h('td', {}, `${live.age}세` + (live.age >= live.life - 4 ? ' · 늙어 기력이 다해 간다' : ''))),
       live?.spouse && h('tr', {}, h('th', {}, '혼인'), h('td', {}, `${fac(live.spouse).name} 왕가와 혼인`)),
       loyal && h('tr', {}, h('th', {}, '충성'), h('td', {}, h('span', { class: 'meter' + (live.loyalty < 40 ? ' low' : '') }, h('i', { style: { width: live.loyalty + '%' } })),
         ` ${live.loyalty}`, h('small', { class: 'tgt' }, ` → ${loyaltyTarget(st, id)}`)))),
@@ -106,6 +108,8 @@ function actions(st, id, redraw, close) {
     if (!ok && live.rewarded === st.date.y * 12 + st.date.m) out.push(h('small', { class: 'why' }, '이번 달에는 이미 포상했다'));
   }
   if (canEquip(st, id)) out.push(h('button', { class: 'btn small', onclick: () => showEquip(st, id, { onChange: redraw }) }, '장비'));
+  if (canHeir(st, id)) out.push(st.factions[st.player].heir === id ? h('small', { class: 'why heir' }, '♛ 후계자')
+    : h('button', { class: 'btn small ghost', onclick: () => { toast(setHeir(st, id)); redraw(); } }, '후계자 지정'));
   if (live.status === 'captive' && live.heldBy === st.player) {
     const done = handledThisMonth(st, id);
     const p = persuadeChance(st, id);
@@ -156,6 +160,7 @@ export function showCard(st, id, { onChange } = {}) {
 // 장비 창: 칸 셋, 창고, 대장간
 export function showEquip(st, id, { onChange } = {}) {
   const box = h('div', { class: 'equip' });
+  tip(st, 'equip');
   const F = st.factions[st.player];
   const row = (k, btn) => { const d = itemDef(k); return h('div', { class: 'irow' + (isTreasure(k) ? ' tre' : '') },
     h('img', { src: itemArt(k), alt: '' }), h('div', {}, h('b', {}, d.name, h('small', { class: 'sl' }, ' · ' + SLOTS[d.slot])), h('small', {}, itemText(k)), isTreasure(k) ? h('small', { class: 'desc' }, d.desc) : null), btn); };

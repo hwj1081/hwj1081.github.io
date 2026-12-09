@@ -189,6 +189,7 @@ export function emblemPlaceholder(fid) {
 let variants = {};
 export function setVariants(st) {
   variants = {};
+  if (st?.lord) { variants.lord = 'o-lord-' + st.lord.race; }
   for (const [id, o] of Object.entries(st?.officers || {})) {
     if (o.fall && FALL[id]) variants[id] = 'fall-' + FALL[id].key;
     else if (o.aw && AWAKEN[id]) variants[id] = 'aw-' + AWAKEN[id].key;

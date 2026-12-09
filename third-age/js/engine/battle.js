@@ -6,10 +6,11 @@ import { factionById } from '../data/factions.js';
 import { OFFICER_SKILLS, SKILLS, BONDS } from '../data/skills.js';
 import { DIFFICULTY } from './state.js';
 import { cityFx } from './domestic.js';
-import { sideOf, isRuler, rulerOf, gainExp, capture, nearestCity } from './officers.js';
+import { sideOf, isRuler, rulerOf, gainExp, capture, nearestCity, setSuccession } from './officers.js';
 import { PERSONA, AI_WAR, canAttack } from './diplomacy.js';
 import { ringPower, ringCity, transfer } from './ring.js';
 import { stats, gearFx, battleSkill, strip } from './items.js';
+import { chron } from './chronicle.js';
 import { j } from '../josa.js';
 
 export const ROWS = ['선봉', '중군', '후위'];
@@ -242,6 +243,7 @@ export function applyBattle(st, b, rnd = Math.random) {
     if (wall) { wall.lv--; if (!wall.lv) cs.buildings[cs.buildings.indexOf(wall)] = null; }
     // 특수 건물은 새 주인의 것으로 바뀐다 (효과는 새 세력 기준)
     out.push(`${cn} 함락! ${j(fn(b.atk), '이/가')} ${fn(old)}의 성을 차지했다.`);
+    if (b.atk === st.player || old === st.player) chron(st, st.player, b.atk === st.player ? '함락' : '상실', b.atk === st.player ? `${j(cn, '을/를')} 손에 넣었다.` : `${j(cn, '을/를')} ${fn(b.atk)}에게 잃었다.`);
   } else {
     out.push(b.atk === b.def ? '' : `${cn} 공방전 — ${j(fn(b.def), '이/가')} ${fn(b.atk)}의 공격을 막아 냈다.`);
   }
@@ -300,6 +302,12 @@ export function succession(st, fid) {
   const F = st.factions[fid];
   if (!F) return [];
   const rankV = { L: 400, H: 300, E: 200, N: 100 };
+  const heir = F.heir && st.officers[F.heir];
+  if (heir && heir.faction === fid && ['serving', 'injured'].includes(heir.status) && F.heir !== F.ruler) {
+    const id = F.heir; F.ruler = id; F.heir = null; heir.loyalty = 100;
+    chron(st, fid, '새 군주', `${j(officerById[id].name, '이/가')} 지정된 후계자로서 ${factionById[fid].name}의 군주가 되었다.`);
+    return [`${j(officerById[id].name, '이/가')} 지정된 후계자로서 ${factionById[fid].name}의 새 군주로 섰다.`];
+  }
   const cand = Object.keys(st.officers).filter(id => {
     const o = st.officers[id];
     return o.faction === fid && (o.status === 'serving' || o.status === 'injured') && id !== F.ruler;
@@ -307,8 +315,11 @@ export function succession(st, fid) {
   if (!cand.length) { F.ruler = null; return []; }
   F.ruler = cand[0];
   st.officers[cand[0]].loyalty = 100;
+  chron(st, fid, '새 군주', `${j(officerById[cand[0]].name, '이/가')} ${factionById[fid].name}의 군주가 되었다.`);
   return [`${j(officerById[cand[0]].name, '이/가')} ${factionById[fid].name}의 새 군주로 섰다.`];
 }
+
+setSuccession(succession);
 
 // 성이 하나도 남지 않으면 세력이 무너진다
 export function checkFall(st, fid) {
@@ -320,6 +331,7 @@ export function checkFall(st, fid) {
     Object.assign(o, { faction: null, status: o.status === 'dead' ? 'dead' : 'free', hidden: false, troops: 0 });
   }
   if (fid === st.player) st.over = 'fallen';
+  chron(st, null, '멸망', `${j(factionById[fid].name, '이/가')} 무너졌다.`);
   return [`${j(factionById[fid].name, '이/가')} 무너졌다. 남은 장수들은 뿔뿔이 흩어졌다.`];
 }
 
@@ -344,7 +356,7 @@ export function aiPlans(st, rnd = Math.random) {
       for (const n of neighborsOf(cid)) {
         const ts = st.cities[n];
         if (ts.owner === fid || busy.has(n)) continue;
-        if (ts.owner === st.player && months < (GRACE[st.difficulty] ?? 4)) continue; // 처음 몇 달은 플레이어를 건드리지 않는다
+        if (ts.owner === st.player && months < (GRACE[st.difficulty] ?? 4) + (st.player === 'lord' ? 8 : 0)) continue; // 처음 몇 달은 플레이어를 건드리지 않는다
         if (!canAttack(st, fid, ts.owner, rnd)) continue; // 동맹·휴전·우호는 치지 않는다
         if (!ts.owner && rnd() < 0.6) continue;     // 중립 마을은 가끔만
         const plan = { atk: { fid, from: cid, ids: [...ids, null, null].slice(0, 3), form: 'atk' }, def: defenseOf(st, n) };

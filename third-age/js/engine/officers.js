@@ -184,6 +184,7 @@ export function persuade(st, tid, rnd = Math.random) {
   o.handled = monthKey(st);
   if (rnd() < persuadeChance(st, tid, o.heldBy)) {
     join(st, tid, o.heldBy, 45);
+    if (o.faction === st.player) (st.stats ||= { wins: 0, losses: 0, joined: 0 }).joined++;
     return { ok: true, text: `${j(t.name, '이/가')} 마침내 무릎을 꿇고 충성을 맹세했다.` };
   }
   o.loyalty = Math.max(0, (o.loyalty || 70) - 8); // 옛 주인에 대한 마음이 조금씩 흔들린다
@@ -227,4 +228,47 @@ export function nearestCity(st, from, fid) {
     q = nq;
   }
   return null;
+}
+
+// 나이와 수명 ---------------------------------------------------------------
+// 해가 바뀔 때 한 살씩. 수명이 가까우면 세상을 떠날 수 있다. 문장 목록 [{fid, text}]
+export function yearlyAging(st, rnd = Math.random) {
+  const out = [];
+  for (const [id, o] of Object.entries(st.officers)) {
+    if (o.age == null || o.status === 'dead') continue;
+    o.age++;
+    if (o.status === 'quest') continue;
+    const over = o.age - o.life;
+    const p = over >= 0 ? 0.3 + over * 0.08 : over >= -4 ? 0.06 : 0;
+    if (p && rnd() < p) out.push(...naturalDeath(st, id));
+  }
+  return out;
+}
+
+// 늙어서 세상을 떠난다. 보물은 세력 창고로, 군주였다면 승계
+export function naturalDeath(st, id) {
+  const o = st.officers[id], fid = o.faction, name = officerById[id].name;
+  const cs = st.cities[o.city];
+  if (cs) for (const k of ['governor', 'general', 'advisor']) if (cs[k] === id) cs[k] = null;
+  delete st.orders?.[id];
+  const was = fid && rulerOf(st, fid) === id;
+  strip(st, id, fid, { lose: false });
+  Object.assign(o, { status: 'dead', troops: 0, heldBy: null, faction: null });
+  const out = [{ fid, text: `${j(name, '이/가')} ${o.age}세로 세상을 떠났다.` }];
+  if (fid && st.factions[fid]?.heir === id) st.factions[fid].heir = null;
+  if (was) for (const t of succeedFn(st, fid)) out.push({ fid, text: t });
+  return out;
+}
+let succeedFn = () => [];
+export const setSuccession = fn => { succeedFn = fn; };
+
+// 후계자 지정 (군주가 쓰러지면 이 장수가 잇는다)
+export const canHeir = (st, id) => {
+  const o = st.officers[id];
+  return o.faction === st.player && ['serving', 'injured'].includes(o.status) && !isRuler(st, id);
+};
+export function setHeir(st, id) {
+  if (!canHeir(st, id)) return null;
+  st.factions[st.player].heir = id;
+  return `${j(officerById[id].name, '을/를')} 후계자로 정했다.`;
 }
