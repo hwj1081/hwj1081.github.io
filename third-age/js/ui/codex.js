@@ -16,7 +16,7 @@ const dateTxt = d => `${d.y}년 ${d.m}월`;
 // 엔딩 ------------------------------------------------------------------
 export function showEnding(st, id, { onContinue, onTitle } = {}) {
   const E = ENDINGS[id], S = summary(st);
-  music('event'); sfx(E.kind === 'lose' ? 'drum' : 'bell');
+  music(E.kind === 'lose' ? 'lament' : 'title'); sfx(E.kind === 'lose' ? 'drum' : 'bell');
   const back = h('div', { class: 'modal-back ending-back' });
   let stopFx = () => {};
   const close = () => { stopFx(); back.classList.add('out'); setTimeout(() => back.remove(), 200); };

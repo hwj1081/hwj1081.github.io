@@ -14,6 +14,9 @@ const KINDS = {
   dust:   { n: 34, color: ['#f6dc8c', '#fff2c4'], size: [0.8, 2.2], vy: [-0.18, 0.12], vx: [-0.12, 0.18], glow: 6, life: [240, 480], from: 'any', twinkle: true },
   ash:    { n: 50, color: ['#9c958c', '#6f6a64', '#c7c0b6'], size: [1, 2.6], vy: [0.2, 0.6], vx: [-0.3, 0.1], glow: 0, life: [400, 700], from: 'top', sway: true },
   gold:   { n: 60, color: ['#ffe39a', '#f0c75a', '#fff6d6'], size: [1.2, 3.4], vy: [-0.6, -0.15], vx: [-0.3, 0.3], glow: 12, life: [200, 380], from: 'bottom', twinkle: true },
+  leaves: { n: 26, color: ['#c8742a', '#a3521c', '#d9a040', '#8a3a14'], size: [2.2, 4.2], vy: [0.4, 0.9], vx: [-0.6, -0.1], glow: 0, life: [400, 700], from: 'top', sway: true, leaf: true },
+  petals: { n: 24, color: ['#f6d6e0', '#fff0f4', '#f0c0d0'], size: [1.6, 3], vy: [0.25, 0.6], vx: [-0.1, 0.4], glow: 0, life: [400, 700], from: 'top', sway: true, leaf: true },
+  fireflies: { n: 22, color: ['#e8f59a', '#fff7b0'], size: [1, 2], vy: [-0.15, 0.15], vx: [-0.2, 0.2], glow: 14, life: [200, 400], from: 'any', twinkle: true },
   mist:   { n: 14, color: ['#cfd8e0'], size: [40, 90], vy: [-0.05, 0.05], vx: [0.08, 0.25], glow: 0, life: [600, 900], from: 'any', alpha: 0.05 },
 };
 const R = (a, b) => a + Math.random() * (b - a);
@@ -33,7 +36,7 @@ export function particles(host, kind, { density = 1, area = null } = {}) {
   size();
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(size) : null;
   ro?.observe(host);
-  const count = Math.round(K.n * density * (lv === 'low' ? 0.35 : 1));
+  const count = Math.round(K.n * density * (lv === 'low' ? 0.35 : 1.35));
   const spawn = (p = {}, init = false) => {
     const a = area || { x: 0, y: 0, w: 1, h: 1 };
     const x = (a.x + Math.random() * a.w) * W;
@@ -55,7 +58,10 @@ export function particles(host, kind, { density = 1, area = null } = {}) {
         ctx.globalAlpha = Math.max(0, k * tw) * (K.alpha || 0.9);
         ctx.fillStyle = p.c;
         if (K.glow) { ctx.shadowColor = p.c; ctx.shadowBlur = K.glow; } else ctx.shadowBlur = 0;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+        ctx.beginPath();
+        if (K.leaf) ctx.ellipse(p.x, p.y, p.r * 1.6, p.r * 0.7, Math.sin((p.t + p.ph * 40) / 25) * 1.4, 0, 6.283);
+        else ctx.arc(p.x, p.y, p.r, 0, 6.283);
+        ctx.fill();
       }
     }
     raf = requestAnimationFrame(step);

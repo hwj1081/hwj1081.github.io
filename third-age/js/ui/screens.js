@@ -32,6 +32,7 @@ export function titleScreen(root, { onNew, onContinue, onCodex, onGallery, onImp
           h('button', { class: 'btn ghost', onclick: () => onImport?.() }, '저장 가져오기')),
         inst)));
   particles(root.querySelector('.title-screen'), 'embers', { density: 0.8, area: { x: 0, y: 0.35, w: 1, h: 0.65 } });
+  particles(root.querySelector('.title-screen'), 'dust', { density: 0.6, area: { x: 0.3, y: 0.1, w: 0.7, h: 0.5 } });
 }
 
 export function selectScreen(root, { onStart, onBack }) {

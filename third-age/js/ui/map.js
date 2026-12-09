@@ -46,7 +46,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     seasonNow = s;
     vp.dataset.season = s;
     snowStop?.(); snowStop = null;
-    if (s === '겨울') snowStop = particles(vp, 'snow', { density: 0.7 });
+    snowStop = particles(vp, { 봄: 'petals', 여름: 'fireflies', 가을: 'leaves', 겨울: 'snow' }[s], { density: s === '겨울' ? 0.7 : 0.6 });
   }
   requestAnimationFrame(paintSeason);
 

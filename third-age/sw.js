@@ -3,7 +3,7 @@
 // 그림·글꼴: 한 번 받으면 캐시에서 꺼내 쓴다.
 // CORE 목록은 tools/build_sw.py가 채운다.
 const PREFIX = 'ta-';
-const VERSION = PREFIX + 'm10-1';
+const VERSION = PREFIX + 'm11-1';
 const ART = PREFIX + 'art';
 const FONT = PREFIX + 'font';
 const CORE = [
@@ -43,6 +43,7 @@ const CORE = [
   'js/josa.js',
   'js/main.js',
   'js/pwa.js',
+  'js/songs.js',
   'js/ui/advisor.js',
   'js/ui/battle.js',
   'js/ui/card.js',
