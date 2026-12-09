@@ -775,7 +775,8 @@ button.warn { background: linear-gradient(#8a352c, #5e231d); border-color: #b452
 .side.allies.two .ft .ftp { aspect-ratio: 1 / 1; width: 100%; flex: none; }
 
 /* v0.13 역할 표시 */
-.rl { display: inline-block; font: 700 9px/13px serif; min-width: 13px; height: 13px; border-radius: 3px; margin-right: 2px; text-align: center; color: #f4ead2; background: #555; vertical-align: 1px; }
+.rl { display: inline-block; font: 700 10px/15px var(--sans, sans-serif); height: 15px; padding: 0 4px; border-radius: 4px; margin-right: 3px; text-align: center; color: #f4ead2; background: #555; vertical-align: 1px; white-space: nowrap; }
+.ft .ftrl { position: absolute; left: 3px; bottom: 3px; z-index: 1; margin: 0; font-size: 9.5px; height: 14px; line-height: 14px; padding: 0 3px; opacity: .92; }
 .rl-grd { background: #3d5a80; } .rl-asl { background: #9b2c2c; } .rl-sht { background: #7a5b17; } .rl-tac { background: #5b3d80; } .rl-med { background: #2f6b4f; }
 .rolebar { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 12px; margin: 4px 6px 6px; }
 .rolebar .fm { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(201,162,39,.7); color: #e8c96a; background: rgba(201,162,39,.12); }

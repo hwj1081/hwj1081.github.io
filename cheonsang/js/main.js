@@ -379,8 +379,8 @@ function openCity(id) {
   openSheet(`<h3>${esc(C.name)} <small class="muted">${esc(C.hanja)}</small> ${fTag(S.cities[id].owner)}</h3>${body}${mem}`);
 }
 
-// 역할 표시: 盾 방패
-const roleTag = D => { const r = roleOf(D); return `<b class="rl rl-${r}">${ROLES[r].icon}</b>${ROLES[r].name}`; };
+// 역할 표시: 색 띠에 한글 이름 (방패·돌격·사격·책사·의원)
+const roleTag = D => { const r = roleOf(D); return `<b class="rl rl-${r}">${ROLES[r].name}</b>`; };
 // 출전 파티 역할 수와 켜진 편성 효과
 function roleBar(units) {
   const roles = units.map(u => roleOf(UNITS[u.tid])), n = {};
