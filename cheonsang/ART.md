@@ -158,6 +158,27 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `namman_gunner_hero.webp` | 남만 포병대장 | legendary Manila artillery captain, gilded breastplate and plumed helmet, ornate long musket, cannon smoke |
 | `jurchen_rider_hero.webp` | 바투르 | legendary Jurchen hero horse archer, golden lamellar armor, eagle on the shoulder, powerful composite bow |
 
+### 3.8 전설 전직 모습 11장 (역사 인물) — 우선순위 3
+
+영웅 용병이 Lv25에 전설로 전직하면 역사 인물이 된다. 없으면 한 단계 아래 그림을 쓴다.
+역사 인물이라 실제 초상과 똑같이 그릴 필요는 없다. 시대 복식과 분위기만 맞추고, 앞 단계 그림을 참조로 올리면 이어지는 느낌이 난다.
+
+공통 문구 앞에 붙일 전설 문구: `legendary historical figure, heroic and dignified, the finest period armor or robes, radiant golden aura, epic atmosphere,`
+
+| 파일 이름 | 전설 | 프롬프트 (앞부분) |
+|---|---|---|
+| `joseon_archer_legend.webp` | 권율 | Joseon dynasty commander-in-chief Gwon Yul, general's armor and helmet, commanding from a mountain fortress wall, bow in hand |
+| `joseon_monk_legend.webp` | 사명대사 | Joseon warrior monk master Samyeong, grey and brown kasaya, long beard, prayer beads and staff, calm and fearless |
+| `ming_spearman_legend.webp` | 이여송 | Ming dynasty general Li Rusong, ornate Ming armor with red cape, long spear, war horse in the background |
+| `ming_shield_legend.webp` | 등자룡 | elderly Ming naval general Deng Zilong, white beard, battle-worn armor, large shield, warships behind |
+| `ming_taoist_legend.webp` | 이시진 | Ming physician and herbalist Li Shizhen, scholar robes, medicine basket with herbs, holding a book, wise old man |
+| `japan_gunner_legend.webp` | 사이카 마고이치 | Saika Magoichi, legendary Japanese arquebus mercenary captain, crow crest, black armor, matchlock with smoke |
+| `japan_samurai_legend.webp` | 미야모토 무사시 | Miyamoto Musashi, wandering swordsman with two swords, simple dark kimono, wild hair, piercing gaze |
+| `jurchen_axe_legend.webp` | 에이두 | Jurchen warlord Eidu, heavy banner armor with fur, enormous battle axe, fierce bearded face |
+| `ryukyu_staff_legend.webp` | 자나 우에카타 | Ryukyu kingdom noble minister Jana Ueekata, red court robes and hachimaki, holding a staff, loyal and resolute, sea and castle behind |
+| `namman_gunner_legend.webp` | 라자 술레이만 | Rajah Sulayman, 16th century ruler of Maynila, gold ornaments, red and gold garments, kris dagger and musket, bay of Manila behind |
+| `jurchen_rider_legend.webp` | 누르하치 | Nurhaci, founder of the Eight Banners, Jurchen khan in golden armor with fur hat, bow, banners in the wind |
+
 ## 4. 완성 프롬프트 예시
 
 표의 앞부분 뒤에 공통 스타일 문구를 붙이면 된다.

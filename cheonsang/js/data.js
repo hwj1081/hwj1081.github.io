@@ -137,6 +137,18 @@ export const SKILLS = {
   a_staff:    { name: '선풍 봉',     kind: 'multi', n: 7, power: 0.85 },
   a_musket:   { name: '정밀 사격',   kind: 'single', power: 4.2 },
   a_horsebow: { name: '질풍 기사',   kind: 'multi', n: 5, power: 1.15 },
+  // 전설 전직 필살기 (역사 인물)
+  l_haengju:  { name: '행주 화살비', kind: 'all', power: 1.7, rally: 0.2 },
+  l_samyeong: { name: '승군 호법',   kind: 'guard', power: 0.6, heal: 0.35 },
+  l_pyongyang:{ name: '평양 돌파',   kind: 'multi', n: 4, power: 1.75 },
+  l_deng:     { name: '수군 방진',   kind: 'all', power: 1.25, guard: 0.4 },
+  l_bencao:   { name: '본초 비방',   kind: 'heal', power: 0.7 },
+  l_saika:    { name: '사이카 철포대', kind: 'multi', n: 5, power: 1.5 },
+  l_niten:    { name: '이천일류',   kind: 'multi', n: 2, power: 3.0 },
+  l_eidu:     { name: '파진 도끼',   kind: 'all', power: 1.8 },
+  l_jana:     { name: '충절의 봉',   kind: 'multi', n: 8, power: 0.95 },
+  l_sulayman: { name: '마닐라 포성', kind: 'all', power: 1.7 },
+  l_banner:   { name: '팔기 돌격',   kind: 'all', power: 1.6, rally: 0.3 },
 };
 
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
@@ -178,6 +190,21 @@ export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
 export const PROMOTE = { level: 10, cost: 1500, mult: 1.35 };
 // 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
 export const ASCEND = { level: 20, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
+// 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
+export const LEGEND = { level: 25, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
+export const LEGEND_FORM = {
+  joseon_archer: { name: '권율',           skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 활 한 자루로 시작한 그대의 궁수가 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
+  joseon_monk:   { name: '사명대사',       skill: 'l_samyeong', tale: '승병을 이끌고 나라를 지킨 큰스님. 염주와 지팡이를 든 채 적진에 담판을 지으러 가던 그 담대함이 깃들었다.' },
+  ming_spearman: { name: '이여송',         skill: 'l_pyongyang', tale: '명의 원군을 이끌고 평양성을 되찾은 제독. 장창 끝에 기병의 기세가 실린다.' },
+  ming_shield:   { name: '등자룡',         skill: 'l_deng',     tale: '일흔이 넘어서도 바다에 나선 명의 노장. 마지막까지 방패를 내려놓지 않은 그 뜻을 이었다.' },
+  ming_taoist:   { name: '이시진',         skill: 'l_bencao',   tale: '평생 산과 들의 약초를 모아 본초강목을 지은 의원. 그의 처방 한 첩이면 쓰러진 이도 다시 일어선다.' },
+  japan_gunner:  { name: '사이카 마고이치', skill: 'l_saika',    tale: '철포 용병단 사이카슈를 이끈 사수. 줄지어 불을 뿜는 철포대의 맨 앞에 선다.' },
+  japan_samurai: { name: '미야모토 무사시', skill: 'l_niten',    tale: '두 자루 칼을 쓰는 떠돌이 검객. 평생 진 적이 없다는 그의 검이 상단을 지킨다.' },
+  jurchen_axe:   { name: '에이두',         skill: 'l_eidu',     tale: '누르하치와 함께 여진을 하나로 묶은 맹장. 큰 도끼로 적진의 한가운데를 가른다.' },
+  ryukyu_staff:  { name: '자나 우에카타',   skill: 'l_jana',     tale: '류큐 왕국의 충신. 나라가 흔들릴 때에도 끝까지 뜻을 굽히지 않았다는 그 기개가 봉 끝에 서린다.' },
+  namman_gunner: { name: '라자 술레이만',   skill: 'l_sulayman', tale: '마닐라를 다스리며 바다 건너 온 함대에 맞선 왕. 그의 포성이 만(灣)을 울린다.' },
+  jurchen_rider: { name: '누르하치',       skill: 'l_banner',   tale: '흩어진 여진 부족을 모아 팔기를 세운 칸. 그가 깃발을 들면 기병이 바람처럼 내달린다.' },
+};
 export const ASCEND_FORM = {
   joseon_archer: { name: '신궁',         skill: 'a_volley' },
   joseon_monk:   { name: '호국 대사',     skill: 'a_vajra' },
@@ -269,6 +296,7 @@ export const ACHIEVEMENTS = [
   { id: 'hire5',        name: '용병단',       desc: '용병 5명 보유', title: '용병대장' },
   { id: 'promote',      name: '정예 육성',     desc: '용병 한 명을 정예로 전직', title: '조련사' },
   { id: 'ascend',       name: '영웅의 탄생',   desc: '정예 용병을 영웅으로 전직', title: '영웅 조련사' },
+  { id: 'legendary',    name: '역사에 이름을', desc: '영웅 용병을 전설로 전직', title: '사관(史官)' },
   { id: 'hero',         name: '영웅과 함께',   desc: '영웅 용병 영입', title: '영웅의 벗' },
   { id: 'legend',       name: '봉인 해제',     desc: '전설 요괴 용병 획득', title: '요괴 사냥꾼' },
   { id: 'war',          name: '참전',         desc: '전쟁에서 전공 세우기', title: '의병' },

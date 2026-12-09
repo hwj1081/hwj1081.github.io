@@ -462,3 +462,7 @@ button .ink { position: absolute; border-radius: 50%; background: radial-gradien
 .tpath span.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(241,207,122,.3); } .tpath span.on b { color: #f3dfa8; }
 .tpath i { align-self: center; color: #6b5c45; font-style: normal; }
 .flip.gold .front { box-shadow: 0 0 60px rgba(255,200,90,.95); }
+.tpath span.leg b { color: #c9a24f; }
+.tpath span.leg.on { border-color: #ffcf6a; background: linear-gradient(160deg, #3a2a10, #1c140a); box-shadow: 0 0 14px rgba(255,200,90,.5); }
+.legbtn:not(:disabled) { background: linear-gradient(180deg, #f5d27a, #b8862e); color: #2a1a05; box-shadow: 0 0 16px rgba(255,200,90,.45); }
+.tpath { gap: 2px; } .tpath span { padding: 6px 2px; } .tpath span b { font-size: 11px; word-break: keep-all; }
