@@ -1,6 +1,6 @@
 # 천상 — 그림 제작 목록
 
-그래픽은 B. 일러스트형(수묵 담채풍)으로 확정. 아래 33장을 AI 이미지 생성 도구로 만들어 `cheonsang/assets/` 폴더에 넣으면 된다.
+그래픽은 B. 일러스트형(수묵 담채풍)으로 확정. 아래 그림들을 AI 이미지 생성 도구로 만들어 `cheonsang/assets/` 폴더에 넣으면 된다.
 그림이 없는 항목은 게임에서 임시 그림으로 보이므로, 한 번에 다 만들 필요는 없다. 우선순위 1부터 만든다.
 
 ## 1. 통일감을 위한 규칙
@@ -114,6 +114,28 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `hero_f_bow.webp` | 여, 궁사 | young East Asian female archer merchant, quiver on the back, travel clothes |
 | `hero_m_taoist.webp` | 남, 도사 | young East Asian male Taoist mage merchant, talismans, wide sleeves |
 | `hero_f_taoist.webp` | 여, 도사 | young East Asian female Taoist mage merchant, talismans, wide sleeves |
+
+### 3.6 전직(정예) 모습 11장 — 우선순위 2
+
+일반 용병이 Lv10에 전직하면 이 그림으로 바뀐다. 그림이 없는 용병은 원래 그림을 그대로 쓴다.
+**같은 인물로 보이게 만드는 법:** ChatGPT에 원래 그림(예: `joseon_archer.webp`)을 함께 올리고
+"이 그림과 같은 인물, 같은 화풍으로, 더 높은 계급의 노련한 모습으로 그려 줘"라고 한 뒤 아래 프롬프트를 붙인다.
+
+공통 문구 앞에 붙일 정예 문구: `same character as the reference image, veteran elite officer version, more ornate armor and gear, confident battle-hardened expression, subtle golden accents,`
+
+| 파일 이름 | 정예 | 프롬프트 (앞부분) |
+|---|---|---|
+| `joseon_archer_elite.webp` | 정예 조선 궁수 | Joseon royal guard archer commander, black gat with red tassel and feather, dark blue armored robe with brass studs, ornate horn bow, full quiver |
+| `joseon_monk_elite.webp` | 정예 조선 승병 | Joseon warrior monk leader, grey robe over iron scale vest, prayer beads, iron-capped long staff, stern calm eyes |
+| `ming_spearman_elite.webp` | 정예 명 창병 | Ming dynasty spear captain, red lacquered lamellar armor, plumed helmet, long spear with red tassel |
+| `ming_shield_elite.webp` | 정예 명 등패수 | Ming rattan shield veteran, painted tiger face on the round rattan shield, broadsword, padded armor with metal plates |
+| `ming_taoist_elite.webp` | 정예 명 도사 | Ming high Taoist priest, purple and gold robes with yin yang and star patterns, glowing talismans floating, crown-like Taoist hat |
+| `japan_gunner_elite.webp` | 정예 일본 철포병 | Japanese arquebus squad leader, lacquered jingasa with clan crest, armored vest, ornate matchlock with gold inlay, smoking fuse |
+| `japan_samurai_elite.webp` | 정예 일본 무사 | Japanese samurai commander, full lacquered armor with crested kabuto, sashimono banner on the back, katana drawn |
+| `jurchen_axe_elite.webp` | 정예 여진 도끼병 | Jurchen banner warrior chief, heavy iron lamellar armor with fur mantle, huge double-bladed axe, braided queue |
+| `ryukyu_staff_elite.webp` | 정예 류큐 봉술가 | Ryukyu royal court martial arts master, red and gold kingdom robes, hachimaki, lacquered bo staff, ocean wind |
+| `namman_gunner_elite.webp` | 정예 남만 총수 | veteran Manila mercenary musketeer sergeant, polished morion helmet with plume, breastplate, bandolier, long musket |
+| `jurchen_rider_elite.webp` | 정예 여진 기마궁수 | Jurchen elite horse archer captain, fur-trimmed iron helmet with tall spike, lamellar armor, composite bow, eagle feather |
 
 ## 4. 완성 프롬프트 예시
 

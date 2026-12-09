@@ -31,10 +31,13 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
   </svg>`;
 }
 
-export function unitArtKey(s, tid) {
+// promoted: 전직한 용병은 <이름>_elite 그림이 있으면 그것을 쓴다
+export function unitArtKey(s, tid, promoted = false) {
   if (tid.startsWith('hero_')) return `hero_${s.player.gender}_${tid.slice(5)}`;
+  if (promoted && HAS_PT.has(tid + '_elite')) return tid + '_elite';
   return tid;
 }
+export const hasEliteArt = tid => HAS_PT.has(tid + '_elite');
 
 export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : null;
 

@@ -2,7 +2,7 @@
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
-  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -63,6 +63,8 @@ export function migrate(s) {
   const P = s.player;
   for (const f in FACTIONS) { P.merit[f] ??= 0; P.standing[f] ??= 0; }
   P.mats ??= { iron: 0, hide: 0, spirit: 0 };
+  P.bag ??= [];
+  for (const u of s.units) { u.eq ??= { w: null, a: null }; u.eq.r ??= null; }
   P.monopoly ??= null;
   P.visited ??= { [P.city]: true };
   s.shops ??= {};
@@ -90,7 +92,7 @@ export function log(s, text) { s.news.unshift({ day: s.day, text }); s.news.leng
 
 // ---------- 유닛 ----------
 export function addUnit(s, tid, lv = 1) {
-  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1, eq: { w: null, a: null } };
+  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1, eq: { w: null, a: null, r: null } };
   u.hp = unitStats(s, u).hp;
   s.units.push(u);
   s.collection[tid] = true;
@@ -108,7 +110,22 @@ export function unitStats(s, u) {
   const atkB = w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0;
   const defB = a ? EQUIP.armor.tier * a.tier + EQUIP.armor.plus * a.plus : 0;
   const hpB = a ? EQUIP.armor.hp * a.tier + EQUIP.armor.plus * a.plus : 0;
-  return { hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB)), def: Math.round(T.def * m * (1 + defB)), spd: T.spd };
+  const c = charmStats(u.eq?.r);
+  return { hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB)), def: Math.round(T.def * m * (1 + defB)),
+    spd: Math.round(T.spd * (1 + c.spd) * 10) / 10, crit: c.crit, sp: c.sp, drain: c.drain, ward: c.ward, exp: c.exp };
+}
+// 장신구 효과 합계. it = { kind, plus }
+export function charmStats(it) {
+  const o = {}; for (const k in CHARM_STATS) o[k] = 0;
+  const C = it && CHARMS[it.kind];
+  if (C) for (const k in C.base) o[k] = C.base[k] + (C.plus[k] || 0) * (it.plus || 0);
+  return o;
+}
+// 장비 가방: 뺀 장비, 내보낸 용병의 장비, 보스 전리품
+export function toBag(s, item) {
+  if (!item) return true;
+  if (s.player.bag.length >= BAG_MAX) return false;
+  s.player.bag.push(item); return true;
 }
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
@@ -145,8 +162,11 @@ export function dismiss(s, uid) {
   const u = unitById(s, uid);
   if (!u || isHero(u)) return;
   for (const c of s.caravans) if (c.escort === uid) c.escort = null;
+  let lost = 0;
+  for (const k of ['w', 'a', 'r']) { const it = u.eq?.[k]; if (it && !toBag(s, { slot: k, ...it })) lost++; }
   s.units = s.units.filter(x => x !== u);
   s.party = s.party.filter(x => x !== uid);
+  return lost;
 }
 
 export function togglePartyMember(s, uid) {
@@ -630,7 +650,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12));
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) {
-    const ups = gainExp(s, u, out.exp);
+    const ups = gainExp(s, u, Math.round(out.exp * (1 + unitStats(s, u).exp)));
     if (ups.length) { out.ups.push({ name: unitName(s, u), lv: u.lv }); u.hp = Math.max(u.hp, Math.round(unitStats(s, u).hp * 0.5)); }
   }
   out.mats = {};
@@ -647,6 +667,11 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     const owned = s.units.some(u => u.tid === bossId) || s.player.seals.includes(bossId);
     if (!owned) { s.player.seals.push(bossId); out.seal = bossId; }
     else { s.player.gold += 3000; out.gold += 3000; }
+    const ck = Object.keys(CHARMS).find(k => CHARMS[k].legend === bossId);
+    const have = ck && (s.player.bag.some(i => i.kind === ck) || s.units.some(x => x.eq?.r?.kind === ck));
+    if (ck && !have && Math.random() < LEGEND_CHARM_DROP && toBag(s, { slot: 'r', kind: ck, plus: 0 })) {
+      out.charm = ck; (out.notes ??= []).push(`전설 장신구 「${CHARMS[ck].name}」을 얻었다! 대장간에서 용병에게 달아 주자.`);
+    }
     st.beaten = true; st.stage = 0;
     s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
   }
