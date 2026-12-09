@@ -526,7 +526,8 @@ function openUnit(uid) {
   // 전직 길: 일반 → 정예 → 영웅
   const tierN = E.unitTier(u);
   const path = (T.rarity === 1 || hero) && ASCEND_FORM[u.tid] ? `<div class="tpath">${(hero ? [HERO_BASE_NAME[u.tid], PROMOTE_NAME[u.tid]] : [T.name, '정예 ' + T.name]).concat(ASCEND_FORM[u.tid].name, LEGEND_FORM[u.tid].name).map((n, i) =>
-    `<span class="${i === tierN ? 'on' : i < tierN ? 'done' : ''} ${i === 3 ? 'leg' : ''}">${'★'.repeat(i + 1)}<b>${esc(n)}</b><small>Lv${[1, PROMOTE.level, ASCEND.level, LEGEND.level][i]}</small></span>`).join('<i>›</i>')}</div>` : '';
+    `<span class="${i === tierN ? 'on' : i < tierN ? 'done' : ''} ${i === 3 ? 'leg' : ''}" data-act="artpv" data-u="${uid}" data-t="${i}" data-n="${esc(n)}"><div class="tpv">${portrait(unitArtKey(S, u.tid, i), T)}${!hero && i > 0 && !hasTierArt(u.tid, i) ? '<em>그림 준비 중</em>' : ''}</div>${'★'.repeat(i + 1)}<b>${esc(n)}</b><small>Lv${[1, PROMOTE.level, ASCEND.level, LEGEND.level][i]}</small></span>`).join('<i>›</i>')}</div>
+    <div class="dim2" style="text-align:center;font-size:11px">단계 그림을 누르면 크게 본다</div>` : '';
   const legNeed = Object.entries(LEGEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
   const ascNeed = Object.entries(ASCEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
   openSheet(`<div class="row" style="align-items:flex-start;gap:14px">
@@ -737,6 +738,13 @@ document.addEventListener('click', async ev => {
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(roleOf(UNITS[u.tid]))) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'pre-save': { E.savePreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(`${E.PRESETS[el.dataset.k]} 편성으로 저장했다.`); break; }
     case 'pre-load': { const msg = E.loadPreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(msg || `${E.PRESETS[el.dataset.k]} 편성을 불러왔다.`); break; }
+    case 'artpv': {   // 전직 단계 그림 미리보기
+      const u = E.unitById(S, +el.dataset.u), t = +el.dataset.t; if (!u) break;
+      const ready = E.isHero(u) || t === 0 || hasTierArt(u.tid, t);
+      await modal(`<div class="artpv">${portrait(unitArtKey(S, u.tid, t), UNITS[u.tid])}</div><h3 style="text-align:center;margin:8px 0 2px">${esc(el.dataset.n)}</h3>
+        <p class="dim2" style="text-align:center">${t === E.unitTier(u) ? '지금 모습' : t < E.unitTier(u) ? '지나온 모습' : '전직하면 이 모습이 된다'}${ready ? '' : ' · 이 단계 그림은 아직 없어 앞 단계 그림으로 보인다'}</p>`, [{ label: '닫기', value: true }]);
+      break;
+    }
     case 'autoparty': { E.autoParty(S); sfx.tap(); commit(); render(); toast('역할을 맞춰 출전 파티를 짰다.'); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;

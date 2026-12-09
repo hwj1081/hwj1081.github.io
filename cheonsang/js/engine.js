@@ -81,6 +81,8 @@ export function migrate(s) {
     u.hp = unitStats(s, u).hp; s.collection[to] = true;
   }
   for (const c of Object.values(s.cities || {})) if (c.tavern) c.tavern = c.tavern.filter(o => UNITS[o.tid]);
+  // v0.14: 주점 용병 레벨은 주인공 레벨의 10% (예전에 뜬 제안도 맞춘다)
+  if (s.units?.length) for (const c of Object.values(s.cities || {})) for (const o of c.tavern || []) o.lv = Math.min(o.lv, hireLevel(s));
   s.codex ??= {};
   for (const u of s.units) recordCodex(s, u);
   P.monopoly ??= null;
@@ -273,6 +275,9 @@ export function ascend(s, uid) {
   unlock(s, 'ascend');
   return null;
 }
+export const BENCH_EXP = 0.3;
+// 주점에서 고용하는 용병 레벨: 주인공 레벨의 10% (최소 1, 최대 10)
+export function hireLevel(s) { const h = s.units.find(isHero); return clamp(Math.round((h?.lv || 1) / 10), 1, 10); }
 export const expNeed = lv => Math.round(lv * 40 * (lv > 30 ? 1 + (lv - 30) * 0.04 : 1));
 
 export function gainExp(s, u, n) {
@@ -590,19 +595,19 @@ export function heal(s, instant) {
 export function refreshTavern(s, c) {
   const C = s.cities[c];
   const pool = TAVERN_POOL[C.owner];
-  const lv = Math.max(1, (s.units.length ? avgLevel(s) : 1) - ri(0, 2));
-  C.tavern = Array.from({ length: 3 }, () => ({ tid: pick(pool), lv: clamp(lv + ri(-1, 1), 1, MAX_LEVEL - 2) }));
+  const lv = hireLevel(s);
+  C.tavern = Array.from({ length: 3 }, () => ({ tid: pick(pool), lv }));
   for (const [h, hc] of Object.entries(HERO_SPAWN)) {
     const nat = UNITS[h].nation;
     if (hc === c && C.owner === nat && rankOf(s, nat) >= 1 && !s.units.some(u => u.tid === h) && Math.random() < 0.5)
-      C.tavern.push({ tid: h, lv: clamp(avgLevel(s), 8, MAX_LEVEL) });
+      C.tavern.push({ tid: h, lv: hireLevel(s) });
   }
   // 떠돌이 장수 (새 게임 첫 주점에는 나오지 않음)
   const free = WANDERERS.filter(t => !s.units.some(u => u.tid === t) && !Object.values(s.cities).some(x => x !== C && (x.tavern || []).some(o => o.tid === t)));
   if (s.units.length && free.length && Math.random() < WANDER_CHANCE) {
     const home = free.filter(t => UNITS[t].nation === C.owner);
     const tid = home.length && Math.random() < 0.5 ? pick(home) : pick(free);
-    C.tavern.push({ tid, lv: clamp(avgLevel(s) + ri(-1, 1), 5, MAX_LEVEL), wander: true });
+    C.tavern.push({ tid, lv: hireLevel(s), wander: true });
   }
   C.tavernDay = s.day;
 }
@@ -870,6 +875,11 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   for (const u of partyUnits(s)) {
     const ups = gainExp(s, u, Math.round(out.exp * (1 + unitStats(s, u).exp)));
     if (ups.length) { out.ups.push({ name: unitName(s, u), lv: u.lv }); u.hp = Math.max(u.hp, Math.round(unitStats(s, u).hp * 0.5)); }
+  }
+  // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다
+  if (out.exp) for (const u of s.units) if (!s.party.includes(u.uid)) {
+    const ups = gainExp(s, u, Math.round(out.exp * BENCH_EXP * (1 + unitStats(s, u).exp)));
+    if (ups.length) out.ups.push({ name: unitName(s, u), lv: u.lv, bench: true });
   }
   out.mats = {};
   for (const e of enemies) {

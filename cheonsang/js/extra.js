@@ -390,9 +390,22 @@ export function openPriceTable() {
     return { g, lo, hi, m };
   }).sort((a, b) => b.m - a.m);
   const age = c => c === s.player.city ? '지금' : `${s.day - K[c].day}일 전`;
-  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 차이가 큰 순. 오래된 시세는 달라졌을 수 있다.</div>
+  // 지금 이 도시에서 사서 다른 곳에 팔면 남는 것 (재고가 있는 것만)
+  const here = s.player.city, stock = s.cities[here].stock;
+  const buyHere = Object.keys(GOODS).filter(g => (stock[g] || 0) >= 1).map(g => {
+    const p = K[here].prices[g], best = cs.filter(c => c !== here).map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => b.p - a.p)[0];
+    return { g, p, best, m: best ? Math.round((best.p / p - 1) * 100) : 0 };
+  }).filter(x => x.m > 0).sort((a, b) => b.m - a.m).slice(0, 6);
+  const hereHtml = buyHere.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">지금 ${esc(CITIES[here].name)}에서 사면 좋은 것</div>
+    <div class="ptab here">${buyHere.map(x => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
+      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="buyhere">여기서 살 수 있음</span><div class="stat">여기 ${won(x.p)} (재고 ${Math.round(stock[x.g])}) → ${esc(CITIES[x.best.c].name)} ${won(x.best.p)}</div></div>
+      <b class="${x.m >= 60 ? 'gold' : 'dim2'}">+${x.m}%</b></div>
+      <div class="pgo"><button class="sm" data-act="good" data-g="${x.g}">여기서 사기</button><button class="sm" data-act="dest" data-c="${x.best.c}">${esc(CITIES[x.best.c].name)}(팔기) 길 안내</button></div>`).join('')}</div>`
+    : `<div class="dim2" style="margin-top:8px">아는 시세로는 ${esc(CITIES[here].name)}에서 사서 남길 만한 물건이 없다.</div>`;
+  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 오래된 시세는 달라졌을 수 있다.</div>${hereHtml}
+    <div class="sec" style="margin:12px 0 2px;padding:0">모든 물건 · 도시 사이 차이가 큰 순</div>
     <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
-      <div class="sp"><b>${GOODS[r.g].name}</b><div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
+      <div class="sp"><b>${GOODS[r.g].name}</b>${r.lo.c === here ? ' <span class="buyhere">여기가 가장 쌈</span>' : ''}<div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
       <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>
       <div class="pgo">${[r.lo.c, r.hi.c].filter(c => c !== s.player.city).map(c => `<button class="sm" data-act="dest" data-c="${c}">${esc(CITIES[c].name)}${c === r.lo.c ? '(사기)' : '(팔기)'} 길 안내</button>`).join('')}</div>`).join('')}</div>
     <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);
