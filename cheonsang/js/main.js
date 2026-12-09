@@ -191,8 +191,8 @@ function renderMarket() {
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${S.player.dest && CITIES[S.player.dest] ? `<div class="card dest mdest"><span class="sp"><b>길 안내</b> ${esc(CITIES[S.player.dest].name)}까지</span><button class="sm" data-act="tab" data-t="map">지도</button></div>` : ''}
-    <div class="sec row" style="align-items:center"><span class="sp">시세 · 오늘 기준 어제 대비</span><button class="sm" data-act="price-table">시세 비교표 · 팔 곳</button></div>${rows}`;
+    ${XT.destCard()}
+    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div>${rows}`;
 }
 
 let gq = 1;
