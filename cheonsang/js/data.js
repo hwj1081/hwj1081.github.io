@@ -125,6 +125,18 @@ export const SKILLS = {
   falcon:   { name: '해동청',     kind: 'multi', n: 4, power: 1.35 },
   tidal:    { name: '노도 연타',   kind: 'multi', n: 6, power: 0.9 },
   culverin: { name: '남만 대포',   kind: 'all', power: 1.45 },
+  // 영웅 각성 필살기 (일반 용병이 3단계에 이르면 바뀜)
+  a_volley:   { name: '천궁 연사',   kind: 'multi', n: 4, power: 1.35 },
+  a_vajra:    { name: '호국 금강진', kind: 'guard', power: 0.55, heal: 0.25 },
+  a_charge:   { name: '용조 돌격',   kind: 'single', power: 3.3 },
+  a_wall:     { name: '철벽진',     kind: 'guard', power: 0.7, heal: 0.1 },
+  a_talisman: { name: '천사 부적',   kind: 'heal', power: 0.5 },
+  a_salvo:    { name: '삼단 사격',   kind: 'multi', n: 3, power: 1.6 },
+  a_iai:      { name: '일도양단',   kind: 'single', power: 4.0 },
+  a_cleave:   { name: '대회전 도끼', kind: 'all', power: 1.45 },
+  a_staff:    { name: '선풍 봉',     kind: 'multi', n: 7, power: 0.85 },
+  a_musket:   { name: '정밀 사격',   kind: 'single', power: 4.2 },
+  a_horsebow: { name: '질풍 기사',   kind: 'multi', n: 5, power: 1.15 },
 };
 
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
@@ -164,6 +176,21 @@ export const UNITS = {
 
 export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
 export const PROMOTE = { level: 10, cost: 1500, mult: 1.35 };
+// 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
+export const ASCEND = { level: 20, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
+export const ASCEND_FORM = {
+  joseon_archer: { name: '신궁',         skill: 'a_volley' },
+  joseon_monk:   { name: '호국 대사',     skill: 'a_vajra' },
+  ming_spearman: { name: '철창 장군',     skill: 'a_charge' },
+  ming_shield:   { name: '철벽 장군',     skill: 'a_wall' },
+  ming_taoist:   { name: '천사',         skill: 'a_talisman' },
+  japan_gunner:  { name: '철포 대장',     skill: 'a_salvo' },
+  japan_samurai: { name: '검성',         skill: 'a_iai' },
+  jurchen_axe:   { name: '도끼 장군',     skill: 'a_cleave' },
+  ryukyu_staff:  { name: '봉술 종사',     skill: 'a_staff' },
+  namman_gunner: { name: '남만 포병대장', skill: 'a_musket' },
+  jurchen_rider: { name: '바투르',       skill: 'a_horsebow' },
+};
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
 export const MAX_LEVEL = 30;
@@ -241,6 +268,7 @@ export const ACHIEVEMENTS = [
   { id: 'rich50k',      name: '오만냥 거부',   desc: '자산 50,000냥 달성', title: '거부' },
   { id: 'hire5',        name: '용병단',       desc: '용병 5명 보유', title: '용병대장' },
   { id: 'promote',      name: '정예 육성',     desc: '용병 한 명을 정예로 전직', title: '조련사' },
+  { id: 'ascend',       name: '영웅의 탄생',   desc: '정예 용병을 영웅으로 전직', title: '영웅 조련사' },
   { id: 'hero',         name: '영웅과 함께',   desc: '영웅 용병 영입', title: '영웅의 벗' },
   { id: 'legend',       name: '봉인 해제',     desc: '전설 요괴 용병 획득', title: '요괴 사냥꾼' },
   { id: 'war',          name: '참전',         desc: '전쟁에서 전공 세우기', title: '의병' },

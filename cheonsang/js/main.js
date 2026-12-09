@@ -1,10 +1,10 @@
 // 화면과 조작
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
-  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT,
+  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, MATS,
 } from './data.js';
 import * as E from './engine.js';
-import { portrait, cityArt, unitArtKey, factionColor, hasEliteArt } from './art.js';
+import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
 import { runBattle } from './battleview.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
@@ -336,7 +336,7 @@ function unitGrid(list, clickable = true) {
   return `<div class="units">${list.map(u => {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
-      ${portrait(unitArtKey(S, u.tid, u.promoted), T)}<span class="lv">Lv${u.lv}</span>
+      ${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}<span class="lv">Lv${u.lv}</span>
       <div class="cap">${esc(E.unitName(S, u))}<span>${CLASS[T.cls].name} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(T.cls)) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
@@ -373,23 +373,32 @@ function openUnit(uid) {
   const u = E.unitById(S, uid); if (!u) return;
   const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u), hero = E.isHero(u);
   const canPro = T.rarity === 1 && !u.promoted;
+  const canAsc = u.promoted && !u.ascended && ASCEND_FORM[u.tid];
+  const sk = E.unitSkill(u);
+  // 전직 길: 일반 → 정예 → 영웅
+  const tierN = E.unitTier(u);
+  const path = T.rarity === 1 && ASCEND_FORM[u.tid] ? `<div class="tpath">${[T.name, '정예 ' + T.name, ASCEND_FORM[u.tid].name].map((n, i) =>
+    `<span class="${i === tierN ? 'on' : i < tierN ? 'done' : ''}">${'★'.repeat(i + 1)}<b>${esc(n)}</b><small>${i === 0 ? 'Lv1' : i === 1 ? `Lv${PROMOTE.level}` : `Lv${ASCEND.level}`}</small></span>`).join('<i>›</i>')}</div>` : '';
+  const ascNeed = Object.entries(ASCEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
   openSheet(`<div class="row" style="align-items:flex-start;gap:14px">
-      <div class="ucard r${r}" style="width:120px;flex:none">${portrait(unitArtKey(S, u.tid, u.promoted), T)}</div>
+      <div class="ucard r${r}" style="width:120px;flex:none">${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}</div>
       <div class="sp"><h3>${esc(E.unitName(S, u))}</h3>${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span>
         <div class="stat" style="margin-top:6px">${CLASS[T.cls].name} (${CLASS[T.cls].beats ? `${CLASS[CLASS[T.cls].beats].name}에 강함` : '상성 없음'})</div>
         <div class="stat">Lv${u.lv} · 경험 ${u.exp}/${E.expNeed(u.lv)}</div>
         <div class="stat">체력 ${u.hp}/${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
-        <div class="stat">필살기 「${SKILLS[T.skill].name}」: ${skillText(T.skill)}</div>
-        ${(() => { const tr = traitOf(u.tid, u.lv, T.rarity), k = CLASS_TRAIT[T.cls]; return `<div class="stat">특성 「${TRAITS[k].name}」: ${TRAITS[k].desc}${tr ? '' : ` <span class="dim2">(Lv${TRAIT_LEVEL}에 깨우침)</span>`}</div>`; })()}
-        ${hero ? '' : `<div class="stat">월급 ${won(T.wage * (u.promoted ? 2 : 1))}</div>`}
+        <div class="stat">필살기 「${SKILLS[sk].name}」: ${skillText(sk)}</div>
+        ${(() => { const tr = traitOf(u.tid, u.lv, E.unitRarity(u)), k = CLASS_TRAIT[T.cls]; return `<div class="stat">특성 「${TRAITS[k].name}」: ${TRAITS[k].desc}${tr ? '' : ` <span class="dim2">(Lv${TRAIT_LEVEL}에 깨우침)</span>`}</div>`; })()}
+        ${hero ? '' : `<div class="stat">월급 ${won(E.wageOf(u))}</div>`}
         ${QU.taleFor(u.tid) ? `<div class="dim2" style="margin-top:4px">${esc(QU.taleFor(u.tid))}</div>` : ''}
         ${XT.equipLines(u)}</div></div>
+    ${path}
     ${hero ? '<p class="dim2">주인공은 늘 출전한다.</p>' : `<div class="two">
       <button class="pri" data-act="toggle" data-u="${uid}">${S.party.includes(uid) ? '대기로 빼기' : '출전시키기'}</button>
       <button class="warn" data-act="dismiss" data-u="${uid}">내보내기</button></div>`}
     <div class="two"><button data-act="row" data-u="${uid}">${(u.row || defaultRow(T.cls)) === 'f' ? '뒷줄로 옮기기' : '앞줄로 옮기기'}<small>${(u.row || defaultRow(T.cls)) === 'f' ? '지금: 먼저 맞음' : '지금: 덜 맞음'}</small></button>
     <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
-    ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>정예로 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}`);
+    ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>정예로 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
+    ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}`);
 }
 
 // ---------------- 이동 ----------------
@@ -571,14 +580,17 @@ document.addEventListener('click', async ev => {
     case 'unit': openUnit(+el.dataset.u); break;
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(UNITS[u.tid].cls)) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
-    case 'promote': {
-      const u = E.unitById(S, +el.dataset.u);
-      if (fail(E.promote(S, u.uid))) break;
+    case 'promote': case 'ascend': {
+      const u = E.unitById(S, +el.dataset.u), before = E.unitTier(u);
+      if (fail(a === 'promote' ? E.promote(S, u.uid) : E.ascend(S, u.uid))) break;
       closeSheet(); render(); sfx.bigcoin();
-      if (hasEliteArt(u.tid)) {   // 정예 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
-        await modal(`<div class="flip"><div class="inner"><div class="face back pt-old">${portrait(u.tid, UNITS[u.tid])}</div><div class="face front">${portrait(unitArtKey(S, u.tid, true), UNITS[u.tid])}</div></div></div>
-          <h3 style="text-align:center">전직!</h3><p style="text-align:center">${esc(E.unitName(S, u))}<br><span class="dim2">능력치가 크게 오르고 새 모습이 되었다.</span></p>`);
-      } else bigText('전직!', `${E.unitName(S, u)}`);
+      const tier = E.unitTier(u), title = tier === 2 ? '영웅 탄생!' : '전직!';
+      const msg = tier === 2 ? `필살기가 「${SKILLS[E.unitSkill(u)].name}」으로 강해졌다.` : '능력치가 크게 올랐다.';
+      if (hasTierArt(u.tid, tier)) {   // 새 단계 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
+        await modal(`<div class="flip ${tier === 2 ? 'gold' : ''}"><div class="inner"><div class="face back pt-old">${portrait(unitArtKey(S, u.tid, before), UNITS[u.tid])}</div><div class="face front">${portrait(unitArtKey(S, u.tid, tier), UNITS[u.tid])}</div></div></div>
+          <h3 style="text-align:center">${title}</h3><p style="text-align:center">${esc(E.unitName(S, u))}<br><span class="dim2">${msg} 새 모습이 되었다.</span></p>`);
+      } else bigText(title, `${E.unitName(S, u)}`);
+      if (tier === 2 && !hasTierArt(u.tid, tier)) toast(msg);
       break;
     }
     case 'dismiss': {

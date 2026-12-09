@@ -137,6 +137,27 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `namman_gunner_elite.webp` | 정예 남만 총수 | veteran Manila mercenary musketeer sergeant, polished morion helmet with plume, breastplate, bandolier, long musket |
 | `jurchen_rider_elite.webp` | 정예 여진 기마궁수 | Jurchen elite horse archer captain, fur-trimmed iron helmet with tall spike, lamellar armor, composite bow, eagle feather |
 
+### 3.7 영웅 전직 모습 11장 — 우선순위 3
+
+정예 용병이 Lv20에 영웅으로 전직하면 이 그림으로 바뀐다. 없으면 정예 그림(그것도 없으면 원래 그림)을 쓴다.
+정예 그림(`*_elite`)을 참조 이미지로 함께 올리고 "같은 인물이 전설적인 장수가 된 모습"이라고 하면 이어지는 느낌이 난다.
+
+공통 문구 앞에 붙일 영웅 문구: `same character as the reference image, legendary hero version, majestic and awe-inspiring, finest ornate armor, faint golden aura, dramatic lighting,`
+
+| 파일 이름 | 영웅 | 프롬프트 (앞부분) |
+|---|---|---|
+| `joseon_archer_hero.webp` | 신궁 | legendary Joseon divine archer, flowing dark robes with golden embroidery, drawing a glowing bow, wind swirling |
+| `joseon_monk_hero.webp` | 호국 대사 | legendary Joseon guardian abbot, golden kasaya over armor, radiant halo, holding a ringed monk staff |
+| `ming_spearman_hero.webp` | 철창 장군 | legendary Ming spear general, gleaming red and gold armor, dragon-engraved spear, flowing cape |
+| `ming_shield_hero.webp` | 철벽 장군 | legendary Ming iron wall general, massive tiger-faced shield reinforced with gold, imposing stance |
+| `ming_taoist_hero.webp` | 천사 | legendary Celestial Master Taoist, white and gold robes, floating talismans in a circle of light, long white beard |
+| `japan_gunner_hero.webp` | 철포 대장 | legendary Japanese gunnery commander, black and gold armor, ornate golden matchlock, smoke and sparks |
+| `japan_samurai_hero.webp` | 검성 | legendary Japanese sword saint, simple elegant armor, serene eyes, katana gleaming with light |
+| `jurchen_axe_hero.webp` | 도끼 장군 | legendary Jurchen axe general, banner army armor with gold trim, giant gleaming battle axe, fur cloak |
+| `ryukyu_staff_hero.webp` | 봉술 종사 | legendary Ryukyu staff grandmaster, royal red and gold garments, spinning staff leaving a trail of light, sea spray |
+| `namman_gunner_hero.webp` | 남만 포병대장 | legendary Manila artillery captain, gilded breastplate and plumed helmet, ornate long musket, cannon smoke |
+| `jurchen_rider_hero.webp` | 바투르 | legendary Jurchen hero horse archer, golden lamellar armor, eagle on the shoulder, powerful composite bow |
+
 ## 4. 완성 프롬프트 예시
 
 표의 앞부분 뒤에 공통 스타일 문구를 붙이면 된다.

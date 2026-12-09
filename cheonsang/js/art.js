@@ -31,13 +31,14 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
   </svg>`;
 }
 
-// promoted: 전직한 용병은 <이름>_elite 그림이 있으면 그것을 쓴다
-export function unitArtKey(s, tid, promoted = false) {
+// tier: 전직 단계(0 일반, 1 정예, 2 영웅). <이름>_elite, <이름>_hero 그림이 있으면 그것을 쓰고, 없으면 한 단계 아래 그림
+export function unitArtKey(s, tid, tier = 0) {
   if (tid.startsWith('hero_')) return `hero_${s.player.gender}_${tid.slice(5)}`;
-  if (promoted && HAS_PT.has(tid + '_elite')) return tid + '_elite';
+  if (tier >= 2 && HAS_PT.has(tid + '_hero')) return tid + '_hero';
+  if (tier >= 1 && HAS_PT.has(tid + '_elite')) return tid + '_elite';
   return tid;
 }
-export const hasEliteArt = tid => HAS_PT.has(tid + '_elite');
+export const hasTierArt = (tid, tier) => HAS_PT.has(tid + (tier >= 2 ? '_hero' : '_elite'));
 
 export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : null;
 
