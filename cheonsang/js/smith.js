@@ -1,6 +1,8 @@
 // 대장간: 재료 사기, 장비 제작과 강화 (실패 없음)
 import { EQUIP, MATS, UNITS, WEAPON_NAME, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, charmEnhance, BAG_MAX } from './data.js';
 import { unitById, unitStats, unlock, charmStats, toBag } from './engine.js';
+import { weaponName, roleGearBonus, ROLE_STAT, STAT_FMT, rollAffixes, affixText, REROLL, SETS, itemSet, defaultSet, setBonus } from './gear.js';
+import { roleOf } from './data.js';
 
 export function buyMat(s, m, n) {
   const M = MATS[m];
@@ -22,23 +24,25 @@ function keepHp(s, u, fn) {
 export const SLOT_NAME = { w: '무기', a: '갑옷', r: '장신구' };
 export function itemName(it, cls) {
   if (!it) return '';
-  if (it.slot === 'r' || it.kind) return `${CHARMS[it.kind].name}${it.plus ? ` +${it.plus}` : ''}`;
-  const base = it.slot === 'w' ? (cls ? WEAPON_NAME[cls] : '무기') : '갑옷';
-  return `${EQUIP.tiers[it.tier].name} ${base}${it.plus ? ` +${it.plus}` : ''}`;
+  if (it.slot === 'r' || it.kind) return `${SETS[itemSet(it, 'r')]?.icon || ''} ${CHARMS[it.kind].name}${it.plus ? ` +${it.plus}` : ''}`.trim();
+  const base = it.slot === 'w' ? (cls ? weaponName(UNITS[cls] || { cls }) : '무기') : '갑옷';
+  return `${it.set ? SETS[it.set].icon + ' ' : ''}${EQUIP.tiers[it.tier].name} ${base}${it.plus ? ` +${it.plus}` : ''}`;
 }
+const axText = (it, T) => (it.ax || []).map(x => T || x[0] !== 'role' ? affixText(T, x) : '역할 능력치↑').join(' · ');
 export function itemBonus(it) {
   if (!it) return '';
   if (it.slot === 'r' || it.kind) { const c = charmStats(it); return Object.keys(CHARM_STATS).filter(k => c[k]).map(k => CHARM_STATS[k].fmt(c[k])).join(' · '); }
-  if (it.slot === 'w') return `공격 +${Math.round((EQUIP.weapon.tier * it.tier + EQUIP.weapon.plus * it.plus) * 100)}%`;
-  return `방어 +${Math.round((EQUIP.armor.tier * it.tier + EQUIP.armor.plus * it.plus) * 100)}% · 체력 +${Math.round((EQUIP.armor.hp * it.tier + EQUIP.armor.plus * it.plus) * 100)}%`;
+  const ax = it.ax?.length ? ` · ${axText(it)}` : '';
+  if (it.slot === 'w') return `공격 +${Math.round((EQUIP.weapon.tier * it.tier + EQUIP.weapon.plus * it.plus) * 100)}% · 역할 능력치↑${ax}`;
+  return `방어 +${Math.round((EQUIP.armor.tier * it.tier + EQUIP.armor.plus * it.plus) * 100)}% · 체력 +${Math.round((EQUIP.armor.hp * it.tier + EQUIP.armor.plus * it.plus) * 100)}%${ax}`;
 }
 
 export function eqName(u, slot) {
   const it = u.eq?.[slot];
   if (slot === 'r') return it ? itemName({ slot, ...it }) : '장신구 없음';
-  const base = slot === 'w' ? WEAPON_NAME[UNITS[u.tid].cls] : '갑옷';
+  const base = slot === 'w' ? weaponName(UNITS[u.tid]) : '갑옷';
   if (!it) return `${base} 없음`;
-  return `${EQUIP.tiers[it.tier].name} ${base}${it.plus ? ` +${it.plus}` : ''}`;
+  return `${it.set ? SETS[it.set].icon + ' ' : ''}${EQUIP.tiers[it.tier].name} ${base}${it.plus ? ` +${it.plus}` : ''}`;
 }
 
 // 다음 등급 제작 (지금보다 높은 등급만). 강화 수치는 절반을 이어받는다.
@@ -49,14 +53,15 @@ export function craftInfo(u, slot) {
   const T = EQUIP.tiers[tier];
   return T ? { tier, ...T } : null;
 }
-export function craft(s, uid, slot) {
+export function craft(s, uid, slot, set) {
   const u = unitById(s, uid), info = u && craftInfo(u, slot);
   if (!info) return '더 높은 등급이 없습니다';
   if (s.player.gold < info.cost) return '돈이 모자랍니다';
   if (!hasMats(s, info.mats)) return '재료가 모자랍니다';
   s.player.gold -= info.cost; spend(s, info.mats);
   const plus = Math.floor((u.eq[slot]?.plus || 0) / 2);
-  keepHp(s, u, () => { u.eq[slot] = { tier: info.tier, plus }; });
+  const T = UNITS[u.tid], sr = SETS[set] ? set : u.eq[slot]?.set || defaultSet(T);
+  keepHp(s, u, () => { u.eq[slot] = { tier: info.tier, plus, set: sr, ax: rollAffixes(T, info.tier) }; });
   if (info.tier === 3) unlock(s, 'smith');
   return null;
 }
@@ -86,8 +91,31 @@ export function bonusText(u, slot) {
   const it = u.eq?.[slot];
   if (!it) return '';
   if (slot === 'r') return itemBonus({ slot, ...it });
-  if (slot === 'w') return `공격 +${Math.round((EQUIP.weapon.tier * it.tier + EQUIP.weapon.plus * it.plus) * 100)}%`;
+  const T = UNITS[u.tid], R = ROLE_STAT[roleOf(T)];
+  if (slot === 'w') return `공격 +${Math.round((EQUIP.weapon.tier * it.tier + EQUIP.weapon.plus * it.plus) * 100)}% · ${R.name} +${STAT_FMT[R.k](roleGearBonus(T, it.tier)).replace('×', '')}`;
   return `방어 +${Math.round((EQUIP.armor.tier * it.tier + EQUIP.armor.plus * it.plus) * 100)}% · 체력 +${Math.round((EQUIP.armor.hp * it.tier + EQUIP.armor.plus * it.plus) * 100)}%`;
+}
+// 부가 옵션 글 (끼운 사람 역할 기준)
+export const affixLine = (u, slot) => { const it = u.eq?.[slot]; return it?.ax?.length ? axText(it, UNITS[u.tid]) : ''; };
+// 부가 옵션 다시 뽑기
+export function rerollInfo(u, slot) {
+  const it = u.eq?.[slot];
+  if (slot === 'r' || !it) return null;
+  return { cost: REROLL.cost(it.tier), mat: REROLL.mat(it.tier) };
+}
+export function reroll(s, uid, slot) {
+  const u = unitById(s, uid), info = u && rerollInfo(u, slot);
+  if (!info) return '다시 뽑을 장비가 없습니다';
+  if (s.player.gold < info.cost) return '돈이 모자랍니다';
+  if ((s.player.mats[info.mat] || 0) < 1) return `${MATS[info.mat].name}이 모자랍니다`;
+  s.player.gold -= info.cost; s.player.mats[info.mat]--;
+  keepHp(s, u, () => { u.eq[slot].ax = rollAffixes(UNITS[u.tid], u.eq[slot].tier); });
+  return null;
+}
+// 세트 상태 한 줄: "虎 맹호 2/3 · 공격 +6%"
+export function setLines(u) {
+  const { n } = setBonus(u.eq);
+  return Object.entries(n).map(([k, c]) => ({ k, c, S: SETS[k], on2: c >= 2, on3: c >= 3 }));
 }
 
 // ---------- 장신구 제작 ----------

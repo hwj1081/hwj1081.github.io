@@ -59,7 +59,9 @@ export function runBattle(s, { title, enemies, ctx }) {
       <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '방패 · 돌격 · 사격 · 책사 · 의원'}</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
-      <div class="side allies ${b.allies.length > 5 ? 'two' : ''}">${[...b.allies].sort((x, y) => (x.row === 'b') - (y.row === 'b')).map(f => card(s, f)).join('')}</div>
+      ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
+        return F.length && Bk.length ? `<div class="side allies rows"><div class="arow">${F.map(f => card(s, f)).join('')}</div><div class="arow">${Bk.map(f => card(s, f)).join('')}</div></div>`
+          : `<div class="side allies ${b.allies.length > 5 ? 'two' : ''}">${b.allies.map(f => card(s, f)).join('')}</div>`; })()}
       <div class="hint">금빛으로 빛나는 아군 카드를 누르면 필살기!</div>
       <div class="bt-ctl">
         <button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>
@@ -88,7 +90,7 @@ export function runBattle(s, { title, enemies, ctx }) {
       for (const e of evs) {
         if (e.type === 'hit') {
           const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300);
-          float(e.to, e.crit ? `${e.dmg}!` : e.dmg, e.crit ? 'crit' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          float(e.to, e.crit ? `${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
           if (e.skill && theme && b.t <= themeUntil) XV.hitFx(t.el, theme);
           else XV.slash(t.el, e.adv > 1 || e.crit);
           if (e.skill && els[e.from].f.side === 'e' && els[e.from].f.boss) XV.shake(shk, true);

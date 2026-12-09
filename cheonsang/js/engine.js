@@ -5,6 +5,7 @@ import {
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
 } from './data.js';
+import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
 export const DAILY = [];
@@ -63,6 +64,7 @@ export function newGame({ name, nation, gender, job, perk }) {
 const BASE_REL = { 'joseon-ming': 40, 'joseon-japan': -25, 'japan-ming': -10, 'jurchen-ming': -5, 'joseon-jurchen': 5, 'japan-jurchen': 20 };
 export function migrate(s) {
   if (!s) return s;
+  migrateGear(s);
   const P = s.player;
   for (const f in FACTIONS) { P.merit[f] ??= 0; P.standing[f] ??= 0; }
   if (!P.rankFloor) {   // 관직 문턱이 높아지기 전 저장: 그때 관직을 바닥으로 지킨다
@@ -134,7 +136,7 @@ export function addUnit(s, tid, lv = 1) {
 export const unitById = (s, uid) => s.units.find(u => u.uid === uid);
 export const isHero = u => u.tid.startsWith('hero_');
 
-export function unitStats(s, u) {
+export function unitStats(s, u, bare = false) {
   const T = UNITS[u.tid];
   let m = growth(u.lv, 0.08);
   if (u.promoted) m *= PROMOTE.mult;
@@ -142,16 +144,27 @@ export function unitStats(s, u) {
   if (u.legend) m *= LEGEND.mult;
   if (u.awakened) m *= AWAKEN.mult[UNITS[u.tid].rarity] || 1;
   if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
+  const sub = baseSub(T, unitRarity(u)), rk = ROLE_STAT[roleOf(T)].k;
+  if (bare) return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd, ...sub, sp: 0, drain: 0, ward: 0, exp: 0, set: false, rk };
   const w = u.eq?.w, a = u.eq?.a;
-  const atkB = w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0;
-  const defB = a ? EQUIP.armor.tier * a.tier + EQUIP.armor.plus * a.plus : 0;
-  const hpB = a ? EQUIP.armor.hp * a.tier + EQUIP.armor.plus * a.plus : 0;
+  // 부가 옵션 합계
+  const ax = {}; for (const it of [w, a]) for (const [k, v] of it?.ax || []) ax[k] = (ax[k] || 0) + v;
+  const sb = setBonus(u.eq).o;
+  const atkB = (w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0) + (ax.atk || 0) + (sb.atk || 0);
+  const defB = (a ? EQUIP.armor.tier * a.tier + EQUIP.armor.plus * a.plus : 0) + (ax.def || 0) + (sb.def || 0);
+  const hpB = (a ? EQUIP.armor.hp * a.tier + EQUIP.armor.plus * a.plus : 0) + (ax.hp || 0) + (sb.hp || 0);
   const c = charmStats(u.eq?.r);
   // 전설 장비 세트: 전설 무기와 갑옷을 함께 끼면 공격·방어, 전설 장신구까지 갖추면 필살 게이지
   const set = w?.tier >= 4 && a?.tier >= 4, setSp = set && CHARMS[u.eq?.r?.kind]?.legend ? EQUIP.set.sp : 0;
   const sm = set ? 1 + EQUIP.set.atk : 1;
-  return { hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB) * sm), def: Math.round(T.def * m * (1 + defB) * sm),
-    spd: Math.round(T.spd * (1 + c.spd) * 10) / 10, crit: c.crit, sp: c.sp + setSp, set, drain: c.drain, ward: c.ward, exp: c.exp };
+  const o = { ...sub };
+  o[rk] += (w ? roleGearBonus(T, w.tier) : 0) + (ax.role || 0);
+  o.block = Math.min(0.6, o.block);
+  o.crit += c.crit + (ax.crit || 0) + (sb.crit || 0);
+  o.eva = Math.min(0.35, o.eva + (ax.eva || 0) + (sb.eva || 0));
+  o.cdmg += sb.cdmg || 0;
+  return { ...o, hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB) * sm), def: Math.round(T.def * m * (1 + defB) * sm),
+    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0)) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0), set, drain: c.drain, ward: Math.min(0.6, c.ward + (sb.ward || 0)), exp: c.exp, rk };
 }
 // 장신구 효과 합계. it = { kind, plus }
 export function charmStats(it) {
@@ -325,8 +338,41 @@ export function togglePartyMember(s, uid) {
   if (!u || isHero(u)) return null;
   if (s.caravans.some(c => c.escort === uid)) return '교역대 호위를 맡고 있습니다';
   if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
-  if (s.party.length >= partyCap(s)) return `파티는 주인공 포함 ${partyCap(s)}명까지입니다 (관직이 오르면 늘어남, 최대 ${PARTY_MAX}명)`;
-  s.party.push(uid); return null;
+  if (s.party.length >= partyCap(s)) return 'full';   // 화면에서 누구와 바꿀지 묻는다
+  s.party.push(uid); fixRows(s); return null;
+}
+// 파티가 가득 찼을 때: out 자리에 uid를 넣는다 (같은 줄에 선다)
+export function swapPartyMember(s, uid, out) {
+  const u = unitById(s, uid), o = unitById(s, out);
+  if (!u || !o || isHero(o) || !s.party.includes(out) || s.party.includes(uid)) return '바꿀 수 없습니다';
+  if (s.caravans.some(c => c.escort === uid)) return '교역대 호위를 맡고 있습니다';
+  s.party[s.party.indexOf(out)] = uid; u.row = rowOf(o);
+  fixRows(s); return null;
+}
+// 줄: 앞줄·뒷줄 각 넷까지
+export const ROW_MAX = 4;
+export const rowOf = u => u.row || (['grd', 'asl'].includes(roleOf(UNITS[u.tid])) ? 'f' : 'b');
+export const rowCount = (s, row, except) => partyUnits(s).filter(u => u.uid !== except && rowOf(u) === row).length;
+// 넘치는 줄의 뒤쪽 사람을 다른 줄로 (파티는 여덟까지라 늘 들어간다)
+export function fixRows(s) {
+  const L = partyUnits(s);
+  for (const r of ['f', 'b']) {
+    const inRow = L.filter(u => rowOf(u) === r);
+    for (const u of inRow.slice(ROW_MAX)) u.row = r === 'f' ? 'b' : 'f';
+  }
+  for (const u of L) u.row = rowOf(u);
+}
+// 줄 바꾸기. 가려는 줄이 가득 차면 'full' (화면에서 누구와 자리를 바꿀지 묻는다)
+export function moveRow(s, uid, other) {
+  const u = unitById(s, uid); if (!u) return '없는 용병입니다';
+  const to = rowOf(u) === 'f' ? 'b' : 'f';
+  if (!s.party.includes(uid)) { u.row = to; return null; }
+  if (other != null) {
+    const o = unitById(s, other); if (!o || rowOf(o) !== to) return '바꿀 수 없습니다';
+    o.row = rowOf(u); u.row = to; return null;
+  }
+  if (rowCount(s, to, uid) >= ROW_MAX) return 'full';
+  u.row = to; return null;
 }
 
 // 역할 맞춰 자동 편성: 주인공 + 방패·의원·책사 하나씩, 남은 자리는 센 순서로 (방패는 둘까지, 의원·책사는 둘까지)
@@ -340,7 +386,7 @@ export function autoParty(s) {
   const lim = { grd: 2, med: 2, tac: 2 };
   for (const u of pool) { if (pick.length >= cap) break; const r = roleOf(UNITS[u.tid]); if (!pick.includes(u.uid) && (n[r] || 0) < (lim[r] || 9)) take(u); }
   for (const u of pool) { if (pick.length >= cap) break; if (!pick.includes(u.uid)) take(u); }
-  s.party = pick;
+  s.party = pick; fixRows(s);
   return null;
 }
 
@@ -358,7 +404,7 @@ export function loadPreset(s, k) {
   const pick = hero ? [hero.uid] : [];
   for (const uid of L) if (!pick.includes(uid) && !busy.has(uid) && unitById(s, uid) && pick.length < partyCap(s)) pick.push(uid);
   const lost = L.filter(uid => !pick.includes(uid)).length;
-  s.party = pick;
+  s.party = pick; fixRows(s);
   return lost ? `${lost}명은 떠났거나 호위 중이라 빠졌습니다` : null;
 }
 
@@ -621,7 +667,7 @@ export function hire(s, idx) {
   s.player.gold -= p;
   const u = addUnit(s, o.tid, o.lv);
   C.tavern.splice(idx, 1);
-  if (s.party.length < partyCap(s)) s.party.push(u.uid);
+  if (s.party.length < partyCap(s)) { s.party.push(u.uid); fixRows(s); }
   if (s.units.length - 1 >= 5) unlock(s, 'hire5');
   if (UNITS[o.tid].rarity === 3) unlock(s, 'hero');
   tutorialEvent(s, 'hire');
@@ -935,7 +981,7 @@ export function unseal(s, bossId) {
   s.player.gold -= UNSEAL_COST;
   s.player.seals = s.player.seals.filter(x => x !== bossId);
   const u = addUnit(s, bossId, clamp(avgLevel(s), 10, MAX_LEVEL));
-  if (s.party.length < partyCap(s)) s.party.push(u.uid);
+  if (s.party.length < partyCap(s)) { s.party.push(u.uid); fixRows(s); }
   unlock(s, 'legend');
   return null;
 }
