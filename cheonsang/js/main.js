@@ -99,15 +99,16 @@ function render() {
   for (const n of QU.autoComplete(S)) { sfx.bigcoin(); toast(n, 4200); }
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
   const prevScroll = $('.main')?.dataset.tab === tab + sub ? $('.main').scrollTop : 0;
+  E.tutorialTick(S);
   const tut = E.TUTORIAL[S.player.tutorial];
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${LV.todoButton()}</div></div>
+        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${payChip()}${LV.todoButton()}</div></div>
     </header>
-    ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span></div>` : ''}
+    ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
     <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${k === 'company' && LV.companyAlert() ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main'));
@@ -402,7 +403,8 @@ function roleBar(units) {
   for (const r of roles) n[r] = (n[r] || 0) + 1;
   const on = formationsOf(roles).map(F => F.id);
   return `<div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
-    <div class="rolebar">${FORMATIONS.map(F => `<span class="fm ${on.includes(F.id) ? '' : 'off'}" title="${esc(F.desc)}">${F.name}${on.includes(F.id) ? ` · ${esc(F.desc)}` : ` (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')})`}</span>`).join('')}</div>`;
+    ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}</span>`).join('')}</div>` : ''}
+    <details class="fmall"><summary>${on.length ? '다른 부대 편성 보기' : '부대 편성: 역할을 맞추면 켜지는 효과 보기'}</summary><div class="rolebar">${FORMATIONS.filter(F => !on.includes(F.id)).map(F => `<span class="fm off">${F.name} (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')}) — ${esc(F.desc)}</span>`).join('')}</div></details>`;
 }
 
 // ---------------- 상단 ----------------
@@ -553,6 +555,12 @@ function statBars(u, st, bare) {
     <div class="schips">${chip(R.k, true)}${chip('crit')}${chip('eva')}${R.k !== 'cdmg' ? chip('cdmg') : ''}${extra}</div>
     <div class="rsdesc"><b>${R.name}</b> — ${R.desc}. 역할 전용 무기(${esc(weaponName(UNITS[u.tid]))})와 부가 옵션으로 오른다.</div>`;
 }
+// 급료일이 닷새 안이면 머리에 알림. 돈이 모자라면 붉게
+function payChip() {
+  const d = E.paydayIn(S), w = E.monthlyWage(S);
+  if (!w || d > 5) return '';
+  return `<span class="pay ${S.player.gold < w ? 'short' : ''}" data-act="payinfo">급료 ${d === 1 ? '내일' : `D-${d}`}</span>`;
+}
 function openUnit(uid) {
   const u = E.unitById(S, uid); if (!u) return;
   const T = UNITS[u.tid], st = E.unitStats(S, u), bare = E.unitStats(S, u, true), r = E.unitRarity(u), hero = E.isHero(u);
@@ -609,7 +617,8 @@ function renderTravel() {
   const t = S.player.travel;
   music(t.sea ? 'travel_sea' : 'travel_land');
   const done = t.total - t.left, key = `${t.from}-${t.to}`;
-  const status = `${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일`;
+  const pd = E.paydayIn(S), pw = E.monthlyWage(S);
+  const status = `${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일${pw && pd <= 3 ? ` · 급료 ${pd === 1 ? '내일' : `D-${pd}`} ${won(pw)}${S.player.gold < pw ? ' (돈 모자람!)' : ''}` : ''}`;
   const sec = $('.travel');
   if (sec && sec.dataset.trip === key) {   // 같은 길이면 풍경은 그대로 두고 글자만 바꾼다
     sec.querySelector('.tdate').textContent = E.dateText(S.day);
@@ -786,6 +795,8 @@ document.addEventListener('click', async ev => {
     case 'unit': openUnit(+el.dataset.u); break;
     case 'foe': openFoe(el.dataset.e); break;
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
+    case 'payinfo': { const w = E.monthlyWage(S); toast(`${E.paydayIn(S)}일 뒤 용병 급료 ${jo(won(w), "이", "가")} 나간다.${S.player.gold < w ? ` ${won(w - S.player.gold)} 모자란다. 모자라면 용병들이 투덜댄다.` : ''}`); break; }
+    case 'tut-end': S.player.tutorial = E.TUTORIAL.length; sfx.tap(); commit(); render(); toast('허 행수: "그럼 이제 혼자 해 보게."'); break;
     case 'utab': uTab = el.dataset.t; sfx.tap(); openUnit(+el.dataset.u); break;
     case 'row': {
       const uid = +el.dataset.u, u = E.unitById(S, uid);

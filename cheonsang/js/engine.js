@@ -1016,6 +1016,10 @@ export const TUTORIAL = [
   { ev: 'hire',   text: '이문이 남았으면 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
   { ev: 'win',    text: '마지막으로 사냥터에서 한 번 싸워 보게. 한양·부산포·교토의 지도 탭 아래에 사냥터가 있다네.' },
 ];
+// 안내는 30일이 지나면 저절로 끝난다 (한 단계를 건너뛰어도 계속 남지 않게)
+export function tutorialTick(s) { if (s.player.tutorial < TUTORIAL.length && s.day >= 30) s.player.tutorial = TUTORIAL.length; }
+// 다음 급료일까지 남은 날 (날짜가 30의 배수가 되는 날 아침에 나간다)
+export const paydayIn = s => 30 - (s.day % 30);
 export function tutorialEvent(s, ev) {
   const t = TUTORIAL[s.player.tutorial];
   if (t && t.ev === ev) {
