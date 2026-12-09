@@ -3,7 +3,7 @@ import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
-  REGION_FOES, CHIEF_CHANCE,
+  REGION_FOES, CHIEF_CHANCE, growth, LEVEL_REMAP,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -97,10 +97,21 @@ export function migrate(s) {
   }
   for (const h in HUNTS) s.hunts[h] ??= { stage: 0, beaten: false };
   s.bestiary ??= {};
+  // 레벨 상한 30 → 100: 옛 저장의 레벨을 새 전직 기준에 맞춰 한 번 올린다
+  if (!s.lv100) {
+    for (const u of s.units) { u.lv = remapLevel(u.lv); u.exp = 0; }
+    for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = remapLevel(o.lv);
+    s.lv100 = true;
+  }
   for (const u of s.units) u.eq ??= { w: null, a: null };
   return s;
 }
 
+export function remapLevel(lv) {
+  const R = LEVEL_REMAP;
+  for (let i = 1; i < R.length; i++) if (lv <= R[i][0]) { const [a, x] = R[i - 1], [b, y] = R[i]; return Math.round(x + (lv - a) * (y - x) / (b - a)); }
+  return R[R.length - 1][1] + (lv - R[R.length - 1][0]);
+}
 export function log(s, text) { s.news.unshift({ day: s.day, text }); s.news.length = Math.min(s.news.length, 60); }
 
 // ---------- 유닛 ----------
@@ -117,7 +128,7 @@ export const isHero = u => u.tid.startsWith('hero_');
 
 export function unitStats(s, u) {
   const T = UNITS[u.tid];
-  let m = 1 + 0.08 * (u.lv - 1);
+  let m = growth(u.lv, 0.08);
   if (u.promoted) m *= PROMOTE.mult;
   if (u.ascended) m *= ASCEND.mult;
   if (u.legend) m *= LEGEND.mult;
@@ -230,7 +241,7 @@ export function ascend(s, uid) {
   unlock(s, 'ascend');
   return null;
 }
-export const expNeed = lv => lv * 40;
+export const expNeed = lv => Math.round(lv * 40 * (lv > 30 ? 1 + (lv - 30) * 0.04 : 1));
 
 export function gainExp(s, u, n) {
   const ups = [];
@@ -740,10 +751,12 @@ export function warSquad(s, w, siege) {
 // ---------- 사냥 ----------
 export function huntParty(s, h, boss) {
   const H = HUNTS[h], st = s.hunts[h];
-  if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv }, { eid: H.foes[0], lv: H.bossLv - 3 }, { eid: H.foes[1], lv: H.bossLv - 3 }];
+  const mult = H.mult || 1;
+  const bm = H.bmult || mult;
+  if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: H.bossLv - 3, mult: bm }, { eid: H.foes[1], lv: H.bossLv - 3, mult: bm }];
   const lv = H.lv + st.stage * 2;
-  const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: lv + ri(-1, 1) }));
-  if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: lv + 1 };
+  const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: lv + ri(-1, 1), mult }));
+  if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: lv + 1, mult };
   return list;
 }
 export function bossAvailable(s, h) {

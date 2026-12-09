@@ -5,7 +5,7 @@ import { PORTRAITS, CITY_ARTS } from './art-list.js';
 
 const HAS_PT = new Set(PORTRAITS), HAS_CITY = new Set(CITY_ARTS);
 
-const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, ryukyu: 175, luzon: 95, yokai: 330, hero: 42, thief: 25, pirate: 195, beast: 95 };
+const NATION_HUE = { joseon: 215, ming: 8, japan: 270, jurchen: 30, ryukyu: 175, luzon: 95, daiviet: 25, siam: 330, portugal: 210, banten: 60, yokai: 330, hero: 42, thief: 25, pirate: 195, beast: 95 };
 const CLS_HAT = {
   inf: 'M-17 -14 L17 -14 L12 -24 L-12 -24Z',
   rng: 'M-24 -14 L24 -14 L13 -20 L13 -30 L-13 -30 L-13 -20Z',
@@ -48,6 +48,7 @@ export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : 
 export function cityArt(id) {
   if (HAS_CITY.has(id)) return `<div class="city-art" style="background-image:url(assets/cities/${id}.webp)"></div>`;
   const h = CITIES[id]?.hue ?? 30;
+  const ALIAS = { pyongyang: 'hanyang', uiju: 'hanyang', nanjing: 'beijing', guangzhou: 'hangzhou', osaka: 'kyoto', edo: 'kyoto', macau: 'luzon', hoian: 'naha', banten: 'luzon' };
   const bld = {
     hanyang: 'M40 150 h70 v-12 h-6 l-8 -10 h-42 l-8 10 h-6z M60 128 l15 -10 l15 10z',
     busanpo: 'M250 158 q22 -18 44 0z M268 140 v18 M268 142 l14 8 h-14z',
@@ -58,7 +59,8 @@ export function cityArt(id) {
     geonju: 'M30 156 v-26 h4 v26 M40 156 v-30 h4 v30 M50 156 v-26 h4 v26 M70 156 q16 -26 32 0z M110 156 q12 -20 24 0z',
     naha: 'M230 154 h80 v-14 l-8 -8 h-64 l-8 8z M240 132 h60 l-6 -10 h-48z M150 160 q30 -12 60 0',
     luzon: 'M250 160 l8 -16 h40 l8 16z M276 144 v-40 M276 106 l22 16 h-22z M60 158 v-30 l-14 -8 M60 128 l14 -10 M60 128 l-4 -14 M100 158 l12 -14 h20 l12 14z',
-  }[id] || '';
+    ayutthaya: 'M240 156 h60 l-6 -10 h-48z M262 146 v-30 l8 -26 l8 26 v30z M150 158 l6 -20 l6 20z M180 158 l6 -26 l6 26z',
+  }[ALIAS[id] || id] || '';
   return `<div class="city-art"><svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sky-${id}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="hsl(${h} 55% 68%)"/><stop offset=".65" stop-color="hsl(${h + 20} 35% 35%)"/><stop offset="1" stop-color="#1a130d"/></linearGradient></defs>

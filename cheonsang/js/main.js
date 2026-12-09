@@ -2,7 +2,7 @@
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS,
-  ENEMIES, FOE_FAMS, AB_NAMES,
+  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX,
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
@@ -262,12 +262,24 @@ function renderTemple() {
 
 // ---------------- 지도 ----------------
 const LAND = [
-  'M0 0 H196 L188 40 L170 64 L150 110 L136 170 L160 214 L142 280 L112 330 L130 380 L102 470 L96 520 L70 560 H0Z',
+  'M-130 0 H196 L188 40 L170 64 L150 110 L136 170 L160 214 L142 280 L112 330 L130 380 L102 470 L96 520 L104 560 L96 592 L70 614 L40 624 L12 640 L-4 668 L-8 700 L0 724 L-12 760 L-36 790 L-58 802 L-72 784 L-88 776 L-104 790 L-100 830 L-112 870 L-130 880Z',
   'M150 492 L188 486 L200 512 L186 548 L156 556 L144 528Z',
   'M244 446 L258 440 L264 452 L252 462 L242 458Z',
   'M196 64 L214 72 L208 100 L236 110 L252 150 L276 196 L282 240 L258 262 L234 250 L222 210 L206 178 L190 146 L176 112 L168 84Z',
-  'M206 352 L224 326 L250 314 L266 300 L300 290 L340 266 L360 258 V316 L332 336 L300 334 L270 344 L252 372 L224 380Z',
+  'M206 352 L224 326 L250 314 L266 300 L300 284 L340 260 L380 236 V300 L350 318 L332 336 L300 340 L270 346 L252 372 L224 380Z',
+  'M118 470 L130 462 L136 486 L124 500 L116 488Z',
+  'M18 664 L34 660 L38 676 L22 682Z',
+  'M-130 912 L-60 906 L20 914 L70 926 L30 940 L-60 944 L-130 942Z',
 ];
+let mapZoom = 1;
+try { mapZoom = +(localStorage.getItem('cheonsang.mapzoom') || 1); } catch (e) { /* */ }
+// 확대했을 때 지금 있는 도시가 보이게 스크롤
+function scrollMap() {
+  const el = document.querySelector('.map.zoom'); if (!el) return;
+  const C = CITIES[S.player.city], sv = el.querySelector('svg');
+  const fx = (C.x - MAP_BOX.x) / MAP_BOX.w, fy = (C.y - MAP_BOX.y) / MAP_BOX.h;
+  el.scrollLeft = fx * sv.clientWidth - el.clientWidth / 2; el.scrollTop = fy * sv.clientHeight - el.clientHeight / 2;
+}
 function renderMap() {
   const here = S.player.city;
   const adj = E.neighbors(here).map(n => n.to);
@@ -297,7 +309,9 @@ function renderMap() {
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${H.den ? '두령' : '보스'} 도전</button></div></div>
       <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령' : '보스'}이 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
-  return `<div class="map"><svg viewBox="0 0 360 560">
+  requestAnimationFrame(scrollMap);
+  const B = MAP_BOX;
+  return `<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
       <defs>
         <filter id="brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
         <filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -305,13 +319,15 @@ function renderMap() {
         <radialGradient id="seag" cx=".6" cy=".55" r=".8"><stop offset="0" stop-color="#22394a"/><stop offset="1" stop-color="#101b23"/></radialGradient>
         <pattern id="waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10 q7 -6 14 0 t14 0" fill="none" stroke="#6f9bb8" stroke-width=".7" opacity=".22"/></pattern>
       </defs>
-      <rect width="360" height="560" fill="url(#seag)"/><rect width="360" height="560" fill="url(#waves)"/>
+      <rect x="${B.x}" width="${B.w}" height="${B.h}" fill="url(#seag)"/><rect x="${B.x}" width="${B.w}" height="${B.h}" fill="url(#waves)"/>
       ${LAND.map(d => `<path d="${d}" fill="#000" opacity=".35" transform="translate(2 4)" filter="url(#brush)"/>`).join('')}
       ${LAND.map(d => `<path d="${d}" fill="url(#landg)" stroke="#8a7048" stroke-width="1.6" stroke-linejoin="round" filter="url(#brush)"/>`).join('')}
-      <g transform="translate(318 40)" opacity=".6" fill="none" stroke="#d8b27a"><circle r="16" stroke-width="1"/><path d="M0 -22 L4 0 L0 22 L-4 0Z" fill="#d8b27a" stroke="none"/><path d="M-22 0 L0 -3 L22 0 L0 3Z" fill="#8a7048" stroke="none"/><text y="-26" text-anchor="middle" font-size="10" stroke="none" fill="#d8b27a">北</text></g>
+      <g transform="translate(346 40)" opacity=".6" fill="none" stroke="#d8b27a"><circle r="16" stroke-width="1"/><path d="M0 -22 L4 0 L0 22 L-4 0Z" fill="#d8b27a" stroke="none"/><path d="M-22 0 L0 -3 L22 0 L0 3Z" fill="#8a7048" stroke="none"/><text y="-26" text-anchor="middle" font-size="10" stroke="none" fill="#d8b27a">北</text></g>
       <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
       <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
-      ${routes}${cities}</svg></div>
+      <text x="60" y="740" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">남중국해</text>
+      <text x="-20" y="892" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">자바해</text>
+      ${routes}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
@@ -667,6 +683,7 @@ document.addEventListener('click', async ev => {
     }
     case 'unit': openUnit(+el.dataset.u); break;
     case 'foe': openFoe(el.dataset.e); break;
+    case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(UNITS[u.tid].cls)) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;

@@ -136,7 +136,11 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .prog::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff6; }
 
 /* 지도 */
-.map { margin: 8px 12px 0; background: #18222a; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 360/560; position: relative; }
+.mapbox { position: relative; }
+.mapbox .mapzoom { position: absolute; z-index: 2; top: 8px; right: 20px; background: rgba(20,14,9,.85); }
+.map { margin: 8px 12px 0; background: #18222a; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 510/960; position: relative; }
+.map.zoom { aspect-ratio: auto; height: 68vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.map.zoom svg { width: 180%; height: auto; }
 .map svg { width: 100%; height: 100%; display: block; }
 .map .city { cursor: pointer; }
 .map text { font-family: var(--serif); fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: #0b0806; stroke-width: 3px; }
