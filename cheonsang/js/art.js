@@ -1,6 +1,6 @@
 // 그림. assets/에 그림 파일이 있으면 쓰고, 없으면 임시 SVG를 그린다.
 // 그림을 넣는 법: python3 tools/add_art.py <그림 파일> <이름> (ART.md 참고). 목록은 art-list.js에 자동으로 적힌다.
-import { CITIES, FACTIONS } from './data.js';
+import { CITIES, FACTIONS, LEGEND_FORM } from './data.js';
 import { PORTRAITS, CITY_ARTS } from './art-list.js';
 
 const HAS_PT = new Set(PORTRAITS), HAS_CITY = new Set(CITY_ARTS);
@@ -35,11 +35,12 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
 export function unitArtKey(s, tid, tier = 0) {
   if (tid.startsWith('hero_')) return `hero_${s.player.gender}_${tid.slice(5)}`;
   if (tier >= 3 && HAS_PT.has(tid + '_legend')) return tid + '_legend';
+  if (tier >= 3 && HAS_PT.has(LEGEND_FORM[tid]?.art)) return LEGEND_FORM[tid].art;   // 이순신 등 이미 있는 인물 그림
   if (tier >= 2 && HAS_PT.has(tid + '_hero')) return tid + '_hero';
   if (tier >= 1 && HAS_PT.has(tid + '_elite')) return tid + '_elite';
   return tid;
 }
-export const hasTierArt = (tid, tier) => HAS_PT.has(tid + ['', '_elite', '_hero', '_legend'][tier]);
+export const hasTierArt = (tid, tier) => HAS_PT.has(tid + ['', '_elite', '_hero', '_legend'][tier]) || (tier === 3 && HAS_PT.has(LEGEND_FORM[tid]?.art));
 
 export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : null;
 

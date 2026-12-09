@@ -1,6 +1,6 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
 import { CLASS, SKILLS, UNITS, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT } from './data.js';
-import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier } from './engine.js';
+import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
 const SP_ATTACK = 22, SP_HIT = 8;
@@ -20,12 +20,21 @@ export function createBattle(s, partyUnits, enemyList) {
       crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
   });
   const enemies = enemyList.map((e, i) => {
-    const D = enemyDef(e), m = 1 + 0.07 * (e.lv - 1);
+    const D = enemyDef(e), m = (1 + 0.07 * (e.lv - 1)) * (e.mult || 1);
     return mk({ id: 'e' + i, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),
       atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, nation: D.nation, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
       row: defaultRow(D.cls), trait: D.boss ? CLASS_TRAIT[D.cls] : null });
   });
-  return { allies, enemies, t: 0, over: null, autoSkill: false };
+  // 인연: 나라 보너스(공격·방어)와 역사 인연 효과를 아군 전체에
+  const bond = partyBonds(s, partyUnits);
+  const np = bond.nation?.pct || 0, e = bond.eff;
+  if (bond.bonds.length) unlock(s, 'bond');
+  for (const f of allies) {
+    f.atk = Math.round(f.atk * (1 + np + e.atk)); f.def = Math.round(f.def * (1 + np));
+    f.spd = Math.round(f.spd * (1 + e.spd) * 10) / 10; f.crit += e.crit; f.drain += e.drain; f.spm += e.sp;
+    f.ward = Math.min(0.6, f.ward + e.ward);
+  }
+  return { allies, enemies, t: 0, over: null, autoSkill: false, bond };
 }
 
 function mk(f) {

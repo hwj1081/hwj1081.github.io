@@ -1,7 +1,7 @@
 // 화면과 조작
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
-  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, MATS,
+  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS,
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
@@ -201,7 +201,7 @@ function renderTavern() {
     ${rivalsHere.length ? `<div class="sec">같은 주막의 상단</div>${rivalsHere.map(R => `<div class="card"><b>${esc(R.name)}</b> ${fTag(R.nation)}<div class="muted">"${esc(R.lines[S.day % R.lines.length])}"</div></div>`).join('')}` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
-    <div class="dim2" style="margin:4px 12px">영웅은 그 나라에서 관직을 얻으면 특정 도시 주점에 가끔 나타난다. 어느 주점에나 드물게 떠돌이 장수가 들른다.</div>
+    <div class="dim2" style="margin:4px 12px">어느 주점에나 드물게 떠돌이 장수가 들른다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
     ${XT.questSection()}${XT.gambleCard()}`;
 }
 
@@ -337,20 +337,64 @@ function unitGrid(list, clickable = true) {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}<span class="lv">Lv${u.lv}</span>
+      ${(() => { const n = clickable && E.nextStep(S, u); return n ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv} ${n.to}`}</span>` : ''; })()}
       <div class="cap">${esc(E.unitName(S, u))}<span>${CLASS[T.cls].name} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(T.cls)) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
+// 용병 목록 정렬·걸러 보기 (화면 상태만, 저장하지 않음)
+let listSort = 'lv', listFilter = 'all';
+const SORTS = { lv: '레벨', rarity: '등급', cls: '병종', nation: '나라' };
+const FILTERS = { all: '전체', ready: '전직 가능', joseon: '조선', ming: '명', japan: '일본', other: '그 밖' };
+function sortUnits(list) {
+  const key = { lv: u => -u.lv, rarity: u => -E.unitRarity(u) * 100 - u.lv / 100, cls: u => 'icrm'.indexOf(UNITS[u.tid].cls[0]) * 100 - u.lv / 100, nation: u => UNITS[u.tid].nation }[listSort];
+  return [...list].sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : b.lv - a.lv; });
+}
+function filterUnits(list) {
+  if (listFilter === 'all') return list;
+  if (listFilter === 'ready') return list.filter(u => E.nextStep(S, u)?.ready);
+  if (listFilter === 'other') return list.filter(u => !['joseon', 'ming', 'japan'].includes(UNITS[u.tid].nation));
+  return list.filter(u => UNITS[u.tid].nation === listFilter);
+}
+function bondSection(party) {
+  const pb = E.partyBonds(S, party);
+  const legends = new Set(S.units.filter(u => u.legend).map(u => u.tid)), inParty = new Set(party.filter(u => u.legend).map(u => u.tid));
+  const rows = BONDS.map(b => {
+    const on = pb.bonds.includes(b), have = b.need.every(t => legends.has(t));
+    const who = b.need.map(t => `<span class="${inParty.has(t) ? 'on' : legends.has(t) ? 'have' : ''}">${esc(LEGEND_FORM[t].name)}</span>`).join(' + ');
+    return `<div class="bond ${on ? 'on' : have ? 'have' : ''}"><div class="row"><b class="sp">${esc(b.name)}</b><span class="stat">${esc(b.desc)}</span></div><div class="dim2">${who} · ${esc(b.note.split(', ').slice(1).join(', ') || b.note)}</div></div>`;
+  }).join('');
+  const nat = pb.nation ? `${esc(FACTIONS[pb.nation.f].name)} ${pb.nation.n}명 출전 · 공격·방어 +${Math.round(pb.nation.pct * 100)}%` : `같은 나라 용병 ${NATION_BOND[0].n}명이면 +${NATION_BOND[0].pct * 100}%, ${NATION_BOND[1].n}명이면 +${NATION_BOND[1].pct * 100}% (주인공은 고른 나라로 셈)`;
+  return `<div class="sec">인연 ${pb.bonds.length}/${BONDS.length}</div><div class="card"><div class="stat ${pb.nation ? 'gold' : ''}">나라 인연: ${nat}</div>
+    <div class="dim2" style="margin:4px 0 6px">역사 인연은 두 인물이 모두 전설이 되어 함께 출전하면 켜진다.</div>${rows}</div>`;
+}
+function codexSection() {
+  const commons = Object.keys(UNITS).filter(t => UNITS[t].rarity === 1);
+  const others = [...WANDERERS, ...Object.keys(UNITS).filter(t => UNITS[t].rarity === 4)];
+  const cx = S.codex || {};
+  const filled = commons.reduce((n, t) => n + (cx[t] ?? -1) + 1, 0) + others.filter(t => S.collection[t]).length;
+  const total = commons.length * 4 + others.length;
+  const names = t => [UNITS[t].name, '정예 ' + UNITS[t].name, ASCEND_FORM[t].name, LEGEND_FORM[t].name];
+  const rows = commons.map(t => { const m = cx[t] ?? -1; return `<div class="cxrow">${names(t).map((n, i) =>
+    `<div class="cx ${i <= m ? 'on' : ''} ${i === 3 ? 'leg' : ''}">${i <= m ? portrait(unitArtKey(S, t, i), UNITS[t]) : '<div class="pt q">?</div>'}<small>${i <= m ? esc(n) : '???'}</small></div>`).join('')}</div>`; }).join('');
+  const oth = others.map(t => `<div class="ucard r${UNITS[t].rarity} ${S.collection[t] ? '' : 'no'}">${portrait(t, UNITS[t])}<div class="cap" style="font-size:10px">${esc(S.collection[t] ? UNITS[t].name : '???')}</div></div>`).join('');
+  return `<div class="sec">용병 도감 ${filled}/${total}</div>
+    <div class="dim2" style="margin:0 12px 6px">병종마다 일반 · 정예 · 영웅 · 전설 네 칸. 전설 5명이면 「열전」, 모두 채우면 「천하 인물지」 업적.</div>
+    <div class="codex">${rows}</div><div class="sec" style="font-size:13px">떠돌이 장수와 전설 요괴</div><div class="col-grid">${oth}</div>`;
+}
 function renderCompany() {
   const rank = E.ranking(S);
-  const party = E.partyUnits(S), bench = S.units.filter(u => !S.party.includes(u.uid));
-  const all = Object.keys(UNITS).filter(t => !t.startsWith('hero_'));
+  const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));
+  const benchAll = S.units.length - party.length;
+  const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
   return `${XT.goalCard()}<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
-    ${bench.length ? `<div class="sec">대기 중</div>${unitGrid(bench)}` : ''}
+    ${bondSection(party)}
+    ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
+      <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
+      ${bench.length ? unitGrid(bench) : '<div class="empty">조건에 맞는 용병이 없다.</div>'}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
     ${XT.caravanSection()}${XT.shopsSection()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
-    <div class="sec">용병 도감 ${all.filter(t => S.collection[t]).length}/${all.length}</div>
-    <div class="col-grid">${all.map(t => `<div class="ucard r${UNITS[t].rarity} ${S.collection[t] ? '' : 'no'}" title="${esc(S.collection[t] ? UNITS[t].name : '???')}">${portrait(t, UNITS[t])}<div class="cap" style="font-size:10px">${esc(S.collection[t] ? UNITS[t].name : '???')}</div></div>`).join('')}</div>
+    ${codexSection()}
     <div class="sec">업적과 칭호</div>
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
     <div class="sec">설정</div>
@@ -368,6 +412,19 @@ function skillText(k) {
   const S2 = SKILLS[k];
   const t = { all: '적 전체 공격', multi: `무작위 ${S2.n}회 공격`, single: '적 하나에 강타', heal: '아군 전체 회복', guard: '아군이 받는 피해 감소' }[S2.kind];
   return `${t}${S2.power && S2.kind !== 'heal' && S2.kind !== 'guard' ? ` (${S2.power}배)` : ''}${S2.rally ? ', 아군 공격 상승' : ''}${S2.guard ? ', 아군 방어 상승' : ''}${S2.heal ? ', 소량 회복' : ''}`;
+}
+// 전설 단계: 시험 전투 → 통과하면 전직 버튼
+function legendBlock(u) {
+  const L = LEGEND_FORM[u.tid], Tr = TRIALS[u.tid], uid = u.uid;
+  const legNeed = Object.entries(LEGEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
+  if (E.legendTaken(S, u)) return `<div class="card legnote">이미 「${esc(L.name)}」이(가) 상단에 있다. 역사 인물은 한 명씩만 될 수 있어, 이 용병은 영웅으로 남는다.</div>`;
+  if (!u.trial) {
+    const why = E.canTrial(S, u);
+    return `<div class="card legnote"><b>전설 시험 · ${esc(Tr.title)}</b><div class="stat">${esc(Tr.desc)}</div>
+      <div class="dim2">이기면 「${esc(L.name)}」(으)로 전직할 수 있다. 일행은 다 나은 몸으로 나서고, 져도 돈은 잃지 않는다.</div>
+      <button class="legbtn" style="width:100%;margin-top:8px" data-act="trial" data-u="${uid}" ${why ? 'disabled' : ''}>시험에 나서기<small style="display:block;margin-top:2px">${why ? esc(why) : `적 ${Tr.foes.length}명 · Lv${u.lv + Math.min(...Tr.foes.map(f => f[1]))}~${u.lv + Math.max(...Tr.foes.map(f => f[1]))}`}</small></button></div>`;
+  }
+  return `<button class="${u.lv >= LEGEND.level ? 'pri' : ''} legbtn" style="width:100%;margin-top:8px" data-act="legend" data-u="${uid}">전설 「${esc(L.name)}」(으)로 전직<small style="display:block;margin-top:2px">시험 통과 · ${won(LEGEND.cost)} · ${legNeed} · 능력치 25% 상승, 필살기 「${SKILLS[L.skill].name}」</small></button>`;
 }
 function openUnit(uid) {
   const u = E.unitById(S, uid); if (!u) return;
@@ -401,7 +458,7 @@ function openUnit(uid) {
     <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>정예로 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
-    ${canLeg ? `<button class="${u.lv >= LEGEND.level ? 'pri' : ''} legbtn" style="width:100%;margin-top:8px" data-act="legend" data-u="${uid}" ${u.lv < LEGEND.level ? 'disabled' : ''}>전설 「${esc(LEGEND_FORM[u.tid].name)}」(으)로 전직<small style="display:block;margin-top:2px">${won(LEGEND.cost)} · ${legNeed} ${u.lv < LEGEND.level ? `· Lv${LEGEND.level} 필요` : `· 능력치 25% 상승, 필살기 「${SKILLS[LEGEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}`);
+    ${canLeg ? legendBlock(u) : ''}`);
 }
 
 // ---------------- 이동 ----------------
@@ -583,6 +640,16 @@ document.addEventListener('click', async ev => {
     case 'unit': openUnit(+el.dataset.u); break;
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(UNITS[u.tid].cls)) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
+    case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;
+    case 'lfilter': listFilter = el.dataset.k; sfx.tap(); render(); break;
+    case 'trial': {
+      const u = E.unitById(S, +el.dataset.u);
+      if (fail(E.canTrial(S, u))) break;
+      closeSheet(); sfx.gong();
+      for (const x of E.partyUnits(S)) x.hp = E.unitStats(S, x).hp;   // 시험은 몸을 추스른 채로 치른다
+      await runBattle(S, { title: `전설 시험 · ${TRIALS[u.tid].title}`, enemies: E.trialEnemies(S, u), ctx: { kind: 'trial', uid: u.uid } });
+      commit(); render(); openUnit(u.uid); break;
+    }
     case 'promote': case 'ascend': case 'legend': {
       const u = E.unitById(S, +el.dataset.u), before = E.unitTier(u);
       if (fail(a === 'promote' ? E.promote(S, u.uid) : a === 'ascend' ? E.ascend(S, u.uid) : E.legendUp(S, u.uid))) break;
