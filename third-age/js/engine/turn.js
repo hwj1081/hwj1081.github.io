@@ -59,7 +59,7 @@ export function endTurn(st, rnd = Math.random) {
     if (!order || order.cmd === 'attack' || fought.has(oid) || !canOrder(st, oid)) continue;
     const r = execute(st, oid, order, rnd);
     if (r) say(st.player, r.text || r);
-    if (r?.found) rep.found.push(r.found);
+    if (r?.found) { rep.found.push(r.found); if (st.officers[oid].faction === st.player) (st.pending ||= []).push({ id: 'meet', who: r.found, by: oid, city: st.officers[oid].city }); }
     if (r?.joined) rep.joined.push(r.joined);
   }
   for (const oid of ids) {
@@ -71,7 +71,7 @@ export function endTurn(st, rnd = Math.random) {
     const order = autoOrder(st, oid, isPlayer ? cs.policy : 'bal');
     const r = execute(st, oid, order, rnd);
     if (r && isPlayer) say(st.player, (r.text || r) + ' (위임)');
-    if (r?.found && isPlayer) rep.found.push(r.found);
+    if (r?.found && isPlayer) { rep.found.push(r.found); (st.pending ||= []).push({ id: 'meet', who: r.found, by: oid, city: live.city }); }
     if (r?.joined && isPlayer) rep.joined.push(r.joined);
   }
   (st.stats ||= { wins: 0, losses: 0, joined: 0 }).joined += rep.joined.length;

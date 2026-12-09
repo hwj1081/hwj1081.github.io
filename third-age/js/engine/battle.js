@@ -1,6 +1,7 @@
 // 전투: 편성 → 라운드마다 자동 카드 대결. 결과 기록(로그)을 돌려주고, 화면은 그 기록을 다시 재생한다.
 // DOM을 쓰지 않는다.
 import { officerById } from '../data/officers.js';
+import { talentFx } from '../data/talents.js';
 import { cityById, neighbors as neighborsOf } from '../data/cities.js';
 import { factionById } from '../data/factions.js';
 import { OFFICER_SKILLS, SKILLS, BONDS } from '../data/skills.js';
@@ -70,9 +71,9 @@ export function defenseOf(st, cityId) {
 
 function card(st, id, row, side) {
   const o = st.officers[id], d = officerById[id];
-  const g = gearFx(o);
-  return { id, name: d.name, side, row, unit: d.unit, rank: d.rank, race: d.race, troops: o.troops, start: o.troops, s: stats(o), lv: o.level, train: o.train, skill: battleSkill(st, id), alive: true, dealt: 0,
-    out: g.out, in: g.in, vsShadow: g.vsShadow, gm: g.morale, dodge: g.dodge, fear: g.fear, aw: !!(o.aw || o.fall) };
+  const g = gearFx(o), t = talentFx(o);
+  return { id, name: d.name, side, row, unit: d.unit, rank: o.rank || d.rank, master: t.master, race: d.race, troops: o.troops, start: o.troops, s: stats(o), lv: o.level, train: o.train, skill: battleSkill(st, id), alive: true, dealt: 0,
+    out: g.out * t.out, in: g.in * t.in, vsShadow: g.vsShadow * t.vsShadow, gm: g.morale + t.gm, dodge: g.dodge + t.dodge, fear: g.fear, aw: !!(o.aw || o.fall) };
 }
 function garrisonCard(n, row, side, owner) {
   return { id: null, name: owner ? '수비대' : '민병대', side, row, unit: 'inf', rank: 'N', troops: n, start: n, s: [55, 55, 40, 40, 40], lv: 1, train: owner ? 50 : 35, skill: null, alive: true, dealt: 0,
@@ -114,7 +115,7 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
   const alive = s => cards.filter(c => c.side === s && c.alive);
   const total = s => alive(s).reduce((n, c) => n + c.troops, 0);
   let routed = -1, duelDone = false;
-  const trig = (c, stat) => rnd() < 0.16 + c.s[stat] / 550;
+  const trig = (c, stat) => rnd() < 0.16 + c.s[stat] / 550 + (c.master || 0);
 
   function hit(a, t, mul, r, tag) {
     const atkP = (a.s[0] * 0.45 + a.s[1] * 0.55 + a.lv * 1.5) * (0.7 + a.train / 250);

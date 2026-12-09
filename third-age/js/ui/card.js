@@ -2,9 +2,10 @@
 import { h, icon, modal, fmt, toast, fill } from './dom.js';
 import { portrait, itemArt } from '../art.js';
 import { sfx } from '../audio.js';
-import { stats, battleSkill, formName, itemText, canEquip, equip, unequip, smithLevel, craftLeft, canCraft, craft } from '../engine/items.js';
-import { SLOTS, CRAFT, itemDef, isTreasure } from '../data/items.js';
+import { stats, battleSkill, formName, itemText, canEquip, equip, unequip, smithLevel, craftLeft, canCraft, craft, canEnhance, enhance } from '../engine/items.js';
+import { SLOTS, CRAFT, itemDef, isTreasure, baseKey, plusOf, MAX_PLUS, enhanceCost } from '../data/items.js';
 import { SKILLS } from '../data/skills.js';
+import { TALENTS } from '../data/talents.js';
 import { fac } from '../data/factions.js';
 import { cityById } from '../data/cities.js';
 import { officerById, STAT_NAMES, RANKS, UNITS, RACES } from '../data/officers.js';
@@ -32,7 +33,7 @@ function front(o, live, big, st0) {
     h('div', { class: 'top' },
       h('span', { class: 'flag', style: { background: tag === F.name[0] ? F.color : '#3a2c1c', color: tag === F.name[0] ? F.color2 : '#e8d9b0' } }, tag),
       h('span', { class: 'nm' }, o.name, live?.aw ? h('i', { class: 'awk' }, '각성') : live?.fall ? h('i', { class: 'awk fall' }, '타락') : null),
-      gems(o.rank)),
+      gems(live?.rank || o.rank)),
     live?.level > 1 && h('span', { class: 'lvb' }, live.level),
     h('div', { class: 'bot' },
       big && h('div', { class: 'ttl' }, (live?.aw || live?.fall) && st0 ? formName(st0, o.id) : o.title),
@@ -62,7 +63,7 @@ function back(st, o, live) {
     h('div', { class: 'bk-head' }, h('b', {}, o.name), h('span', {}, o.title)),
     h('table', { class: 'bk' },
       h('tr', {}, h('th', {}, '소속'), h('td', {}, live?.status === 'captive' ? `포로 (${fac(live.heldBy).name})` : live?.faction || (!live && o.faction) ? F.name : '재야')),
-      h('tr', {}, h('th', {}, '종족·등급'), h('td', {}, `${RACES[o.race]} · ${RANKS[o.rank].name}`)),
+      h('tr', {}, h('th', {}, '종족·등급'), h('td', {}, `${RACES[o.race]} · ${RANKS[live?.rank || o.rank].name}` + (live?.rank && live.rank !== o.rank ? ' (승급)' : ''))),
       h('tr', {}, h('th', {}, '병종'), h('td', {}, UNITS[o.unit] + (live?.troops ? ` · ${fmt(live.troops)}명 · 훈련 ${live.train}` : ''))),
       live && h('tr', {}, h('th', {}, '상태·위치'), h('td', {}, `${STATUS[live.status] || ''} · ${where}`)),
       live && h('tr', {}, h('th', {}, '경험'), h('td', {}, lvRow)),
@@ -77,6 +78,8 @@ function back(st, o, live) {
     skills.length ? h('div', { class: 'skills' }, skills.map(k => h('div', { class: 'sk ' + k.kind },
       h('b', {}, k.name, k.changed ? h('i', { class: 'awk' }, '각성') : null), h('small', {}, (k.kind === 'battle' ? '전투 · ' : '내정 · ') + k.desc))))
       : h('p', { class: 'bk-note' }, '특별한 기술이 없다.'),
+    live?.tal?.length ? h('h4', { class: 'bk-h' }, '재능') : null,
+    live?.tal?.length ? h('div', { class: 'skills' }, live.tal.map(k => TALENTS[k] && h('div', { class: 'sk tal' }, h('b', {}, TALENTS[k].name), h('small', {}, TALENTS[k].desc)))) : null,
     bonds.length ? h('h4', { class: 'bk-h' }, '인연') : null,
     bonds.length ? h('div', { class: 'bonds' }, bonds.map(b => h('div', { class: 'bond' + (act.has(b.other) ? ' on' : '') },
       h('b', {}, b.name, (st?.bonds?.[[id, b.other].sort().join('|')] || 1) >= 2 ? h('i', { class: 'awk' }, '깊은 인연') : null),
@@ -92,7 +95,7 @@ function back(st, o, live) {
 // 작은 카드 (목록용)
 export function miniCard(st, id, onClick) {
   const o = officerById[id], live = st?.officers[id];
-  return h('button', { class: 'card mini r-' + o.rank + (live?.status === 'captive' ? ' is-captive' : '') + (live?.status === 'free' ? ' is-free' : ''), onclick: onClick, 'aria-label': o.name },
+  return h('button', { class: 'card mini r-' + (live?.rank || o.rank) + (live?.status === 'captive' ? ' is-captive' : '') + (live?.status === 'free' ? ' is-free' : ''), onclick: onClick, 'aria-label': o.name },
     h('div', { class: 'inner' }, front(o, live, false, st)));
 }
 
@@ -154,12 +157,12 @@ export function showCard(st, id, { onChange } = {}) {
   function draw() {
     const live = st?.officers[id];
     const inner = h('div', { class: 'inner' }, front(o, live, true, st), back(st, o, live));
-    const card = h('div', { class: 'card big r-' + o.rank + (flipped ? ' flipped' : ''), role: 'button', tabindex: '0', 'aria-label': o.name + ' 카드, 눌러서 뒤집기' }, inner);
+    const card = h('div', { class: 'card big r-' + (live?.rank || o.rank) + (flipped ? ' flipped' : ''), role: 'button', tabindex: '0', 'aria-label': o.name + ' 카드, 눌러서 뒤집기' }, inner);
     card.addEventListener('click', e => {
       if (e.target.closest('.face.back') && e.target.closest('.skills,.bonds,.bk-stats')) return; // 뒷면 읽는 중 스크롤 터치는 뒤집지 않음
       flipped = !flipped; card.classList.toggle('flipped', flipped); sfx('flip');
     });
-    if (o.rank === 'L' || o.rank === 'H') tilt(card);
+    if (['L', 'H'].includes(live?.rank || o.rank)) tilt(card);
     fill(wrap, card, st ? actions(st, id, () => { draw(); onChange?.(); }, () => close()) : null,
       h('p', { class: 'hint' }, '카드를 누르면 뒤집힙니다'));
   }
@@ -180,7 +183,9 @@ export function showEquip(st, id, { onChange } = {}) {
     fill(box,
       h('h2', {}, `${officerById[id].name}의 장비`),
       h('div', { class: 'islots' }, Object.entries(SLOTS).map(([sl, nm]) => live.eq[sl]
-        ? row(live.eq[sl], h('button', { class: 'btn small ghost', onclick: () => { unequip(st, id, sl); draw(); onChange?.(); } }, '벗기'))
+        ? row(live.eq[sl], h('div', { class: 'ibtns' },
+            CRAFT[baseKey(live.eq[sl])] && plusOf(live.eq[sl]) < MAX_PLUS && sm.lv ? h('button', { class: 'btn small', disabled: !canEnhance(st, id, sl), onclick: () => { toast(enhance(st, id, sl)); sfx('sword'); draw(); onChange?.(); } }, `강화 ${fmt(enhanceCost(live.eq[sl]))}`) : null,
+            h('button', { class: 'btn small ghost', onclick: () => { unequip(st, id, sl); draw(); onChange?.(); } }, '벗기')))
         : h('div', { class: 'irow none' }, h('span', { class: 'empty-i' }), h('div', {}, h('b', {}, nm), h('small', {}, '비어 있음'))))),
       h('h4', { class: 'bk-h' }, `창고 (${F.inv.length})`),
       F.inv.length ? h('div', { class: 'ilist' }, [...new Set(F.inv)].map(k => row(k, h('button', { class: 'btn small gold', onclick: () => { toast(equip(st, id, k)); sfx('flip'); draw(); onChange?.(); } }, '갖추기'))))

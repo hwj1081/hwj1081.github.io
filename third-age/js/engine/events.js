@@ -11,6 +11,7 @@ import { STAGES, stageOf, joinFellowship, sendToDestroy, ringCity } from './ring
 import { j } from '../josa.js';
 import { AWAKEN } from '../data/items.js';
 import { STORIES } from './stories.js';
+import { GROWTH } from './growth.js';
 
 const mk = st => st.date.y * 12 + st.date.m;
 const at = (y, m) => y * 12 + m;
@@ -475,7 +476,7 @@ function holderChoices(st) {
   return mine;
 }
 
-Object.assign(EVENTS, STORIES);
+Object.assign(EVENTS, STORIES, GROWTH);
 
 // 엔진 --------------------------------------------------------------------
 export function initEvents() { return { fired: {}, seen: [] }; }
@@ -512,7 +513,7 @@ export function checkEvents(st, triggered = [], rnd = Math.random) {
     E.queue = E.queue.filter(q => now < q.at);
     for (const q of due) if (!EVENTS[q.id]?.player || EVENTS[q.id].player(st, q.d)) fire(q.id, q.d);
   }
-  let playerCount = (st.pending || []).length;
+  let playerCount = (st.pending || []).filter(p => !['talent', 'promote', 'meet', 'awaken'].includes(p.id)).length;
   for (const [id, ev] of Object.entries(EVENTS)) {
     if (ev.trigger) continue;
     const last = E.fired[id];
