@@ -1,0 +1,55 @@
+// 작은 DOM 도우미
+export function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
+  return el;
+}
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const fmt = n => Math.round(n).toLocaleString('ko-KR');
+
+// 아이콘 (이모지 대신 작은 SVG)
+const ICONS = {
+  gold: '<circle cx="12" cy="12" r="8" fill="#d9ad45" stroke="#7a5a12" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="#7a5a12" stroke-width="1.5"/>',
+  food: '<path d="M12 21V8" stroke="#d9c06a" stroke-width="2"/><g fill="#d9c06a"><ellipse cx="9" cy="9" rx="2.4" ry="4" transform="rotate(-30 9 9)"/><ellipse cx="15" cy="9" rx="2.4" ry="4" transform="rotate(30 15 9)"/><ellipse cx="9" cy="14" rx="2.4" ry="4" transform="rotate(-30 9 14)"/><ellipse cx="15" cy="14" rx="2.4" ry="4" transform="rotate(30 15 14)"/><ellipse cx="12" cy="5" rx="2" ry="3.5"/></g>',
+  troops: '<path d="M5 19L17 5M15 5h3v3" stroke="#d8d2c4" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M19 19L7 5M9 5H6v3" stroke="#d8d2c4" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  morale: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#c8513d"/>',
+  city: '<path d="M4 20V11l3-2v-3h2v2l3-3 3 3V6h2v3l3 2v9z" fill="#d8d2c4"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18" stroke="#e9d9b0" stroke-width="2.4" stroke-linecap="round"/>',
+  inf: '<path d="M12 3l6 3v5c0 5-3 8-6 10-3-2-6-5-6-10V6z" fill="#c9c2b2"/>',
+  cav: '<path d="M6 20l2-6-3-3 4-6 3 2 6-2-1 5 3 3-3 2-3-1-2 6z" fill="#c9c2b2"/>',
+  arc: '<path d="M7 3c8 4 8 14 0 18" stroke="#c9c2b2" stroke-width="2" fill="none"/><path d="M7 3v18M4 12h15M16 9l3 3-3 3" stroke="#c9c2b2" stroke-width="1.6" fill="none"/>',
+  sie: '<path d="M4 18h16M7 18l3-9 9-4M10 9l-3 9" stroke="#c9c2b2" stroke-width="2" fill="none"/><circle cx="8" cy="19" r="2" fill="#c9c2b2"/><circle cx="17" cy="19" r="2" fill="#c9c2b2"/>',
+  spc: '<path d="M12 2l2.6 6.6L21 9l-5 4.4L17.5 21 12 17l-5.5 4L8 13.4 3 9l6.4-.4z" fill="#c9c2b2"/>',
+};
+export function icon(name, size = 18) {
+  const s = h('span', { class: 'ic', style: { width: size + 'px', height: size + 'px' } });
+  s.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+  return s;
+}
+
+// 모달 (가운데 띄우는 창)
+export function modal(content, { onClose, cls = '' } = {}) {
+  const back = h('div', { class: 'modal-back' });
+  const box = h('div', { class: 'modal ' + cls }, content);
+  back.append(box);
+  const close = () => { back.classList.add('out'); setTimeout(() => back.remove(), 180); onClose?.(); };
+  back.addEventListener('click', e => { if (e.target === back) close(); });
+  document.body.append(back);
+  return close;
+}
+
+export function toast(text, ms = 1800) {
+  const t = h('div', { class: 'toast' }, text);
+  document.body.append(t);
+  setTimeout(() => t.classList.add('out'), ms);
+  setTimeout(() => t.remove(), ms + 300);
+}

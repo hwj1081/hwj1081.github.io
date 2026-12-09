@@ -1,0 +1,219 @@
+// 지도 화면: 유화 지도 + 길 + 세력 깃발. 끌어서 이동, 두 손가락(또는 휠)으로 확대.
+import { h, icon, fmt, modal, toast } from './dom.js';
+import { CITIES, ROADS, cityById, neighbors, TERRAIN } from '../data/cities.js';
+import { FACTIONS, fac } from '../data/factions.js';
+import { officerById } from '../data/officers.js';
+import { artUrl, cityArt, emblem, emblemMark, hasArt } from '../art.js';
+import { mapPlaceholder } from './mapbg.js';
+import { miniCard, showCard } from './card.js';
+import { dateText, season, cityOfficers, factionTroops, factionCities } from '../engine/state.js';
+
+const MW = 1536, MH = 1024;
+const capitals = new Set(FACTIONS.map(f => f.capital));
+
+export function mapScreen(root, st, { onEndTurn, onMenu }) {
+  const player = fac(st.player);
+  const vp = h('div', { class: 'map-vp' });
+  const layer = h('div', { class: 'map-layer', style: { width: MW + 'px', height: MH + 'px' } });
+  const img = h('img', { class: 'map-img', alt: '', draggable: 'false' });
+  const roads = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  roads.setAttribute('viewBox', `0 0 ${MW} ${MH}`); roads.setAttribute('class', 'roads');
+  roads.innerHTML = ROADS.map(([a, b]) => {
+    const A = cityById[a], B = cityById[b];
+    return `<line data-a="${a}" data-b="${b}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+  }).join('');
+  layer.append(img, roads);
+  const marks = h('div', { class: 'marks' });
+  vp.append(layer, marks);
+
+  const mapUrl = artUrl('map');
+  if (mapUrl) img.src = mapUrl; else mapPlaceholder().then(u => { img.src = u; });
+
+  // 도시 깃발
+  const markers = {};
+  for (const c of CITIES) {
+    const m = h('button', { class: 'mk' + (capitals.has(c.id) ? ' cap' : ''), 'data-id': c.id, 'aria-label': c.name },
+      h('span', { class: 'flag' }, h('img', { alt: '' })),
+      h('span', { class: 'lbl' }, c.name));
+    m.addEventListener('click', () => { if (!dragged) openCity(c.id); });
+    markers[c.id] = m; marks.append(m);
+  }
+  function paintMarkers() {
+    for (const c of CITIES) {
+      const own = st.cities[c.id].owner, F = fac(own), m = markers[c.id];
+      m.style.setProperty('--fc', F.color); m.style.setProperty('--fc2', F.color2);
+      const im = m.querySelector('img'); im.src = emblemMark(own); im.classList.toggle('art', hasArt('emblem-' + (own || 'lord')));
+      m.classList.toggle('mine', own === st.player);
+      m.classList.toggle('neutral', !own);
+    }
+  }
+
+  // 이동·확대 --------------------------------------------------------
+  let scale = 1, tx = 0, ty = 0, dragged = false;
+  const minScale = () => Math.max(vp.clientWidth / MW, vp.clientHeight / MH);
+  function clamp() {
+    scale = Math.min(2.2, Math.max(minScale(), scale));
+    tx = Math.min(0, Math.max(vp.clientWidth - MW * scale, tx));
+    ty = Math.min(0, Math.max(vp.clientHeight - MH * scale, ty));
+  }
+  function apply() {
+    clamp();
+    layer.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+    const k = Math.min(1.25, Math.max(0.75, scale));
+    vp.classList.toggle('far', scale < 0.8);
+    for (const c of CITIES) markers[c.id].style.transform = `translate(${tx + c.x * scale}px,${ty + c.y * scale}px) scale(${k})`;
+  }
+  function centerOn(id, s = scale) {
+    const c = cityById[id]; scale = s;
+    tx = vp.clientWidth / 2 - c.x * scale; ty = vp.clientHeight * 0.42 - c.y * scale; apply();
+  }
+  const pts = new Map();
+  let start = null;
+  vp.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { dragged = false; start = { x: e.clientX, y: e.clientY, tx, ty }; }
+    if (pts.size === 2) start = pinchStart();
+  });
+  function pinchStart() {
+    const [a, b] = [...pts.values()];
+    const r = vp.getBoundingClientRect();
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, scale, tx, ty, pinch: true };
+  }
+  const onMove = e => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (start.pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const ns = Math.min(2.2, Math.max(minScale(), start.scale * Math.hypot(a.x - b.x, a.y - b.y) / start.d));
+      tx = start.mx - (start.mx - start.tx) * ns / start.scale; ty = start.my - (start.my - start.ty) * ns / start.scale; scale = ns;
+      dragged = true; apply();
+    } else if (!start.pinch) {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) dragged = true;
+      if (dragged) { tx = start.tx + dx; ty = start.ty + dy; apply(); }
+    }
+  };
+  const onUp = e => {
+    pts.delete(e.pointerId);
+    if (pts.size === 1) { const [p] = pts.values(); start = { x: p.x, y: p.y, tx, ty }; }
+    if (pts.size === 0) { start = null; setTimeout(() => { dragged = false; }, 0); }
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  vp.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = vp.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const ns = Math.min(2.2, Math.max(minScale(), scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    tx = mx - (mx - tx) * ns / scale; ty = my - (my - ty) * ns / scale; scale = ns; apply();
+  }, { passive: false });
+  const onResize = () => apply();
+  window.addEventListener('resize', onResize);
+
+  // 위·아래 막대 -----------------------------------------------------
+  const top = h('header', { class: 'hud top' });
+  function paintTop() {
+    const me = st.factions[st.player];
+    top.replaceChildren(
+      h('img', { class: 'hud-emb', src: emblem(st.player), alt: '' }),
+      h('div', { class: 'hud-name' }, h('b', {}, player.name), h('small', {}, `${dateText(st.date)} · ${season(st.date.m)}`)),
+      h('div', { class: 'hud-res' },
+        h('span', {}, icon('gold', 15), fmt(me.gold)),
+        h('span', {}, icon('food', 15), fmt(me.food)),
+        h('span', {}, icon('troops', 15), fmt(factionTroops(st, st.player)))));
+  }
+  const bottom = h('footer', { class: 'hud bottom' },
+    h('button', { class: 'btn small', onclick: () => onMenu() }, '메뉴'),
+    h('button', { class: 'btn small', onclick: () => centerOn(player.capital) }, '수도로'),
+    h('button', { class: 'btn small', onclick: showRealm }, '세력'),
+    h('button', { class: 'btn gold', onclick: () => onEndTurn() }, '턴 종료'));
+
+  root.replaceChildren(h('section', { class: 'screen map-screen' }, vp, top, bottom));
+  paintMarkers(); paintTop();
+  requestAnimationFrame(() => centerOn(player.capital, 1));
+
+  // 도시 시트 --------------------------------------------------------
+  let sheet = null;
+  function highlight(id) {
+    roads.querySelectorAll('line').forEach(l => l.classList.toggle('hl', !!id && (l.dataset.a === id || l.dataset.b === id)));
+    for (const k in markers) markers[k].classList.toggle('sel', k === id);
+  }
+  function openCity(id, tab = 'info') {
+    sheet?.remove();
+    const c = cityById[id], cs = st.cities[id], F = fac(cs.owner);
+    highlight(id);
+    const tabs = [['info', '정보'], ['officers', '장수'], ['build', '건물'], ['orders', '명령']];
+    const body = h('div', { class: 'sheet-body' });
+    const tabBar = h('nav', { class: 'tabs' }, tabs.map(([k, n]) => h('button', { 'data-k': k, onclick: () => show(k) }, n)));
+    function show(k) {
+      tabBar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+      body.replaceChildren(TAB[k]());
+    }
+    const offs = () => cityOfficers(st, id).filter(oid => !st.officers[oid].hidden);
+    const TAB = {
+      info: () => {
+        const gov = cs.governor && officerById[cs.governor];
+        const troops = offs().reduce((n, oid) => n + (st.officers[oid].faction === cs.owner ? st.officers[oid].troops : 0), 0);
+        return h('div', { class: 'info' },
+          h('p', { class: 'desc' }, c.desc),
+          h('div', { class: 'kv' },
+            kv('소속', h('span', { class: 'own', style: { '--fc': F.color, '--fc2': F.color2 } }, F.name)),
+            kv('지형', TERRAIN[c.terrain]),
+            kv('인구', '●'.repeat(c.pop) + '○'.repeat(5 - c.pop)),
+            kv('방어', '■'.repeat(c.def) + '□'.repeat(5 - c.def)),
+            kv('민심', h('span', { class: 'meter' }, h('i', { style: { width: cs.morale + '%' } })), ' ' + cs.morale),
+            kv('병력', fmt(troops)),
+            kv('태수', gov ? gov.name : '없음')),
+          h('div', { class: 'nb' }, h('span', {}, '이어진 곳'),
+            neighbors(id).map(n => h('button', { class: 'chip', style: { '--fc': fac(st.cities[n].owner).color }, onclick: () => { centerOn(n); openCity(n); } }, cityById[n].name))));
+      },
+      officers: () => {
+        const list = offs();
+        if (!list.length) return h('p', { class: 'empty' }, '이곳에 알려진 장수가 없습니다.');
+        return h('div', { class: 'card-grid' }, list.map(oid => miniCard(officerById[oid], st.officers[oid], () => showCard(officerById[oid], st.officers[oid]))));
+      },
+      build: () => h('div', {},
+        h('div', { class: 'slots' }, cs.buildings.map(b => h('div', { class: 'slot' }, b ? b : h('span', {}, '빈 터')))),
+        h('p', { class: 'note' }, '건설은 M2(내정)에서 열립니다. 농지·시장·병영·성벽·대장간·서고·세력 특수 건물.')),
+      orders: () => h('div', {},
+        h('ul', { class: 'orders' }, ['개발', '징병', '훈련', '순찰', '탐색', '등용', '출정'].map(n => h('li', {}, h('button', { class: 'btn', disabled: true }, n)))),
+        h('p', { class: 'note' }, cs.owner === st.player ? '명령은 M2부터 내릴 수 있습니다. 도시에 있는 장수 한 명이 명령 하나를 맡습니다.' : '다른 세력의 도시입니다.')),
+    };
+    const art = h('div', { class: 'sheet-art' },
+      h('img', { src: cityArt(c), alt: '' }),
+      h('div', { class: 'sheet-title' },
+        h('img', { class: 'emb', src: emblem(cs.owner), alt: '' }),
+        h('div', {}, h('h2', {}, c.name), h('small', {}, F.name + (capitals.has(id) && cs.owner && fac(cs.owner).capital === id ? ' · 수도' : '')))),
+      h('button', { class: 'x', 'aria-label': '닫기', onclick: closeSheet }, icon('close', 22)));
+    sheet = h('div', { class: 'sheet panel' }, art, tabBar, body);
+    root.querySelector('.map-screen').append(sheet);
+    requestAnimationFrame(() => sheet.classList.add('in'));
+    show(tab);
+  }
+  function closeSheet() {
+    if (!sheet) return;
+    const s = sheet; sheet = null; highlight(null);
+    s.classList.remove('in'); setTimeout(() => s.remove(), 220);
+  }
+  const kv = (k, ...v) => h('div', { class: 'kvr' }, h('span', {}, k), h('b', {}, ...v));
+
+  function showRealm() {
+    const rows = FACTIONS.map(f => {
+      const cities = factionCities(st, f.id).length;
+      return h('tr', { class: f.id === st.player ? 'me' : '' },
+        h('td', {}, h('img', { class: 'emb-s', src: emblem(f.id), alt: '' }), f.name),
+        h('td', {}, cities), h('td', {}, fmt(factionTroops(st, f.id))), h('td', {}, fmt(st.factions[f.id].gold)));
+    });
+    modal(h('div', { class: 'realm' }, h('h2', {}, '천하 판도'),
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, '세력'), h('th', {}, '도시'), h('th', {}, '병력'), h('th', {}, '금'))), h('tbody', {}, rows))));
+  }
+
+  return {
+    refresh() { paintMarkers(); paintTop(); },
+    destroy() {
+      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onResize);
+    },
+    closeSheet, openCity, toast,
+  };
+}

@@ -1,0 +1,40 @@
+// 세력 11개. color = 깃발 바탕, color2 = 문양색. ruler = 군주 장수 id, capital = 수도 도시 id.
+export const FACTIONS = [
+  { id: 'gondor', name: '곤도르', side: 'free', color: '#1d2330', color2: '#eeeae0', ruler: 'denethor', capital: 'minas-tirith', stars: 2,
+    trait: '성벽 보너스 · 봉화',
+    desc: '서쪽의 마지막 방패. 백색의 도시를 지키며 동쪽의 그림자와 가장 먼저 맞선다. 섭정 데네소르의 아들들이 국경을 지킨다.' },
+  { id: 'rohan', name: '로한', side: 'free', color: '#2f5f35', color2: '#f2efe4', ruler: 'theoden', capital: 'edoras', stars: 2,
+    trait: '기병 강세',
+    desc: '말의 군주들의 나라. 늙은 왕은 간신의 속삭임에 묶여 있고, 서쪽 아이센가드의 그림자가 짙어진다.' },
+  { id: 'rivendell', name: '깊은골', side: 'free', color: '#243f70', color2: '#d8e2f0', ruler: 'elrond', capital: 'rivendell', stars: 3,
+    trait: '높은 지력 · 두네다인',
+    desc: '안개산맥 기슭의 숨은 골짜기. 엘론드의 지혜와 북부 순찰자들이 함께한다. 땅은 작으나 인재가 깊다.' },
+  { id: 'lorien', name: '로슬로리엔', side: 'free', color: '#9a7a24', color2: '#e9ecef', ruler: 'galadriel', capital: 'lothlorien', stars: 3,
+    trait: '숲 방어 · 거울',
+    desc: '황금 숲의 엘프 왕국. 성은 하나뿐이지만 갈라드리엘의 힘이 숲을 지키고, 거울은 먼 일을 비춘다.' },
+  { id: 'mirkwood', name: '어둠숲 왕국', side: 'free', color: '#26401f', color2: '#d9823a', ruler: 'thranduil', capital: 'woodland-realm', stars: 2,
+    trait: '궁병 강세',
+    desc: '어둠숲 북쪽의 숲엘프들. 스란두일은 바깥일에 무심하나, 남쪽 돌 굴두르의 어둠이 숲을 갉아먹는다.' },
+  { id: 'erebor', name: '에레보르', side: 'free', color: '#6e1b1b', color2: '#d9ad45', ruler: 'dain', capital: 'erebor', stars: 2,
+    trait: '대장간 · 장비',
+    desc: '외로운 산의 난쟁이 왕국. 다인 무쇠발은 늙었으나 굳세고, 철산의 일족이 뒤를 받친다.' },
+  { id: 'dale', name: '데일', side: 'free', color: '#3570a0', color2: '#16181c', ruler: 'brand', capital: 'dale', stars: 2,
+    trait: '교역 수입',
+    desc: '산 아래 사람들의 상업 도시. 호수마을과 베오른 일족을 끼고 북부 교역을 쥐고 있다.' },
+  { id: 'mordor', name: '모르도르', side: 'shadow', color: '#171112', color2: '#d1301f', ruler: 'sauron', capital: 'barad-dur', stars: 1,
+    trait: '대군 · 나즈굴',
+    desc: '어둠의 땅. 군세는 가장 크고 아홉 나즈굴이 명을 받든다. 잃어버린 반지만 되찾으면 세상이 무릎 꿇는다.' },
+  { id: 'isengard', name: '아이센가드', side: 'shadow', color: '#1e1e20', color2: '#f3f3f0', ruler: 'saruman', capital: 'orthanc', stars: 2,
+    trait: '계략 · 우루크하이',
+    desc: '백색회의의 수장이 품은 야망. 오르상크의 용광로가 밤낮으로 타오르고, 사루만은 반지를 자기 것으로 꿈꾼다.' },
+  { id: 'harad', name: '하라드·움바르', side: 'shadow', color: '#8e1a1a', color2: '#141414', ruler: 'surad', capital: 'near-harad', stars: 2,
+    trait: '무마크 · 해적선',
+    desc: '남쪽 사막의 왕국과 해적의 항구. 거대한 무마크와 검은 돛의 함대로 곤도르의 해안을 노린다.' },
+  { id: 'rhun', name: '룬', side: 'shadow', color: '#41264f', color2: '#d8a83a', ruler: 'borgast', capital: 'rhun', stars: 2,
+    trait: '전차 기병',
+    desc: '동쪽 내해의 부족 연합. 전차와 기병이 초원을 메우며 서쪽의 부를 탐낸다.' },
+];
+
+export const NEUTRAL = { id: null, name: '중립', color: '#5b544a', color2: '#d8cfbf' };
+export const factionById = Object.fromEntries(FACTIONS.map(f => [f.id, f]));
+export const fac = id => factionById[id] || NEUTRAL;
