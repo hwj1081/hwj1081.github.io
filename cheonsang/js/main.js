@@ -352,7 +352,7 @@ function renderMap() {
   }).join('');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
-  return `<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
+  return `${XT.destCard()}<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
       <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
       <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${routes}${cities}</svg></div></div>
@@ -470,7 +470,9 @@ function renderCompany() {
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
   return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
-    <div class="row" style="margin:0 12px 6px;gap:6px"><span class="dim2 sp">센 용병을 방패·의원·책사부터 고르게 채운다</span><button class="sm" data-act="autoparty">자동 편성</button></div>${unitGrid(party)}
+    <div class="row" style="margin:0 12px 6px;gap:6px"><span class="dim2 sp">센 용병을 방패·의원·책사부터 고르게 채운다</span><button class="sm" data-act="autoparty">자동 편성</button></div>
+    <div class="presets">${Object.entries(E.PRESETS).map(([k, nm]) => { const p = S.presets?.[k];
+      return `<div class="pre"><b>${nm}</b><span class="dim2">${p ? `${p.length}명` : '비어 있음'}</span><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>불러오기</button><button class="sm" data-act="pre-save" data-k="${k}">지금 파티 저장</button></div>`; }).join('')}</div>${unitGrid(party)}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
@@ -733,6 +735,8 @@ document.addEventListener('click', async ev => {
     case 'foe': openFoe(el.dataset.e); break;
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(roleOf(UNITS[u.tid]))) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
+    case 'pre-save': { E.savePreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(`${E.PRESETS[el.dataset.k]} 편성으로 저장했다.`); break; }
+    case 'pre-load': { const msg = E.loadPreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(msg || `${E.PRESETS[el.dataset.k]} 편성을 불러왔다.`); break; }
     case 'autoparty': { E.autoParty(S); sfx.tap(); commit(); render(); toast('역할을 맞춰 출전 파티를 짰다.'); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;

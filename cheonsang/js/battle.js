@@ -228,6 +228,7 @@ export function useSkill(b, id) {
   if (S.kind === 'multi') for (let i = 0; i < S.n; i++) { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'heal' || S.heal) friends.forEach(t => {
     const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal) / fatigue(b) ** 2);
+    f.healed = (f.healed || 0) + Math.min(h, t.maxHp - t.hp);   // 전투 기록: 실제로 채운 만큼
     t.hp = Math.min(t.maxHp, t.hp + h);
     ev.push({ type: 'heal', id: t.id, amt: h });
   });
@@ -277,6 +278,7 @@ function mend(b, f, ev) {
   if (!hurt.length) return false;
   const t = hurt.reduce((a, x) => x.hp / x.maxHp < a.hp / a.maxHp ? x : a);
   const h = Math.max(1, Math.round(f.atk * MEND * (f.cure || 1) / fatigue(b) ** 2));
+  f.healed = (f.healed || 0) + Math.min(h, t.maxHp - t.hp);
   t.hp = Math.min(t.maxHp, t.hp + h);
   spGain(f, SP_ATTACK);
   ev.push({ type: 'heal', id: t.id, amt: h, from: f.id });

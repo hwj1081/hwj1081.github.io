@@ -339,6 +339,24 @@ export function autoParty(s) {
   return null;
 }
 
+// 파티 편성 저장: 사냥용·보스용·전쟁용 세 칸
+export const PRESETS = { hunt: '사냥용', boss: '보스용', war: '전쟁용' };
+export function savePreset(s, k) {
+  if (!PRESETS[k]) return '없는 칸입니다';
+  (s.presets ??= {})[k] = [...s.party];
+  return null;
+}
+export function loadPreset(s, k) {
+  const L = s.presets?.[k];
+  if (!L) return '저장된 편성이 없습니다';
+  const busy = new Set(s.caravans.map(c => c.escort)), hero = s.units.find(isHero);
+  const pick = hero ? [hero.uid] : [];
+  for (const uid of L) if (!pick.includes(uid) && !busy.has(uid) && unitById(s, uid) && pick.length < partyCap(s)) pick.push(uid);
+  const lost = L.filter(uid => !pick.includes(uid)).length;
+  s.party = pick;
+  return lost ? `${lost}명은 떠났거나 호위 중이라 빠졌습니다` : null;
+}
+
 export function monthlyWage(s) {
   return s.units.reduce((t, u) => t + wageOf(u), 0);
 }

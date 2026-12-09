@@ -294,6 +294,8 @@ export async function handle(a, el) {
       if (ok) { Q_.abandon(s, +el.dataset.id); H.render(); } break;
     }
     case 'price-table': openPriceTable(); break;
+    case 'dest': s.player.dest = el.dataset.c; sfx.tap(); closeSheet(); H.render(); toast(`${CITIES[el.dataset.c].name}까지 길을 안내한다.`); break;
+    case 'dest-off': s.player.dest = null; sfx.tap(); H.render(); break;
     default: return false;
   }
   return true;
@@ -367,6 +369,18 @@ function knownPrices(s) {
   }
   return out;
 }
+// 지도 위 길 안내 카드: 목적지까지 가장 빠른 길과 다음에 갈 도시
+export function destCard() {
+  const s = S(), d = s.player.dest, here = s.player.city;
+  if (!d || s.player.travel) return '';
+  if (d === here) { s.player.dest = null; return `<div class="card dest"><b>목적지 ${esc(CITIES[d].name)}에 닿았다.</b></div>`; }
+  const r = X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked);
+  if (!r) return `<div class="card dest"><div class="row"><span class="sp">${esc(CITIES[d].name)}까지 갈 길이 막혔다.</span><button class="sm" data-act="dest-off">안내 끄기</button></div></div>`;
+  return `<div class="card dest"><div class="row"><div class="sp"><b>길 안내 · ${esc(CITIES[d].name)}</b> <span class="dim2">약 ${r.days}일</span>
+    <div class="stat">${r.hops.map(c => esc(CITIES[c].name)).join(' → ')}</div></div><button class="sm" data-act="dest-off">끄기</button></div>
+    <button class="pri" style="width:100%;margin-top:6px" data-act="go" data-c="${r.next}">${esc(CITIES[r.next].name)}(으)로 출발</button></div>`;
+}
+
 export function openPriceTable() {
   const s = S(), K = knownPrices(s), cs = Object.keys(K);
   if (cs.length < 2) { toast('두 도시 이상 가 봐야 비교할 수 있다.'); return; }
@@ -379,7 +393,8 @@ export function openPriceTable() {
   openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 차이가 큰 순. 오래된 시세는 달라졌을 수 있다.</div>
     <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
       <div class="sp"><b>${GOODS[r.g].name}</b><div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
-      <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>`).join('')}</div>
+      <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>
+      <div class="pgo">${[r.lo.c, r.hi.c].filter(c => c !== s.player.city).map(c => `<button class="sm" data-act="dest" data-c="${c}">${esc(CITIES[c].name)}${c === r.lo.c ? '(사기)' : '(팔기)'} 길 안내</button>`).join('')}</div>`).join('')}</div>
     <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);
 }
 
