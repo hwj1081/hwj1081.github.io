@@ -2,6 +2,7 @@
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS,
+  ENEMIES, FOE_FAMS, AB_NAMES,
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
@@ -289,11 +290,12 @@ function renderMap() {
   const huntCards = nearHunt.map(([h, H]) => {
     const st = S.hunts[h], bossOk = E.bossAvailable(S, h);
     return `<div class="card"><div class="hunt"><div class="sp"><h4>${esc(H.name)}</h4>
-      <div class="stat">적 레벨 ${H.lv + st.stage * 2} 안팎 · 보스 ${esc(UNITS[H.boss].name)} Lv${H.bossLv}</div>
+      <div class="stat">적 레벨 ${H.lv + st.stage * 2} 안팎 · ${H.den ? '두령' : '보스'} ${esc(E.foeName(H.boss))} Lv${H.bossLv}</div>
+      <div class="dim2">${H.foes.map(f => esc(ENEMIES[f].name)).join(' · ')}${H.chief ? ` · 두목 ${esc(ENEMIES[H.chief].name)}` : ''}</div>
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
-      <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">사냥 (하루)</button>
-      <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>보스 도전</button></div></div>
-      <div class="dim2" style="margin-top:6px">${bossOk ? '보스가 기다리고 있다.' : `${HUNT_STAGES}번 이기면 보스가 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
+      <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
+      <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${H.den ? '두령' : '보스'} 도전</button></div></div>
+      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령' : '보스'}이 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   return `<div class="map"><svg viewBox="0 0 360 560">
       <defs>
@@ -311,8 +313,8 @@ function renderMap() {
       <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
       ${routes}${cities}</svg></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
-    ${sight.length ? `<div class="sec">요괴 출현 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(UNITS[x.boss].name)} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
-    <div class="sec">근처 사냥터</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다. 한양·부산포·교토·건주에 있다.</div>`}
+    ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
+    <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
 }
 
@@ -379,7 +381,32 @@ function codexSection() {
   const oth = others.map(t => `<div class="ucard r${UNITS[t].rarity} ${S.collection[t] ? '' : 'no'}">${portrait(t, UNITS[t])}<div class="cap" style="font-size:10px">${esc(S.collection[t] ? UNITS[t].name : '???')}</div></div>`).join('');
   return `<div class="sec">용병 도감 ${filled}/${total}</div>
     <div class="dim2" style="margin:0 12px 6px">병종마다 일반 · 정예 · 영웅 · 전설 네 칸. 전설 5명이면 「열전」, 모두 채우면 「천하 인물지」 업적.</div>
-    <div class="codex">${rows}</div><div class="sec" style="font-size:13px">떠돌이 장수와 전설 요괴</div><div class="col-grid">${oth}</div>`;
+    <div class="codex">${rows}</div><div class="sec" style="font-size:13px">떠돌이 장수와 전설 요괴</div><div class="col-grid">${oth}</div>
+    ${bestiarySection()}`;
+}
+// 적 도감: 쓰러뜨린 적과 그 수. 누르면 자세히
+function bestiarySection() {
+  const B = S.bestiary || {}, ids = Object.keys(ENEMIES);
+  const seen = ids.filter(e => B[e]).length;
+  const groups = Object.entries(FOE_FAMS).map(([fam, nm]) => {
+    const list = ids.filter(e => ENEMIES[e].fam === fam);
+    return `<div class="dim2" style="margin:8px 12px 4px">${nm} ${list.filter(e => B[e]).length}/${list.length}</div><div class="col-grid">${list.map(e => {
+      const D = ENEMIES[e], ok = !!B[e];
+      return `<button class="ucard foe ${ok ? '' : 'no'} ${D.boss ? 'r4' : D.chief ? 'r3' : ''}" data-act="foe" data-e="${e}" ${ok ? '' : 'disabled'}>${portrait(e, { nation: D.fam, cls: D.cls, mark: D.mark })}<div class="cap" style="font-size:10px">${ok ? esc(D.name) : '???'}${ok ? `<small>${B[e]}</small>` : ''}</div></button>`;
+    }).join('')}</div>`;
+  }).join('');
+  return `<div class="sec">적 도감 ${seen}/${ids.length}</div><div class="dim2" style="margin:0 12px">이긴 싸움에서 만난 적이 오른다. 20종이면 「견문록」, 모두 채우면 「천하 요괴록」.</div>${groups}`;
+}
+function openFoe(e) {
+  const D = ENEMIES[e], where = Object.values(HUNTS).filter(H => H.foes.includes(e) || H.chief === e || H.boss === e).map(H => H.name);
+  const ab = (D.ab || []).map(a => AB_NAMES[a]);
+  modal(`<div style="display:flex;gap:12px;align-items:flex-start"><div style="width:84px;flex:none" class="ucard">${portrait(e, { nation: D.fam, cls: D.cls, mark: D.mark })}</div>
+    <div><h3 style="margin:0 0 4px">${esc(D.name)}</h3><div class="stat">${FOE_FAMS[D.fam]} · ${CLASS[D.cls].name}${D.boss ? ' · 산채 두령' : D.chief ? ' · 두목' : ''}</div>
+    <div class="stat">처치 ${S.bestiary[e] || 0}번</div></div></div>
+    ${D.skill ? `<p>필살기 「${esc(SKILLS[D.skill].name)}」: ${esc(skillText(D.skill))}</p>` : ''}
+    ${ab.length ? `<p>특수 능력: ${ab.map(esc).join(', ')}</p>` : ''}
+    ${where.length ? `<p class="muted">나오는 곳: ${where.map(esc).join(', ')}</p>` : '<p class="muted">길 위에서 드물게 만난다.</p>'}
+    ${D.bounty ? `<p class="gold">현상금 ${won(D.bounty)}</p>` : ''}`);
 }
 function renderCompany() {
   const rank = E.ranking(S);
@@ -495,10 +522,11 @@ async function travelLoop() {
     const logEl = $('#tlog');
     if (res.storm && logEl) logEl.textContent = '풍랑을 만나 하루를 지체했다.';
     if (res.encounter) {
-      if (logEl) logEl.textContent = '도적 떼가 길을 막았다!';
+      const ttl = res.encTitle || '도적 습격';
+      if (logEl) logEl.textContent = ttl === '맹수 습격' ? '수풀에서 짐승이 뛰쳐나왔다!' : ttl === '요괴 습격' ? '어둠 속에서 요괴가 나타났다!' : '도적 떼가 길을 막았다!';
       sfx.gong();
       await new Promise(r => setTimeout(r, 600));
-      await runBattle(S, { title: '도적 습격', enemies: res.encounter, ctx: { kind: 'road' } });
+      await runBattle(S, { title: ttl, enemies: res.encounter, ctx: { kind: 'road' } });
       commit();
     } else if (!res.arrived && !res.storm) {
       const ev = RD.rollRoad(S);
@@ -633,11 +661,12 @@ document.addEventListener('click', async ev => {
       if (E.partyUnits(S).every(u => u.hp < E.unitStats(S, u).hp * 0.3)) { const ok = await modal('<h3>지친 일행</h3><p>일행 모두 크게 다친 상태다. 그래도 싸우겠는가?</p>', [{ label: '싸운다', cls: 'warn', value: true }, { label: '그만두기', value: false }]); if (!ok) break; }
       if (boss) sfx.gong();
       const news = S.news.length;
-      await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + UNITS[HUNTS[h].boss].name : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h } });
+      await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + E.foeName(HUNTS[h].boss) : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h } });
       render(); if (S.news.length > news) showNews(S.news.slice(0, 1));
       break;
     }
     case 'unit': openUnit(+el.dataset.u); break;
+    case 'foe': openFoe(el.dataset.e); break;
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(UNITS[u.tid].cls)) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;

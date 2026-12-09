@@ -94,7 +94,7 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 이제 주점에서 고용하지 않고, 조선 궁수 · 조선 의병 · 명 등패수가 전설로 전직하면 이 인물이 된다.
 이미 있는 `yi_sunsin.webp`, `gwak_jaeu.webp`, `qi_jiguang.webp`가 그 전설 단계 그림으로 쓰인다 (따로 `*_legend` 그림을 넣으면 그것이 먼저).
 
-### 3.4 전설 요괴 3장 (보스 겸용) — 우선순위 2
+### 3.4 전설 요괴 9장 (보스 겸용) — 우선순위 2
 
 | 파일 이름 | 요괴 | 프롬프트 (앞부분) |
 |---|---|---|
@@ -103,6 +103,11 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `tengu.webp` | 텐구 | Japanese tengu mountain spirit, long red nose, crow wings, yamabushi robes, holding a feather fan |
 
 | `sangun.webp` | 산군 | giant spirit tiger of Mount Baekdu, white and black fur, glowing eyes, mountain mist and pine trees |
+| `gangsi.webp` | 강시왕 | Chinese jiangshi king, Qing-style official robe and hat, paper talisman on forehead, pale green skin, arms outstretched, graveyard fog |
+| `baeksa.webp` | 백사 | great white snake spirit by West Lake, coils around a pagoda, half shown as a woman in white robes, rising flood waves |
+| `umibozu.webp` | 우미보즈 | colossal dark sea monk rising from black waves, round bald head, glowing eyes, tiny ship below in a storm |
+| `kijimuna.webp` | 키지무나 | Ryukyuan kijimuna tree spirit, child-sized, wild red hair, living in a banyan tree, holding blue fire, mischievous |
+| `aswang.webp` | 아스왕 | Philippine aswang shapeshifter in a jungle night, half human half beast, long tongue, red eyes, moonlight |
 
 ### 3.5 주인공 6장 — 우선순위 3
 
@@ -232,3 +237,18 @@ Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bo
 - 초상화는 얼굴이 잘리지 않게 위쪽 기준으로, 도시 배경은 가운데 기준으로 자른다
 - 그림이 없는 이름은 지금처럼 임시 그림(먹 실루엣)으로 나온다. 한 장씩 넣어도 된다
 - 적(도적, 늑대, 호랑이, 원귀, 갓파, 낭인 등)도 같은 방법으로 초상화를 넣을 수 있다 (선택)
+
+### 3.9 적 39장 — 우선순위 4 (선택)
+
+없으면 무리별 색(도적 갈색, 해적 청록, 짐승 녹색, 요괴 자주)의 임시 그림이 나온다. 파일 이름이 곧 적 id다.
+같은 스타일 앞부분에 아래를 이어 쓴다.
+
+| 무리 | 파일 이름 · 적 |
+|---|---|
+| 도적 | `bandit` 산적, `bandit_bow` 산적 궁수, `bandit_horse` 마적, `hwajeok` 화적(횃불), `greenwood` 녹림 도적(창), `greenwood_bow` 녹림 노수(쇠뇌), `nobushi` 노부시(떠돌이 무사 도적), `nobushi_gun` 노부시 철포, `mazeok_archer` 마적 궁기병, `ronin` 낭인, `bandit_chief` 산적 두목 |
+| 산채 두령 | `den_jiri` 흑호 두령(검은 호랑이 가죽), `den_taihu` 태호 수적왕(갈대밭, 작살), `den_mazeok` 장백 마적왕(늑대 털모자, 활) |
+| 해적 | `wako` 왜구, `wako_gun` 왜구 철포수, `water_bandit` 수적(갈고리), `pirate_chief` 해적 선장 |
+| 짐승 | `wolf` 늑대, `tiger` 호랑이, `bear` 곰, `boar` 멧돼지, `python` 구렁이, `habu` 하부 독사, `croc` 악어, `monkey` 원숭이 떼 |
+| 요괴 | `ghost` 잡귀, `imp` 꼬마 도깨비, `maiden` 처녀귀신, `jiangshi` 강시, `fox_spirit` 여우 요괴, `kappa` 갓파, `oni` 오니, `crow_tengu` 까마귀 텐구, `funayurei` 후나유레이(바다 망령), `mazimun` 마지문(류큐 악령), `tikbalang` 틱발랑(말머리 거인), `manananggal` 마나낭갈(날개 달린 흡혈 요괴), `mana_upper` 마나낭갈 상체 |
+
+넣는 법: `python3 tools/add_art.py <그림 파일> <파일 이름>` (예: `... oni.png oni`)

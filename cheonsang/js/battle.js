@@ -1,5 +1,5 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { CLASS, SKILLS, UNITS, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT } from './data.js';
+import { CLASS, SKILLS, UNITS, ENEMIES, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT } from './data.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
@@ -19,12 +19,7 @@ export function createBattle(s, partyUnits, enemyList) {
       row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, unitRarity(u)),
       crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
   });
-  const enemies = enemyList.map((e, i) => {
-    const D = enemyDef(e), m = (1 + 0.07 * (e.lv - 1)) * (e.mult || 1);
-    return mk({ id: 'e' + i, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),
-      atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, nation: D.nation, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
-      row: defaultRow(D.cls), trait: D.boss ? CLASS_TRAIT[D.cls] : null });
-  });
+  const enemies = enemyList.map((e, i) => mkEnemy(e, 'e' + i));
   // 인연: 나라 보너스(공격·방어)와 역사 인연 효과를 아군 전체에
   const bond = partyBonds(s, partyUnits);
   const np = bond.nation?.pct || 0, e = bond.eff;
@@ -34,7 +29,62 @@ export function createBattle(s, partyUnits, enemyList) {
     f.spd = Math.round(f.spd * (1 + e.spd) * 10) / 10; f.crit += e.crit; f.drain += e.drain; f.spm += e.sp;
     f.ward = Math.min(0.6, f.ward + e.ward);
   }
-  return { allies, enemies, t: 0, over: null, autoSkill: false, bond };
+  return { allies, enemies, t: 0, over: null, autoSkill: false, bond, extra: [] };
+}
+
+function mkEnemy(e, id) {
+  const D = enemyDef(e), m = (1 + 0.07 * (e.lv - 1)) * (e.mult || 1);
+  const ab = [...(D.ab || [])];
+  if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
+  return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),
+    atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
+    row: defaultRow(D.cls), trait: D.boss ? CLASS_TRAIT[D.cls] : null, ab, summon: D.summon, split: D.split, mult: e.mult });
+}
+const has = (f, a) => f.ab?.includes(a);
+
+// 싸움 도중 적이 새로 나온다 (분열, 부하 부르기). 한 번에 살아 있는 적은 여섯까지
+function spawn(b, from, eid, lv, ev) {
+  if (alive(b.enemies).length >= 6 || !ENEMIES[eid]) return;
+  const e = { eid, lv: Math.max(1, lv), spawn: true, mult: from.mult };
+  const f = mkEnemy(e, 'e' + b.enemies.length);
+  f.gauge = 30;
+  b.enemies.push(f); b.extra.push(e);
+  ev.push({ type: 'spawn', id: f.id });
+}
+
+// 행동 뒤 특수 능력 처리: 도주, 분열, 부하 부르기
+function reactions(b, ev) {
+  for (const f of [...b.enemies]) {
+    if (f.hp <= 0) {
+      if (has(f, 'split') && !f.splitDone) { f.splitDone = true; ev.push({ type: 'tag', id: f.id, text: '분열!' }); spawn(b, f, f.split, f.lv, ev); }
+      continue;
+    }
+    if (has(f, 'flee') && !f.fleeTried && f.hp < f.maxHp * 0.3) {
+      f.fleeTried = true;
+      if (Math.random() < 0.4) { f.hp = 0; f.fled = true; ev.push({ type: 'tag', id: f.id, text: '도주' }); ev.push({ type: 'die', id: f.id, fled: true }); continue; }
+    }
+    if (has(f, 'summon') && !f.summoned && f.hp < f.maxHp / 2) {
+      f.summoned = true; ev.push({ type: 'tag', id: f.id, text: '부하를 불렀다' });
+      for (let i = 0; i < (f.boss ? 2 : 1); i++) spawn(b, f, f.summon, f.lv - 2, ev);
+    }
+  }
+}
+
+// 독: 1초마다 피해, 6초 동안
+function poisonTick(b, dt, ev) {
+  for (const t of b.allies) {
+    const p = t.poison;
+    if (!p || t.hp <= 0) continue;
+    if (b.t >= p.until) { t.poison = null; continue; }
+    p.acc += dt;
+    if (p.acc >= 1) {
+      p.acc -= 1;
+      const d = Math.max(1, Math.round(p.dps * (1 - (t.ward || 0))));
+      t.hp = Math.max(0, t.hp - d);
+      ev.push({ type: 'dot', id: t.id, dmg: d });
+      if (t.hp <= 0) { t.poison = null; ev.push({ type: 'die', id: t.id }); }
+    }
+  }
 }
 
 function mk(f) {
@@ -81,12 +131,17 @@ function chooseTarget(b, f, skill = false) {
 function attack(b, f, ev, again = false) {
   const t = chooseTarget(b, f);
   if (!t) return;
+  if (has(t, 'evade') && Math.random() < 0.2) { spGain(f, SP_ATTACK / 2); ev.push({ type: 'tag', id: t.id, text: '회피' }); return; }
   let power = MELEE[f.cls] && f.row === 'b' ? ROW.backMelee : 1;
   if (f.trait === 'charge' && !f.struck) { power *= 1.5; f.struck = true; }
   const r = damage(b, f, t, power);
   spGain(f, SP_ATTACK);
   ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit });
   if (t.hp <= 0) { ev.push({ type: 'die', id: t.id }); afterHit(b, t, ev); return; }
+  if (has(f, 'poison') && t.side === 'a') {
+    if (!t.poison) ev.push({ type: 'tag', id: t.id, text: '중독' });
+    t.poison = { until: b.t + 6, dps: Math.max(1, Math.round(f.atk * 0.2)), acc: t.poison?.acc || 0 };
+  }
   afterHit(b, t, ev);
   if (t.trait === 'counter' && Math.random() < 0.25 && f.hp > 0) {
     const c = damage(b, t, f, 0.6);
@@ -161,6 +216,7 @@ export function useSkill(b, id) {
 
 function checkOver(b, ev) {
   if (b.over) return;
+  reactions(b, ev);
   if (!alive(b.enemies).length) { b.over = 'win'; ev.push({ type: 'end', result: 'win' }); }
   else if (!alive(b.allies).length) { b.over = 'lose'; ev.push({ type: 'end', result: 'lose' }); }
 }
@@ -170,11 +226,14 @@ export function step(b, dt) {
   const ev = [];
   if (b.over) return ev;
   b.t += dt;
+  poisonTick(b, dt, ev);
+  checkOver(b, ev);
   for (const f of [...b.allies, ...b.enemies]) {
     if (f.hp <= 0 || b.over) continue;
     f.gauge += f.spd * dt * 100 / ACT_TIME;
     if (f.gauge >= 100) {
       f.gauge -= 100;
+      if (has(f, 'regen') && f.hp < f.maxHp) { const h = Math.round(f.maxHp * 0.05); f.hp = Math.min(f.maxHp, f.hp + h); ev.push({ type: 'heal', id: f.id, amt: h }); }
       if (f.boss && bossTurn(b, f, ev)) { checkOver(b, ev); continue; }
       if (canSkill(f) && (f.side === 'e' || b.autoSkill)) ev.push(...useSkill(b, f.id));
       else attack(b, f, ev);
