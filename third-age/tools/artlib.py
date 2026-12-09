@@ -25,11 +25,11 @@ def items():
     """[{group, name, file, format, size, ref, label, prompt}] 을 ART.md 순서대로."""
     out, group, fmt, c_fmt = [], None, None, None
     for line in (ROOT / 'ART.md').read_text(encoding='utf-8').splitlines():
-        g = re.match(r'## 묶음 ([A-G])', line)
+        g = re.match(r'## 묶음 ([A-Z])', line)
         if g:
             group, fmt = g.group(1), None
             continue
-        f = re.match(r'\*\*형식[^*]*\*\*\s*`([^`]+)`', line)
+        f = re.match(r'\*\*형식[^*]*\*\*[^`]*`([^`]+)`', line)
         if f:
             fmt = f.group(1)
             if group == 'C':

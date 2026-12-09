@@ -16,6 +16,7 @@ import { playerCanAttack, level, levelName } from '../engine/diplomacy.js';
 import { RANKS } from '../data/officers.js';
 import { goodsOf, tradeIncome, GOODS, slotCount } from '../engine/realm.js';
 import { autoOrder } from '../engine/domestic.js';
+import { resetThreat, threatOf, threatFrom, CRISIS } from '../engine/delegate.js';
 
 const orderLabel = o => {
   if (!o) return null;
@@ -43,6 +44,8 @@ export function ordersTab(st, cityId, refresh) {
   if (cs.policy) {
     return h('div', {}, policyBar,
       h('p', { class: 'note' }, `이 도시는 태수에게 맡겼습니다(${POLICIES[cs.policy]}). 턴이 끝날 때 장수 ${list.length}명이 방침에 따라 스스로 명령합니다.`),
+      h('p', { class: 'note' }, '위임한 성은 이웃의 위협을 읽는다. 위태로우면 징병·훈련·성벽부터 하고 수비대를 채우며, 안전한 성의 남는 장수를 위태로운 성으로 보낸다. '
+        + (cs.policy === 'dev' ? '내정 방침은 먼저 치지 않는다.' : cs.policy === 'mil' ? '군사 방침은 이길 확률이 62% 넘으면 한 달에 두 번까지 출정한다.' : '균형 방침은 이길 확률이 75% 넘을 때만 한 달에 한 번 출정한다.') + ' 출정하는 사이 성이 위태로워지면 참는다.'),
       h('div', { class: 'olist' }, list.map(id => h('div', { class: 'orow dim' }, face(id), h('div', { class: 'on' }, h('b', {}, officerById[id].name), h('small', {}, '위임'))))));
   }
   const rows = list.map(id => {
@@ -61,6 +64,7 @@ export function ordersTab(st, cityId, refresh) {
 
 // 추천 명령: 위임과 같은 판단으로 이번 달 명령만 채운다 (방침은 그대로 '직접')
 export function fillRecommended(st, ids) {
+  resetThreat();
   for (const id of ids) if (!st.orders[id]) {
     const o = autoOrder(st, id, 'bal');
     if (!o) continue;

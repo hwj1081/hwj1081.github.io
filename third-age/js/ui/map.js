@@ -12,6 +12,7 @@ import { miniCard, showCard } from './card.js';
 import { dateText, season, cityOfficers, factionTroops, factionCities } from '../engine/state.js';
 import { ordersTab, buildTab, officeTab } from './domestic.js';
 import { goodOf, GOODS, orderOf, orderParts } from '../engine/realm.js';
+import { threatOf, threatFrom, resetThreat } from '../engine/delegate.js';
 import { cityFx } from '../engine/domestic.js';
 import { idleOfficers } from '../engine/turn.js';
 import { rosterScreen } from './roster.js';
@@ -253,6 +254,8 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
             kv('방어', '■'.repeat(c.def) + '□'.repeat(5 - c.def)),
             kv('민심', h('span', { class: 'meter' }, h('i', { style: { width: cs.morale + '%' } })), ' ' + cs.morale),
             cs.owner ? kv('질서', h('span', { class: 'meter ord' + (orderOf(st, id) < 30 ? ' low' : '') }, h('i', { style: { width: orderOf(st, id) + '%' } })), ' ' + orderOf(st, id)) : null,
+            cs.owner === st.player ? (() => { resetThreat(); const t = threatOf(st, id), f = threatFrom(st, id); const lv = t >= 0.6 ? ['위험', 'bad'] : t >= 0.35 ? ['주의', 'warn'] : ['낮음', 'ok'];
+              return kv('위협', h('span', { class: 'thr ' + lv[1] }, lv[0]), f && t >= 0.35 ? h('small', { class: 'gd' }, ` ${cityById[f].name} 쪽 · ${Math.round(t * 100)}%`) : null); })() : null,
             goodOf(id) ? kv('특산', h('span', { class: 'good' }, GOODS[goodOf(id)].name), h('small', { class: 'gd' }, ' ' + GOODS[goodOf(id)].desc)) : null,
             kv('병력', fmt(troops)),
             cs.owner ? kv('수비대', `${fmt(cs.levy || 0)} / ${fmt(levyCap(st, id))}`) : null,

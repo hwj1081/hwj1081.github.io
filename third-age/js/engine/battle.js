@@ -47,7 +47,7 @@ export function seeded(seed) {
 }
 
 // 편성 ----------------------------------------------------------------
-const power = (st, id) => { const o = st.officers[id]; return o.troops * (o.s[0] * 0.45 + o.s[1] * 0.55 + o.level * 1.5) * (0.7 + o.train / 250); };
+export const power = (st, id) => { const o = st.officers[id]; return o.troops * (o.s[0] * 0.45 + o.s[1] * 0.55 + o.level * 1.5) * (0.7 + o.train / 250); };
 
 export function attackers(st, cityId, fid) {
   return Object.keys(st.officers).filter(id => {

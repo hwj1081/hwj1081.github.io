@@ -60,7 +60,7 @@ def ref_path(ref):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('groups', nargs='*', help='묶음 (A~G). 비우면 전부')
+    ap.add_argument('groups', nargs='*', help='묶음 (A~H). 비우면 전부')
     ap.add_argument('--only', nargs='*', help='이 파일명만 (확장자 없이)')
     ap.add_argument('--quality', default='medium', choices=['low', 'medium', 'high'])
     ap.add_argument('--dry', action='store_true')
@@ -71,7 +71,7 @@ def main():
         todo = [x for x in allx if x['name'] in set(a.only)]
     else:
         got = have()
-        gs = {g.upper() for g in a.groups} or set('ABCDEFG')
+        gs = {g.upper() for g in a.groups} or {x['group'] for x in allx}
         todo = [x for x in allx if x['group'] in gs and x['name'] not in got]
     if not todo:
         print('만들 그림이 없습니다.')
