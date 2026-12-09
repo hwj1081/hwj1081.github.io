@@ -3,7 +3,7 @@
 
     python3 tools/add_art.py <그림 파일> <이름>     그림 하나를 규격에 맞춰 변환해 넣는다
     python3 tools/add_art.py --list                  넣을 수 있는 이름과 들어 있는 그림을 보여 준다
-    python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js와 js/bgm-list.js만 다시 쓴다
+    python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js, js/bgm-list.js, ART.md 표시, ART_TODO.md를 다시 쓴다
 
 이름이 도시면 1280x720 도시 배경, 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
 초상화는 얼굴이 잘리지 않도록 위쪽을 기준으로 자른다. Pillow가 필요하다 (pip install pillow).
@@ -45,6 +45,12 @@ def scan():
     (ROOT / 'js' / 'bgm-list.js').write_text(
         '// 들어 있는 배경음 목록 (assets/bgm/*.mp3). tools/add_art.py --scan 이 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
         f'export const BGM_FILES = {fmt(bgm)};\n', encoding='utf-8')
+    try:   # ART.md의 '있음 / 그려야 함' 표시와 ART_TODO.md도 함께 다시 정리
+        sys.path.insert(0, str(Path(__file__).resolve().parent))   # python3 -I 로 돌려도 찾도록
+        import art_status
+        art_status.main()
+    except Exception as e:   # 정리에 실패해도 그림 넣기는 끝낸다
+        print('ART.md 정리 실패:', e)
     return pts, cts
 
 

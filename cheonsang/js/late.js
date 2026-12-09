@@ -160,7 +160,7 @@ export const BASE = {
   build: 30000, move: 20000, cost: [null, 10000, 30000, 80000],
   b: {
     train: { name: '훈련장', desc: lv => `대기 중인 용병이 날마다 스스로 훈련 (하루에 다음 레벨의 ${[0, 3, 6, 10][lv]}%)` },
-    inn:   { name: '객사',   desc: lv => `거느릴 수 있는 용병 +${lv}, 본거지에서는 여관이 공짜` },
+    inn:   { name: '객사',   desc: lv => `거느릴 수 있는 용병 +${lv * 2}, 본거지에서는 여관이 공짜` },
     hall:  { name: '상회',   desc: lv => `매달 ${won([0, 1500, 4000, 9000][lv])} 수입, 본거지 세금 −${lv}%p` },
     store: { name: '짐꾼 숙소', desc: lv => `수레 +${[0, 20, 40, 70][lv]}칸` },
     dock:  { name: '조선소', desc: lv => `무역선 ${lv}등급까지 띄울 수 있음 (바닷가 도시만)` },
@@ -293,7 +293,7 @@ export function orderSupply(s, w) {
 export const MERC = { upfront: 3000, perWin: 1500, standing: -8 };
 export function mercJoin(s, w, f) {
   if (w.side) return '이미 참전했습니다';
-  w.side = w.att === f ? 'att' : 'def'; w.merc = true;
+  w.side = w.att === f ? 'att' : 'def'; w.merc = true; E.markRank(s, f, 'war');
   const enemy = w.side === 'att' ? w.def : w.att;
   s.player.standing[enemy] = Math.min(s.player.standing[enemy], MERC.standing);
   s.player.gold += MERC.upfront;
@@ -429,7 +429,7 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
 // ======================= 엔진 계산에 끼워 넣기 =======================
 E.HOOK.cart = s => { ensure(s); return [0, 20, 40, 70][bLv(s, 'store')] + (onSea(s) ? shipHold(s) : 0); };
 E.HOOK.tax = (s, c) => (s.warBonus?.[c] >= s.day ? 1 : 0) + investTax(s, c) + (s.base?.city === c ? bLv(s, 'hall') / 100 : 0);
-E.HOOK.roster = s => bLv(s, 'inn');
+E.HOOK.roster = s => bLv(s, 'inn') * 2;
 E.HOOK.storm = s => 0.08 * (SHIPS[s.player.ship || 0]?.storm ?? 1);
 E.HOOK.route = (s, r) => {
   const ship = SHIPS[s.player.ship || 0];

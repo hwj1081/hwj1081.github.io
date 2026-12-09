@@ -1,6 +1,6 @@
 // 게임 규칙. DOM에 의존하지 않는다.
 import {
-  START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
+  START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_REQ, OLD_RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
@@ -65,6 +65,10 @@ export function migrate(s) {
   if (!s) return s;
   const P = s.player;
   for (const f in FACTIONS) { P.merit[f] ??= 0; P.standing[f] ??= 0; }
+  if (!P.rankFloor) {   // 관직 문턱이 높아지기 전 저장: 그때 관직을 바닥으로 지킨다
+    P.rankFloor = {}; P.rankMarks ??= {};
+    for (const f in FACTIONS) { let r = 0; OLD_RANK_MERIT.forEach((m, i) => { if (P.merit[f] >= m) r = i; }); if (r) P.rankFloor[f] = r; }
+  }
   P.mats ??= { iron: 0, hide: 0, spirit: 0 };
   P.bag ??= [];
   for (const u of s.units) { u.eq ??= { w: null, a: null }; u.eq.r ??= null; }
@@ -281,7 +285,12 @@ export function gainExp(s, u, n) {
   return ups;
 }
 
-export function rosterCap(s) { return 6 + Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f))) + HOOK.roster(s); }
+export const topRank = s => Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f)));
+// 거느릴 용병: 기본 10, 가장 높은 관직 단계마다 +3, 본거지 객사 단계마다 +2 (최대 28)
+export function rosterCap(s) { return 10 + 3 * topRank(s) + HOOK.roster(s); }
+// 출전 파티: 처음 5명, 관직 2·3·4단계에서 6·7·8명
+export const PARTY_BASE = 5, PARTY_MAX = 8;
+export function partyCap(s) { return Math.min(PARTY_MAX, PARTY_BASE + Math.max(0, topRank(s) - 1)); }
 
 export function promote(s, uid) {
   const u = unitById(s, uid);
@@ -311,7 +320,7 @@ export function togglePartyMember(s, uid) {
   if (!u || isHero(u)) return null;
   if (s.caravans.some(c => c.escort === uid)) return '교역대 호위를 맡고 있습니다';
   if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
-  if (s.party.length >= 5) return '파티는 주인공 포함 5명까지입니다';
+  if (s.party.length >= partyCap(s)) return `파티는 주인공 포함 ${partyCap(s)}명까지입니다 (관직이 오르면 늘어남, 최대 ${PARTY_MAX}명)`;
   s.party.push(uid); return null;
 }
 
@@ -360,11 +369,20 @@ export function buyMonopoly(s, g) {
   return null;
 }
 
+// 공적으로 오를 수 있는 관직에서, 조건(참전·공성 승리)을 못 채운 단계는 막는다. 옛 저장에서 이미 오른 관직은 지킨다
 export function rankOf(s, f) {
   let r = 0;
   RANK_MERIT.forEach((m, i) => { if ((s.player.merit[f] || 0) >= m) r = i; });
-  return r;
+  const mk = s.player.rankMarks?.[f] || {};
+  for (const lv of [3, 4]) if (r >= lv && !mk[RANK_REQ[lv].key]) { r = lv - 1; break; }
+  return Math.max(r, s.player.rankFloor?.[f] || 0);
 }
+// 다음 관직을 막는 조건 (없으면 null)
+export function rankBlock(s, f) {
+  const r = rankOf(s, f), q = RANK_REQ[r + 1];
+  return q && !s.player.rankMarks?.[f]?.[q.key] ? q.text : null;
+}
+export function markRank(s, f, key) { ((s.player.rankMarks ??= {})[f] ??= {})[key] = true; }
 export const rankName = (s, f) => RANKS[f][rankOf(s, f)];
 export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
@@ -565,7 +583,7 @@ export function hire(s, idx) {
   s.player.gold -= p;
   const u = addUnit(s, o.tid, o.lv);
   C.tavern.splice(idx, 1);
-  if (s.party.length < 5) s.party.push(u.uid);
+  if (s.party.length < partyCap(s)) s.party.push(u.uid);
   if (s.units.length - 1 >= 5) unlock(s, 'hire5');
   if (UNITS[o.tid].rarity === 3) unlock(s, 'hero');
   tutorialEvent(s, 'hire');
@@ -751,7 +769,7 @@ export function warOf(s, f) { return s.wars.find(w => w.att === f || w.def === f
 
 export function joinWar(s, w, faction) {
   if (w.side) return '이미 참전했습니다';
-  w.side = w.att === faction ? 'att' : 'def';
+  w.side = w.att === faction ? 'att' : 'def'; markRank(s, faction, 'war');
   const enemy = w.side === 'att' ? w.def : w.att;
   s.player.standing[enemy] = Math.min(s.player.standing[enemy], -20);
   log(s, `${fname(faction)} 편에 서서 참전했다. ${fname(enemy)}의 도시에서는 세금이 무거워진다.`);
@@ -861,7 +879,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     const u = unitById(s, ctx.uid);
     if (u) { u.trial = true; (out.notes ??= []).push(`「${TRIALS[u.tid].title}」${josa(TRIALS[u.tid].title, "을", "를")} 이겨 냈다! 이제 ${LEGEND_FORM[u.tid].name}(으)로 전직할 수 있다.`); }
   }
-  if (ctx.kind === 'siege') { warContribute(s, ctx.war, 35, 40); ctx.war.siegeDone = true; out.merit = 40; }
+  if (ctx.kind === 'siege') { warContribute(s, ctx.war, 35, 40); ctx.war.siegeDone = true; out.merit = 40; markRank(s, mySide(ctx.war), 'siege'); }
   tutorialEvent(s, 'win');
   if (ctx.kind !== 'road' && !NO_TICK[ctx.kind]) tick(s);
   return out;
@@ -874,7 +892,7 @@ export function unseal(s, bossId) {
   s.player.gold -= UNSEAL_COST;
   s.player.seals = s.player.seals.filter(x => x !== bossId);
   const u = addUnit(s, bossId, clamp(avgLevel(s), 10, MAX_LEVEL));
-  if (s.party.length < 5) s.party.push(u.uid);
+  if (s.party.length < partyCap(s)) s.party.push(u.uid);
   unlock(s, 'legend');
   return null;
 }

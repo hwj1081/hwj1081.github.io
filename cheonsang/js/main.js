@@ -17,7 +17,7 @@ import * as XV from './visual.js';
 import * as RD from './road.js';
 import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
-import { TRAITS, CLASS_TRAIT, TRAIT_LEVEL, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
+import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
@@ -231,7 +231,7 @@ function renderTavern() {
     const T = UNITS[o.tid], st = E.unitStats(S, { tid: o.tid, lv: o.lv, promoted: false });
     return `<div class="offer ${T.rarity === 3 ? 'r3' : ''} ${o.wander ? 'wander' : ''}">${portrait(o.tid, T)}
       <div class="sp">${o.wander ? '<div class="wtag">떠돌이 장수 · 열흘 안에 떠남</div>' : ''}<b>${esc(T.name)}</b> ${stars(T.rarity)} <span class="dim2">${RARITY[T.rarity]}</span>
-        <div class="stat">${CLASS[T.cls].name} · Lv${o.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def}</div>
+        <div class="stat">${roleTag(T)} · Lv${o.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def}</div>
         <div class="stat">필살기 「${SKILLS[T.skill].name}」 · 월급 ${won(T.wage)}</div></div>
       <button class="pri sm" data-act="hire" data-i="${i}">${won(E.hirePrice(o))}</button></div>`;
   }).join('');
@@ -257,7 +257,8 @@ function renderOffice() {
     <div class="card"><div class="row"><b class="sp">내 관직: ${esc(E.rankName(S, owner))}</b>${fTag(owner)}</div>
       <div class="stat">공적 ${merit}${next ? ` / 다음 관직까지 ${next}` : ' (최고 관직)'} · 이곳 세금 ${Math.round(E.taxRate(S, c) * 100)}%</div>
       ${next ? `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, 100 * merit / next)}%"></i></div>` : ''}
-      <div class="dim2" style="margin-top:6px">관직이 오르면 세금이 줄고 거느릴 수 있는 용병이 늘며, 영웅이 주점에 나타난다.</div>
+      ${E.rankBlock(S, owner) ? `<div class="gold" style="margin-top:6px">다음 관직 조건: ${esc(E.rankBlock(S, owner))}${merit >= next ? ' (공적은 채움)' : ''}</div>` : ''}
+      <div class="dim2" style="margin-top:6px">관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)가 늘며, 영웅이 주점에 나타난다.</div>
       ${E.hostile(S, owner) ? '<div class="up" style="margin-top:6px">이 나라는 당신을 적으로 여긴다. 세금 15%.</div>' : ''}</div>`;
   const wars = S.wars.filter(w => w.att === owner || w.def === owner || w.side);
   for (const w of wars) {
@@ -372,6 +373,17 @@ function openCity(id) {
   openSheet(`<h3>${esc(C.name)} <small class="muted">${esc(C.hanja)}</small> ${fTag(S.cities[id].owner)}</h3>${body}${mem}`);
 }
 
+// 역할 표시: 盾 방패
+const roleTag = D => { const r = roleOf(D); return `<b class="rl rl-${r}">${ROLES[r].icon}</b>${ROLES[r].name}`; };
+// 출전 파티 역할 수와 켜진 편성 효과
+function roleBar(units) {
+  const roles = units.map(u => roleOf(UNITS[u.tid])), n = {};
+  for (const r of roles) n[r] = (n[r] || 0) + 1;
+  const on = formationsOf(roles).map(F => F.id);
+  return `<div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
+    <div class="rolebar">${FORMATIONS.map(F => `<span class="fm ${on.includes(F.id) ? '' : 'off'}" title="${esc(F.desc)}">${F.name}${on.includes(F.id) ? ` · ${esc(F.desc)}` : ` (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')})`}</span>`).join('')}</div>`;
+}
+
 // ---------------- 상단 ----------------
 function unitGrid(list, clickable = true) {
   return `<div class="units">${list.map(u => {
@@ -379,15 +391,15 @@ function unitGrid(list, clickable = true) {
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}<span class="lv">Lv${u.lv}</span>
       ${(() => { const n = clickable && E.nextStep(S, u); return n ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv} ${n.to}`}</span>` : ''; })()}
-      <div class="cap">${esc(E.unitName(S, u))}<span>${CLASS[T.cls].name} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(T.cls)) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
+      <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(roleOf(T))) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
 // 용병 목록 정렬·걸러 보기 (화면 상태만, 저장하지 않음)
 let listSort = 'lv', listFilter = 'all';
-const SORTS = { lv: '레벨', rarity: '등급', cls: '병종', nation: '나라' };
+const SORTS = { lv: '레벨', rarity: '등급', cls: '역할', nation: '나라' };
 const FILTERS = { all: '전체', ready: '전직 가능', joseon: '조선', ming: '명', japan: '일본', other: '그 밖' };
 function sortUnits(list) {
-  const key = { lv: u => -u.lv, rarity: u => -E.unitRarity(u) * 100 - u.lv / 100, cls: u => 'icrm'.indexOf(UNITS[u.tid].cls[0]) * 100 - u.lv / 100, nation: u => UNITS[u.tid].nation }[listSort];
+  const key = { lv: u => -u.lv, rarity: u => -E.unitRarity(u) * 100 - u.lv / 100, cls: u => ROLE_ORDER.indexOf(roleOf(UNITS[u.tid])) * 100 - u.lv / 100, nation: u => UNITS[u.tid].nation }[listSort];
   return [...list].sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : b.lv - a.lv; });
 }
 function filterUnits(list) {
@@ -440,7 +452,7 @@ function openFoe(e) {
   const D = ENEMIES[e], where = Object.values(HUNTS).filter(H => H.foes.includes(e) || H.chief === e || H.boss === e).map(H => H.name);
   const ab = (D.ab || []).map(a => AB_NAMES[a]);
   modal(`<div style="display:flex;gap:12px;align-items:flex-start"><div style="width:84px;flex:none" class="ucard">${portrait(e, { nation: D.fam, cls: D.cls, mark: D.mark })}</div>
-    <div><h3 style="margin:0 0 4px">${esc(D.name)}</h3><div class="stat">${FOE_FAMS[D.fam]} · ${CLASS[D.cls].name}${D.boss ? ' · 산채 두령' : D.chief ? ' · 두목' : ''}</div>
+    <div><h3 style="margin:0 0 4px">${esc(D.name)}</h3><div class="stat">${FOE_FAMS[D.fam]} · ${roleTag(D)}${D.boss ? ' · 산채 두령' : D.chief ? ' · 두목' : ''}</div>
     <div class="stat">처치 ${S.bestiary[e] || 0}번</div></div></div>
     ${D.skill ? `<p>필살기 「${esc(SKILLS[D.skill].name)}」: ${esc(skillText(D.skill))}</p>` : ''}
     ${ab.length ? `<p>특수 능력: ${ab.map(esc).join(', ')}</p>` : ''}
@@ -451,7 +463,7 @@ function renderCompany() {
   const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
-  return `<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
+  return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}${unitGrid(party)}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
@@ -511,11 +523,11 @@ function openUnit(uid) {
   openSheet(`<div class="row" style="align-items:flex-start;gap:14px">
       <div class="ucard r${r}" style="width:120px;flex:none">${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}</div>
       <div class="sp"><h3>${esc(E.unitName(S, u))}${hero ? ` <small class="dim2">${esc(E.heroTitle(u))}</small>` : ''}</h3>${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span>
-        <div class="stat" style="margin-top:6px">${CLASS[T.cls].name} (${CLASS[T.cls].beats ? `${CLASS[CLASS[T.cls].beats].name}에 강함` : '상성 없음'})</div>
+        <div class="stat" style="margin-top:6px">${roleTag(T)} — ${ROLES[roleOf(T)].desc}</div>
         <div class="stat">Lv${u.lv} · 경험 ${u.exp}/${E.expNeed(u.lv)}</div>
         <div class="stat">체력 ${u.hp}/${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
         <div class="stat">필살기 「${SKILLS[sk].name}」: ${skillText(sk)}</div>
-        ${(() => { const tr = traitOf(u.tid, u.lv, E.unitRarity(u)), k = CLASS_TRAIT[T.cls]; return `<div class="stat">특성 「${TRAITS[k].name}」: ${TRAITS[k].desc}${tr ? '' : ` <span class="dim2">(Lv${TRAIT_LEVEL}에 깨우침)</span>`}</div>`; })()}
+        ${(() => { const tr = traitOf(u.tid, u.lv, E.unitRarity(u)), k = ROLE_TRAIT[roleOf(T)]; return `<div class="stat">특성 「${TRAITS[k].name}」: ${TRAITS[k].desc}${tr ? '' : ` <span class="dim2">(Lv${TRAIT_LEVEL}에 깨우침)</span>`}</div>`; })()}
         ${hero ? '' : `<div class="stat">월급 ${won(E.wageOf(u))}</div>`}
         ${(() => { const tl = (u.legend && LEGEND_FORM[u.tid]?.tale) || QU.taleFor(u.tid); return tl ? `<div class="dim2" style="margin-top:4px">${esc(tl)}</div>` : ''; })()}
         ${XT.equipLines(u)}</div></div>
@@ -523,7 +535,7 @@ function openUnit(uid) {
     ${hero ? '<p class="dim2">주인공은 늘 출전한다.</p>' : `<div class="two">
       <button class="pri" data-act="toggle" data-u="${uid}">${S.party.includes(uid) ? '대기로 빼기' : '출전시키기'}</button>
       <button class="warn" data-act="dismiss" data-u="${uid}">내보내기</button></div>`}
-    <div class="two"><button data-act="row" data-u="${uid}">${(u.row || defaultRow(T.cls)) === 'f' ? '뒷줄로 옮기기' : '앞줄로 옮기기'}<small>${(u.row || defaultRow(T.cls)) === 'f' ? '지금: 먼저 맞음' : '지금: 덜 맞음'}</small></button>
+    <div class="two"><button data-act="row" data-u="${uid}">${(u.row || defaultRow(roleOf(T))) === 'f' ? '뒷줄로 옮기기' : '앞줄로 옮기기'}<small>${(u.row || defaultRow(roleOf(T))) === 'f' ? '지금: 먼저 맞음' : '지금: 덜 맞음'}</small></button>
     <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>${hero ? `「${esc(PROMOTE_NAME[u.tid])}」(으)로` : '정예로'} 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
@@ -713,7 +725,7 @@ document.addEventListener('click', async ev => {
     case 'unit': openUnit(+el.dataset.u); break;
     case 'foe': openFoe(el.dataset.e); break;
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
-    case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(UNITS[u.tid].cls)) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
+    case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(roleOf(UNITS[u.tid]))) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;
     case 'lfilter': listFilter = el.dataset.k; sfx.tap(); render(); break;

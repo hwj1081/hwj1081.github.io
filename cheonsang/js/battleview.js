@@ -1,6 +1,6 @@
 // 전투 화면
 import { FACTIONS } from './data.js';
-import { SKILLS, UNITS, MATS } from './data.js';
+import { SKILLS, UNITS, MATS, ROLES } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
 import { portrait, unitArtKey, cityArtUrl } from './art.js';
@@ -21,7 +21,7 @@ function card(s, f) {
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
     <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${f.lv}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}</div>
-    <div class="fti"><div class="fnm">${esc(f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
+    <div class="fti"><div class="fnm">${ROLES[f.role] ? `<b class="rl rl-${f.role}">${ROLES[f.role].icon}</b>` : ''}${esc(f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
 // 공격한 카드는 테두리만 빛나고, 맞은 카드는 붉게 번쩍인다 (자리는 그대로)
@@ -50,10 +50,10 @@ export function runBattle(s, { title, enemies, ctx }) {
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
     const bgUrl = cityArtUrl(bgCity);
     root.innerHTML = `<div class="bt-shk">${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}</div>
-      <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">상성 보병›기병›원거리›보병</span></div>
+      <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '盾방패 突돌격 射사격 策책사 醫의원'}</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
-      <div class="side allies">${b.allies.map(f => card(s, f)).join('')}</div>
+      <div class="side allies ${b.allies.length > 5 ? 'two' : ''}">${[...b.allies].sort((x, y) => (x.row === 'b') - (y.row === 'b')).map(f => card(s, f)).join('')}</div>
       <div class="hint">금빛으로 빛나는 아군 카드를 누르면 필살기!</div>
       <div class="bt-ctl">
         <button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>
@@ -70,6 +70,7 @@ export function runBattle(s, { title, enemies, ctx }) {
     { const bd = b.bond, parts = [];   // 인연 알림
       if (bd?.nation) parts.push(`${FACTIONS[bd.nation.f]?.name || ''} ${bd.nation.n}명 · 공방 +${Math.round(bd.nation.pct * 100)}%`);
       for (const x of bd?.bonds || []) parts.push(`인연 「${x.name}」 ${x.desc}`);
+      for (const F of b.forms || []) parts.push(`편성 「${F.name}」 ${F.desc}`);
       if (parts.length) logEl.innerHTML = parts.map(t => `<div class="bondline">${esc(t)}</div>`).join(''); }
     let last = performance.now(), done = false, lastSound = 0;
 
