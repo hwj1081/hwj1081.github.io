@@ -317,7 +317,12 @@ function scrollMap() {
 function renderMap() {
   const here = S.player.city;
   const adj = E.neighbors(here).map(n => n.to);
-  const routes = ROUTES.map(([a, b, , sea]) => { const on = a === here || b === here; return `<line class="${sea ? 'sea-route' : ''}" x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
+  // 휘어 지나갈 점(via)이 있으면 그 점을 지나는 곡선으로 (뱃길이 땅을 가로지르지 않게)
+  const routes = ROUTES.map(([a, b, , sea, via]) => { const on = a === here || b === here, A = CITIES[a], Bc = CITIES[b];
+    const d = via ? `M${A.x} ${A.y} Q${2 * via[0] - (A.x + Bc.x) / 2} ${2 * via[1] - (A.y + Bc.y) / 2} ${Bc.x} ${Bc.y}` : `M${A.x} ${A.y} L${Bc.x} ${Bc.y}`;
+    return `<path class="${sea ? 'sea-route' : ''}" d="${d}" fill="none" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
+  // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
+  const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city" data-act="city" data-c="${id}">
@@ -327,7 +332,8 @@ function renderMap() {
       <circle cx="${C.x}" cy="${C.y + 1.5}" r="9.5" fill="#000" opacity=".45"/>
       <circle cx="${C.x}" cy="${C.y}" r="9" fill="${factionColor(own)}" stroke="#f3e7cf" stroke-width="1.5"/>
       <circle cx="${C.x - 2.5}" cy="${C.y - 3}" r="3" fill="#fff" opacity=".35"/>
-      <text x="${C.x}" y="${C.y + 23}" text-anchor="middle" font-size="11.5">${esc(C.name)}</text>
+      ${(() => { const nm = C.name + (adj.includes(id) ? dayOf(id) : ''), w = nm.replace(/ /g, '').length * 11.5 + (nm.includes('일') ? 2 : 6), west = C.lab === 'w', tx = west ? C.x - 13 : C.x, ty = west ? C.y + 4 : C.y + 23;
+        return `<rect x="${west ? tx - w + 3 : tx - w / 2}" y="${ty - 11}" width="${w}" height="15" rx="4" fill="#0b0806" opacity=".55"/><text x="${tx}" y="${ty}" text-anchor="${west ? 'end' : 'middle'}" font-size="11.5" fill="#f3e7cf" stroke="#0b0806" stroke-width="2.5">${esc(C.name)}${nm !== C.name ? `<tspan fill="#f1cf7a" font-size="10">${esc(nm.slice(C.name.length))}</tspan>` : ''}</text>`; })()}
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
     </g>`;
   }).join('');
@@ -463,7 +469,8 @@ function renderCompany() {
   const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
-  return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}${unitGrid(party)}
+  return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
+    <div class="row" style="margin:0 12px 6px;gap:6px"><span class="dim2 sp">센 용병을 방패·의원·책사부터 고르게 채운다</span><button class="sm" data-act="autoparty">자동 편성</button></div>${unitGrid(party)}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
@@ -726,6 +733,7 @@ document.addEventListener('click', async ev => {
     case 'foe': openFoe(el.dataset.e); break;
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
     case 'row': { const u = E.unitById(S, +el.dataset.u); u.row = (u.row || defaultRow(roleOf(UNITS[u.tid]))) === 'f' ? 'b' : 'f'; sfx.tap(); commit(); render(); openUnit(u.uid); break; }
+    case 'autoparty': { E.autoParty(S); sfx.tap(); commit(); render(); toast('역할을 맞춰 출전 파티를 짰다.'); break; }
     case 'toggle': { if (fail(E.togglePartyMember(S, +el.dataset.u))) break; closeSheet(); render(); break; }
     case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;
     case 'lfilter': listFilter = el.dataset.k; sfx.tap(); render(); break;

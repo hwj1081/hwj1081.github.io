@@ -3,7 +3,7 @@ import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_REQ, OLD_RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
-  REGION_FOES, CHIEF_CHANCE, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
+  REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -322,6 +322,21 @@ export function togglePartyMember(s, uid) {
   if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
   if (s.party.length >= partyCap(s)) return `파티는 주인공 포함 ${partyCap(s)}명까지입니다 (관직이 오르면 늘어남, 최대 ${PARTY_MAX}명)`;
   s.party.push(uid); return null;
+}
+
+// 역할 맞춰 자동 편성: 주인공 + 방패·의원·책사 하나씩, 남은 자리는 센 순서로 (방패는 둘까지, 의원·책사는 둘까지)
+export function autoParty(s) {
+  const busy = new Set(s.caravans.map(c => c.escort));
+  const power = u => { const st = unitStats(s, u); return st.atk * Math.sqrt(st.hp) * (1 + st.def / 40); };
+  const pool = s.units.filter(u => !isHero(u) && !busy.has(u.uid)).sort((a, b) => power(b) - power(a));
+  const hero = s.units.find(isHero), cap = partyCap(s), pick = hero ? [hero.uid] : [], n = {};
+  const take = u => { pick.push(u.uid); const r = roleOf(UNITS[u.tid]); n[r] = (n[r] || 0) + 1; };
+  for (const r of ['grd', 'med', 'tac']) { const u = pool.find(x => !pick.includes(x.uid) && roleOf(UNITS[x.tid]) === r); if (u && pick.length < cap) take(u); }
+  const lim = { grd: 2, med: 2, tac: 2 };
+  for (const u of pool) { if (pick.length >= cap) break; const r = roleOf(UNITS[u.tid]); if (!pick.includes(u.uid) && (n[r] || 0) < (lim[r] || 9)) take(u); }
+  for (const u of pool) { if (pick.length >= cap) break; if (!pick.includes(u.uid)) take(u); }
+  s.party = pick;
+  return null;
 }
 
 export function monthlyWage(s) {

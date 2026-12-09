@@ -38,12 +38,12 @@ export const MAP_BOX = { x: 0, y: 0, w: 510, h: 867, img: 'assets/map.webp' };
 export const CITIES = {
   hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 312, y: 209, hue: 200 },
   busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 339, y: 234, hue: 20 },
-  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 301, y: 178, hue: 215 },
+  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 301, y: 178, hue: 215, lab: 'w' },
   uiju:     { name: '의주',     hanja: '義州', owner: 'joseon', x: 286, y: 142,  hue: 190 },
   beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 180,  y: 119,  hue: 0 },
   nanjing:  { name: '남경',     hanja: '南京', owner: 'ming',   x: 223,  y: 265, hue: 40 },
   hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 252,  y: 313, hue: 120 },
-  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 151,  y: 406, hue: 10 },
+  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 151,  y: 406, hue: 10, lab: 'w' },
   nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 346, y: 277, hue: 190 },
   osaka:    { name: '오사카',   hanja: '大坂', owner: 'japan',  x: 402, y: 234, hue: 340 },
   kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 426, y: 213, hue: 30 },
@@ -58,6 +58,7 @@ export const CITIES = {
 };
 
 // [a, b, 일수, 뱃길 여부]
+// [도시, 도시, 날 수, 뱃길, 지도에서 휘어 지나갈 점(선택)]
 export const ROUTES = [
   // 조선 (육로)
   ['hanyang', 'busanpo', 4, false],
@@ -67,7 +68,7 @@ export const ROUTES = [
   ['pyongyang', 'geonju', 5, false],
   // 조선 ↔ 명 (요동 육로, 서해 뱃길)
   ['uiju', 'beijing', 7, false],
-  ['hanyang', 'beijing', 7, true],
+  ['hanyang', 'beijing', 7, true, [250, 185]],
   ['hanyang', 'nanjing', 6, true],
   ['geonju', 'beijing', 7, false],
   // 명 (운하·해안 육로)
@@ -75,7 +76,7 @@ export const ROUTES = [
   ['nanjing', 'hangzhou', 3, false],
   ['hangzhou', 'guangzhou', 9, false],
   ['guangzhou', 'macau', 2, false],
-  ['guangzhou', 'hoian', 8, false],
+  ['guangzhou', 'hoian', 8, false, [80, 455]],
   // 대한해협 · 일본
   ['busanpo', 'nagasaki', 3, true],
   ['busanpo', 'osaka', 4, true],
@@ -90,7 +91,7 @@ export const ROUTES = [
   ['hangzhou', 'naha', 5, true],
   // 남쪽 바다
   ['naha', 'luzon', 5, true],
-  ['macau', 'hangzhou', 6, true],
+  ['macau', 'hangzhou', 6, true, [236, 382]],
   ['macau', 'naha', 6, true],
   ['macau', 'luzon', 4, true],
   ['macau', 'hoian', 4, true],
