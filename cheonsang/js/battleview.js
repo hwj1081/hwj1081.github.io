@@ -1,4 +1,5 @@
 // 전투 화면
+import { FACTIONS } from './data.js';
 import { SKILLS, UNITS, MATS } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
@@ -48,6 +49,10 @@ export function runBattle(s, { title, enemies, ctx }) {
       els[f.id] = { el, hp: el.querySelector('.hp i'), sp: el.querySelector('.spb i'), f };
     }
     const fxBox = root.querySelector('.bt-fx'), logEl = root.querySelector('.bt-log');
+    { const bd = b.bond, parts = [];   // 인연 알림
+      if (bd?.nation) parts.push(`${FACTIONS[bd.nation.f]?.name || ''} ${bd.nation.n}명 · 공방 +${Math.round(bd.nation.pct * 100)}%`);
+      for (const x of bd?.bonds || []) parts.push(`인연 「${x.name}」 ${x.desc}`);
+      if (parts.length) logEl.innerHTML = parts.map(t => `<div class="bondline">${esc(t)}</div>`).join(''); }
     let last = performance.now(), done = false, lastSound = 0;
 
     const float = (id, text, cls) => {

@@ -73,7 +73,7 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `ryukyu_staff.webp` | 류큐 봉술가 | Ryukyu martial artist, simple cotton clothes and headband, holding a long bo staff |
 | `namman_gunner.webp` | 남만 총수 | Southeast Asian mercenary musketeer in 16th century Manila, morion helmet, holding a long musket |
 
-### 3.2c 새 일반 병종 8장 — 우선순위 2
+### 3.2c 새 일반 병종 11장 — 우선순위 2
 
 | 파일 이름 | 용병 | 프롬프트 (앞부분) |
 |---|---|---|
@@ -84,28 +84,15 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `japan_spear.webp` | 일본 창병 | Japanese ashigaru spearman, jingasa hat, simple armor, very long yari spear |
 | `japan_ninja.webp` | 일본 닌자 | Japanese shinobi in dark grey clothes, face mask, holding shuriken, smoke around |
 | `japan_cavalry.webp` | 일본 기마무사 | Japanese mounted samurai, lacquered armor, horo cloak on the back, spear, war horse |
+| `joseon_infantry.webp` | 조선 보병 | Joseon dynasty infantryman, red-tasseled helmet, padded armor, long spear (changchang) |
+| `joseon_militia.webp` | 조선 의병 | Joseon righteous army volunteer on horseback, scholar's robe with red sash, sword, determined look |
+| `ming_marine.webp` | 명 수군 창병 | Ming dynasty marine on a warship deck, light armor, boarding spear, rope and sails behind |
 | `luzon_kris.webp` | 루손 칼잡이 | 16th century Philippine warrior, red headcloth, tattooed arms, wielding a long kampilan sword and wooden shield |
 
-### 3.3 영웅 3장 (실명) — 우선순위 2
+### 3.3 이순신·곽재우·척계광
 
-| 파일 이름 | 영웅 | 프롬프트 (앞부분) |
-|---|---|---|
-| `yi_sunsin.webp` | 이순신 | Korean admiral of the Joseon dynasty, dignified middle-aged man with a beard, general's armor and helmet, holding a sword, calm and resolute |
-| `gwak_jaeu.webp` | 곽재우 | Joseon righteous army leader, wearing a red robe over armor, riding cloak, bold expression |
-| `qi_jiguang.webp` | 척계광 | Ming dynasty general, ornate armor, holding a long sword, strict and disciplined expression |
-
-### 3.3b 떠돌이 장수 6장 (지어낸 인물) — 우선순위 2
-
-주점에 드물게 나타나는 영웅급 용병. 그림이 없는 동안은 한자 임시 그림이 나온다.
-
-| 파일 이름 | 장수 | 프롬프트 (앞부분) |
-|---|---|---|
-| `baekun.webp` | 백운 검객 | wandering Joseon swordsman in white robes and a wide straw hat, long sword, calm face, white clouds swirling behind |
-| `lan_xu.webp` | 남허 도인 | Ming dynasty Taoist sage in blue robes, long beard, holding talismans, faint seven stars glowing above |
-| `mumyo.webp` | 무명 검호 | masterless Japanese ronin swordsman, worn dark kimono, katana at his side, quiet and intense eyes |
-| `haedong.webp` | 해동청 기수 | Jurchen horse rider with a gyrfalcon perched on his shoulder, fur-trimmed armor, recurve bow |
-| `nodo.webp` | 노도 봉술사 | Ryukyu staff master, sea-worn clothes, long wooden staff made from an oar, ocean waves behind |
-| `forte.webp` | 포르테 포수장 | 16th century Iberian gunner captain in Manila, morion helmet, leather coat, standing beside a small bronze cannon |
+이제 주점에서 고용하지 않고, 조선 궁수 · 조선 의병 · 명 등패수가 전설로 전직하면 이 인물이 된다.
+이미 있는 `yi_sunsin.webp`, `gwak_jaeu.webp`, `qi_jiguang.webp`가 그 전설 단계 그림으로 쓰인다 (따로 `*_legend` 그림을 넣으면 그것이 먼저).
 
 ### 3.4 전설 요괴 3장 (보스 겸용) — 우선순위 2
 
@@ -157,6 +144,9 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `japan_ninja_elite.webp` | 정예 일본 닌자 | veteran shinobi leader, dark armor under black cloth, kusarigama, piercing eyes |
 | `japan_cavalry_elite.webp` | 정예 일본 기마무사 | Japanese mounted samurai captain, crested kabuto, red horo cloak, spear |
 | `luzon_kris_elite.webp` | 정예 루손 칼잡이 | veteran Philippine warrior chief, gold armbands, kampilan sword, carved shield |
+| `joseon_infantry_elite.webp` | 정예 조선 보병 | Joseon infantry officer, studded armor, long spear with banner |
+| `joseon_militia_elite.webp` | 정예 조선 의병 | Joseon righteous army captain, red robe over light armor, on horseback |
+| `ming_marine_elite.webp` | 정예 명 수군 창병 | Ming marine officer, lamellar armor, ornate boarding spear, ship deck |
 
 ### 3.7 영웅 전직 모습 11장 — 우선순위 3
 
@@ -186,6 +176,9 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `japan_ninja_hero.webp` | 그림자 두령 | legendary shinobi master, shadowy aura, twin blades, moonlit smoke |
 | `japan_cavalry_hero.webp` | 붉은 기마대장 | legendary Japanese red-armored cavalry commander, crimson armor, war horse rearing |
 | `luzon_kris_hero.webp` | 섬의 용사 | legendary Philippine island hero, gold ornaments, twin kampilan swords, ocean behind |
+| `joseon_infantry_hero.webp` | 수성 장군 | legendary Joseon fortress-defense general, gleaming armor, spear, fortress wall behind |
+| `joseon_militia_hero.webp` | 홍의 의병장 | legendary Joseon militia leader in flowing red robes, charging on horseback |
+| `ming_marine_hero.webp` | 수군 노장 | legendary veteran Ming marine commander, grey beard, golden armor, burning ships behind |
 
 ### 3.8 전설 전직 모습 11장 (역사 인물) — 우선순위 3
 
@@ -196,10 +189,13 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 
 | 파일 이름 | 전설 | 프롬프트 (앞부분) |
 |---|---|---|
-| `joseon_archer_legend.webp` | 권율 | Joseon dynasty commander-in-chief Gwon Yul, general's armor and helmet, commanding from a mountain fortress wall, bow in hand |
+| `joseon_archer_legend.webp` | 이순신 | (없으면 `yi_sunsin.webp` 사용) Joseon admiral Yi Sun-sin, general's armor and helmet, on the deck of a panokseon |
+| `joseon_infantry_legend.webp` | 권율 | Joseon dynasty commander-in-chief Gwon Yul, general's armor and helmet, commanding from a mountain fortress wall |
+| `joseon_militia_legend.webp` | 곽재우 | (없으면 `gwak_jaeu.webp` 사용) Joseon righteous army leader Gwak Jae-u, red robe over armor, on horseback |
 | `joseon_monk_legend.webp` | 사명대사 | Joseon warrior monk master Samyeong, grey and brown kasaya, long beard, prayer beads and staff, calm and fearless |
 | `ming_spearman_legend.webp` | 이여송 | Ming dynasty general Li Rusong, ornate Ming armor with red cape, long spear, war horse in the background |
-| `ming_shield_legend.webp` | 등자룡 | elderly Ming naval general Deng Zilong, white beard, battle-worn armor, large shield, warships behind |
+| `ming_shield_legend.webp` | 척계광 | (없으면 `qi_jiguang.webp` 사용) Ming general Qi Jiguang, ornate armor, rattan-shield soldiers in formation behind |
+| `ming_marine_legend.webp` | 등자룡 | elderly Ming naval general Deng Zilong, white beard, battle-worn armor, boarding spear, burning warships behind |
 | `ming_taoist_legend.webp` | 이시진 | Ming physician and herbalist Li Shizhen, scholar robes, medicine basket with herbs, holding a book, wise old man |
 | `japan_gunner_legend.webp` | 사이카 마고이치 | Saika Magoichi, legendary Japanese arquebus mercenary captain, crow crest, black armor, matchlock with smoke |
 | `japan_samurai_legend.webp` | 미야모토 무사시 | Miyamoto Musashi, wandering swordsman with two swords, simple dark kimono, wild hair, piercing gaze |

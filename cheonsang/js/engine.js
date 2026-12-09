@@ -2,7 +2,7 @@
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
-  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -65,6 +65,17 @@ export function migrate(s) {
   P.mats ??= { iron: 0, hide: 0, spirit: 0 };
   P.bag ??= [];
   for (const u of s.units) { u.eq ??= { w: null, a: null }; u.eq.r ??= null; }
+  // 옛 저장: 주점에서 고용한 이순신·곽재우·척계광 → 그 인물이 되는 병종의 전설로 (이미 그 인물이 있으면 영웅 단계까지)
+  for (const u of s.units) {
+    const to = MIGRATE_HEROES[u.tid];
+    if (!to) continue;
+    const taken = s.units.some(x => x !== u && x.tid === to && x.legend);
+    u.tid = to; u.promoted = true; u.ascended = true; u.legend = !taken; u.trial = true;
+    u.hp = unitStats(s, u).hp; s.collection[to] = true;
+  }
+  for (const c of Object.values(s.cities || {})) if (c.tavern) c.tavern = c.tavern.filter(o => UNITS[o.tid]);
+  s.codex ??= {};
+  for (const u of s.units) recordCodex(s, u);
   P.monopoly ??= null;
   P.visited ??= { [P.city]: true };
   s.shops ??= {};
@@ -96,6 +107,7 @@ export function addUnit(s, tid, lv = 1) {
   u.hp = unitStats(s, u).hp;
   s.units.push(u);
   s.collection[tid] = true;
+  recordCodex(s, u);
   return u;
 }
 export const unitById = (s, uid) => s.units.find(u => u.uid === uid);
@@ -138,12 +150,58 @@ export function unitName(s, u) {
 export const unitRarity = u => u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
 // 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
 export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
+// 도감: 병종마다 다다른 가장 높은 전직 단계
+export function recordCodex(s, u) {
+  s.codex ??= {}; const t = unitTier(u);
+  if ((s.codex[u.tid] ?? -1) >= t) return;
+  s.codex[u.tid] = t;
+  const commons = Object.keys(UNITS).filter(x => UNITS[x].rarity === 1);
+  if (commons.filter(x => s.codex[x] === 3).length >= 5) unlock(s, 'codex_leg5');
+  if (commons.every(x => s.codex[x] === 3)) unlock(s, 'codex_full');
+}
+// 다음 전직 단계 안내 (목록 표시용). 없으면 null
+export function nextStep(s, u) {
+  if (UNITS[u.tid].rarity !== 1) return null;
+  if (!u.promoted) return { to: '정예', lv: PROMOTE.level, ready: u.lv >= PROMOTE.level };
+  if (!u.ascended) return { to: '영웅', lv: ASCEND.level, ready: u.lv >= ASCEND.level };
+  if (!u.legend && !legendTaken(s, u)) return { to: u.trial ? '전설' : '전설 시험', lv: LEGEND.level, ready: u.lv >= LEGEND.level };
+  return null;
+}
+// 인연: 출전 파티 기준. { nation: {f, n, pct}, bonds: [BOND], eff: {atk, ward, sp, crit, spd, drain} }
+export function partyBonds(s, units = partyUnits(s)) {
+  const cnt = {};
+  for (const u of units) { const f = isHero(u) ? s.player.nation : UNITS[u.tid].nation; if (FACTIONS[f]) cnt[f] = (cnt[f] || 0) + 1; }
+  let nation = null;
+  for (const [f, n] of Object.entries(cnt)) for (const b of NATION_BOND) if (n >= b.n && (!nation || b.pct > nation.pct)) nation = { f, n, pct: b.pct };
+  const legends = new Set(units.filter(u => u.legend).map(u => u.tid));
+  const bonds = BONDS.filter(b => b.need.every(t => legends.has(t)));
+  const eff = { atk: 0, ward: 0, sp: 0, crit: 0, spd: 0, drain: 0 };
+  for (const b of bonds) for (const [k, v] of Object.entries(b.eff)) eff[k] += v;
+  return { nation, bonds, eff };
+}
 export const unitSkill = u => (u.legend && LEGEND_FORM[u.tid]?.skill) || (u.ascended && ASCEND_FORM[u.tid]?.skill) || UNITS[u.tid].skill;
 export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
+// 역사 인물은 한 명씩만: 같은 병종의 다른 용병이 이미 그 인물이면 전설 전직 불가
+export const legendTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.legend);
+// 전설 시험 적 목록 (시험에 나서는 용병 레벨 기준)
+export let TRIAL_MULT = null;   // 시험용 덮어쓰기. 평소에는 TRIALS[병종].mult (시험 적은 보통 적보다 단단하다)
+export const setTrialMult = v => { TRIAL_MULT = v; };
+export function trialEnemies(s, u) {
+  return TRIALS[u.tid].foes.map(([id, dl]) => ({ ...(UNITS[id] ? { tid: id } : { eid: id }), lv: u.lv + dl, mult: TRIAL_MULT ?? TRIALS[u.tid].mult ?? 1.6 }));
+}
+export function canTrial(s, u) {
+  if (!u || !u.ascended || u.legend || u.trial || !TRIALS[u.tid]) return '시험을 볼 수 없습니다';
+  if (u.lv < LEGEND.level) return `레벨 ${LEGEND.level} 이상이어야 합니다`;
+  if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」이(가) 상단에 있습니다`;
+  if (!s.party.includes(u.uid)) return '시험에 나서려면 출전시켜야 합니다';
+  return null;
+}
 export function legendUp(s, uid) {
   const u = unitById(s, uid);
   if (!u || !u.ascended || u.legend || !LEGEND_FORM[u.tid]) return '전설로 전직할 수 없는 용병입니다';
   if (u.lv < LEGEND.level) return `레벨 ${LEGEND.level} 이상이어야 합니다`;
+  if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」이(가) 상단에 있습니다`;
+  if (!u.trial) return '먼저 전설 시험을 통과해야 합니다';
   if (s.player.gold < LEGEND.cost) return '돈이 모자랍니다';
   for (const [m, n] of Object.entries(LEGEND.mats)) if ((s.player.mats[m] || 0) < n) return '영석이 모자랍니다 (요괴에게서 얻음)';
   const before = unitStats(s, u).hp;
@@ -151,6 +209,7 @@ export function legendUp(s, uid) {
   for (const [m, n] of Object.entries(LEGEND.mats)) s.player.mats[m] -= n;
   u.legend = true;
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  recordCodex(s, u);
   unlock(s, 'legendary');
   return null;
 }
@@ -165,6 +224,7 @@ export function ascend(s, uid) {
   for (const [m, n] of Object.entries(ASCEND.mats)) s.player.mats[m] -= n;
   u.ascended = true;
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  recordCodex(s, u);
   unlock(s, 'ascend');
   return null;
 }
@@ -188,7 +248,7 @@ export function promote(s, uid) {
   if (u.lv < PROMOTE.level) return `레벨 ${PROMOTE.level} 이상이어야 합니다`;
   if (s.player.gold < PROMOTE.cost) return '돈이 모자랍니다';
   const before = unitStats(s, u).hp;
-  s.player.gold -= PROMOTE.cost; u.promoted = true;
+  s.player.gold -= PROMOTE.cost; u.promoted = true; recordCodex(s, u);
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   unlock(s, 'promote');
   return null;
@@ -675,7 +735,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
   if (!won) {
-    out.lost = Math.round(s.player.gold * 0.1);
+    out.lost = ctx.kind === 'trial' ? 0 : Math.round(s.player.gold * 0.1);
     s.player.gold -= out.lost;
     for (const u of partyUnits(s)) u.hp = Math.max(1, Math.round(unitStats(s, u).hp * 0.15));
     tick(s);
@@ -712,6 +772,10 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
   }
   if (ctx.kind === 'war') { warContribute(s, ctx.war, 9, 12); out.merit = 12; }
+  if (ctx.kind === 'trial') {
+    const u = unitById(s, ctx.uid);
+    if (u) { u.trial = true; (out.notes ??= []).push(`「${TRIALS[u.tid].title}」${josa(TRIALS[u.tid].title, "을", "를")} 이겨 냈다! 이제 ${LEGEND_FORM[u.tid].name}(으)로 전직할 수 있다.`); }
+  }
   if (ctx.kind === 'siege') { warContribute(s, ctx.war, 35, 40); ctx.war.siegeDone = true; out.merit = 40; }
   tutorialEvent(s, 'win');
   if (ctx.kind !== 'road') tick(s);
