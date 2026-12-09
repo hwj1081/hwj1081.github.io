@@ -29,14 +29,20 @@ function blink(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.
 
 // 전투 기록: 최근 다섯 판의 피해량 (상단 탭 '지난 전투')
 export function recordBattle(s, title, win, b) {
-  const rec = { title, day: s.day, win, allies: b.allies.map(f => ({ name: f.name, dealt: Math.round(f.dealt || 0), taken: Math.round(f.taken || 0) })) };
+  const rec = { title, day: s.day, win, allies: b.allies.map(f => ({ name: f.name, role: f.role, dealt: Math.round(f.dealt || 0), taken: Math.round(f.taken || 0), healed: Math.round(f.healed || 0) })) };
   s.battleLog = [rec, ...(s.battleLog || [])].slice(0, 5);
   return rec;
 }
+// 전투 기록: 준 피해 막대 + 받은 피해(맞아 줌)·치료량. 역할별 으뜸에 표시
 export function rankHtml(rec) {
   const top = Math.max(1, ...rec.allies.map(a => a.dealt));
   const list = [...rec.allies].sort((x, y) => y.dealt - x.dealt);
-  return `<div class="dmgrank">${list.map((a, i) => `<div class="dr"><span>${i === 0 && a.dealt ? '★ ' : ''}${esc(a.name)}</span><i style="width:${Math.round(100 * a.dealt / top)}%"></i><b class="num">${a.dealt.toLocaleString()}</b></div>`).join('')}</div>`;
+  const best = k => { const m = Math.max(0, ...rec.allies.map(a => a[k] || 0)); return m ? rec.allies.find(a => a[k] === m) : null; };
+  const tank = best('taken'), healer = best('healed');
+  const n = v => (v || 0).toLocaleString();
+  const mvp = [list[0]?.dealt ? `피해 ★ ${esc(list[0].name)}` : '', tank ? `맞아 줌 盾 ${esc(tank.name)}` : '', healer ? `치료 醫 ${esc(healer.name)}` : ''].filter(Boolean).join(' · ');
+  return `<div class="dmgrank">${mvp ? `<div class="drmvp">${mvp}</div>` : ''}${list.map(a => `<div class="dr"><span>${a.role && ROLES[a.role] ? `<b class="rl rl-${a.role}">${ROLES[a.role].icon}</b>` : ''}${esc(a.name)}</span><i style="width:${Math.round(100 * a.dealt / top)}%"></i><b class="num">${n(a.dealt)}</b>
+    <small class="drsub">받음 ${n(a.taken)}${a.healed ? ` · 치료 ${n(a.healed)}` : ''}</small></div>`).join('')}</div>`;
 }
 
 export function runBattle(s, { title, enemies, ctx }) {

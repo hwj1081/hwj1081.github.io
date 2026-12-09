@@ -325,7 +325,7 @@ export function bigResult(s, w, wins, fought) {
 }
 
 // ======================= 자동 반복 사냥 =======================
-// 화면 없이 같은 사냥터를 n번. 일행 체력이 절반 아래면 의원 치료(돈). 지거나 보스가 나오거나 돈이 떨어지면 멈춘다
+// 화면 없이 같은 사냥터를 n번. 일행 체력이 절반 아래면 의원 치료(돈). 지거나 지쳐서 치료할 돈이 없으면 멈춘다 (보스가 나와도 계속)
 export function autoHunt(s, h, n, { heal = true } = {}) {
   const r = { fights: 0, wins: 0, exp: 0, gold: 0, healCost: 0, mats: {}, ups: {}, stop: '' };
   for (let i = 0; i < n; i++) {
@@ -346,7 +346,8 @@ export function autoHunt(s, h, n, { heal = true } = {}) {
     r.wins++; r.exp += out.exp; r.gold += out.gold;
     for (const [m, k] of Object.entries(out.mats || {})) r.mats[m] = (r.mats[m] || 0) + k;
     for (const u of out.ups) r.ups[u.name] = u.lv;
-    if (E.bossAvailable(s, h) && s.hunts[h].stage >= HUNT_STAGES) { r.stop = '보스가 나타나 멈췄다'; break; }
+    // 보스가 나타나도 멈추지 않고 남은 판을 다 싸운다. 끝난 뒤 알려 준다
+    if (E.bossAvailable(s, h)) r.boss = true;
   }
   return r;
 }

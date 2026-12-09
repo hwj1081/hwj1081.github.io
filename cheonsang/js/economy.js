@@ -114,6 +114,26 @@ export function path(a, b) {
   }
 }
 
+// 길 안내: a에서 b까지 가장 빠른 길의 다음 도시와 거쳐 갈 도시들 (막힌 길은 피함)
+export function route(a, b, blocked = () => false) {
+  const dist = { [a]: 0 }, prev = {}, done = new Set();
+  while (true) {
+    let cur = null;
+    for (const c in dist) if (!done.has(c) && (cur === null || dist[c] < dist[cur])) cur = c;
+    if (cur === null) return null;
+    if (cur === b) break;
+    done.add(cur);
+    for (const [x, y, d] of ROUTES) {
+      const n = x === cur ? y : y === cur ? x : null;
+      if (!n || done.has(n) || blocked(cur, n)) continue;
+      if (dist[n] === undefined || dist[cur] + d < dist[n]) { dist[n] = dist[cur] + d; prev[n] = cur; }
+    }
+  }
+  const hops = [b];
+  while (hops[0] !== a) hops.unshift(prev[hops[0]]);
+  return { days: dist[b], hops, next: hops[1] };
+}
+
 export const caravanSlots = s => Math.min(4, 1 + Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f))));
 
 export function createCaravan(s, { a, b, ga, gb, budget, escort }) {
