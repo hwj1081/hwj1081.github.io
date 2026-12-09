@@ -276,6 +276,36 @@ export const EQUIP = {
 };
 export const WEAPON_NAME = { inf: '칼', cav: '창', rng: '활', mag: '부채' };
 
+// 장신구(노리개·부적): 세 번째 칸. 능력치 대신 전투 효과를 준다.
+// base는 +0일 때, plus는 강화 1단계마다 더해지는 값. 전설 장신구는 보스에게서만 얻는다.
+export const CHARM_STATS = {
+  crit:  { name: '치명타',   fmt: v => `치명타 확률 ${Math.round(v * 100)}%` },
+  spd:   { name: '속도',     fmt: v => `속도 +${Math.round(v * 100)}%` },
+  sp:    { name: '기세',     fmt: v => `필살 게이지 +${Math.round(v * 100)}%` },
+  drain: { name: '흡혈',     fmt: v => `준 피해의 ${Math.round(v * 100)}% 회복` },
+  ward:  { name: '막기',     fmt: v => `받는 피해 −${Math.round(v * 100)}%` },
+  exp:   { name: '깨달음',   fmt: v => `경험치 +${Math.round(v * 100)}%` },
+};
+export const CHARMS = {
+  claw:    { name: '범발톱 노리개', icon: '爪', base: { crit: 0.12 },  plus: { crit: 0.02 } },
+  wind:    { name: '바람깃 부적',   icon: '風', base: { spd: 0.10 },   plus: { spd: 0.02 } },
+  dragon:  { name: '청룡 구슬',     icon: '珠', base: { sp: 0.20 },    plus: { sp: 0.04 } },
+  leech:   { name: '흡혈 비녀',     icon: '簪', base: { drain: 0.08 }, plus: { drain: 0.012 } },
+  turtle:  { name: '거북 등갑패',   icon: '龜', base: { ward: 0.08 },  plus: { ward: 0.012 } },
+  scholar: { name: '문창성 부적',   icon: '文', base: { exp: 0.20 },   plus: { exp: 0.04 } },
+  // 전설 (보스를 이기면 35% 확률, 하나씩만)
+  dk_bell:   { name: '도깨비 방울', icon: '鈴', legend: 'dokkaebi', base: { sp: 0.30, crit: 0.08 },   plus: { sp: 0.04, crit: 0.01 } },
+  fox_bead:  { name: '여우 구슬',   icon: '狐', legend: 'gumiho',   base: { drain: 0.12, spd: 0.08 }, plus: { drain: 0.012, spd: 0.015 } },
+  tiger_fang:{ name: '산군 송곳니', icon: '牙', legend: 'sangun',   base: { crit: 0.18, ward: 0.06 }, plus: { crit: 0.015, ward: 0.01 } },
+  tengu_fan: { name: '텐구 깃부채', icon: '扇', legend: 'tengu',    base: { spd: 0.18, sp: 0.15 },    plus: { spd: 0.02, sp: 0.03 } },
+};
+export const CHARM_CRAFT = { cost: 800, mats: { hide: 2, spirit: 1 } };
+export const CHARM_MAX = 5;
+export const charmEnhance = (legend, plus) => ({ cost: 300 * (plus + 1) * (legend ? 2 : 1), mat: legend ? 'spirit' : 'hide' });
+export const CRIT_MULT = 1.6;
+export const BAG_MAX = 20;
+export const LEGEND_CHARM_DROP = 0.35;
+
 // ---------- 점포, 교역대 ----------
 export const SHOP = {
   price: { hanyang: 7000, busanpo: 5000, beijing: 8000, hangzhou: 7000, nagasaki: 6000, kyoto: 7000, geonju: 4000, naha: 4500, luzon: 5000 },

@@ -578,9 +578,12 @@ document.addEventListener('click', async ev => {
     }
     case 'dismiss': {
       const u = E.unitById(S, +el.dataset.u);
-      const ok = await modal(`<h3>내보내기</h3><p>${esc(jo(E.unitName(S, u), '을', '를'))} 내보낼까? 되돌릴 수 없다.</p>`, [{ label: '내보낸다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
+      const ok = await modal(`<h3>내보내기</h3><p>${esc(jo(E.unitName(S, u), '을', '를'))} 내보낼까? 되돌릴 수 없다. 끼고 있던 장비는 가방으로 온다.</p>`, [{ label: '내보낸다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
       if (!ok) break;
-      E.dismiss(S, u.uid); closeSheet(); render(); break;
+      const hadEq = ['w', 'a', 'r'].some(k => u.eq?.[k]);
+      const lost = E.dismiss(S, u.uid); closeSheet(); render();
+      if (hadEq) toast(lost ? `가방이 가득 차 장비 ${lost}개를 잃었다.` : '장비는 대장간 가방에 넣어 두었다.');
+      break;
     }
     case 'mute': setMuted(!isMuted()); render(); break;
     case 'bgm': setBgm(!bgmOn()); render(); break;

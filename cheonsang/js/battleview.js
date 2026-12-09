@@ -59,8 +59,8 @@ export function runBattle(s, { title, enemies, ctx }) {
         if (e.type === 'hit') {
           const t = els[e.to]; t.el.classList.remove('hitme'); void t.el.offsetWidth; t.el.classList.add('hitme');
           const a = els[e.from].el; a.classList.add('act'); setTimeout(() => a.classList.remove('act'), 180);
-          float(e.to, e.dmg, e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
-          XV.slash(t.el, e.adv > 1 || e.skill);
+          float(e.to, e.crit ? `${e.dmg}!` : e.dmg, e.crit ? 'crit' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          XV.slash(t.el, e.adv > 1 || e.skill || e.crit);
           if (e.skill && els[e.from].f.side === 'e' && els[e.from].f.boss) XV.shake(root, true);
           else if (e.adv > 1 && Math.random() < 0.5) XV.shake(root, false);
           if (e.tag) float(e.from, e.tag, 'heal');

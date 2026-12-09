@@ -1,5 +1,5 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { CLASS, SKILLS, UNITS, CLASS_TRAIT, TRAIT_LEVEL, ROW } from './data.js';
+import { CLASS, SKILLS, UNITS, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT } from './data.js';
 import { unitStats, unitName, enemyDef } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
@@ -16,7 +16,8 @@ export function createBattle(s, partyUnits, enemyList) {
     const st = unitStats(s, u), T = UNITS[u.tid];
     return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, maxHp: st.hp, hp: u.hp,
       atk: st.atk, def: st.def, spd: st.spd, skill: T.skill, rarity: u.promoted ? 2 : T.rarity, nation: T.nation, mark: T.mark,
-      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, T.rarity) });
+      row: u.row || defaultRow(T.cls), trait: traitOf(u.tid, u.lv, T.rarity),
+      crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
   });
   const enemies = enemyList.map((e, i) => {
     const D = enemyDef(e), m = 1 + 0.07 * (e.lv - 1);
@@ -30,7 +31,7 @@ export function createBattle(s, partyUnits, enemyList) {
 function mk(f) {
   return { ...f, gauge: f.trait === 'charge' ? 92 : Math.random() * 60, sp: f.side === 'a' ? 20 : 0, buffAtk: 0, buffDef: 0, buffUntil: 0, acts: 0, charging: false, enraged: false, struck: false };
 }
-const spGain = (f, n) => { f.sp = Math.min(100, f.sp + n * (f.trait === 'focus' ? 1.5 : 1)); };
+const spGain = (f, n) => { f.sp = Math.min(100, f.sp + n * (f.trait === 'focus' ? 1.5 : 1) * (f.spm || 1)); };
 
 const alive = list => list.filter(f => f.hp > 0);
 const foesOf = (b, f) => f.side === 'a' ? b.enemies : b.allies;
@@ -47,10 +48,12 @@ function damage(b, att, def, power) {
   const atk = att.atk * (1 + (b.t < att.buffUntil ? att.buffAtk : 0));
   const dfn = def.def * (1 + (b.t < def.buffUntil ? def.buffDef : 0));
   const guard = b.t < def.buffUntil && def.guard ? 1 - def.guard : 1;
-  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard));
+  const crit = !!att.crit && Math.random() < att.crit;
+  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0))));
   def.hp = Math.max(0, def.hp - d);
+  if (att.drain && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + Math.round(d * att.drain));
   spGain(def, SP_HIT);
-  return { d, adv };
+  return { d, adv, crit };
 }
 
 function chooseTarget(b, f, skill = false) {
@@ -73,12 +76,12 @@ function attack(b, f, ev, again = false) {
   if (f.trait === 'charge' && !f.struck) { power *= 1.5; f.struck = true; }
   const r = damage(b, f, t, power);
   spGain(f, SP_ATTACK);
-  ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv });
+  ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit });
   if (t.hp <= 0) { ev.push({ type: 'die', id: t.id }); afterHit(b, t, ev); return; }
   afterHit(b, t, ev);
   if (t.trait === 'counter' && Math.random() < 0.25 && f.hp > 0) {
     const c = damage(b, t, f, 0.6);
-    ev.push({ type: 'hit', from: t.id, to: f.id, dmg: c.d, adv: c.adv, tag: '반격' });
+    ev.push({ type: 'hit', from: t.id, to: f.id, dmg: c.d, adv: c.adv, crit: c.crit, tag: '반격' });
     if (f.hp <= 0) ev.push({ type: 'die', id: f.id });
   }
   if (!again && f.trait === 'double' && Math.random() < 0.2 && f.hp > 0) { ev.push({ type: 'tag', id: f.id, text: '연사' }); attack(b, f, ev, true); }
@@ -100,7 +103,7 @@ function bossTurn(b, f, ev) {
     ev.push({ type: 'heavy', id: f.id });
     for (const t of alive(b.allies)) {
       const r = damage(b, f, t, 1.15);
-      ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, skill: true });
+      ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit, skill: true });
       if (t.hp <= 0) ev.push({ type: 'die', id: t.id });
     }
     return true;
@@ -121,7 +124,7 @@ export function useSkill(b, id) {
   const foes = alive(foesOf(b, f)), friends = alive(friendsOf(b, f));
   const hitOne = (t, p) => {
     const r = damage(b, f, t, p);
-    ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, skill: true });
+    ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit, skill: true });
     if (t.hp <= 0) ev.push({ type: 'die', id: t.id });
   };
   const hitOne2 = (t, p) => {
