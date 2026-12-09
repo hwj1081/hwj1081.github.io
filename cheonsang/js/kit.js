@@ -6,7 +6,9 @@ export const won = n => `${Math.round(n).toLocaleString()}냥`;
 export function toast(text, ms = 2600) {
   const t = document.createElement('div');
   t.textContent = text;
-  $('#toast').appendChild(t);
+  const box = $('#toast');
+  while (box.children.length >= 3) box.firstChild.remove();   // 한 번에 셋까지만
+  box.appendChild(t);
   setTimeout(() => t.remove(), ms);
 }
 

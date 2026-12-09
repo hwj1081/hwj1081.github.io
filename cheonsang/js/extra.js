@@ -20,6 +20,8 @@ const S = () => H.getS();
 // ---------------- 점포 (시장 탭 위) ----------------
 export function shopCard() {
   const s = S(), c = s.player.city, sh = X.shopAt(s, c);
+  // 돈이 모자랄 땐 한 줄로 작게 (처음엔 장사에 집중)
+  if (!sh && s.player.gold < SHOP.price[c]) return `<div class="shopmini dim2">점포 열기 ${won(SHOP.price[c])} — 매달 수입·창고·위탁 판매</div>`;
   if (!sh) return `<div class="card shopbar"><div class="row"><div class="sp"><b>점포 열기</b><div class="stat">매달 수입 ${won(SHOP.rent[1])}, 창고 ${SHOP.store[1]}칸, 맡긴 물건 자동 판매</div></div>
     <button class="sm pri" data-act="shop-buy">${won(SHOP.price[c])}</button></div></div>`;
   const consign = Object.keys(sh.consign).map(g => GOODS[g].name).join(', ');
@@ -394,6 +396,8 @@ function knownPrices(s) {
   return out;
 }
 // 지도 위 길 안내 카드: 목적지까지 가장 빠른 길과 다음에 갈 도시
+// 지금 도시에서 d까지의 길 (막힌 길은 돌아간다)
+export function routeTo(d) { const s = S(), here = s.player.city; return X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked); }
 export function destCard() {
   const s = S(), d = s.player.dest, here = s.player.city;
   if (!d || s.player.travel) return '';

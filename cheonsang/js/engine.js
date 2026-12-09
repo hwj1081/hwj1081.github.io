@@ -488,7 +488,17 @@ export function quoteSell(s, c, g, q) {
   let st = s.cities[c].stock[g], t = 0;
   const hg = s.player.perk === 'haggle' ? 1.05 : 1;
   for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st += 1; }
-  return Math.round(t * (1 - taxRate(s, c)));
+  t = Math.round(t * (1 - taxRate(s, c)));
+  // 이번에 이 도시에서 산 물건을 그대로 되팔면 산 값을 넘겨 받을 수 없다 (사고팔기만으로 돈 불리기 방지)
+  const n = resaleQ(s, c, g, q), it = s.player.cargo[g];
+  if (n) t -= Math.round(n * Math.max(0, t / q - it.cost * RESALE));
+  return t;
+}
+export const RESALE = 0.97;   // 되팔 때 받는 최대: 산 값의 97%
+// 이번 방문에 이 도시에서 산 개수 (떠나면 지워진다)
+export function resaleQ(s, c, g, q = Infinity) {
+  const it = s.player.cargo[g];
+  return it?.here?.c === c && c === s.player.city ? Math.min(q, it.here.q) : 0;
 }
 export function maxBuy(s, c, g) {
   const room = cartCap(s) - cargoCount(s);
@@ -507,6 +517,8 @@ export function buy(s, g, q) {
   s.cities[c].stock[g] -= q;
   const it = s.player.cargo[g] || (s.player.cargo[g] = { q: 0, cost: 0 });
   it.cost = Math.round((it.cost * it.q + cost) / (it.q + q)); it.q += q;
+  if (it.here?.c !== c) it.here = { c, q: 0 };
+  it.here.q += q;
   tutorialEvent(s, 'buy');
   return { cost };
 }
@@ -517,6 +529,7 @@ export function sell(s, g, q, { supply = false } = {}) {
   let rev = quoteSell(s, c, g, q);
   if (supply) rev = Math.round(quoteSell(s, c, g, q) / (1 - taxRate(s, c)) * 1.15);
   s.cities[c].stock[g] += q;
+  if (it.here) it.here.q = Math.max(0, it.here.q - q);
   const profit = rev - it.cost * q;
   s.player.gold += rev; it.q -= q;
   if (it.q <= 0) delete s.player.cargo[g];
@@ -566,6 +579,7 @@ export function startTravel(s, to) {
   if (r.blocked) return r.blocked;
   if (s.player.gold < r.fee) return '뱃삯이 모자랍니다';
   s.player.gold -= r.fee;
+  for (const it of Object.values(s.player.cargo)) delete it.here;
   s.player.travel = { from: s.player.city, to, left: r.days, total: r.days, sea: r.sea };
   return null;
 }
