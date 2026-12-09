@@ -119,6 +119,12 @@ export const SKILLS = {
   staff:    { name: '봉술 연타',   kind: 'multi', n: 5, power: 0.75 },
   musket:   { name: '일제 장전',   kind: 'single', power: 3.2 },
   roar:     { name: '산군의 포효', kind: 'all', power: 1.7, rally: 0.2 },
+  cloudcut: { name: '백운검',     kind: 'multi', n: 3, power: 1.7 },
+  starfall: { name: '칠성부',     kind: 'all', power: 1.2, rally: 0.25 },
+  kensei:   { name: '무명검',     kind: 'single', power: 3.8 },
+  falcon:   { name: '해동청',     kind: 'multi', n: 4, power: 1.35 },
+  tidal:    { name: '노도 연타',   kind: 'multi', n: 6, power: 0.9 },
+  culverin: { name: '남만 대포',   kind: 'all', power: 1.45 },
 };
 
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
@@ -138,6 +144,13 @@ export const UNITS = {
   yi_sunsin:  { name: '이순신', nation: 'joseon', cls: 'inf', rarity: 3, hp: 210, atk: 26, def: 13, spd: 11, skill: 'crane',    mark: '舜', wage: 150, price: 7000 },
   gwak_jaeu:  { name: '곽재우', nation: 'joseon', cls: 'cav', rarity: 3, hp: 180, atk: 27, def: 9,  spd: 14, skill: 'redrobe',  mark: '紅', wage: 130, price: 6000 },
   qi_jiguang: { name: '척계광', nation: 'ming',   cls: 'inf', rarity: 3, hp: 200, atk: 24, def: 14, spd: 10, skill: 'mandarin', mark: '戚', wage: 140, price: 6500 },
+  // 떠돌이 장수: 지어낸 인물. 어느 주점에나 드물게 나타난다 (관직 필요 없음)
+  baekun:     { name: '백운 검객', nation: 'joseon',  cls: 'inf', rarity: 3, hp: 185, atk: 25, def: 11, spd: 12, skill: 'cloudcut', mark: '雲', wage: 120, price: 5000 },
+  lan_xu:     { name: '남허 도인', nation: 'ming',    cls: 'mag', rarity: 3, hp: 150, atk: 25, def: 7,  spd: 12, skill: 'starfall', mark: '星', wage: 120, price: 5000 },
+  mumyo:      { name: '무명 검호', nation: 'japan',   cls: 'inf', rarity: 3, hp: 170, atk: 28, def: 9,  spd: 12, skill: 'kensei',   mark: '無', wage: 125, price: 5200 },
+  haedong:    { name: '해동청 기수', nation: 'jurchen', cls: 'cav', rarity: 3, hp: 175, atk: 26, def: 9, spd: 15, skill: 'falcon',   mark: '鷹', wage: 125, price: 5200 },
+  nodo:       { name: '노도 봉술사', nation: 'ryukyu', cls: 'inf', rarity: 3, hp: 180, atk: 23, def: 11, spd: 14, skill: 'tidal',   mark: '濤', wage: 115, price: 4800 },
+  forte:      { name: '포르테 포수장', nation: 'luzon', cls: 'rng', rarity: 3, hp: 160, atk: 27, def: 8, spd: 9,  skill: 'culverin', mark: '砲', wage: 130, price: 5500 },
 
   gumiho:   { name: '구미호',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 14, skill: 'foxfire', mark: '狐', wage: 180 },
   dokkaebi: { name: '도깨비 대장', nation: 'yokai', cls: 'inf', rarity: 4, hp: 260, atk: 28, def: 12, spd: 10, skill: 'club',    mark: '鬼', wage: 180 },
@@ -166,6 +179,9 @@ export const TAVERN_POOL = {
 };
 // 영웅이 나타나는 도시와 조건(그 나라 관직 1 이상)
 export const HERO_SPAWN = { yi_sunsin: 'busanpo', gwak_jaeu: 'hanyang', qi_jiguang: 'hangzhou' };
+// 떠돌이 장수: 주점이 새로 바뀔 때마다 이 확률로 한 명이 섞여 온다. 그 나라 도시라면 그 나라 장수가 더 잘 온다
+export const WANDERERS = ['baekun', 'lan_xu', 'mumyo', 'haedong', 'nodo', 'forte'];
+export const WANDER_CHANCE = 0.07;
 
 export const ENEMIES = {
   bandit:       { name: '산적',     cls: 'inf', hp: 70,  atk: 11, def: 4, spd: 9,  mark: '賊' , drop: 'iron' },

@@ -185,8 +185,8 @@ function renderTavern() {
   const free = S.player.perk === 'ears' && !S.player.freeRumor[c];
   const offers = C.tavern.map((o, i) => {
     const T = UNITS[o.tid], st = E.unitStats(S, { tid: o.tid, lv: o.lv, promoted: false });
-    return `<div class="offer ${T.rarity === 3 ? 'r3' : ''}">${portrait(o.tid, T)}
-      <div class="sp"><b>${esc(T.name)}</b> ${stars(T.rarity)} <span class="dim2">${RARITY[T.rarity]}</span>
+    return `<div class="offer ${T.rarity === 3 ? 'r3' : ''} ${o.wander ? 'wander' : ''}">${portrait(o.tid, T)}
+      <div class="sp">${o.wander ? '<div class="wtag">떠돌이 장수 · 열흘 안에 떠남</div>' : ''}<b>${esc(T.name)}</b> ${stars(T.rarity)} <span class="dim2">${RARITY[T.rarity]}</span>
         <div class="stat">${CLASS[T.cls].name} · Lv${o.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def}</div>
         <div class="stat">필살기 「${SKILLS[T.skill].name}」 · 월급 ${won(T.wage)}</div></div>
       <button class="pri sm" data-act="hire" data-i="${i}">${won(E.hirePrice(o))}</button></div>`;
@@ -200,7 +200,7 @@ function renderTavern() {
     ${rivalsHere.length ? `<div class="sec">같은 주막의 상단</div>${rivalsHere.map(R => `<div class="card"><b>${esc(R.name)}</b> ${fTag(R.nation)}<div class="muted">"${esc(R.lines[S.day % R.lines.length])}"</div></div>`).join('')}` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
-    <div class="dim2" style="margin:4px 12px">영웅은 그 나라에서 관직을 얻으면 특정 도시 주점에 가끔 나타난다.</div>
+    <div class="dim2" style="margin:4px 12px">영웅은 그 나라에서 관직을 얻으면 특정 도시 주점에 가끔 나타난다. 어느 주점에나 드물게 떠돌이 장수가 들른다.</div>
     ${XT.questSection()}${XT.gambleCard()}`;
 }
 
@@ -355,6 +355,8 @@ function renderCompany() {
     <div class="sec">설정</div>
     <div class="card" style="display:grid;gap:8px">
       <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
+      <button data-act="fullscreen">전체 화면 ${fsWanted() ? '항상 켜짐' : '꺼짐'}</button>
+      ${fsSupported() ? '' : '<div class="dim2">이 브라우저는 전체 화면을 지원하지 않는다. 아이폰은 공유 → 홈 화면에 추가로 설치해 열면 주소창 없이 실행된다.</div>'}
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
@@ -435,6 +437,8 @@ async function travelLoop() {
   tab = 'market';
   render();
   toast(`${CITIES[S.player.city].name}에 도착했다.`);
+  const wd = S.cities[S.player.city].tavern.find(o => o.wander);
+  if (wd) setTimeout(() => toast(`주점에 떠돌이 장수 ${QU.josa(UNITS[wd.tid].name, '이', '가')} 들렀다는 소문이다!`), 900);
 }
 
 // ---------------- 조작 ----------------
@@ -554,6 +558,10 @@ document.addEventListener('click', async ev => {
     }
     case 'mute': setMuted(!isMuted()); render(); break;
     case 'bgm': setBgm(!bgmOn()); render(); break;
+    case 'fullscreen':
+      localStorage.setItem(FS_KEY, fsWanted() ? '0' : '1');
+      if (!fsWanted() && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      render(); break;
     case 'export': {
       const code = E.exportCode(S);
       await modal(`<h3>백업 코드</h3><p class="muted">이 코드를 메모장 같은 곳에 저장해 두면, 다른 기기에서 불러올 수 있다.</p><textarea id="code" readonly>${esc(code)}</textarea><button style="width:100%;margin-top:8px" id="copy">복사하기</button>`, [{ label: '닫기', value: true }]);
@@ -593,6 +601,22 @@ function openSupply(w) {
         <button class="pri sm" data-act="deliver" data-w="${w.id}" data-g="${g}">${won(rev)}</button></div>`;
     }).join('') : `<div class="empty">납품할 물건이 없다. ${Object.keys(WAR_BOOM).map(g => GOODS[g].name).join(', ')} 같은 물건을 싣고 오자.</div>`}`);
 }
+
+// 전체 화면: 브라우저는 사용자가 화면을 눌러야만 전체 화면을 허락하므로, 전체 화면이 아니면 다음 터치 때 다시 요청한다.
+// 홈 화면에 추가한 앱(manifest display: fullscreen)으로 열면 처음부터 전체 화면이다.
+const FS_KEY = 'cheonsang.fullscreen';
+const fsWanted = () => localStorage.getItem(FS_KEY) !== '0';
+const fsActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen)').matches;
+const fsSupported = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function enterFull() {
+  if (!fsWanted() || fsActive() || !fsSupported()) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {});
+  } catch (e) { /* 막힌 환경(액자 안 등)에서는 조용히 넘어감 */ }
+}
+document.addEventListener('pointerup', e => { if (!e.target.closest?.('[data-act="fullscreen"]')) enterFull(); }, true);
 
 // 오프라인 지원: 웹사이트(https)로 열었을 때만. 범위는 이 폴더(cheonsang/)로 한정된다.
 if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {

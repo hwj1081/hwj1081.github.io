@@ -430,3 +430,10 @@ button .ink { position: absolute; border-radius: 50%; background: radial-gradien
 @keyframes spin { to { transform: rotate(-360deg); } }
 .scene .near { z-index: 2; }
 .scene .veh { z-index: 1; }
+
+/* 떠돌이 장수 */
+.offer.wander { border-color: var(--gold, #d9b25f); box-shadow: 0 0 0 1px rgba(217,178,95,.35), 0 0 18px rgba(217,178,95,.25); position: relative; overflow: hidden; }
+.offer.wander::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,230,160,.16) 50%, transparent 65%); background-size: 250% 100%; animation: wsheen 3.2s linear infinite; pointer-events: none; }
+@keyframes wsheen { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+.wtag { font-size: 11px; color: #f0cf7a; letter-spacing: .05em; margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { .offer.wander::after { animation: none; } }

@@ -81,6 +81,19 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `gwak_jaeu.webp` | 곽재우 | Joseon righteous army leader, wearing a red robe over armor, riding cloak, bold expression |
 | `qi_jiguang.webp` | 척계광 | Ming dynasty general, ornate armor, holding a long sword, strict and disciplined expression |
 
+### 3.3b 떠돌이 장수 6장 (지어낸 인물) — 우선순위 2
+
+주점에 드물게 나타나는 영웅급 용병. 그림이 없는 동안은 한자 임시 그림이 나온다.
+
+| 파일 이름 | 장수 | 프롬프트 (앞부분) |
+|---|---|---|
+| `baekun.webp` | 백운 검객 | wandering Joseon swordsman in white robes and a wide straw hat, long sword, calm face, white clouds swirling behind |
+| `lan_xu.webp` | 남허 도인 | Ming dynasty Taoist sage in blue robes, long beard, holding talismans, faint seven stars glowing above |
+| `mumyo.webp` | 무명 검호 | masterless Japanese ronin swordsman, worn dark kimono, katana at his side, quiet and intense eyes |
+| `haedong.webp` | 해동청 기수 | Jurchen horse rider with a gyrfalcon perched on his shoulder, fur-trimmed armor, recurve bow |
+| `nodo.webp` | 노도 봉술사 | Ryukyu staff master, sea-worn clothes, long wooden staff made from an oar, ocean waves behind |
+| `forte.webp` | 포르테 포수장 | 16th century Iberian gunner captain in Manila, morion helmet, leather coat, standing beside a small bronze cannon |
+
 ### 3.4 전설 요괴 3장 (보스 겸용) — 우선순위 2
 
 | 파일 이름 | 요괴 | 프롬프트 (앞부분) |

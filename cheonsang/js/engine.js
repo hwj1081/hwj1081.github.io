@@ -1,7 +1,7 @@
 // 게임 규칙. DOM에 의존하지 않는다.
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
-  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, ENEMIES, HUNTS, HUNT_STAGES,
+  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY,
 } from './data.js';
 
@@ -371,6 +371,13 @@ export function refreshTavern(s, c) {
     const nat = UNITS[h].nation;
     if (hc === c && C.owner === nat && rankOf(s, nat) >= 1 && !s.units.some(u => u.tid === h) && Math.random() < 0.5)
       C.tavern.push({ tid: h, lv: clamp(avgLevel(s), 8, MAX_LEVEL) });
+  }
+  // 떠돌이 장수 (새 게임 첫 주점에는 나오지 않음)
+  const free = WANDERERS.filter(t => !s.units.some(u => u.tid === t) && !Object.values(s.cities).some(x => x !== C && (x.tavern || []).some(o => o.tid === t)));
+  if (s.units.length && free.length && Math.random() < WANDER_CHANCE) {
+    const home = free.filter(t => UNITS[t].nation === C.owner);
+    const tid = home.length && Math.random() < 0.5 ? pick(home) : pick(free);
+    C.tavern.push({ tid, lv: clamp(avgLevel(s) + ri(-1, 1), 5, MAX_LEVEL), wander: true });
   }
   C.tavernDay = s.day;
 }
