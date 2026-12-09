@@ -8,6 +8,7 @@ import { j } from '../josa.js';
 import { findLoose } from './items.js';
 import { itemDef } from '../data/items.js';
 import { level } from './diplomacy.js';
+import { hasGood, slotCount, HARBOR_CITIES, orderOf, orderMul } from './realm.js';
 import { S, skillFx, gainExp as addExp, cmdStat, court, courtTargets, courtChance, HIRE_COST } from './officers.js';
 
 export const SALARY = { L: 30, H: 20, E: 12, N: 8 };
@@ -49,9 +50,11 @@ export function cityIncome(st, cityId, month = st.date.m) {
   const pol = gov ? S(st, gov)[3] : 40;
   const mf = 0.5 + cs.morale / 200;
   const pf = 0.8 + pol / 250;
-  let gold = (c.pop * 45 + (fx.gold || 0)) * mf * pf * (1 + (gov ? skillFx(gov, 'gov', 0) : 0));
-  let food = (c.pop * 25 + (fx.food || 0)) * mf;
-  if (month === 9) food += (c.pop * 350 + (fx.harvest || 0)) * mf * pf;
+  const om = orderMul(orderOf(st, cityId)), o = cs.owner;
+  const gk = hasGood(st, o, 'gem') ? 1.08 : 1, fk = 1 + (hasGood(st, o, 'grain') ? 0.1 : 0) + (hasGood(st, o, 'fish') ? 0.06 : 0);
+  let gold = (c.pop * 45 + (fx.gold || 0)) * mf * pf * om * gk * (1 + (gov ? skillFx(gov, 'gov', 0) : 0));
+  let food = (c.pop * 25 + (fx.food || 0)) * mf * fk;
+  if (month === 9) food += (c.pop * 350 + (fx.harvest || 0)) * mf * pf * fk;
   if (cs.owner === 'lord') { gold *= 1.4; food *= 1.2; } // 작은 영지라 영주가 손수 살핀다
   if (cs.owner && cs.owner !== st.player) {
     const k = DIFFICULTY[st.difficulty]?.aiIncome ?? 1;
@@ -65,7 +68,8 @@ export const LEVY_STEP = 500, LEVY_COST = 1;
 export function levyCap(st, cityId) {
   const c = cityById[cityId], cs = st.cities[cityId];
   const cap = 600 + c.pop * 400 + c.def * 200 + (cityFx(st, cityId).def || 0) * 400;
-  return factionById[cs.owner]?.capital === cityId ? Math.round(cap * 1.5) : cap; // 수도는 더 많이
+  const k = hasGood(st, cs.owner, 'stone') ? 1.1 : 1;
+  return Math.round((factionById[cs.owner]?.capital === cityId ? cap * 1.5 : cap) * k); // 수도는 더 많이
 }
 export function canLevy(st, cityId, fid = st.player) {
   const cs = st.cities[cityId], F = st.factions[fid];
@@ -117,7 +121,7 @@ export function developCost(st, oid, type) {
   const city = st.officers[oid].city, lv = buildingLv(st, city, type);
   if (lv >= 3) return null;
   const pol = S(st, oid)[3];
-  return Math.round(BUILDINGS[type].cost[lv] * (1.2 - pol / 250) * skillFx(oid, 'devCost', 1));
+  return Math.round(BUILDINGS[type].cost[lv] * (1.2 - pol / 250) * skillFx(oid, 'devCost', 1) * (hasGood(st, st.officers[oid].faction, 'timber') ? 0.85 : 1));
 }
 
 // 지을 수 있는 건물 목록 [{type, name, lv, cost}]
@@ -129,14 +133,15 @@ export function developOptions(st, oid) {
     if (!info) return null;
     const lv = buildingLv(st, city, type);
     if (lv >= 3) return null;
-    if (lv === 0 && used >= 6) return null;
+    if (lv === 0 && used >= Math.max(cs.buildings.length, slotCount(city))) return null;
+    if (type === 'harbor' && !HARBOR_CITIES.has(city)) return null;
     return { type, name: info.name, lv, cost: developCost(st, oid, type), desc: info.desc };
   }).filter(Boolean);
 }
 
 export function recruitAmount(st, oid) {
   const o = officerById[oid], live = st.officers[oid], c = cityById[live.city], fx = cityFx(st, live.city);
-  const amt = (300 + c.pop * 100 + (fx.recruit || 0)) * (0.6 + live.s[4] / 250) * skillFx(oid, 'recruit', 1);
+  const amt = (300 + c.pop * 100 + (fx.recruit || 0)) * (0.6 + live.s[4] / 250) * skillFx(oid, 'recruit', 1) * (hasGood(st, live.faction, 'fur') ? 1.1 : 1);
   return Math.max(0, Math.min(Math.round(amt / 10) * 10, troopCap(st, oid) - live.troops));
 }
 export const recruitCost = amount => Math.round(amount * 0.3);
@@ -182,6 +187,7 @@ export function execute(st, oid, order, rnd = Math.random) {
       const info = buildingInfo(type, cs.owner);
       if (b) b.lv++;
       else {
+        while (cs.buildings.length < slotCount(city)) cs.buildings.push(null);
         const i = cs.buildings.findIndex(x => !x);
         if (i < 0) { F.gold += cost; return null; }
         cs.buildings[i] = { type, lv: 1 };
@@ -251,8 +257,9 @@ export function autoOrder(st, oid, policy = 'bal') {
     if (st.devDone?.[live.city] || Object.entries(st.orders).some(([id, x]) => x.cmd === 'develop' && st.officers[id].city === live.city)) return null;
     const opts = developOptions(st, oid).filter(x => x.cost + reserve <= F.gold);
     if (!opts.length) return null;
-    const prio = policy === 'mil' ? ['barracks', 'wall', 'smithy', 'special', 'market', 'farm', 'library']
-      : ['market', 'farm', 'special', 'library', 'barracks', 'wall', 'smithy'];
+    const prio = policy === 'mil' ? ['barracks', 'wall', 'smithy', 'special', 'temple', 'market', 'farm', 'granary', 'library', 'harbor', 'inn']
+      : ['market', 'farm', 'special', 'harbor', 'temple', 'granary', 'library', 'inn', 'barracks', 'wall', 'smithy'];
+    if ((cs.order ?? 60) < 40) prio.unshift('temple');
     opts.sort((a, b) => (a.lv - b.lv) || (prio.indexOf(a.type) - prio.indexOf(b.type)));
     return { cmd: 'develop', type: opts[0].type };
   };

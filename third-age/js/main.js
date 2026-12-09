@@ -12,6 +12,7 @@ import { showEnding, chronicleScreen, codexScreen, galleryScreen } from './ui/co
 import { tip, situationTips, tipsOn, toggleTips, closeTips } from './ui/advisor.js';
 import { recordMeta } from './engine/meta.js';
 import { officerById as OBI } from './data/officers.js';
+import { fillRecommended } from './ui/domestic.js';
 import { endTurn as runTurn, idleOfficers } from './engine/turn.js';
 import { showReport } from './ui/domestic.js';
 import { officerById } from './data/officers.js';
@@ -70,7 +71,8 @@ function endTurn() {
       h('p', {}, `아직 명령하지 않은 장수가 ${idle}명 있습니다. 그대로 넘기면 그 장수들은 이번 달 쉽니다.`),
       h('div', { class: 'row2' },
         h('button', { class: 'btn', onclick: () => close() }, '돌아가기'),
-        h('button', { class: 'btn gold', onclick: () => { close(); doTurn(); } }, '그래도 넘기기'))));
+        h('button', { class: 'btn gold', onclick: () => { close(); doTurn(); } }, '그래도 넘기기')),
+      h('button', { class: 'btn wide', style: { marginTop: '8px' }, onclick: () => { fillRecommended(st, idleOfficers(st)); close(); doTurn(); } }, '추천 명령을 맡기고 넘기기')));
     return;
   }
   doTurn();

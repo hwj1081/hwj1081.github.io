@@ -3,7 +3,7 @@
 // 그림·글꼴: 한 번 받으면 캐시에서 꺼내 쓴다.
 // CORE 목록은 tools/build_sw.py가 채운다.
 const PREFIX = 'ta-';
-const VERSION = PREFIX + 'm13-1';
+const VERSION = PREFIX + 'm14-1';
 const ART = PREFIX + 'art';
 const FONT = PREFIX + 'font';
 const CORE = [
@@ -23,6 +23,7 @@ const CORE = [
   'js/data/buildings.js',
   'js/data/cities.js',
   'js/data/factions.js',
+  'js/data/goods.js',
   'js/data/items.js',
   'js/data/lord.js',
   'js/data/officers.js',
@@ -38,6 +39,8 @@ const CORE = [
   'js/engine/items.js',
   'js/engine/meta.js',
   'js/engine/officers.js',
+  'js/engine/realm.js',
+  'js/engine/realm_events.js',
   'js/engine/ring.js',
   'js/engine/state.js',
   'js/engine/stories.js',

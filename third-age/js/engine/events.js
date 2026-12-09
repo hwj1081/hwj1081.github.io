@@ -12,6 +12,7 @@ import { j } from '../josa.js';
 import { AWAKEN } from '../data/items.js';
 import { STORIES } from './stories.js';
 import { GROWTH } from './growth.js';
+import { REALM_EVENTS } from './realm_events.js';
 
 const mk = st => st.date.y * 12 + st.date.m;
 const at = (y, m) => y * 12 + m;
@@ -476,7 +477,7 @@ function holderChoices(st) {
   return mine;
 }
 
-Object.assign(EVENTS, STORIES, GROWTH);
+Object.assign(EVENTS, STORIES, GROWTH, REALM_EVENTS);
 
 // 엔진 --------------------------------------------------------------------
 export function initEvents() { return { fired: {}, seen: [] }; }

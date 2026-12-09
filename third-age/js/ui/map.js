@@ -11,6 +11,8 @@ import { mapPlaceholder } from './mapbg.js';
 import { miniCard, showCard } from './card.js';
 import { dateText, season, cityOfficers, factionTroops, factionCities } from '../engine/state.js';
 import { ordersTab, buildTab, officeTab } from './domestic.js';
+import { goodOf, GOODS, orderOf, orderParts } from '../engine/realm.js';
+import { cityFx } from '../engine/domestic.js';
 import { idleOfficers } from '../engine/turn.js';
 import { rosterScreen } from './roster.js';
 import { planBattle, attackSources } from './battle.js';
@@ -250,9 +252,12 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
             kv('인구', '●'.repeat(c.pop) + '○'.repeat(5 - c.pop)),
             kv('방어', '■'.repeat(c.def) + '□'.repeat(5 - c.def)),
             kv('민심', h('span', { class: 'meter' }, h('i', { style: { width: cs.morale + '%' } })), ' ' + cs.morale),
+            cs.owner ? kv('질서', h('span', { class: 'meter ord' + (orderOf(st, id) < 30 ? ' low' : '') }, h('i', { style: { width: orderOf(st, id) + '%' } })), ' ' + orderOf(st, id)) : null,
+            goodOf(id) ? kv('특산', h('span', { class: 'good' }, GOODS[goodOf(id)].name), h('small', { class: 'gd' }, ' ' + GOODS[goodOf(id)].desc)) : null,
             kv('병력', fmt(troops)),
             cs.owner ? kv('수비대', `${fmt(cs.levy || 0)} / ${fmt(levyCap(st, id))}`) : null,
             kv('태수', gov ? gov.name : '없음')),
+          cs.owner === st.player ? h('p', { class: 'note ordp' }, '질서 목표 ' + orderParts(st, id, cityFx(st, id)).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(' · ') + (orderOf(st, id) < 30 ? ' — 질서와 민심이 낮으면 소요가 일어난다.' : '')) : null,
           cs.owner === st.player ? (() => {
             const n = canLevy(st, id), full = (cs.levy || 0) >= levyCap(st, id) - 100;
             return h('div', { class: 'levy' },

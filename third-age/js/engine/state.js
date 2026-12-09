@@ -7,10 +7,11 @@ import { initRing } from './ring.js';
 import { initEvents } from './events.js';
 import { initItems } from './items.js';
 import { levyCap } from './domestic.js';
+import { slotCount, padSlots } from './realm.js';
 import { registerLord, LORD_ROUTES } from '../data/lord.js';
 import { ageOf } from '../data/ages.js';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -41,7 +42,7 @@ export function newGame(playerFaction, difficulty = 'normal', lord = null) {
     cities[c.id] = {
       owner: c.owner,
       morale: c.owner ? 65 + c.pop * 3 : 55, // 민심
-      buildings: Array(6).fill(null),
+      buildings: Array(slotCount(c.id)).fill(null), order: 60, // 질서
       governor: null, general: null, advisor: null,
       policy: null, // 위임 방침: null 직접, dev 내정, mil 군사, bal 균형
     };
@@ -168,6 +169,11 @@ function migrate(s) {
   if (s.version === 8) { // M8 → M9: 수비대
     for (const [id, cs] of Object.entries(s.cities)) if (cs.owner && cs.levy == null) cs.levy = Math.round(levyCap(s, id) * 0.4 / 100) * 100;
     s.version = 9;
+  }
+  if (s.version === 9) { // M9 → M14: 질서, 건물 칸
+    for (const cs of Object.values(s.cities)) cs.order ??= 60;
+    padSlots(s);
+    s.version = 10;
   }
   return s.version === SAVE_VERSION ? s : null;
 }
