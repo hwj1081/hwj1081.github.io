@@ -2,11 +2,11 @@
 // 캐시 이름은 모두 'cheonsang-'로 시작하고, 정리할 때도 이 접두어가 붙은 캐시만 지운다.
 // (같은 사이트의 다른 게임 캐시는 건드리지 않는다)
 const PREFIX = 'cheonsang-';
-const CACHE = PREFIX + 'v18';
+const CACHE = PREFIX + 'v19';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'css/style.css',
   'js/main.js', 'js/engine.js', 'js/data.js', 'js/battle.js', 'js/battleview.js', 'js/art.js', 'js/art-list.js',
-  'js/fx.js', 'js/music.js', 'js/quest.js', 'js/visual.js', 'js/road.js', 'js/kit.js', 'js/storage.js', 'js/economy.js', 'js/smith.js', 'js/gamble.js', 'js/extra.js', 'js/late.js', 'js/lateview.js',
+  'js/fx.js', 'js/music.js', 'js/bgm-list.js', 'js/quest.js', 'js/visual.js', 'js/road.js', 'js/kit.js', 'js/storage.js', 'js/economy.js', 'js/smith.js', 'js/gamble.js', 'js/extra.js', 'js/late.js', 'js/lateview.js',
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -29,6 +29,7 @@ self.addEventListener('fetch', e => {
   const mine = url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
   const font = FONT_HOSTS.includes(url.hostname);
   if (!mine && !font) return;
+  if (url.pathname.includes('/assets/bgm/')) return;   // 음악은 큰 파일이고 구간 요청을 써서 브라우저에 맡긴다
   if (font || url.pathname.includes('/assets/')) e.respondWith(cacheFirst(req));
   else e.respondWith(networkFirst(req));
 });

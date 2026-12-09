@@ -3,7 +3,7 @@
 
     python3 tools/add_art.py <그림 파일> <이름>     그림 하나를 규격에 맞춰 변환해 넣는다
     python3 tools/add_art.py --list                  넣을 수 있는 이름과 들어 있는 그림을 보여 준다
-    python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js만 다시 쓴다
+    python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js와 js/bgm-list.js만 다시 쓴다
 
 이름이 도시면 1280x720 도시 배경, 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
 초상화는 얼굴이 잘리지 않도록 위쪽을 기준으로 자른다. Pillow가 필요하다 (pip install pillow).
@@ -41,6 +41,10 @@ def scan():
     (ROOT / 'js' / 'art-list.js').write_text(
         '// 들어 있는 그림 목록. tools/add_art.py가 assets/ 폴더를 보고 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
         f'export const PORTRAITS = {fmt(pts)};\nexport const CITY_ARTS = {fmt(cts)};\n', encoding='utf-8')
+    bgm = sorted(p.stem for p in (ROOT / 'assets' / 'bgm').glob('*.mp3'))
+    (ROOT / 'js' / 'bgm-list.js').write_text(
+        '// 들어 있는 배경음 목록 (assets/bgm/*.mp3). tools/add_art.py --scan 이 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
+        f'export const BGM_FILES = {fmt(bgm)};\n', encoding='utf-8')
     return pts, cts
 
 
@@ -78,7 +82,7 @@ def main():
     a = sys.argv[1:]
     if a == ['--scan']:
         pts, cts = scan()
-        print(f'초상화 {len(pts)}장, 도시 배경 {len(cts)}장을 art-list.js에 적었습니다.')
+        print(f'초상화 {len(pts)}장, 도시 배경 {len(cts)}장을 art-list.js에 적었습니다. 배경음은 bgm-list.js에.')
     elif a == ['--list']:
         cities, portraits = known()
         pts, cts = scan()

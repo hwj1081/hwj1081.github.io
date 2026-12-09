@@ -1,6 +1,9 @@
-// 배경음: 오음계(평조) 국악풍 루프를 Web Audio로 그 자리에서 만들어 연주한다. 음원 파일이 없다.
-// 곡: city(도시, 가야금풍 느린 가락), travel(이동, 세마치 장단), battle(전투, 빠른 북과 피리풍)
+// 배경음. assets/bgm/<이름>.mp3 가 있으면 그 파일을 틀고(목록은 js/bgm-list.js),
+// 없으면 오음계(평조) 국악풍 루프를 Web Audio로 그 자리에서 만들어 연주한다.
+// 합성 곡: city(도시, 가야금풍 느린 가락), travel(이동, 세마치 장단), battle(전투, 빠른 북과 피리풍)
+// 파일 곡 이름과 대신 쓸 곡 순서는 BGM.md 참고
 import { audioCtx } from './fx.js';
+import { BGM_FILES } from './bgm-list.js';
 
 const KEY = 'cheonsang.bgm';
 let on = true;
@@ -170,9 +173,7 @@ function tickLoop() {
   }
 }
 
-export function play(name) {
-  want = name;
-  if (!on || document.hidden) return;
+function playSynth(name) {
   const a = audioCtx(); if (!a) return;
   setup(a);
   if (cur === name && timer) return;
@@ -184,7 +185,7 @@ export function play(name) {
   clearInterval(timer); timer = setInterval(tickLoop, 90);
 }
 
-export function stop() {
+function stopSynth() {
   clearInterval(timer); timer = null; cur = null;
   const a = audioCtx(); if (!a || !master) return;
   const t = a.currentTime;
@@ -192,10 +193,61 @@ export function stop() {
   stopDrone(a);
 }
 
+// ---------------- 음원 파일 ----------------
+// 파일이 없을 때 대신 쓸 곡 (앞에서부터). 마지막엔 이름의 앞부분(city·travel·battle)을 쓴다
+const FALL = {
+  title: ['city_joseon', 'city'], mythic: ['battle_boss', 'battle'], tower: ['battle_boss', 'battle'],
+  battle_boss: ['battle'], battle_war: ['battle_boss', 'battle'], battle_legend: ['battle_boss', 'battle'],
+  travel_sea: ['travel_land', 'travel'], travel_land: ['travel'], ending: ['title', 'city_joseon', 'city'],
+};
+const FILE_VOL = 0.55;
+const bad = new Set();
+let fileEl = null, fileName = null;
+const chain = name => { const c = [name, ...(FALL[name] || [])], base = name.split('_')[0]; if (!c.includes(base)) c.push(base); return c; };
+
+function playFile(n) {
+  if (fileName === n && fileEl) { if (fileEl.paused) fileEl.play().catch(() => { /* 첫 터치 전 */ }); return; }
+  stopFile();
+  const a = audioCtx(), el = new Audio();
+  el.src = `assets/bgm/${n}.mp3`; el.loop = true; el.preload = 'auto';
+  fileEl = el; fileName = n;
+  if (a) {
+    try {   // 아이폰은 audio.volume을 무시하므로 Web Audio로 소리 크기를 조절한다
+      const g = a.createGain(), t = a.currentTime;
+      a.createMediaElementSource(el).connect(g).connect(a.destination);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(FILE_VOL, t + 1.5); el._g = g;
+    } catch (e) { el.volume = FILE_VOL; }
+  } else el.volume = FILE_VOL;
+  el.onerror = () => { bad.add(n); if (fileEl === el) { fileEl = null; fileName = null; } if (want) play(want); };
+  el.play().catch(() => { /* 첫 터치 전에는 막힌다. 터치 때 다시 */ });
+}
+function stopFile() {
+  const el = fileEl; if (!el) return;
+  fileEl = null; fileName = null;
+  const a = audioCtx(), g = el._g;
+  if (g && a) {
+    const t = a.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.8);
+    setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); }, 900);
+  } else el.pause();
+}
+
+// 곡 이름: title, city_joseon/ming/japan/north/south, travel_land/sea, battle, battle_boss, battle_war, battle_legend, tower, mythic, ending
+export function play(name) {
+  want = name;
+  if (!on || document.hidden) return;
+  const c = chain(name);
+  const file = c.find(n => BGM_FILES.includes(n) && !bad.has(n));
+  if (file) { stopSynth(); playFile(file); return; }
+  stopFile();
+  playSynth(c.find(n => TRACKS[n]) || 'city');
+}
+export function stop() { stopSynth(); stopFile(); }
+
 // 화면을 벗어나면 멈추고 돌아오면 다시
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { const w = want; stop(); want = w; } else if (want) play(want);
 });
 // 브라우저는 첫 터치 전에는 소리를 못 내게 한다. 첫 터치 때 원하던 곡을 튼다.
-const kick = () => { if (want && !cur) play(want); };
+const kick = () => { if (!want) return; if (fileEl) { if (fileEl.paused) fileEl.play().catch(() => { /* */ }); } else if (!cur) play(want); };
 document.addEventListener('pointerdown', kick, { passive: true });
