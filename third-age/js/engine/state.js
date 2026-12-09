@@ -3,7 +3,7 @@ import { FACTIONS } from '../data/factions.js';
 import { CITIES } from '../data/cities.js';
 import { OFFICERS, START_TROOPS } from '../data/officers.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -11,12 +11,14 @@ export const DIFFICULTY = {
   hard: { name: '어려움', aiIncome: 1.25, playerBattle: 1 },
 };
 
+// 어둠의 무리는 수가 많다
+const HORDE = { mordor: 1.8, isengard: 1.4, harad: 1.2, rhun: 1.2 };
 const START_GOLD = { 1: 2400, 2: 1600, 3: 1200 };
 
 export function newGame(playerFaction, difficulty = 'normal') {
   const factions = {};
   for (const f of FACTIONS) {
-    factions[f.id] = { gold: START_GOLD[f.stars] ?? 1500, food: 4000, alive: true };
+    factions[f.id] = { gold: START_GOLD[f.stars] ?? 1500, food: 4000, alive: true, ruler: f.ruler };
   }
   const cities = {};
   for (const c of CITIES) {
@@ -33,7 +35,7 @@ export function newGame(playerFaction, difficulty = 'normal') {
     officers[o.id] = {
       faction: o.faction,
       city: o.city,
-      troops: o.faction ? START_TROOPS[o.rank] : 0,
+      troops: o.faction ? Math.round(START_TROOPS[o.rank] * (HORDE[o.faction] || 1) / 100) * 100 : 0,
       loyalty: o.faction ? 80 : 0,
       level: 1, exp: 0, train: 50,
       s: [...o.s], // 현재 능력치 (레벨이 오르면 바뀐다)
@@ -90,6 +92,10 @@ function migrate(s) {
   if (s.version === 2) { // M2 → M3: 장수마다 현재 능력치
     for (const [id, o] of Object.entries(s.officers)) o.s = [...(OFFICERS.find(x => x.id === id)?.s || [50, 50, 50, 50, 50])];
     s.version = 3;
+  }
+  if (s.version === 3) { // M3 → M4: 군주 승계
+    for (const f of FACTIONS) if (s.factions[f.id]) s.factions[f.id].ruler ??= f.ruler;
+    s.version = 4;
   }
   return s.version === SAVE_VERSION ? s : null;
 }

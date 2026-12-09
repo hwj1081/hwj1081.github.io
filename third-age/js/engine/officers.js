@@ -7,7 +7,8 @@ import { j } from '../josa.js';
 
 export const S = (st, id) => st.officers[id].s;               // 현재 능력치 (레벨업 반영)
 export const sideOf = id => ALLEGIANCE[id] || factionById[officerById[id].faction]?.side || 'any';
-export const isRuler = (st, id) => !!st.officers[id].faction && factionById[st.officers[id].faction]?.ruler === id;
+export const rulerOf = (st, fid) => st.factions[fid]?.ruler ?? factionById[fid]?.ruler;
+export const isRuler = (st, id) => !!st.officers[id].faction && rulerOf(st, st.officers[id].faction) === id;
 export const skillFx = (id, key, dflt) => domesticFx(id)[key] ?? dflt;
 
 // 레벨 ---------------------------------------------------------------
@@ -53,7 +54,7 @@ export function loyaltyTarget(st, oid) {
   const live = st.officers[oid], F = factionById[live.faction];
   if (!F) return 0;
   if (isRuler(st, oid)) return 100;
-  const ruler = st.officers[F.ruler];
+  const ruler = st.officers[rulerOf(st, live.faction)];
   const rulerCha = ruler && ruler.status !== 'dead' ? ruler.s[4] : 50;
   const side = sideOf(oid);
   let t = 50 + rulerCha / 5 + (live.level - 1) * 2;
@@ -119,7 +120,7 @@ export function courtChance(st, oid, tid, captive = false) {
   if (captive) {
     p -= 0.15 + (live.loyalty || 0) / 250;              // 옛 주인에게 충성할수록 어렵다
     const old = live.prevFaction;
-    if (old && factionById[old]?.ruler === tid) p = 0;   // 군주는 설득되지 않는다
+    if (live.wasRuler) p = 0;   // 군주는 설득되지 않는다
   }
   return Math.max(0, Math.min(0.95, p));
 }
@@ -162,12 +163,13 @@ export function capture(st, tid, byFid, cityId) {
   const o = st.officers[tid], cs = st.cities[o.city];
   if (cs) for (const k of ['governor', 'general', 'advisor']) if (cs[k] === tid) cs[k] = null;
   delete st.orders[tid];
-  Object.assign(o, { prevFaction: o.faction, faction: null, status: 'captive', heldBy: byFid, city: cityId, troops: 0, handled: null, loyalty: Math.max(50, o.loyalty) });
+  const wasRuler = isRuler(st, tid) ? o.faction : null;
+  Object.assign(o, { prevFaction: o.faction, wasRuler, faction: null, status: 'captive', heldBy: byFid, city: cityId, troops: 0, handled: null, loyalty: Math.max(50, o.loyalty) });
 }
 
 // 설득: 군주의 매력으로 한다. 포로마다 한 달 한 번
 export function persuadeChance(st, tid, fid = st.player) {
-  const ruler = factionById[fid].ruler;
+  const ruler = rulerOf(st, fid);
   if (st.officers[ruler]?.status !== 'serving' || st.officers[ruler].faction !== fid) return 0;
   return courtChance(st, ruler, tid, true);
 }
@@ -189,6 +191,7 @@ export function persuade(st, tid, rnd = Math.random) {
 export function release(st, tid) {
   const o = st.officers[tid], t = officerById[tid], fid = o.prevFaction;
   const home = fid && nearestCity(st, o.city, fid);
+  o.wasRuler = null;
   if (home) Object.assign(o, { faction: fid, status: 'serving', city: home, heldBy: null, loyalty: Math.min(100, (o.loyalty || 70) + 10) });
   else Object.assign(o, { faction: null, status: 'free', hidden: false, heldBy: null });
   bumpLoyalty(st, 'free', 2);
@@ -209,7 +212,7 @@ function bumpLoyalty(st, side, n) {
   }
 }
 
-function nearestCity(st, from, fid) {
+export function nearestCity(st, from, fid) {
   const seen = new Set([from]); let q = [from];
   while (q.length) {
     const nq = [];

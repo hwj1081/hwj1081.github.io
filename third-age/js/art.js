@@ -199,3 +199,41 @@ export function emblemGlyph(fid) {
 export const emblemMark = fid => artUrl('emblem-' + (fid || 'lord'), true) || emblemGlyph(fid);
 export const emblem = fid => artUrl('emblem-' + (fid || 'lord'), true) || emblemPlaceholder(fid);
 export const titleArt = () => artUrl('title') || titlePlaceholder();
+
+// 전장 (2:3). kind: plains forest mountain river marsh ashland desert siege
+const BF_TERRAIN = { ashland: 'ash' };
+export function battlefieldPlaceholder(kind, terrain = 'plains') {
+  const key = 'bf:' + kind + ':' + terrain;
+  if (cache.has(key)) return cache.get(key);
+  const W = 480, H = 720, r = rng(key), t = kind === 'siege' ? terrain : (BF_TERRAIN[kind] || kind);
+  const [c, g] = canvas(W, H);
+  const [s1, s2] = TERRAIN_SKY[t] || TERRAIN_SKY.plains;
+  const [g1, g2] = TERRAIN_GROUND[t] || TERRAIN_GROUND.plains;
+  const sky = g.createLinearGradient(0, 0, 0, H * 0.45);
+  sky.addColorStop(0, mix(s2, '#0a0806', 0.35)); sky.addColorStop(1, s1);
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  strokes(g, W, H * 0.4, r, [s1, s2, '#fff3d6'], 240, 60, 0.08);
+  ridge(g, W, H * 0.36, 50, r, mix(s2, '#20252c', 0.5), 40);
+  if (t === 'forest') for (let i = 0; i < 26; i++) { const x = r() * W, h = 60 + r() * 120; g.fillStyle = mix(g2, '#050805', 0.4 + r() * 0.3); g.beginPath(); g.moveTo(x, H * 0.42 - h); g.lineTo(x - 22, H * 0.44); g.lineTo(x + 22, H * 0.44); g.fill(); }
+  if (kind === 'siege') {
+    const col = mix(g2, '#0c0a08', 0.45); g.fillStyle = col;
+    g.fillRect(0, H * 0.27, W, H * 0.16);
+    for (let x = 0; x < W; x += 28) g.fillRect(x, H * 0.27 - 12, 16, 12);
+    for (const tx of [W * 0.15, W * 0.78]) { g.fillRect(tx, H * 0.18, 46, H * 0.25); g.beginPath(); g.moveTo(tx - 6, H * 0.18); g.lineTo(tx + 23, H * 0.13); g.lineTo(tx + 52, H * 0.18); g.fill(); }
+    g.fillStyle = '#0a0705'; g.beginPath(); g.arc(W / 2, H * 0.43, 34, Math.PI, 0); g.fill(); g.fillRect(W / 2 - 34, H * 0.43 - 1, 68, 2);
+  }
+  const gr = g.createLinearGradient(0, H * 0.42, 0, H);
+  gr.addColorStop(0, g1); gr.addColorStop(1, g2);
+  g.fillStyle = gr; g.fillRect(0, H * 0.42, W, H);
+  if (t === 'river') { g.fillStyle = 'rgba(120,160,190,.35)'; g.beginPath(); g.moveTo(0, H * 0.55); g.bezierCurveTo(W * 0.3, H * 0.5, W * 0.6, H * 0.62, W, H * 0.56); g.lineTo(W, H * 0.62); g.bezierCurveTo(W * 0.6, H * 0.68, W * 0.3, H * 0.56, 0, H * 0.61); g.fill(); }
+  if (t === 'ash') { g.strokeStyle = 'rgba(255,90,30,.55)'; g.lineWidth = 2; for (let i = 0; i < 18; i++) { g.beginPath(); let x = r() * W, y = H * (0.5 + r() * 0.5); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 60; y += r() * 30; g.lineTo(x, y); } g.stroke(); } }
+  strokes(g, W, H, r, [g1, g2, '#000'], 300, 50, 0.1);
+  vignette(g, W, H, 0.7);
+  const url = c.toDataURL('image/jpeg', 0.8);
+  cache.set(key, url); return url;
+}
+const BF_OF = { plains: 'plains', forest: 'forest', mountain: 'mountain', river: 'river', marsh: 'marsh', ash: 'ashland', desert: 'desert' };
+export function battleArt(terrain, siege) {
+  const kind = siege ? 'siege' : BF_OF[terrain] || 'plains';
+  return artUrl('bf-' + kind) || battlefieldPlaceholder(kind, terrain);
+}

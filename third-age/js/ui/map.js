@@ -10,6 +10,8 @@ import { dateText, season, cityOfficers, factionTroops, factionCities } from '..
 import { ordersTab, buildTab, officeTab } from './domestic.js';
 import { idleOfficers } from '../engine/turn.js';
 import { rosterScreen } from './roster.js';
+import { planBattle, attackSources } from './battle.js';
+import { attackers } from '../engine/battle.js';
 
 const MW = 1536, MH = 1024;
 const capitals = new Set(FACTIONS.map(f => f.capital));
@@ -48,6 +50,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       const im = m.querySelector('img'); im.src = emblemMark(own); im.classList.toggle('art', hasArt('emblem-' + (own || 'lord')));
       m.classList.toggle('mine', own === st.player);
       m.classList.toggle('neutral', !own);
+      m.classList.toggle('tgt', Object.values(st.orders).some(o => o.cmd === 'attack' && o.target === c.id));
     }
   }
 
@@ -188,6 +191,13 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
             kv('민심', h('span', { class: 'meter' }, h('i', { style: { width: cs.morale + '%' } })), ' ' + cs.morale),
             kv('병력', fmt(troops)),
             kv('태수', gov ? gov.name : '없음')),
+          cs.owner !== st.player && attackSources(st, id).length ? h('button', { class: 'btn gold wide war', onclick: () => {
+            const src = attackSources(st, id);
+            const go = from => planBattle(st, from, id, { onDone: refresh });
+            if (src.length === 1) return go(src[0]);
+            const close = modal(h('div', {}, h('h2', {}, '어디에서 출정할까'), src.map(s => h('button', { class: 'cmd', onclick: () => { close(); go(s); } },
+              h('span', { class: 'cn' }, cityById[s].name), h('small', {}, `출정할 수 있는 장수 ${attackers(st, s, st.player).length}명`)))));
+          } }, '이 성을 공격') : null,
           h('div', { class: 'nb' }, h('span', {}, '이어진 곳'),
             neighbors(id).map(n => h('button', { class: 'chip', style: { '--fc': fac(st.cities[n].owner).color }, onclick: () => { centerOn(n); openCity(n); } }, cityById[n].name))));
       },
