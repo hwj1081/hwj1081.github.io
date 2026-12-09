@@ -10,6 +10,7 @@ export async function initArt() {
   } catch { /* 그림이 하나도 없을 때 */ }
 }
 export const hasArt = name => have.has(name);
+export const artFiles = () => [...have].flatMap(n => [`art/${n}.webp`, `art/t/${n}.webp`]);
 
 // thumb: 카드·목록용 작은 그림
 export function artUrl(name, thumb = false) {

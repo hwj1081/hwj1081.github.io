@@ -218,7 +218,8 @@ export const EVENTS = {
       ? '팡고른 숲이 움직인다. 분노한 나무들이 아이센가드의 둑을 무너뜨리고 있다! 탑 밑의 용광로에 물이 쏟아져 들어온다.'
       : '나무수염이 엔트 모임에서 돌아왔다. "흠, 서두르지 말게... 하지만 이번만은 서둘러야겠군." 숲의 목자들이 아이센가드로 향한다.',
     choices: st => st.player === 'isengard'
-      ? [ok('탑에 틀어박힌다', '오르상크 병력 −40% · 성벽 무너짐', st => { entsStrike(st, 0.6); return '사루만은 오르상크 꼭대기에서 물에 잠긴 마당을 내려다보았다.'; }),
+      ? [ok('용광로의 불로 숲을 막는다', '금 −800 · 오르상크 병력 −15% · 성벽 한 단계 무너짐', st => { F(st).gold -= 800; scaleTroops(st, 'isengard', ['orthanc'], 0.85); wallUp(st, 'orthanc', -1); return '불길이 숲 가장자리를 태웠다. 엔트들은 분노했지만 둑은 버텼다.'; }, F(st).gold >= 800),
+        ok('탑에 틀어박힌다', '오르상크 병력 −40% · 성벽 무너짐', st => { entsStrike(st, 0.6); return '사루만은 오르상크 꼭대기에서 물에 잠긴 마당을 내려다보았다.'; }),
         ok('엔트와 맞서 싸운다', '오르상크 병력 −55% · 장수들 경험', st => { entsStrike(st, 0.45); for (const id of best(st, 'isengard', 3)) gainExp(st, id, 30); return '불과 도끼로 맞섰으나 나무들은 쓰러지지 않았다.'; })]
       : [ok('나무수염을 보낸다', '오르상크 병력 −50% · 성벽 무너짐 · 아이센가드와 적대', st => { entsStrike(st, 0.5); declareWar(st, st.player, 'isengard'); gainExp(st, 'treebeard', 60); return '엔트들이 둑을 허물고 아이센가드를 물에 잠기게 했다.'; }),
         ok('말린다', '', () => '나무수염은 "흐음" 하고 숲으로 돌아갔다.')],
@@ -338,7 +339,7 @@ export const EVENTS = {
         if (rnd() < 0.5 && cityOf(st, st.player).length > 1) {
           const cs = st.cities[d.city];
           for (const [id, o] of Object.entries(st.officers)) if (o.city === d.city && o.faction === st.player) { const n = cityOf(st, st.player).find(c => c !== d.city && neighbors(d.city).includes(c)) || cityOf(st, st.player).find(c => c !== d.city); o.city = n; }
-          Object.assign(cs, { owner: null, governor: null, general: null, advisor: null, policy: null, morale: 50 });
+          Object.assign(cs, { owner: null, governor: null, general: null, advisor: null, policy: null, morale: 50, levy: 0 });
           return `${j(cityById[d.city].name, '이/가')} 떨어져 나가 스스로 문을 닫았다.`;
         }
         return '민란은 저절로 사그라졌다.';
@@ -373,8 +374,8 @@ export const EVENTS = {
     pick: st => st.date.m === 9 ? cityOf(st, st.player).filter(c => st.cities[c].morale >= 55)[0] : null,
     player: () => true,
     text: (st, d) => `${cityById[d.city].name}의 들판에서 수확이 끝났다. 백성들이 축제를 열자고 청한다.`,
-    choices: () => [
-      ok('축제를 연다', '금 −200 · 이 성 민심 +12', (st, rnd, d) => { F(st).gold -= 200; st.cities[d.city].morale = Math.min(100, st.cities[d.city].morale + 12); return '밤새 노래와 불빛이 이어졌다.'; }, true),
+    choices: st => [
+      ok('축제를 연다', '금 −200 · 이 성 민심 +12', (st, rnd, d) => { F(st).gold -= 200; st.cities[d.city].morale = Math.min(100, st.cities[d.city].morale + 12); return '밤새 노래와 불빛이 이어졌다.'; }, F(st).gold >= 200),
       ok('검소하게 넘긴다', '', () => '올해는 조용히 지나갔다.'),
     ],
   },
@@ -383,8 +384,8 @@ export const EVENTS = {
     pick: (st, rnd) => rnd() < 0.03 ? cityOf(st, st.player)[(rnd() * cityOf(st, st.player).length) | 0] : null,
     player: () => true,
     text: (st, d) => `${cityById[d.city].name}에 열병이 돈다. 병사들 사이에서도 앓는 이가 늘어난다.`,
-    choices: () => [
-      ok('치유사를 부른다', '금 −300 · 이 성 병력 −5%', (st, rnd, d) => { F(st).gold -= 300; scaleTroops(st, st.player, [d.city], 0.95); return '치유사들이 밤낮으로 약초를 달였다.'; }, true),
+    choices: st => [
+      ok('치유사를 부른다', '금 −300 · 이 성 병력 −5%', (st, rnd, d) => { F(st).gold -= 300; scaleTroops(st, st.player, [d.city], 0.95); return '치유사들이 밤낮으로 약초를 달였다.'; }, F(st).gold >= 300),
       ok('성문을 닫는다', '이 성 병력 −12% · 민심 −10', (st, rnd, d) => { scaleTroops(st, st.player, [d.city], 0.88); st.cities[d.city].morale -= 10; return '병은 성 안에서 저절로 잦아들었다.'; }),
     ],
   },
@@ -403,8 +404,8 @@ export const EVENTS = {
     pick: (st, rnd) => rnd() < 0.04 ? cityOf(st, st.player)[0] : null,
     player: () => true,
     text: (st, d) => `${cityById[d.city].name}에 먼 길을 온 상단이 머문다. 곡식을 싣고 왔다며 값을 부른다.`,
-    choices: () => [
-      ok('곡식을 산다', '금 −400 · 식량 +1500', st => { F(st).gold -= 400; F(st).food += 1500; return '수레 가득 곡식을 들였다.'; }, true),
+    choices: st => [
+      ok('곡식을 산다', '금 −400 · 식량 +1500', st => { F(st).gold -= 400; F(st).food += 1500; return '수레 가득 곡식을 들였다.'; }, F(st).gold >= 400),
       ok('통행세만 받는다', '금 +250', st => { F(st).gold += 250; return '상단은 통행세를 내고 길을 떠났다.'; }),
     ],
   },

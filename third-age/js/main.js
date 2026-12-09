@@ -1,4 +1,5 @@
-import { initArt, setVariants } from './art.js';
+import { initArt, setVariants, artFiles } from './art.js';
+import { initPwa, canInstall, install, onInstallChange, exportSave, importSave, cacheArt } from './pwa.js';
 import { sfx, music, settings, toggle } from './audio.js';
 import { h, modal, toast } from './ui/dom.js';
 import { titleScreen, selectScreen, showArtStatus } from './ui/screens.js';
@@ -6,7 +7,7 @@ import { mapScreen } from './ui/map.js';
 import { newGame, save, load, dateText, SLOTS, slotInfo, DIFFICULTY, activate } from './engine/state.js';
 import { lordScreen } from './ui/lord.js';
 import { showEnding, chronicleScreen, codexScreen, galleryScreen } from './ui/codex.js';
-import { tip, situationTips, tipsOn, toggleTips } from './ui/advisor.js';
+import { tip, situationTips, tipsOn, toggleTips, closeTips } from './ui/advisor.js';
 import { recordMeta } from './engine/meta.js';
 import { officerById as OBI } from './data/officers.js';
 import { endTurn as runTurn, idleOfficers } from './engine/turn.js';
@@ -23,13 +24,21 @@ let st = null, view = null;
 
 function toTitle() {
   view?.destroy?.(); view = null;
+  closeTips(); document.querySelectorAll('.modal-back').forEach(e => e.remove()); // 남은 말풍선·창을 닫는다
   activate(null);
   music('map');
   titleScreen(root, {
     onNew: () => selectScreen(root, { onStart: (fid, diff) => (fid === 'lord' ? lordScreen(root, { onStart: lord => start('lord', diff, lord), onBack: toTitle }) : start(fid, diff)), onBack: toTitle }),
     onContinue: () => { st = activate(load()); if (st) { toMap(); pendingEvents(); } else toast('저장된 연대기가 없습니다.'); },
     onCodex: codexScreen, onGallery: galleryScreen,
+    onImport: () => importSave(loaded),
+    install: { can: canInstall, run: install, watch: onInstallChange },
   });
+}
+
+// 가져온 저장으로 바로 이어 한다
+function loaded(s) {
+  st = activate(s); save(st); toMap(); toast(`${dateText(st.date)}의 연대기를 가져왔습니다.`); pendingEvents();
 }
 
 function start(fid, diff, lord = null) {
@@ -111,8 +120,23 @@ function openMenu() {
       soundBtn('sfx', '효과음'), soundBtn('music', '음악')),
     h('div', { class: 'row2' },
       advBtn(), h('button', { class: 'btn', onclick: () => { close(); codexScreen(); } }, '도감')),
-    h('button', { class: 'btn wide', onclick: () => { close(); showArtStatus(); } }, '그림 현황'),
+    h('div', { class: 'row2' },
+      h('button', { class: 'btn', onclick: () => { close(); showArtStatus(); } }, '그림 현황'),
+      artBtn()),
+    canInstall() ? h('button', { class: 'btn wide', onclick: () => { close(); install(); } }, '홈 화면에 설치') : null,
     h('button', { class: 'btn wide ghost', onclick: () => { save(st); close(); toTitle(); } }, '저장하고 표지로')));
+}
+
+// 그림을 모두 받아 두어 인터넷 없이도 보이게 한다
+function artBtn() {
+  const files = artFiles();
+  const b = h('button', { class: 'btn', disabled: !files.length, onclick: async () => {
+    b.disabled = true;
+    const r = await cacheArt(files, (d, n) => { b.textContent = `받는 중 ${Math.round(d / n * 100)}%`; });
+    b.textContent = r.fail ? `${r.fail}장 실패` : '그림 받아 둠';
+    toast(r.fail ? `그림 ${r.done - r.fail}장을 받아 두었습니다 (${r.fail}장 실패).` : `그림 ${r.done}장을 모두 받아 두었습니다.`);
+  } }, files.length ? '그림 받아 두기' : '받을 그림 없음');
+  return b;
 }
 
 function advBtn() {
@@ -136,11 +160,14 @@ function openSlots() {
       h('button', { class: 'btn small ghost', disabled: !slotInfo(k), onclick: () => {
         const s = load(k); if (!s) return;
         st = activate(s); save(st); close(); toMap(); toast(`슬롯 ${i + 1}을 불러왔습니다.`); pendingEvents();
-      } }, '불러오기')))));
+      } }, '불러오기'))),
+    h('h4', { class: 'sec-h' }, '파일로 옮기기'),
+    h('p', { class: 'note' }, '기기를 바꾸거나 브라우저 기록을 지울 때 지금 연대기를 파일로 남겨 두십시오.'),
+    h('div', { class: 'row2' },
+      h('button', { class: 'btn', onclick: () => { save(st); exportSave(st); } }, '파일 내보내기'),
+      h('button', { class: 'btn', onclick: () => importSave(s => { close(); loaded(s); }) }, '파일 가져오기'))));
 }
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+initPwa();
 
 initArt().then(toTitle);

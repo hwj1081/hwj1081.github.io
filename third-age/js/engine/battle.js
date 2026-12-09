@@ -64,7 +64,7 @@ export function defenseOf(st, cityId) {
   ids.sort((a, b) => (b === cs.general) - (a === cs.general) || power(st, b) - power(st, a));
   const pick = ids.slice(0, 3);
   const fx = cityFx(st, cityId);
-  const garrison = Math.round((cs.owner ? 200 + c.def * 200 : 500) + c.pop * (cs.owner ? 150 : 350) + (fx.def || 0) * 150);
+  const garrison = Math.round((cs.owner ? 200 + c.def * 200 : 500) + c.pop * (cs.owner ? 150 : 350) + (fx.def || 0) * 150) + (cs.owner ? cs.levy || 0 : 0);
   return { fid: cs.owner, city: cityId, ids: pick, form: 'def', garrison };
 }
 
@@ -85,7 +85,7 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
   const city = cityById[plan.def.city], cs = st.cities[plan.def.city];
   const terrain = city.terrain;
   const fx = cityFx(st, plan.def.city);
-  const wall = 1 - Math.min(0.45, (fx.def || 0) * 0.06 + city.def * 0.04);
+  const wall = 1 - Math.min(0.5, (fx.def || 0) * 0.06 + city.def * 0.06);
   const diff = DIFFICULTY[st.difficulty] || DIFFICULTY.normal;
   const cards = [];
   plan.atk.ids.forEach((id, row) => { if (id) cards.push(card(st, id, row, 0)); });
@@ -231,6 +231,11 @@ export function applyBattle(st, b, rnd = Math.random) {
     else if (!lost && broken) fate = 'injured';
     if (UNDYING.has(c.race) && (fate === 'dead' || fate === 'captured')) fate = 'injured';
     fates[c.id] = fate;
+  }
+  // 수비대 손실: 지킨 쪽이 잃은 비율만큼 줄고, 성을 잃으면 흩어진다
+  if (cs.levy) {
+    const d = b.cards.filter(c => c.side === 1), st0 = d.reduce((n, c) => n + c.start, 0), st1 = d.reduce((n, c) => n + c.troops, 0);
+    cs.levy = taken ? 0 : Math.round(cs.levy * (st0 ? st1 / st0 : 1));
   }
   // 점령
   if (taken) {

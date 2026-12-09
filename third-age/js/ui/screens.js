@@ -9,7 +9,10 @@ import { DIFFICULTY, hasSave } from '../engine/state.js';
 import { AWAKEN, FALL, TREASURES } from '../data/items.js';
 import { EVENTS } from '../engine/events.js';
 
-export function titleScreen(root, { onNew, onContinue, onCodex, onGallery }) {
+export function titleScreen(root, { onNew, onContinue, onCodex, onGallery, onImport, install }) {
+  const inst = h('button', { class: 'btn ghost', onclick: () => install?.run() }, '홈 화면에 설치');
+  const paint = () => { inst.hidden = !install?.can(); };
+  paint(); install?.watch(paint);
   root.replaceChildren(
     h('section', { class: 'screen title-screen' },
       h('img', { class: 'bg', src: titleArt(), alt: '' }),
@@ -23,7 +26,10 @@ export function titleScreen(root, { onNew, onContinue, onCodex, onGallery }) {
         h('div', { class: 'row2' },
           h('button', { class: 'btn ghost', onclick: () => onCodex?.() }, '도감'),
           h('button', { class: 'btn ghost', onclick: () => onGallery?.() }, '갤러리 · 업적')),
-        h('button', { class: 'btn ghost', onclick: showArtStatus }, '그림 현황'))));
+        h('div', { class: 'row2' },
+          h('button', { class: 'btn ghost', onclick: showArtStatus }, '그림 현황'),
+          h('button', { class: 'btn ghost', onclick: () => onImport?.() }, '저장 가져오기')),
+        inst)));
 }
 
 export function selectScreen(root, { onStart, onBack }) {

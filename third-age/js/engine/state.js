@@ -6,10 +6,11 @@ import { initDiplomacy } from './diplomacy.js';
 import { initRing } from './ring.js';
 import { initEvents } from './events.js';
 import { initItems } from './items.js';
+import { levyCap } from './domestic.js';
 import { registerLord, LORD_ROUTES } from '../data/lord.js';
 import { ageOf } from '../data/ages.js';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -90,10 +91,11 @@ export function newGame(playerFaction, difficulty = 'normal', lord = null) {
       if (!k.split('|').includes('lord')) continue;
       const other = k.split('|').find(x => x !== 'lord');
       const os = FACTIONS.find(f => f.id === other)?.side;
-      L.v = side === 'indep' ? -45 : os === side ? 35 : -60;
+      L.v = side === 'indep' ? -15 : os === side ? 35 : side === 'shadow' ? -15 : -60;
       if (side === 'shadow' && other === 'mordor') L.v = 50;
     }
   }
+  for (const [id, cs] of Object.entries(st.cities)) if (cs.owner) cs.levy = Math.round(levyCap(st, id) * 0.4 / 100) * 100; // 처음부터 있는 수비대
   initItems(st);
   return st;
 }
@@ -102,6 +104,7 @@ export function newGame(playerFaction, difficulty = 'normal', lord = null) {
 function setupLord(cities, officers, factions, lord) {
   const cs = cities[lord.city];
   Object.assign(cs, { owner: 'lord', governor: 'lord', morale: 70 });
+  for (const t of ['farm', 'market']) { const i = cs.buildings.findIndex(b => !b); if (i >= 0 && !cs.buildings.some(b => b?.type === t)) cs.buildings[i] = { type: t, lv: 1 }; }
   const o = officers.lord;
   Object.assign(o, { faction: 'lord', city: lord.city, troops: 2000, loyalty: 100, status: 'serving', hidden: false, age: 30, life: { man: 75, hobbit: 100, dwarf: 250 }[lord.race] || 75 });
   factions.lord.gold = 2400; factions.lord.food = 5000;
@@ -161,6 +164,10 @@ function migrate(s) {
     for (const [id, o] of Object.entries(s.officers)) if (o.age == null) addAge(id, o, OFFICERS.find(x => x.id === id)?.race);
     s.chronicle ||= [];
     s.version = 8;
+  }
+  if (s.version === 8) { // M8 → M9: 수비대
+    for (const [id, cs] of Object.entries(s.cities)) if (cs.owner && cs.levy == null) cs.levy = Math.round(levyCap(s, id) * 0.4 / 100) * 100;
+    s.version = 9;
   }
   return s.version === SAVE_VERSION ? s : null;
 }

@@ -194,7 +194,7 @@ export function showReport(st, rep, { onFound } = {}) {
   const body = [
     h('h2', {}, rep.title + ' 보고'),
     inc && h('div', { class: 'rep-inc' },
-      h('span', {}, icon('gold', 15), `+${fmt(inc.gold)} −${fmt(inc.salary)}`, h('small', {}, '수입·급료')),
+      h('span', {}, icon('gold', 15), `+${fmt(inc.gold)} −${fmt(inc.salary)}`, h('small', {}, '수입·유지비')),
       h('span', {}, icon('food', 15), `+${fmt(inc.food)} −${fmt(inc.ration)}`, h('small', {}, inc.harvest ? '수확·군량' : '수입·군량'))),
     rep.mine.length ? h('ul', { class: 'rep' }, rep.mine.map(t => h('li', {}, t))) : h('p', { class: 'note' }, '이번 달에는 따로 한 일이 없다.'),
     rep.found?.length || rep.joined?.length ? h('div', { class: 'found' },
