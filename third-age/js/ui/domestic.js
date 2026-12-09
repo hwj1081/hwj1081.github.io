@@ -1,0 +1,151 @@
+// 도시 시트의 명령·건물·관직 탭, 월말 보고
+import { h, icon, fmt, modal } from './dom.js';
+import { officerById, STAT_NAMES } from '../data/officers.js';
+import { cityById } from '../data/cities.js';
+import { buildingInfo } from '../data/buildings.js';
+import { portrait } from '../art.js';
+import { cityOfficers } from '../engine/state.js';
+import { COMMANDS, POLICIES, canOrder, developOptions, moveTargets, preview, troopCap, cityIncome, cityFx } from '../engine/domestic.js';
+import { j } from '../josa.js';
+
+const orderLabel = o => {
+  if (!o) return null;
+  const c = COMMANDS[o.cmd]?.name || o.cmd;
+  if (o.cmd === 'develop') return `${c}: ${o.label || ''}`;
+  if (o.cmd === 'move') return `${c}: ${cityById[o.to].name}`;
+  return c;
+};
+
+const face = oid => h('img', { class: 'face-s', src: portrait(officerById[oid], true), alt: '' });
+
+// 명령 탭 -------------------------------------------------------------
+export function ordersTab(st, cityId, refresh) {
+  const cs = st.cities[cityId];
+  if (cs.owner !== st.player) return h('p', { class: 'note' }, '다른 세력의 도시입니다.');
+  const list = cityOfficers(st, cityId, st.player).filter(id => st.officers[id].status === 'serving');
+  const policyBar = h('div', { class: 'policy' },
+    h('span', {}, '위임'),
+    h('div', { class: 'seg small' },
+      h('button', { class: !cs.policy ? 'on' : '', onclick: () => { cs.policy = null; refresh(); } }, '직접'),
+      ...Object.entries(POLICIES).map(([k, n]) => h('button', { class: cs.policy === k ? 'on' : '', onclick: () => { cs.policy = k; for (const id of list) delete st.orders[id]; refresh(); } }, n))));
+  if (cs.policy) {
+    return h('div', {}, policyBar,
+      h('p', { class: 'note' }, `이 도시는 태수에게 맡겼습니다(${POLICIES[cs.policy]}). 턴이 끝날 때 장수 ${list.length}명이 방침에 따라 스스로 명령합니다.`),
+      h('div', { class: 'olist' }, list.map(id => h('div', { class: 'orow dim' }, face(id), h('div', { class: 'on' }, h('b', {}, officerById[id].name), h('small', {}, '위임'))))));
+  }
+  const rows = list.map(id => {
+    const o = officerById[id], ord = st.orders[id];
+    return h('div', { class: 'orow' + (ord ? ' done' : '') },
+      face(id),
+      h('div', { class: 'on' }, h('b', {}, o.name), h('small', {}, ord ? orderLabel(ord) : '명령 대기')),
+      ord ? h('button', { class: 'btn small ghost', onclick: () => { delete st.orders[id]; refresh(); } }, '취소')
+        : h('button', { class: 'btn small gold', onclick: () => chooseCommand(st, id, refresh) }, '명령'));
+  });
+  return h('div', {}, policyBar, list.length ? h('div', { class: 'olist' }, rows) : h('p', { class: 'empty' }, '명령할 장수가 없습니다.'),
+    h('p', { class: 'note' }, '장수 한 명이 한 달에 명령 하나를 맡습니다. 개발은 한 도시에 한 달 한 번입니다. 명령은 턴을 끝낼 때 실행됩니다.'));
+}
+
+function chooseCommand(st, oid, refresh) {
+  const o = officerById[oid], live = st.officers[oid];
+  const devTaken = Object.entries(st.orders).some(([id, x]) => x.cmd === 'develop' && st.officers[id].city === live.city);
+  let close;
+  const pick = order => { st.orders[oid] = order; close(); refresh(); };
+  const items = Object.entries(COMMANDS).map(([k, c]) => {
+    let disabled = false, sub = preview(st, oid, k);
+    if (k === 'develop') { disabled = devTaken || !developOptions(st, oid).length; sub = devTaken ? '이번 달 이 도시의 개발은 이미 정했다' : '건물을 고른다'; }
+    if (k === 'move') { disabled = !moveTargets(st, oid).length; sub = disabled ? '이웃한 아군 도시가 없다' : '갈 곳을 고른다'; }
+    if (k === 'recruit' && sub.startsWith('병력이')) disabled = true;
+    const stat = c.stat != null ? `${STAT_NAMES[c.stat]} ${o.s[c.stat]}` : '';
+    return h('button', { class: 'cmd', disabled, onclick: () => {
+      if (k === 'develop') return chooseBuilding(st, oid, b => pick({ cmd: 'develop', type: b.type, label: b.name }));
+      if (k === 'move') return chooseMove(st, oid, to => pick({ cmd: 'move', to }));
+      pick({ cmd: k });
+    } },
+      h('span', { class: 'cn' }, c.name), h('span', { class: 'cs' }, stat), h('small', {}, sub || c.desc));
+  });
+  close = modal(h('div', { class: 'cmd-pick' },
+    h('div', { class: 'who' }, h('img', { src: portrait(o, true), alt: '' }),
+      h('div', {}, h('b', {}, o.name), h('small', {}, `병력 ${fmt(live.troops)} / ${fmt(troopCap(st, oid))} · 훈련 ${live.train}`))),
+    h('div', { class: 'cmds' }, items)));
+}
+
+function chooseBuilding(st, oid, done) {
+  const F = st.factions[st.player];
+  let close;
+  const opts = developOptions(st, oid);
+  close = modal(h('div', { class: 'build-pick' }, h('h2', {}, '무엇을 지을까'),
+    opts.map(b => h('button', { class: 'cmd', disabled: b.cost > F.gold, onclick: () => { close(); done(b); } },
+      h('span', { class: 'cn' }, b.name, ' ', h('em', {}, b.lv ? `${b.lv}→${b.lv + 1}단계` : '새로 짓기')),
+      h('span', { class: 'cs' }, icon('gold', 14), fmt(b.cost)),
+      h('small', {}, b.desc))),
+    h('p', { class: 'note' }, `가진 금 ${fmt(F.gold)}. 금은 턴이 끝날 때 빠져나갑니다.`)));
+}
+
+function chooseMove(st, oid, done) {
+  let close;
+  close = modal(h('div', {}, h('h2', {}, '어디로 옮길까'),
+    moveTargets(st, oid).map(id => h('button', { class: 'cmd', onclick: () => { close(); done(id); } },
+      h('span', { class: 'cn' }, cityById[id].name), h('small', {}, `장수 ${cityOfficers(st, id, st.player).length}명`)))));
+}
+
+// 건물 탭 -------------------------------------------------------------
+export function buildTab(st, cityId) {
+  const cs = st.cities[cityId];
+  const slots = cs.buildings.map(b => {
+    if (!b) return h('div', { class: 'slot' }, h('span', {}, '빈 터'));
+    const info = buildingInfo(b.type, cs.owner);
+    return h('div', { class: 'slot built b-' + b.type },
+      h('b', {}, info.name), h('span', { class: 'lv' }, '★'.repeat(b.lv) + '☆'.repeat(3 - b.lv)), h('small', {}, info.desc));
+  });
+  const inc = cityIncome(st, cityId), fx = cityFx(st, cityId);
+  return h('div', {},
+    h('div', { class: 'slots' }, slots),
+    h('div', { class: 'kv one' },
+      h('div', { class: 'kvr' }, h('span', {}, '월 수입'), h('b', {}, icon('gold', 14), fmt(inc.gold), ' ', icon('food', 14), fmt(inc.food))),
+      h('div', { class: 'kvr' }, h('span', {}, '9월 수확'), h('b', {}, icon('food', 14), fmt(cityIncome(st, cityId, 9).food))),
+      fx.def ? h('div', { class: 'kvr' }, h('span', {}, '방어 보정'), h('b', {}, '+' + fx.def)) : null),
+    h('p', { class: 'note' }, cs.owner === st.player ? '건물은 명령 탭에서 장수에게 "개발"을 맡겨 짓습니다. 정치가 높은 장수일수록 쌉니다.' : ''));
+}
+
+// 관직 탭 -------------------------------------------------------------
+const OFFICES = [
+  ['governor', '태수', 3, '정치가 높을수록 수입이, 매력이 높을수록 민심이 오른다.'],
+  ['general', '장군', 1, '도시를 지키는 전투를 지휘한다(M4).'],
+  ['advisor', '책사', 2, '계략을 막고 탐색을 돕는다(M3~).'],
+];
+export function officeTab(st, cityId, refresh) {
+  const cs = st.cities[cityId], mine = cs.owner === st.player;
+  const here = cityOfficers(st, cityId, cs.owner).filter(id => st.officers[id].status !== 'dead');
+  return h('div', { class: 'offices' }, OFFICES.map(([k, name, stat, desc]) => {
+    const cur = cs[k] && st.officers[cs[k]]?.city === cityId ? cs[k] : null;
+    return h('div', { class: 'office' },
+      h('div', { class: 'oh' }, h('b', {}, name), h('small', {}, desc)),
+      h('div', { class: 'orow' },
+        cur ? face(cur) : h('span', { class: 'face-s empty' }),
+        h('div', { class: 'on' }, h('b', {}, cur ? officerById[cur].name : '비어 있음'), cur && h('small', {}, `${STAT_NAMES[stat]} ${officerById[cur].s[stat]}`)),
+        mine && here.length ? h('button', { class: 'btn small', onclick: () => pickOfficer(here, stat, id => { cs[k] = id; refresh(); }, cur) }, '임명') : null));
+  }));
+}
+
+function pickOfficer(ids, stat, done, cur) {
+  let close;
+  const sorted = [...ids].sort((a, b) => officerById[b].s[stat] - officerById[a].s[stat]);
+  close = modal(h('div', {}, h('h2', {}, '누구를 임명할까'),
+    sorted.map(id => h('button', { class: 'cmd' + (id === cur ? ' cur' : ''), onclick: () => { close(); done(id); } },
+      h('span', { class: 'cn' }, face(id), officerById[id].name), h('span', { class: 'cs' }, `${STAT_NAMES[stat]} ${officerById[id].s[stat]}`)))));
+}
+
+// 월말 보고 -----------------------------------------------------------
+export function showReport(st, rep, { onFound } = {}) {
+  const inc = rep.income;
+  const body = [
+    h('h2', {}, rep.title + ' 보고'),
+    inc && h('div', { class: 'rep-inc' },
+      h('span', {}, icon('gold', 15), `+${fmt(inc.gold)} −${fmt(inc.salary)}`, h('small', {}, '수입·급료')),
+      h('span', {}, icon('food', 15), `+${fmt(inc.food)} −${fmt(inc.ration)}`, h('small', {}, inc.harvest ? '수확·군량' : '수입·군량'))),
+    rep.mine.length ? h('ul', { class: 'rep' }, rep.mine.map(t => h('li', {}, t))) : h('p', { class: 'note' }, '이번 달에는 따로 한 일이 없다.'),
+    rep.found.length ? h('div', { class: 'found' }, rep.found.map(id => h('button', { class: 'chip', onclick: () => onFound?.(id) }, face(id), j(officerById[id].name, '을/를'), ' 만나 보기'))) : null,
+    rep.world.length ? h('p', { class: 'world' }, rep.world.join(' ')) : null,
+  ];
+  return modal(h('div', { class: 'report scroll' }, body));
+}

@@ -1,0 +1,34 @@
+// 건물. 도시마다 6칸, 종류마다 한 칸, 1~3단계.
+// 효과(단계당): gold 월 금, food 월 식량, harvest 9월 수확, morale 월 민심, recruit 징병량, cap 병력 상한, train 훈련, search 탐색 확률, def 방어(M4)
+export const BUILDINGS = {
+  farm: { name: '농지', cost: [300, 600, 1050], fx: { food: 30, harvest: 450 }, desc: '매달 식량, 9월 수확이 늘어난다.' },
+  market: { name: '시장', cost: [300, 600, 1050], fx: { gold: 60 }, desc: '매달 금 수입이 늘어난다.' },
+  barracks: { name: '병영', cost: [375, 675, 1125], fx: { recruit: 150, cap: 500 }, desc: '징병량과 장수의 병력 상한이 늘어난다.' },
+  wall: { name: '성벽', cost: [450, 825, 1350], fx: { def: 1 }, desc: '수비 전투에서 유리해진다(M4).' },
+  smithy: { name: '대장간', cost: [375, 675, 1125], fx: { train: 4 }, desc: '훈련 효율이 오르고, 장비를 만든다(M7).' },
+  library: { name: '서고', cost: [300, 600, 1050], fx: { search: 0.08 }, desc: '탐색과 설득이 쉬워진다.' },
+  special: { name: '특수 건물', cost: [450, 900, 1500], fx: {}, desc: '세력마다 다르다.' },
+};
+export const BUILD_ORDER = ['farm', 'market', 'barracks', 'wall', 'smithy', 'library', 'special'];
+
+// 세력 특수 건물 (단계당 효과)
+export const SPECIAL = {
+  gondor: { name: '봉화대', fx: { morale: 2, def: 1 }, desc: '민심과 방어가 오른다.' },
+  rohan: { name: '마구간', fx: { train: 6 }, desc: '기병 훈련이 빨라진다.' },
+  rivendell: { name: '치유의 집', fx: { morale: 3 }, desc: '민심이 오르고 부상이 빨리 낫는다(M4).' },
+  lorien: { name: '치유의 집', fx: { morale: 3 }, desc: '민심이 오르고 부상이 빨리 낫는다(M4).' },
+  mirkwood: { name: '치유의 집', fx: { morale: 3 }, desc: '민심이 오르고 부상이 빨리 낫는다(M4).' },
+  erebor: { name: '심층 광산', fx: { gold: 80 }, desc: '금 수입이 크게 늘어난다.' },
+  dale: { name: '교역소', fx: { gold: 60, food: 20 }, desc: '금과 식량 수입이 늘어난다.' },
+  mordor: { name: '오크 사육장', fx: { recruit: 250 }, desc: '징병량이 크게 늘어난다.' },
+  isengard: { name: '용광로', fx: { train: 6, gold: 20 }, desc: '훈련이 빨라지고 금이 조금 들어온다.' },
+  harad: { name: '무마크 우리', fx: { recruit: 120, train: 3 }, desc: '징병과 훈련이 나아진다.' },
+  rhun: { name: '전차 공방', fx: { train: 6 }, desc: '전차 기병 훈련이 빨라진다.' },
+};
+
+export function buildingInfo(type, owner) {
+  const b = BUILDINGS[type];
+  if (type !== 'special') return b;
+  const s = SPECIAL[owner];
+  return s ? { ...b, name: s.name, fx: s.fx, desc: s.desc } : null;
+}
