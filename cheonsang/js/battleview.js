@@ -2,7 +2,9 @@
 import { SKILLS, UNITS, MATS } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
-import { portrait, unitArtKey } from './art.js';
+import { portrait, unitArtKey, cityArtUrl } from './art.js';
+import * as XV from './visual.js';
+import { HUNTS } from './data.js';
 import { sfx } from './fx.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
@@ -26,7 +28,9 @@ export function runBattle(s, { title, enemies, ctx }) {
     const b = createBattle(s, partyUnits(s), enemies);
     b.autoSkill = pref.auto;
     const root = $('#battle');
-    root.innerHTML = `
+    const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
+    const bgUrl = cityArtUrl(bgCity);
+    root.innerHTML = `${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}
       <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">상성 보병›기병›원거리›보병</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
@@ -56,27 +60,31 @@ export function runBattle(s, { title, enemies, ctx }) {
           const t = els[e.to]; t.el.classList.remove('hitme'); void t.el.offsetWidth; t.el.classList.add('hitme');
           const a = els[e.from].el; a.classList.add('act'); setTimeout(() => a.classList.remove('act'), 180);
           float(e.to, e.dmg, e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          XV.slash(t.el, e.adv > 1 || e.skill);
+          if (e.skill && els[e.from].f.side === 'e' && els[e.from].f.boss) XV.shake(root, true);
+          else if (e.adv > 1 && Math.random() < 0.5) XV.shake(root, false);
           if (e.tag) float(e.from, e.tag, 'heal');
           const now = performance.now();
           if (now - lastSound > 70) { (e.adv > 1 || e.skill ? sfx.crit : sfx.hit)(); lastSound = now; }
         } else if (e.type === 'heal') float(e.id, '+' + e.amt, 'heal');
         else if (e.type === 'buff' || e.type === 'tag') float(e.id, e.text, 'heal');
         else if (e.type === 'charge') {
-          els[e.id].el.classList.add('charging'); sfx.gong();
+          els[e.id].el.classList.add('charging'); sfx.gong(); root.classList.add('danger');
           fxBox.innerHTML = '<div class="bt-warn">큰 공격 준비!<small>필살기로 끊어라</small></div>';
           logEl.textContent = `${els[e.id].f.name}이(가) 힘을 모은다`;
         } else if (e.type === 'stagger') {
-          els[e.id].el.classList.remove('charging'); float(e.id, '끊었다!', 'adv'); sfx.crit();
+          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); float(e.id, '끊었다!', 'adv'); sfx.crit(); XV.shake(root, true);
           fxBox.innerHTML = '<div class="bt-skill">끊었다!</div>'; logEl.textContent = '큰 공격을 막아냈다';
         } else if (e.type === 'heavy') {
-          els[e.id].el.classList.remove('charging');
+          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); XV.shake(root, true);
           fxBox.innerHTML = '<div class="bt-skill e">일격</div>'; logEl.textContent = `${els[e.id].f.name}의 일격!`;
         } else if (e.type === 'enrage') {
           els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${els[e.id].f.name}이(가) 분노했다`;
         }
-        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); logEl.textContent = `${els[e.id].f.name} 쓰러짐`; }
+        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); XV.shake(root, false); logEl.textContent = `${els[e.id].f.name} 쓰러짐`; }
         else if (e.type === 'skill') {
           sfx.skill();
+          { const F = els[e.id].f; XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SKILLS[F.skill].name), F.side === 'e'); }
           fxBox.innerHTML = `<div class="bt-skill ${e.side === 'e' ? 'e' : ''}">${esc(SKILLS[els[e.id].f.skill].name)}</div>`;
           logEl.textContent = `${els[e.id].f.name}의 필살기!`;
         } else if (e.type === 'end') finish(e.result);
@@ -104,13 +112,15 @@ export function runBattle(s, { title, enemies, ctx }) {
     async function finish(result) {
       if (done) return;
       done = true; paint();
-      await new Promise(r => setTimeout(r, 700));
       const win = result === 'win';
+      await new Promise(r => setTimeout(r, 450));
+      root.classList.remove('danger'); XV.stamp(root, win);
       win ? sfx.win() : sfx.lose();
+      await new Promise(r => setTimeout(r, 1100));
       const survivors = b.allies.map(f => ({ uid: f.uid, hp: f.hp }));
       const out = resolveBattle(s, ctx, win, enemies, survivors);
       for (const h of BATTLE_HOOKS) h(s, ctx, win, out);
-      root.hidden = true; root.innerHTML = '';
+      root.hidden = true; root.innerHTML = ''; root.className = '';
       let html;
       if (win) {
         html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;

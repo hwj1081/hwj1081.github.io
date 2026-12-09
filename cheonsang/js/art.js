@@ -36,6 +36,8 @@ export function unitArtKey(s, tid) {
   return tid;
 }
 
+export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : null;
+
 // 도시 배경
 export function cityArt(id) {
   if (HAS_CITY.has(id)) return `<div class="city-art" style="background-image:url(assets/cities/${id}.webp)"></div>`;
