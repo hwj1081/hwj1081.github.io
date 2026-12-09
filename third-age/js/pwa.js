@@ -7,11 +7,34 @@ const listeners = new Set();
 const changed = () => listeners.forEach(f => f());
 export const onInstallChange = f => { listeners.add(f); return () => listeners.delete(f); };
 
-export const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 const ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const installLabel = () => ios() ? '홈 화면에 추가 · 전체 화면' : '앱으로 설치 (전체 화면)';
 export const canInstall = () => !standalone() && (!!installEvt || ios());
 
+// 전체 화면: 설치한 앱은 처음부터 전체 화면(manifest). 브라우저로 열었으면 화면을 누를 때마다
+// 전체 화면이 아니면 다시 들어간다. 아이폰 Safari는 이 기능이 없어 홈 화면에 추가해야 한다.
+const FS_KEY = 'ta-fs';
+export const fsOn = () => localStorage.getItem(FS_KEY) !== '0';
+export const fsSupported = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+export function setFs(on) {
+  localStorage.setItem(FS_KEY, on ? '1' : '0');
+  if (on) enterFs(); else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+}
+function enterFs() {
+  if (!fsOn() || document.fullscreenElement || document.webkitFullscreenElement) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen?.bind(el) || el.webkitRequestFullscreen?.bind(el);
+  if (!req) return;
+  Promise.resolve(req({ navigationUI: 'hide' })).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {});
+}
+
 export function initPwa() {
+  // 사용자가 누를 때만 전체 화면을 요청할 수 있다
+  for (const ev of ['click', 'touchend']) addEventListener(ev, enterFs, { capture: true, passive: true });
+  // 아이폰: 두 손가락 확대·두 번 눌러 확대를 막는다 (지도는 따로 처리)
+  addEventListener('gesturestart', e => e.preventDefault());
+  addEventListener('contextmenu', e => { if (e.target.closest('img, .card, .mk')) e.preventDefault(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; changed(); });
   addEventListener('appinstalled', () => { installEvt = null; changed(); toast('홈 화면에 설치했습니다.'); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

@@ -1,3 +1,4 @@
+import { buzz } from '../fx.js';
 // 작은 DOM 도우미
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -18,6 +19,8 @@ export const fmt = n => Math.round(n).toLocaleString('ko-KR');
 
 // 아이콘 (이모지 대신 작은 SVG)
 const ICONS = {
+  crown: '<path d="M4 17l-1-9 5 4 4-7 4 7 5-4-1 9z" fill="#e3c46a" stroke="#7a5a12" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 19.5h16" stroke="#e3c46a" stroke-width="2"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="none" stroke="#e3c46a" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#e3c46a" stroke-width="1.4"/>',
   gold: '<circle cx="12" cy="12" r="8" fill="#d9ad45" stroke="#7a5a12" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="#7a5a12" stroke-width="1.5"/>',
   food: '<path d="M12 21V8" stroke="#d9c06a" stroke-width="2"/><g fill="#d9c06a"><ellipse cx="9" cy="9" rx="2.4" ry="4" transform="rotate(-30 9 9)"/><ellipse cx="15" cy="9" rx="2.4" ry="4" transform="rotate(30 15 9)"/><ellipse cx="9" cy="14" rx="2.4" ry="4" transform="rotate(-30 9 14)"/><ellipse cx="15" cy="14" rx="2.4" ry="4" transform="rotate(30 15 14)"/><ellipse cx="12" cy="5" rx="2" ry="3.5"/></g>',
   troops: '<path d="M5 19L17 5M15 5h3v3" stroke="#d8d2c4" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M19 19L7 5M9 5H6v3" stroke="#d8d2c4" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
@@ -37,14 +40,65 @@ export function icon(name, size = 18) {
 }
 
 // 모달 (가운데 띄우는 창)
+// 휴대폰의 "뒤로" 버튼: 열린 창을 위에서부터 닫는다. 창이 없으면 두 번 눌러야 나간다.
+// 기록에는 지킴이 항목 하나만 두고, 뒤로 가기가 오면 다시 채운다.
+const backStack = [];
+let lastBack = 0, leaving = false;
+if (typeof history !== 'undefined' && typeof addEventListener !== 'undefined') {
+  history.replaceState({ ta: 'base' }, '');
+  history.pushState({ ta: 'guard' }, '');
+  addEventListener('popstate', () => {
+    if (leaving) return;
+    const top = backStack.pop();
+    if (top) { history.pushState({ ta: 'guard' }, ''); top(); return; }
+    if (Date.now() - lastBack < 2000) { leaving = true; history.back(); return; }
+    lastBack = Date.now();
+    history.pushState({ ta: 'guard' }, '');
+    toast('한 번 더 누르면 게임을 나갑니다.');
+  });
+}
+// fn: 뒤로 버튼으로 닫을 때 부를 함수. 돌려주는 함수를 부르면 목록에서 빠진다
+export function onBack(fn) {
+  backStack.push(fn);
+  return () => { const i = backStack.lastIndexOf(fn); if (i >= 0) backStack.splice(i, 1); };
+}
+
 export function modal(content, { onClose, cls = '' } = {}) {
   const back = h('div', { class: 'modal-back' });
   const box = h('div', { class: 'modal ' + cls }, content);
   back.append(box);
-  const close = () => { back.classList.add('out'); setTimeout(() => back.remove(), 180); onClose?.(); };
+  let done = false;
+  const close = () => {
+    if (done) return;
+    done = true; release();
+    back.classList.add('out'); setTimeout(() => back.remove(), 180); onClose?.();
+  };
+  const release = onBack(close);
   back.addEventListener('click', e => { if (e.target === back) close(); });
+  swipeClose(box, close);
   document.body.append(back);
   return close;
+}
+
+// 창을 아래로 끌어내리면 닫힌다 (맨 위까지 스크롤된 상태에서만)
+export function swipeClose(el, close) {
+  let y0 = null, dy = 0, scroller = null;
+  el.addEventListener('touchstart', e => {
+    scroller = e.target.closest('[data-scroll], .modal, .sheet-body, .plan');
+    if (scroller && scroller.scrollTop > 0) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy > 0) { el.style.transform = `translateY(${dy * 0.6}px)`; el.style.transition = 'none'; }
+  }, { passive: true });
+  el.addEventListener('touchend', () => {
+    if (y0 == null) return;
+    el.style.transition = ''; el.style.transform = '';
+    if (dy > 110) close();
+    y0 = null;
+  });
 }
 
 export function toast(text, ms = 1800) {
@@ -57,3 +111,6 @@ export function toast(text, ms = 1800) {
 
 // replaceChildren인데 null·false는 건너뛴다
 export const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+
+// 단추를 누를 때 아주 짧은 진동 (안드로이드)
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', e => { if (e.target.closest?.('.btn,.chip,.tabs button,.map-tools button')) buzz(6); }, { capture: true, passive: true });

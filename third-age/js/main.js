@@ -1,9 +1,11 @@
 import { initArt, setVariants, artFiles } from './art.js';
-import { initPwa, canInstall, install, onInstallChange, exportSave, importSave, cacheArt } from './pwa.js';
+import { initPwa, canInstall, install, installLabel, fsOn, setFs, fsSupported, standalone, onInstallChange, exportSave, importSave, cacheArt } from './pwa.js';
 import { sfx, music, settings, toggle } from './audio.js';
 import { h, modal, toast } from './ui/dom.js';
 import { titleScreen, selectScreen, showArtStatus } from './ui/screens.js';
 import { mapScreen } from './ui/map.js';
+import { banner, fxLevel, setFxLevel } from './fx.js';
+import { season } from './engine/state.js';
 import { newGame, save, load, dateText, SLOTS, slotInfo, DIFFICULTY, activate } from './engine/state.js';
 import { lordScreen } from './ui/lord.js';
 import { showEnding, chronicleScreen, codexScreen, galleryScreen } from './ui/codex.js';
@@ -32,7 +34,7 @@ function toTitle() {
     onContinue: () => { st = activate(load()); if (st) { toMap(); pendingEvents(); } else toast('저장된 연대기가 없습니다.'); },
     onCodex: codexScreen, onGallery: galleryScreen,
     onImport: () => importSave(loaded),
-    install: { can: canInstall, run: install, watch: onInstallChange },
+    install: { can: canInstall, run: install, watch: onInstallChange, label: installLabel },
   });
 }
 
@@ -91,7 +93,8 @@ function doTurn() {
       if (rep.ending) { closeRep?.(); showEnding(st, rep.ending, { onContinue: () => { save(st); view.refresh(); }, onTitle: () => { save(st); toTitle(); } }); }
     });
   };
-  if (rep.battles?.length) playBattles(st, rep.battles, after); else after();
+  if (!st.over) banner(`${dateText(st.date)}`, `${season(st.date.m)} · ${fac(st.player).name}`);
+  setTimeout(() => { if (rep.battles?.length) playBattles(st, rep.battles, after); else after(); }, 900);
 }
 
 // 불러온 연대기에 남은 사건
@@ -123,7 +126,9 @@ function openMenu() {
     h('div', { class: 'row2' },
       h('button', { class: 'btn', onclick: () => { close(); showArtStatus(); } }, '그림 현황'),
       artBtn()),
-    canInstall() ? h('button', { class: 'btn wide', onclick: () => { close(); install(); } }, '홈 화면에 설치') : null,
+    fxBtn(),
+    fsSupported() && !standalone() ? fsBtn() : null,
+    canInstall() ? h('button', { class: 'btn wide', onclick: () => { close(); install(); } }, installLabel()) : null,
     h('button', { class: 'btn wide ghost', onclick: () => { save(st); close(); toTitle(); } }, '저장하고 표지로')));
 }
 
@@ -136,6 +141,17 @@ function artBtn() {
     b.textContent = r.fail ? `${r.fail}장 실패` : '그림 받아 둠';
     toast(r.fail ? `그림 ${r.done - r.fail}장을 받아 두었습니다 (${r.fail}장 실패).` : `그림 ${r.done}장을 모두 받아 두었습니다.`);
   } }, files.length ? '그림 받아 두기' : '받을 그림 없음');
+  return b;
+}
+
+function fxBtn() {
+  const names = { full: '화려하게', low: '가볍게', off: '끔' }, order = ['full', 'low', 'off'];
+  const b = h('button', { class: 'btn wide', onclick: () => { const v = order[(order.indexOf(fxLevel()) + 1) % 3]; setFxLevel(v); b.textContent = `화면 효과: ${names[v]}`; } }, `화면 효과: ${names[fxLevel()]}`);
+  return b;
+}
+
+function fsBtn() {
+  const b = h('button', { class: 'btn wide' + (fsOn() ? ' on' : ''), onclick: () => { const on = !fsOn(); setFs(on); b.classList.toggle('on', on); b.textContent = `전체 화면 ${on ? '켬' : '끔'}`; } }, `전체 화면 ${fsOn() ? '켬' : '끔'}`);
   return b;
 }
 

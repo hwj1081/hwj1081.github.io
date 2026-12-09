@@ -4,6 +4,7 @@ import { officerById, UNITS, STAT_NAMES } from '../data/officers.js';
 import { cityById, TERRAIN, neighbors as neighborsOf } from '../data/cities.js';
 import { fac } from '../data/factions.js';
 import { SKILLS } from '../data/skills.js';
+import { burst, shake, flash, buzz, particles } from '../fx.js';
 import { portrait, battleArt, emblem } from '../art.js';
 import { ROWS, FORMATIONS, formationOk, attackers, defenseOf, predict, unitMul, UNIT_NOTE, battleTitle } from '../engine/battle.js';
 import { cityFx } from '../engine/domestic.js';
@@ -175,12 +176,18 @@ export function playBattle(st, b, { onEnd } = {}) {
     await wait(500);
     for (const e of b.events) {
       if (e.k === 'round') { if (!skip) sfx('drum'); roundEl.textContent = `제 ${e.r} 합 / ${5}`; ribbon(`제 ${e.r} 합`); await wait(650); }
-      else if (e.k === 'skill') { els[e.a].classList.add('cast'); ribbon(SKILLS[e.skill]?.name || e.skill, b.cards[e.a].name); await wait(750); els[e.a].classList.remove('cast'); }
+      else if (e.k === 'skill') { if (!skip) flash(scr, 'rgba(255,215,130,.45)', 500); els[e.a].classList.add('cast'); ribbon(SKILLS[e.skill]?.name || e.skill, b.cards[e.a].name); await wait(750); els[e.a].classList.remove('cast'); }
       else if (e.k === 'hit') {
         await lunge(e.a, e.t);
         if (!skip) sfx('sword');
         left[e.t] = e.left; setTroops(e.t, e.left);
         float(e.t, '−' + fmt(e.dmg), e.skill ? 'crit' : '');
+        if (!skip) {
+          const r = els[e.t].getBoundingClientRect(), Rr = scr.getBoundingClientRect();
+          burst(scr, r.left - Rr.left + r.width / 2, r.top - Rr.top + r.height * 0.4, e.skill ? { n: 26, speed: 5.5 } : { n: 12, speed: 3.5 });
+          shake(e.skill || e.down ? scr : els[e.t], e.skill ? 9 : 5);
+          if (b.cards[e.t].side === mine) buzz(e.skill ? [20, 30, 20] : 10);
+        }
         if (e.down) { els[e.t].classList.add('down'); float(e.t, '패주', 'down'); }
         await wait(380);
       } else if (e.k === 'dodge') { float(e.t, '회피', 'dodge'); await wait(350); }
@@ -197,6 +204,7 @@ export function playBattle(st, b, { onEnd } = {}) {
     const won = b.win === mine;
     const taken = b.win === 0;
     sfx(won ? 'shout' : 'drum');
+    buzz(won ? [30, 60, 30] : 80);
     const fateTxt = { injured: '부상', captured: '포로', dead: '전사', ok: '무사' };
     const people = b.cards.filter(c => c.id).map(c => h('div', { class: 'fate f-' + (b.fates?.[c.id] || 'ok') },
       h('img', { class: 'face-s', src: portrait(officerById[c.id], true), alt: '' }),
@@ -209,7 +217,9 @@ export function playBattle(st, b, { onEnd } = {}) {
       h('p', { class: 'note' }, '싸운 장수는 모두 경험치를 얻었다.'),
       h('button', { class: 'btn gold wide', onclick: () => { scr.classList.remove('in'); setTimeout(() => scr.remove(), 250); music('map'); onEnd?.(); } }, '확인'));
     scr.querySelector('.bf-ctl').remove();
-    scr.append(h('div', { class: 'res-back' }, scroll));
+    const back = h('div', { class: 'res-back' }, scroll);
+    scr.append(back);
+    particles(back, won ? 'gold' : 'ash', { density: 0.7 });
   }
 }
 
