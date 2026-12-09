@@ -103,7 +103,10 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
   const pmul = [0, 1].map(s => (fid[s] === st.player ? diff.playerBattle : 1) * ringPower(st, fid[s]) * (0.72 + rnd() * 0.56));
   // 인연: 같은 편에 함께 있으면 서로 +10%
   for (const c of cards) {
-    c.bond = c.id && BONDS.some(b => (b.a === c.id || b.b === c.id) && cards.some(x => x.side === c.side && x.id === (b.a === c.id ? b.b : b.a))) ? 1.1 : 1;
+    // 인연 단계(이야기 사건으로 깊어진다): 1 → +10%, 1.5 → +15%, 2 → +20%
+    const lv = BONDS.filter(b => (b.a === c.id || b.b === c.id) && cards.some(x => x.side === c.side && x.id === (b.a === c.id ? b.b : b.a)))
+      .map(b => st.bonds?.[[b.a, b.b].sort().join('|')] || 1);
+    c.bond = c.id && lv.length ? 1 + 0.1 * Math.max(...lv) : 1;
   }
   const events = [];
   const ev = e => { if (record) events.push(e); };

@@ -82,6 +82,9 @@ export const BONDS = [
   { a: 'gorbag', b: 'shagrat', name: '앙숙' },
   { a: 'surad', b: 'tark', name: '왕과 조련사' },
   { a: 'borgast', b: 'ulfang', name: '족장과 도끼' },
+  { a: 'boromir', b: 'faramir', name: '형제' },
+  { a: 'faramir', b: 'eowyn', name: '치유의 집' },
+  { a: 'legolas', b: 'gimli', name: '뜻밖의 우정' },
 ];
 
 export const bondsOf = id => BONDS.filter(b => b.a === id || b.b === id).map(b => ({ ...b, other: b.a === id ? b.b : b.a }));

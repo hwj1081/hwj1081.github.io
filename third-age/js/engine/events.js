@@ -10,6 +10,7 @@ import { bump, link, declareWar, level } from './diplomacy.js';
 import { STAGES, stageOf, joinFellowship, sendToDestroy, ringCity } from './ring.js';
 import { j } from '../josa.js';
 import { AWAKEN } from '../data/items.js';
+import { STORIES } from './stories.js';
 
 const mk = st => st.date.y * 12 + st.date.m;
 const at = (y, m) => y * 12 + m;
@@ -474,6 +475,8 @@ function holderChoices(st) {
   return mine;
 }
 
+Object.assign(EVENTS, STORIES);
+
 // 엔진 --------------------------------------------------------------------
 export function initEvents() { return { fired: {}, seen: [] }; }
 
@@ -503,11 +506,24 @@ export function checkEvents(st, triggered = [], rnd = Math.random) {
     else if (ev.ai) { const t = ev.ai(st, rnd); if (t) world.push(t); }
   };
   for (const id of triggered) fire(id);
+  // 예약된 이야기의 다음 장
+  if (E.queue?.length) {
+    const due = E.queue.filter(q => now >= q.at);
+    E.queue = E.queue.filter(q => now < q.at);
+    for (const q of due) if (!EVENTS[q.id]?.player || EVENTS[q.id].player(st, q.d)) fire(q.id, q.d);
+  }
   let playerCount = (st.pending || []).length;
   for (const [id, ev] of Object.entries(EVENTS)) {
     if (ev.trigger) continue;
     const last = E.fired[id];
     if (last != null && (!ev.repeat || now - last < ev.repeat)) continue;
+    if (ev.pickData) {
+      if (playerCount >= 2) continue;
+      const d = ev.pickData(st, rnd);
+      if (!d) continue;
+      fire(id, d); playerCount++;
+      continue;
+    }
     if (ev.pick) {
       const c = ev.pick(st, rnd);
       if (!c || playerCount >= 2) continue;
@@ -539,5 +555,5 @@ export function resolveEvent(st, i, choice, rnd = Math.random) {
 const val = (x, st, p) => (typeof x === 'function' ? x(st, p) : x);
 export const eventView = (st, p) => {
   const ev = EVENTS[p.id];
-  return { id: p.id, title: val(ev.title, st, p), art: val(ev.art, st, p), city: p.city || ev.city, officers: (val(ev.officers, st, p) || []).filter(id => st.officers[id]), text: ev.text(st, p), choices: ev.choices(st, p) };
+  return { id: p.id, title: val(ev.title, st, p), art: val(ev.art, st, p), city: p.city || val(ev.city, st, p), officers: (val(ev.officers, st, p) || []).filter(id => st.officers[id]), text: ev.text(st, p), choices: ev.choices(st, p) };
 };

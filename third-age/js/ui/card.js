@@ -79,7 +79,8 @@ function back(st, o, live) {
       : h('p', { class: 'bk-note' }, '특별한 기술이 없다.'),
     bonds.length ? h('h4', { class: 'bk-h' }, '인연') : null,
     bonds.length ? h('div', { class: 'bonds' }, bonds.map(b => h('div', { class: 'bond' + (act.has(b.other) ? ' on' : '') },
-      h('b', {}, b.name), h('small', {}, officerById[b.other].name + (act.has(b.other) ? ' · 함께 있음 (충성 +5)' : ''))))) : null,
+      h('b', {}, b.name, (st?.bonds?.[[id, b.other].sort().join('|')] || 1) >= 2 ? h('i', { class: 'awk' }, '깊은 인연') : null),
+      h('small', {}, officerById[b.other].name + ` · 같은 전투 +${Math.round(((st?.bonds?.[[id, b.other].sort().join('|')] || 1)) * 10)}%` + (act.has(b.other) ? ' · 함께 있음 (충성 +5)' : ''))))) : null,
     live?.eq ? h('h4', { class: 'bk-h' }, '장비') : null,
     live?.eq ? h('div', { class: 'gear' }, Object.entries(SLOTS).map(([sl, nm]) => {
       const k = live.eq[sl], d = k && itemDef(k);
