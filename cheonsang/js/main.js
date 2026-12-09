@@ -12,6 +12,7 @@ import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as QU from './quest.js';
 import * as XV from './visual.js';
+import * as RD from './road.js';
 import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { TRAITS, CLASS_TRAIT, TRAIT_LEVEL } from './data.js';
@@ -430,6 +431,9 @@ async function travelLoop() {
       await new Promise(r => setTimeout(r, 600));
       await runBattle(S, { title: '도적 습격', enemies: res.encounter, ctx: { kind: 'road' } });
       commit();
+    } else if (!res.arrived && !res.storm) {
+      const ev = RD.rollRoad(S);
+      if (ev) await roadEvent(ev);
     }
     if (res.arrived) break;
   }
@@ -439,6 +443,28 @@ async function travelLoop() {
   toast(`${CITIES[S.player.city].name}에 도착했다.`);
   const wd = S.cities[S.player.city].tavern.find(o => o.wander);
   if (wd) setTimeout(() => toast(`주점에 떠돌이 장수 ${QU.josa(UNITS[wd.tid].name, '이', '가')} 들렀다는 소문이다!`), 900);
+}
+
+// 길 위의 사건: 선택지를 고르고, 싸움이 나면 전투까지 치른다
+async function roadEvent(ev) {
+  sfx.tap();
+  const v = RD.view(S, ev);
+  const btns = v.choices.filter(c => c.ok).map(c => ({ label: c.label, cls: c.i === 0 ? 'pri' : '', value: c.i }));
+  const i = await modal(`<h3>${esc(v.title)}</h3><p class="serif">${esc(v.text)}</p>`, btns);
+  const r = RD.choose(S, ev, i);
+  commit();
+  if (r.fight) {
+    const logEl = $('#tlog'); if (logEl) logEl.textContent = r.text;
+    sfx.gong();
+    await new Promise(res => setTimeout(res, 500));
+    const out = await runBattle(S, { title: r.title || v.title, enemies: r.fight, ctx: { kind: 'road' } });
+    const msg = r.after?.(S, !!out.won);
+    commit();
+    if (msg) await modal(`<h3>${esc(v.title)}</h3><p>${esc(msg)}</p>`);
+  } else {
+    await modal(`<h3>${esc(v.title)}</h3><p>${esc(r.text)}</p>`);
+  }
+  if (S.player.travel) renderTravel();
 }
 
 // ---------------- 조작 ----------------
