@@ -1,5 +1,5 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { CLASS, SKILLS, UNITS, ENEMIES, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT } from './data.js';
+import { CLASS, SKILLS, UNITS, ENEMIES, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT, growth } from './data.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
@@ -33,7 +33,7 @@ export function createBattle(s, partyUnits, enemyList) {
 }
 
 function mkEnemy(e, id) {
-  const D = enemyDef(e), m = (1 + 0.07 * (e.lv - 1)) * (e.mult || 1);
+  const D = enemyDef(e), m = growth(e.lv, 0.07) * (e.mult || 1);
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),

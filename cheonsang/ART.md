@@ -252,3 +252,29 @@ Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bo
 | 요괴 | `ghost` 잡귀, `imp` 꼬마 도깨비, `maiden` 처녀귀신, `jiangshi` 강시, `fox_spirit` 여우 요괴, `kappa` 갓파, `oni` 오니, `crow_tengu` 까마귀 텐구, `funayurei` 후나유레이(바다 망령), `mazimun` 마지문(류큐 악령), `tikbalang` 틱발랑(말머리 거인), `manananggal` 마나낭갈(날개 달린 흡혈 요괴), `mana_upper` 마나낭갈 상체 |
 
 넣는 법: `python3 tools/add_art.py <그림 파일> <파일 이름>` (예: `... oni.png oni`)
+
+### 3.10 v0.9 새 도시 배경 10장 — 우선순위 2 (1280x720)
+
+없으면 이웃 도시와 같은 실루엣의 임시 그림이 나온다.
+
+| 파일 이름 | 도시 | 프롬프트 (앞부분) |
+|---|---|---|
+| `pyongyang` | 평양 | Pyongyang walled city on the Taedong river, pavilion on a cliff, willow trees, Joseon era |
+| `uiju` | 의주 | Uiju border fortress town on the Yalu river, gate tower, traders crossing with carts, cold morning |
+| `nanjing` | 남경 | Ming southern capital Nanjing, massive city walls, Qinhuai river canal boats, lanterns |
+| `guangzhou` | 광주 | Ming Guangzhou river port, crowded junks on the Pearl river, warehouses, humid haze |
+| `macau` | 마카오 | small Portuguese trading post on a Chinese peninsula, white church on a hill, carracks and junks |
+| `osaka` | 오사카 | Osaka castle town under construction, merchant streets, river barges, late 16th century |
+| `edo` | 에도 | small riverside castle town Edo with marshes and Mount Fuji far away, late 16th century |
+| `hoian` | 호이안 | Hoi An trading port, yellow walls, wooden houses, covered bridge, lanterns, Chinese and Japanese ships |
+| `ayutthaya` | 아유타야 | Ayutthaya island capital, golden stupas and prangs, rivers with boats, war elephants |
+| `banten` | 반텐 | Banten pepper port on Java, mosque with tiered roof, pepper sacks, many foreign ships |
+
+### 3.11 v0.9 새 병종 4종 + 전직 (각 4장)
+
+`<이름>.webp`(일반), `_elite`, `_hero`, `_legend`. 이름: `daiviet_crossbow` 대월 쇠뇌수(→응우옌 호앙), `siam_elephant` 시암 코끼리병(→나레쑤언), `portugal_halberd` 포르투갈 미늘창병(→페르낭 멘데스 핀투), `banten_pikeman` 반텐 창병(→하사누딘).
+
+### 3.12 v0.9 새 보스 7장, 새 적 9장 (선택)
+
+보스: `bulgasari` 불가사리(쇠를 먹는 괴수), `jiutou` 구두조(머리 아홉 새), `tsuchigumo` 쓰치구모(거대 거미), `thuongluong` 투엉루엉(물의 교룡), `naga` 나가 왕(머리 여럿 뱀 왕), `orochi` 야마타노오로치(머리 여덟 큰 뱀), `banaspati` 바나스파티(불꽃 요괴).
+적: `renegade` 탈영 용병, `wild_elephant` 들코끼리, `cobra` 코브라, `leopard` 표범, `ma_da` 마다(물귀신), `phi_pop` 피 폽, `kuntilanak` 쿤틸라낙, `wisp` 도깨비 불덩이, `spiderling` 새끼 거미.

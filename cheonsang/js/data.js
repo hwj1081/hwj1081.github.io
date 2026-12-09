@@ -9,6 +9,10 @@ export const FACTIONS = {
   jurchen:{ name: '여진', color: '#4f7d4a', basePower: 75 },
   ryukyu: { name: '류큐', color: '#2f8f8f', basePower: 30, neutral: true },
   luzon:  { name: '루손', color: '#a07a2a', basePower: 30, neutral: true },
+  daiviet:{ name: '대월', color: '#d07a3c', basePower: 40, neutral: true },
+  siam:   { name: '시암', color: '#b0346a', basePower: 45, neutral: true },
+  portugal:{ name: '포르투갈', color: '#8a93a3', basePower: 25, neutral: true },
+  banten: { name: '반텐', color: '#9b7b5a', basePower: 30, neutral: true },
 };
 
 export const RANKS = {
@@ -18,20 +22,35 @@ export const RANKS = {
   jurchen:['평민', '니루 장', '잘란 장', '구사 장', '버일러'],
   ryukyu: ['평민', '사토누시', '친운', '우에카타', '삼사관'],
   luzon:  ['평민', '통역', '상관 서기', '상관장', '총독 고문'],
+  daiviet:['평민', '통사', '현승', '시랑', '상서'],
+  siam:   ['평민', '쿤', '루앙', '프라', '짜오프라야'],
+  portugal:['평민', '통역', '상관 서기', '카피탕 대리', '카피탕 모르'],
+  banten: ['평민', '항무 서기', '샤반다르', '파티', '술탄 고문'],
 };
 export const RANK_MERIT = [0, 30, 90, 200, 400];
 
-// 지도 좌표는 360x560 기준
+// 지도 좌표 (viewBox -130 0 510 960). 남쪽으로 대월·시암·반텐까지
+export const MAP_BOX = { x: -130, y: 0, w: 510, h: 960 };
 export const CITIES = {
-  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 228, y: 150, hue: 200 },
+  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 232, y: 164, hue: 200 },
   busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 262, y: 240, hue: 20 },
+  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 206, y: 116, hue: 215 },
+  uiju:     { name: '의주',     hanja: '義州', owner: 'joseon', x: 182, y: 78,  hue: 190 },
   beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 74,  y: 96,  hue: 0 },
+  nanjing:  { name: '남경',     hanja: '南京', owner: 'ming',   x: 66,  y: 318, hue: 40 },
   hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 82,  y: 392, hue: 120 },
+  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 40,  y: 580, hue: 10 },
   nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 220, y: 352, hue: 190 },
-  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 318, y: 318, hue: 30 },
-  geonju:   { name: '건주',     hanja: '建州', owner: 'jurchen', x: 150, y: 40, hue: 100 },
+  osaka:    { name: '오사카',   hanja: '大坂', owner: 'japan',  x: 280, y: 330, hue: 340 },
+  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 314, y: 300, hue: 30 },
+  edo:      { name: '에도',     hanja: '江戶', owner: 'japan',  x: 360, y: 266, hue: 160 },
+  geonju:   { name: '건주',     hanja: '建州', owner: 'jurchen', x: 132, y: 32, hue: 100 },
   naha:     { name: '나하',     hanja: '那覇', owner: 'ryukyu', x: 252, y: 452, hue: 170 },
   luzon:    { name: '마닐라',   hanja: '呂宋', owner: 'luzon',  x: 170, y: 520, hue: 50 },
+  macau:    { name: '마카오',   hanja: '澳門', owner: 'portugal', x: 86, y: 614, hue: 220 },
+  hoian:    { name: '호이안',   hanja: '會安', owner: 'daiviet', x: -14, y: 706, hue: 45 },
+  ayutthaya:{ name: '아유타야', hanja: '大城', owner: 'siam',   x: -98, y: 748, hue: 35 },
+  banten:   { name: '반텐',     hanja: '萬丹', owner: 'banten', x: -92, y: 926, hue: 80 },
 };
 
 // [a, b, 일수, 뱃길 여부]
@@ -48,6 +67,24 @@ export const ROUTES = [
   ['hangzhou', 'naha', 5, true],
   ['naha', 'luzon', 5, true],
   ['hangzhou', 'luzon', 8, true],
+  ['pyongyang', 'hanyang', 3, false],
+  ['pyongyang', 'uiju', 3, false],
+  ['uiju', 'geonju', 4, false],
+  ['uiju', 'beijing', 8, false],
+  ['nanjing', 'beijing', 7, false],
+  ['nanjing', 'hangzhou', 3, false],
+  ['hangzhou', 'guangzhou', 9, false],
+  ['guangzhou', 'macau', 2, false],
+  ['macau', 'hangzhou', 6, true],
+  ['macau', 'luzon', 5, true],
+  ['macau', 'hoian', 5, true],
+  ['hoian', 'ayutthaya', 8, false],
+  ['hoian', 'banten', 9, true],
+  ['ayutthaya', 'banten', 9, true],
+  ['banten', 'luzon', 10, true],
+  ['osaka', 'kyoto', 1, false],
+  ['osaka', 'nagasaki', 4, true],
+  ['edo', 'kyoto', 6, false],
 ];
 export const FERRY_FEE = 40;
 export const CART = [60, 90, 130, 180, 250];
@@ -68,19 +105,34 @@ export const GOODS = {
   herbs:     { name: '약재',   icon: '草', base: 70 },
   fur:       { name: '모피',   icon: '皮', base: 210 },
   sugar:     { name: '흑당',   icon: '糖', base: 85 },
+  agarwood:  { name: '침향',   icon: '沈', base: 280 },
+  ivory:     { name: '상아',   icon: '象', base: 320 },
+  sappan:    { name: '소목',   icon: '蘇', base: 70 },
+  glass:     { name: '유리그릇', icon: '璃', base: 260 },
+  pepper:    { name: '후추',   icon: '胡', base: 120 },
 };
 
 // 도시별 가격 배율. 1보다 작으면 특산품(싸게 삼), 크면 귀한 물건.
 export const PRICE_MULT = {
-  hanyang:  { rice: 1.0, salt: 1.2, ginseng: 0.6, silk: 1.5, tea: 1.4, porcelain: 0.85, paper: 0.6, silver: 1.4, sword: 1.4, gunpowder: 1.4, spice: 1.8, herbs: 0.9, fur: 1.4, sugar: 1.6 },
-  busanpo:  { rice: 1.1, salt: 0.7, ginseng: 0.7, silk: 1.6, tea: 1.4, porcelain: 1.1, paper: 0.8, silver: 1.3, sword: 1.3, gunpowder: 1.5, spice: 1.7, herbs: 0.8, fur: 1.5, sugar: 1.5 },
-  beijing:  { rice: 1.2, salt: 1.0, ginseng: 1.5, silk: 0.8, tea: 0.9, porcelain: 0.9, paper: 1.3, silver: 1.7, sword: 1.4, gunpowder: 0.8, spice: 1.4, herbs: 0.85, fur: 1.3, sugar: 1.4 },
-  hangzhou: { rice: 0.8, salt: 0.8, ginseng: 1.7, silk: 0.6, tea: 0.6, porcelain: 0.65, paper: 1.1, silver: 1.7, sword: 1.5, gunpowder: 1.1, spice: 1.0, herbs: 1.0, fur: 1.8, sugar: 1.0 },
-  nagasaki: { rice: 1.1, salt: 1.1, ginseng: 1.9, silk: 1.8, tea: 1.3, porcelain: 1.7, paper: 1.3, silver: 0.6, sword: 0.85, gunpowder: 0.9, spice: 0.65, herbs: 1.4, fur: 1.7, sugar: 1.2 },
-  kyoto:    { rice: 1.0, salt: 1.2, ginseng: 1.8, silk: 1.7, tea: 1.0, porcelain: 1.6, paper: 1.0, silver: 0.75, sword: 0.6, gunpowder: 1.2, spice: 1.3, herbs: 1.5, fur: 1.6, sugar: 1.5 },
-  geonju:   { rice: 1.4, salt: 1.6, ginseng: 0.55, silk: 1.9, tea: 1.7, porcelain: 1.8, paper: 1.6, silver: 1.5, sword: 1.6, gunpowder: 1.8, spice: 2.0, herbs: 0.8, fur: 0.5, sugar: 1.9 },
-  naha:     { rice: 1.2, salt: 0.9, ginseng: 1.8, silk: 1.3, tea: 1.2, porcelain: 1.3, paper: 1.4, silver: 1.2, sword: 1.5, gunpowder: 1.4, spice: 0.9, herbs: 1.1, fur: 1.9, sugar: 0.5 },
-  luzon:    { rice: 0.9, salt: 1.1, ginseng: 2.1, silk: 1.9, tea: 1.6, porcelain: 1.9, paper: 1.6, silver: 0.5, sword: 1.7, gunpowder: 1.0, spice: 0.55, herbs: 1.2, fur: 2.0, sugar: 0.8 },
+  hanyang:  { rice: 1.0, salt: 1.2, ginseng: 0.6, silk: 1.5, tea: 1.4, porcelain: 0.85, paper: 0.6, silver: 1.4, sword: 1.4, gunpowder: 1.4, spice: 1.8, herbs: 0.9, fur: 1.4, sugar: 1.6, agarwood: 1.9, ivory: 1.9, sappan: 1.7, glass: 1.9, pepper: 1.8 },
+  busanpo:  { rice: 1.1, salt: 0.7, ginseng: 0.7, silk: 1.6, tea: 1.4, porcelain: 1.1, paper: 0.8, silver: 1.3, sword: 1.3, gunpowder: 1.5, spice: 1.7, herbs: 0.8, fur: 1.5, sugar: 1.5, agarwood: 1.8, ivory: 1.9, sappan: 1.6, glass: 1.8, pepper: 1.7 },
+  beijing:  { rice: 1.2, salt: 1.0, ginseng: 1.5, silk: 0.8, tea: 0.9, porcelain: 0.9, paper: 1.3, silver: 1.7, sword: 1.4, gunpowder: 0.8, spice: 1.4, herbs: 0.85, fur: 1.3, sugar: 1.4, agarwood: 1.5, ivory: 1.4, sappan: 1.4, glass: 1.7, pepper: 1.5 },
+  hangzhou: { rice: 0.8, salt: 0.8, ginseng: 1.7, silk: 0.6, tea: 0.6, porcelain: 0.65, paper: 1.1, silver: 1.7, sword: 1.5, gunpowder: 1.1, spice: 1.0, herbs: 1.0, fur: 1.8, sugar: 1.0, agarwood: 1.3, ivory: 1.3, sappan: 1.2, glass: 1.6, pepper: 1.2 },
+  nagasaki: { rice: 1.1, salt: 1.1, ginseng: 1.9, silk: 1.8, tea: 1.3, porcelain: 1.7, paper: 1.3, silver: 0.6, sword: 0.85, gunpowder: 0.9, spice: 0.65, herbs: 1.4, fur: 1.7, sugar: 1.2, agarwood: 1.4, ivory: 1.5, sappan: 1.3, glass: 1.2, pepper: 1.0 },
+  kyoto:    { rice: 1.0, salt: 1.2, ginseng: 1.8, silk: 1.7, tea: 1.0, porcelain: 1.6, paper: 1.0, silver: 0.75, sword: 0.6, gunpowder: 1.2, spice: 1.3, herbs: 1.5, fur: 1.6, sugar: 1.5, agarwood: 1.8, ivory: 1.7, sappan: 1.5, glass: 1.6, pepper: 1.5 },
+  geonju:   { rice: 1.4, salt: 1.6, ginseng: 0.55, silk: 1.9, tea: 1.7, porcelain: 1.8, paper: 1.6, silver: 1.5, sword: 1.6, gunpowder: 1.8, spice: 2.0, herbs: 0.8, fur: 0.5, sugar: 1.9, agarwood: 2.0, ivory: 2.0, sappan: 1.9, glass: 2.0, pepper: 2.0 },
+  naha:     { rice: 1.2, salt: 0.9, ginseng: 1.8, silk: 1.3, tea: 1.2, porcelain: 1.3, paper: 1.4, silver: 1.2, sword: 1.5, gunpowder: 1.4, spice: 0.9, herbs: 1.1, fur: 1.9, sugar: 0.5, agarwood: 1.2, ivory: 1.3, sappan: 1.1, glass: 1.5, pepper: 1.1 },
+  luzon:    { rice: 0.9, salt: 1.1, ginseng: 2.1, silk: 1.9, tea: 1.6, porcelain: 1.9, paper: 1.6, silver: 0.5, sword: 1.7, gunpowder: 1.0, spice: 0.55, herbs: 1.2, fur: 2.0, sugar: 0.8, agarwood: 1.2, ivory: 1.2, sappan: 1.1, glass: 1.0, pepper: 0.9 },
+  pyongyang: { rice: 0.9, salt: 1.3, ginseng: 0.65, silk: 1.5, tea: 1.5, porcelain: 1.0, paper: 0.7, silver: 1.4, sword: 1.3, gunpowder: 1.5, spice: 1.9, herbs: 0.8, fur: 0.9, sugar: 1.7, agarwood: 2.0, ivory: 2.0, sappan: 1.8, glass: 2.0, pepper: 1.9 },
+  uiju: { rice: 1.2, salt: 1.4, ginseng: 0.6, silk: 1.2, tea: 1.3, porcelain: 1.2, paper: 0.9, silver: 1.2, sword: 1.5, gunpowder: 1.6, spice: 1.9, herbs: 0.9, fur: 0.6, sugar: 1.8, agarwood: 1.9, ivory: 1.9, sappan: 1.9, glass: 2.0, pepper: 1.9 },
+  nanjing: { rice: 0.85, salt: 0.9, ginseng: 1.6, silk: 0.65, tea: 0.8, porcelain: 0.7, paper: 0.7, silver: 1.6, sword: 1.3, gunpowder: 0.9, spice: 1.2, herbs: 0.9, fur: 1.6, sugar: 1.1, agarwood: 1.4, ivory: 1.3, sappan: 1.3, glass: 1.7, pepper: 1.3 },
+  guangzhou: { rice: 0.9, salt: 0.8, ginseng: 1.8, silk: 0.8, tea: 0.75, porcelain: 0.75, paper: 1.0, silver: 1.8, sword: 1.5, gunpowder: 1.2, spice: 0.9, herbs: 1.0, fur: 2.0, sugar: 0.6, agarwood: 1.0, ivory: 1.1, sappan: 1.0, glass: 1.3, pepper: 0.95 },
+  macau: { rice: 1.3, salt: 1.1, ginseng: 1.9, silk: 0.9, tea: 0.9, porcelain: 0.9, paper: 1.3, silver: 0.8, sword: 1.4, gunpowder: 0.8, spice: 0.8, herbs: 1.3, fur: 2.0, sugar: 1.0, agarwood: 1.1, ivory: 1.0, sappan: 1.1, glass: 0.55, pepper: 0.8 },
+  osaka: { rice: 0.85, salt: 1.0, ginseng: 1.8, silk: 1.6, tea: 1.1, porcelain: 1.5, paper: 0.9, silver: 0.8, sword: 0.75, gunpowder: 1.0, spice: 1.3, herbs: 1.4, fur: 1.6, sugar: 1.4, agarwood: 1.7, ivory: 1.8, sappan: 1.6, glass: 1.8, pepper: 1.5 },
+  edo: { rice: 0.8, salt: 1.3, ginseng: 2.0, silk: 1.8, tea: 1.2, porcelain: 1.7, paper: 1.1, silver: 0.9, sword: 0.8, gunpowder: 1.3, spice: 1.6, herbs: 1.5, fur: 1.1, sugar: 1.7, agarwood: 2.0, ivory: 2.0, sappan: 1.9, glass: 2.0, pepper: 1.8 },
+  hoian: { rice: 0.8, salt: 0.9, ginseng: 2.0, silk: 0.9, tea: 1.1, porcelain: 1.3, paper: 1.4, silver: 1.4, sword: 1.6, gunpowder: 1.5, spice: 0.8, herbs: 0.9, fur: 2.0, sugar: 0.6, agarwood: 0.45, ivory: 0.9, sappan: 0.8, glass: 1.6, pepper: 0.9 },
+  ayutthaya: { rice: 0.6, salt: 1.0, ginseng: 2.1, silk: 1.5, tea: 1.5, porcelain: 1.4, paper: 1.6, silver: 1.3, sword: 1.6, gunpowder: 1.6, spice: 0.8, herbs: 0.9, fur: 0.8, sugar: 0.8, agarwood: 0.8, ivory: 0.45, sappan: 0.45, glass: 1.7, pepper: 1.0 },
+  banten: { rice: 1.0, salt: 1.2, ginseng: 2.2, silk: 1.7, tea: 1.6, porcelain: 1.5, paper: 1.7, silver: 1.5, sword: 1.7, gunpowder: 1.5, spice: 0.5, herbs: 1.0, fur: 2.2, sugar: 0.8, agarwood: 0.9, ivory: 1.1, sappan: 1.0, glass: 1.5, pepper: 0.4 },
 };
 
 // 전쟁 특수: 교전국 도시에서 오르는 물건
@@ -210,6 +262,29 @@ export const SKILLS = {
   l_hattori:  { name: '이가의 그림자', kind: 'multi', n: 6, power: 1.25 },
   l_sanada:   { name: '사나다 붉은 갑주', kind: 'all', power: 1.6, rally: 0.25 },
   l_lapulapu: { name: '막탄의 칼날', kind: 'single', power: 5.0 },
+  l_nguyen:   { name: '광남 개척',   kind: 'all', power: 1.6, rally: 0.25 },
+  l_naresuan: { name: '코끼리 결투', kind: 'single', power: 5.2 },
+  l_pinto:    { name: '동방 편력',   kind: 'multi', n: 5, power: 1.5 },
+  l_hasanuddin:{ name: '반텐 성전',  kind: 'all', power: 1.5, guard: 0.3 },
+  // 새 나라 일반·영웅 필살기
+  dvbow:      { name: '연노',       kind: 'multi', n: 3, power: 1.0 },
+  trample:    { name: '코끼리 짓밟기', kind: 'all', power: 0.9 },
+  halberd:    { name: '미늘창 휘두르기', kind: 'multi', n: 2, power: 1.4 },
+  bpike:      { name: '창진 돌파',   kind: 'single', power: 2.5 },
+  a_dvbow:    { name: '천노 연사',   kind: 'multi', n: 4, power: 1.35 },
+  a_trample:  { name: '전상 돌격',   kind: 'all', power: 1.25 },
+  a_halberd:  { name: '테르시오',   kind: 'multi', n: 3, power: 1.6 },
+  a_bpike:    { name: '친위 창진',   kind: 'single', power: 3.4 },
+  // 새 적·고레벨 보스
+  drown:      { name: '물귀신 손',   kind: 'single', power: 2.2 },
+  broadside:  { name: '현측 포격',   kind: 'all', power: 1.5 },
+  ironmaw:    { name: '쇠 삼키기',   kind: 'single', power: 3.6 },
+  ninehead:   { name: '아홉 부리',   kind: 'multi', n: 9, power: 0.75 },
+  web:        { name: '거미줄 덫',   kind: 'all', power: 1.6 },
+  whirlpool:  { name: '소용돌이',   kind: 'all', power: 1.9 },
+  nagafire:   { name: '나가의 불',   kind: 'all', power: 1.8, heal: 0.08 },
+  eightheads: { name: '여덟 머리',   kind: 'multi', n: 8, power: 1.0 },
+  inferno:    { name: '업화',       kind: 'all', power: 2.1 },
 };
 
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
@@ -234,6 +309,10 @@ export const UNITS = {
   japan_spear:   { name: '일본 창병', nation: 'japan',  cls: 'inf', rarity: 1, hp: 115, atk: 14, def: 7, spd: 10, skill: 'yari', mark: '鑓', wage: 30 },
   japan_ninja:   { name: '일본 닌자', nation: 'japan',  cls: 'mag', rarity: 1, hp: 70, atk: 15, def: 3, spd: 14, skill: 'smoke', mark: '忍', wage: 40 },
   japan_cavalry: { name: '일본 기마무사', nation: 'japan', cls: 'cav', rarity: 1, hp: 110, atk: 15, def: 6, spd: 12, skill: 'horsecharge', mark: '騎', wage: 40 },
+  daiviet_crossbow:{ name: '대월 쇠뇌수', nation: 'daiviet', cls: 'rng', rarity: 1, hp: 90, atk: 17, def: 5, spd: 10, skill: 'dvbow', mark: '弩', wage: 35 },
+  siam_elephant: { name: '시암 코끼리병', nation: 'siam', cls: 'cav', rarity: 1, hp: 150, atk: 15, def: 9, spd: 7, skill: 'trample', mark: '象', wage: 45 },
+  portugal_halberd:{ name: '포르투갈 미늘창병', nation: 'portugal', cls: 'inf', rarity: 1, hp: 115, atk: 15, def: 8, spd: 9, skill: 'halberd', mark: '戟', wage: 40 },
+  banten_pikeman:{ name: '반텐 창병', nation: 'banten', cls: 'inf', rarity: 1, hp: 105, atk: 15, def: 6, spd: 11, skill: 'bpike', mark: '槍', wage: 32 },
   luzon_kris:    { name: '루손 칼잡이', nation: 'luzon', cls: 'inf', rarity: 1, hp: 105, atk: 16, def: 5, spd: 11, skill: 'kampilan', mark: '刃', wage: 35 },
   jurchen_rider: { name: '여진 기마궁수', nation: 'jurchen', cls: 'cav', rarity: 1, hp: 105, atk: 15, def: 5, spd: 13, skill: 'horsebow', mark: '騎', wage: 40 },
 
@@ -253,6 +332,13 @@ export const UNITS = {
   baeksa:   { name: '백사',       nation: 'yokai', cls: 'mag', rarity: 4, hp: 210, atk: 32, def: 8,  spd: 13, skill: 'flood',   mark: '蛇', wage: 190, summon: 'python' },
   umibozu:  { name: '우미보즈',   nation: 'yokai', cls: 'inf', rarity: 4, hp: 300, atk: 29, def: 12, spd: 9,  skill: 'tsunami', mark: '海', wage: 190, summon: 'funayurei' },
   kijimuna: { name: '키지무나',   nation: 'yokai', cls: 'cav', rarity: 4, hp: 200, atk: 30, def: 8,  spd: 17, skill: 'kijifire', mark: '樹', wage: 190, summon: 'mazimun' },
+  bulgasari:{ name: '불가사리',   nation: 'yokai', cls: 'inf', rarity: 4, hp: 320, atk: 28, def: 16, spd: 7,  skill: 'ironmaw',  mark: '鐵', wage: 200 },
+  jiutou:   { name: '구두조',     nation: 'yokai', cls: 'mag', rarity: 4, hp: 220, atk: 34, def: 8,  spd: 15, skill: 'ninehead', mark: '九', wage: 210, summon: 'fox_spirit' },
+  tsuchigumo:{ name: '쓰치구모',  nation: 'yokai', cls: 'cav', rarity: 4, hp: 260, atk: 32, def: 11, spd: 13, skill: 'web',      mark: '蛛', wage: 210, summon: 'spiderling' },
+  thuongluong:{ name: '투엉루엉', nation: 'yokai', cls: 'mag', rarity: 4, hp: 280, atk: 33, def: 10, spd: 12, skill: 'whirlpool', mark: '蛟', wage: 220, summon: 'ma_da' },
+  naga:     { name: '나가 왕',    nation: 'yokai', cls: 'inf', rarity: 4, hp: 300, atk: 33, def: 13, spd: 11, skill: 'nagafire', mark: '龍', wage: 220, summon: 'cobra' },
+  orochi:   { name: '야마타노오로치', nation: 'yokai', cls: 'inf', rarity: 4, hp: 340, atk: 35, def: 14, spd: 10, skill: 'eightheads', mark: '八', wage: 240, summon: 'python' },
+  banaspati:{ name: '바나스파티', nation: 'yokai', cls: 'mag', rarity: 4, hp: 260, atk: 37, def: 9,  spd: 15, skill: 'inferno',  mark: '炎', wage: 250, summon: 'wisp' },
   aswang:   { name: '아스왕',     nation: 'yokai', cls: 'cav', rarity: 4, hp: 240, atk: 33, def: 10, spd: 14, skill: 'bloodfeast', mark: '血', wage: 200, summon: 'manananggal' },
 
   hero_sword:   { name: '주인공', nation: 'hero', cls: 'inf', rarity: 0, hp: 130, atk: 15, def: 7, spd: 11, skill: 'slash',   mark: '主', wage: 0 },
@@ -261,11 +347,11 @@ export const UNITS = {
 };
 
 export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
-export const PROMOTE = { level: 10, cost: 1500, mult: 1.35 };
+export const PROMOTE = { level: 15, cost: 1500, mult: 1.35 };
 // 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
-export const ASCEND = { level: 20, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
+export const ASCEND = { level: 35, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
 // 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
-export const LEGEND = { level: 25, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
+export const LEGEND = { level: 60, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
 export const LEGEND_FORM = {
   joseon_archer: { name: '이순신',         skill: 'crane',      art: 'yi_sunsin', tale: '"바다를 지키는 일에 장사꾼의 배도 다르지 않소." 활 한 자루로 시작한 그대의 궁수가 마침내 바다의 장수가 되었다. 학이 날개를 펴듯 적을 감싸 친다.' },
   joseon_infantry:{ name: '권율',          skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 장창을 든 보병이 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
@@ -287,34 +373,42 @@ export const LEGEND_FORM = {
   japan_spear:   { name: '혼다 다다카쓰',   skill: 'l_honda',    tale: '평생 크고 작은 싸움에서 한 번도 다치지 않았다는 창의 명인. 날아가던 잠자리가 창날에 닿아 갈라졌다는 그 창을 든다.' },
   japan_ninja:   { name: '핫토리 한조',     skill: 'l_hattori',  tale: '이가 사람들을 이끈 무사. 위험한 산길에서 주군을 무사히 빼낸 그 길 찾기 솜씨가 상단의 길도 지킨다.' },
   japan_cavalry: { name: '사나다 유키무라', skill: 'l_sanada',   tale: '붉은 갑주의 기마대를 이끈 무장. 마지막 싸움에서 보여 준 돌격은 두고두고 이야기가 되었다.' },
+  daiviet_crossbow:{ name: '응우옌 호앙',   skill: 'l_nguyen',   tale: '남쪽 땅 투안호아와 광남을 맡아 호이안을 큰 항구로 키운 군주. 그가 연 길로 온 바다의 상선이 모여들었다.' },
+  siam_elephant: { name: '나레쑤언',       skill: 'l_naresuan', tale: '아유타야를 다시 일으킨 왕. 코끼리 등 위에서 적장과 맞붙은 결투가 전설로 남았다.' },
+  portugal_halberd:{ name: '페르낭 멘데스 핀투', skill: 'l_pinto', tale: '동방의 바다를 스무 해 넘게 떠돌며 상인·병사·사절로 살았던 사내. 그의 편력기는 믿기 어려울 만큼 기이했다.' },
+  banten_pikeman:{ name: '하사누딘',       skill: 'l_hasanuddin', tale: '반텐 술탄국을 세운 왕. 후추 무역으로 항구를 일으키고 바다 건너 상인들을 불러 모았다.' },
   luzon_kris:    { name: '라푸라푸',       skill: 'l_lapulapu', tale: '막탄 섬의 우두머리. 바다 건너 온 함대에 맞서 섬을 지켜 낸 그 칼날이 다시 빛난다.' },
   jurchen_rider: { name: '누르하치',       skill: 'l_banner',   tale: '흩어진 여진 부족을 모아 팔기를 세운 칸. 그가 깃발을 들면 기병이 바람처럼 내달린다.' },
 };
-// 전설 시험 전투: 영웅 Lv25가 되면 열림. foes: [적 id, 레벨 더하기]. 이기면 전설 전직(돈·영석)이 가능해진다
+// 전설 시험 전투: 영웅 Lv60이 되면 열림. foes: [적 id, 레벨 더하기]. 이기면 전설 전직(돈·영석)이 가능해진다
 // 적 id가 용병(UNITS)이면 그 병종 병사로, 아니면 ENEMIES의 적으로 나온다. 시험에 나서는 용병은 출전 중이어야 한다
 export const TRIALS = {
-  joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.75 },
-  joseon_infantry:{ title: '행주산성 수비',   desc: '몇 배의 적이 산성을 에워쌌다. 끝까지 버텨라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2], ['japan_spear', 2]], mult: 1.7 },
-  joseon_monk:    { title: '승군의 맹세',     desc: '절을 노리는 잡귀와 산짐승, 낭인을 몰아내라.', foes: [['ghost', 4], ['ghost', 4], ['tiger', 4], ['ronin', 4], ['ronin', 4]], mult: 3.05 },
-  joseon_militia: { title: '의령 매복',       desc: '강나루에서 적의 보급대를 기습하라.', foes: [['japan_spear', 2], ['japan_spear', 2], ['japan_gunner', 2], ['ronin', 3], ['bandit_horse', 4]], mult: 1.6 },
-  joseon_cavalry: { title: '상주 구출',       desc: '사로잡힌 장수를 구하러 단기로 적진에 뛰어들어라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_spear', 2], ['japan_spear', 2]], mult: 1.75 },
-  joseon_cannon:  { title: '진주성',         desc: '성벽에 달라붙는 적을 화포로 막아라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 2], ['japan_samurai', 2], ['japan_cavalry', 2]], mult: 1.5 },
-  ming_spearman:  { title: '평양성 탈환',     desc: '성을 지키는 적을 몰아내고 성문을 열어라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.8 },
-  ming_shield:    { title: '왜구 소탕',       desc: '해안을 어지럽히는 왜구를 원앙진으로 쓸어 내라.', foes: [['ronin', 4], ['ronin', 4], ['ronin', 4], ['japan_samurai', 3]], mult: 2.65 },
-  ming_taoist:    { title: '역병의 산',       desc: '약초가 나는 산에 요괴가 들끓는다. 일행을 지키며 이겨라.', foes: [['ghost', 4], ['ghost', 4], ['kappa', 4], ['kappa', 4], ['ghost', 4]], mult: 2.65 },
-  ming_cavalry:   { title: '대도의 시험',     desc: '북방 기병과 정면으로 맞서라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['jurchen_axe', 3]], mult: 1.8 },
-  ming_navy:      { title: '왜구 선단',       desc: '바다 위에서 적선과 포격전을 벌여라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 3], ['ronin', 3]], mult: 2 },
-  ming_marine:    { title: '노량의 밤',       desc: '불타는 바다 한가운데서 적선에 올라타라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['japan_samurai', 3], ['ronin', 3], ['ronin', 3]], mult: 1.65 },
-  japan_gunner:   { title: '철포 시합',       desc: '이름난 사수들과 솜씨를 겨뤄라.', foes: [['japan_gunner', 4], ['japan_gunner', 4], ['japan_gunner', 4], ['namman_gunner', 4]], mult: 2.25 },
-  japan_samurai:  { title: '결투',           desc: '이름 높은 낭인 검객이 결투를 청했다.', foes: [['ronin', 9], ['ronin', 4]], mult: 2.85 },
-  japan_spear:    { title: '백전의 창',       desc: '수많은 싸움터를 지나 상처 없이 돌아와라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.9 },
-  japan_ninja:    { title: '이가 넘기',       desc: '산적이 지키는 험한 산길로 주군을 빼내라.', foes: [['bandit', 5], ['bandit', 5], ['bandit_bow', 5], ['bandit_bow', 5], ['ronin', 4]], mult: 2.6 },
-  japan_cavalry:  { title: '붉은 돌격',       desc: '창병의 벽을 기마대로 뚫어라.', foes: [['japan_spear', 3], ['japan_spear', 3], ['japan_spear', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.5 },
-  jurchen_axe:    { title: '부족 통일',       desc: '맞서는 부족의 용사들을 꺾어라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['tiger', 5]], mult: 1.9 },
-  jurchen_rider:  { title: '팔기의 깃발',     desc: '흩어진 부족과 명의 철기를 함께 상대하라.', foes: [['jurchen_axe', 3], ['jurchen_axe', 3], ['jurchen_rider', 3], ['ming_cavalry', 3]], mult: 1.7 },
-  ryukyu_staff:   { title: '슈리성의 밤',     desc: '성에 밀려든 무사들을 막아라.', foes: [['japan_samurai', 3], ['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 2.05 },
-  namman_gunner:  { title: '마닐라만',       desc: '바다 건너 온 총병들에게 맞서 만을 지켜라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['bandit_horse', 4]], mult: 2.2 },
-  luzon_kris:     { title: '막탄 해변',       desc: '해변에 오른 총병들을 칼 한 자루로 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['luzon_kris', 3]], mult: 1.9 },
+  joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.95 },
+  joseon_infantry:{ title: '행주산성 수비',   desc: '몇 배의 적이 산성을 에워쌌다. 끝까지 버텨라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2], ['japan_spear', 2]], mult: 1.85 },
+  joseon_monk:    { title: '승군의 맹세',     desc: '절을 노리는 잡귀와 산짐승, 낭인을 몰아내라.', foes: [['ghost', 4], ['ghost', 4], ['tiger', 4], ['ronin', 4], ['ronin', 4]], mult: 4.3 },
+  joseon_militia: { title: '의령 매복',       desc: '강나루에서 적의 보급대를 기습하라.', foes: [['japan_spear', 2], ['japan_spear', 2], ['japan_gunner', 2], ['ronin', 3], ['bandit_horse', 4]], mult: 1.85 },
+  joseon_cavalry: { title: '상주 구출',       desc: '사로잡힌 장수를 구하러 단기로 적진에 뛰어들어라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_spear', 2], ['japan_spear', 2]], mult: 1.95 },
+  joseon_cannon:  { title: '진주성',         desc: '성벽에 달라붙는 적을 화포로 막아라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 2], ['japan_samurai', 2], ['japan_cavalry', 2]], mult: 1.7 },
+  ming_spearman:  { title: '평양성 탈환',     desc: '성을 지키는 적을 몰아내고 성문을 열어라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.95 },
+  ming_shield:    { title: '왜구 소탕',       desc: '해안을 어지럽히는 왜구를 원앙진으로 쓸어 내라.', foes: [['ronin', 4], ['ronin', 4], ['ronin', 4], ['japan_samurai', 3]], mult: 3.15 },
+  ming_taoist:    { title: '역병의 산',       desc: '약초가 나는 산에 요괴가 들끓는다. 일행을 지키며 이겨라.', foes: [['ghost', 4], ['ghost', 4], ['kappa', 4], ['kappa', 4], ['ghost', 4]], mult: 2.6 },
+  ming_cavalry:   { title: '대도의 시험',     desc: '북방 기병과 정면으로 맞서라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['jurchen_axe', 3]], mult: 1.9 },
+  ming_navy:      { title: '왜구 선단',       desc: '바다 위에서 적선과 포격전을 벌여라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 3], ['ronin', 3]], mult: 2.15 },
+  ming_marine:    { title: '노량의 밤',       desc: '불타는 바다 한가운데서 적선에 올라타라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['japan_samurai', 3], ['ronin', 3], ['ronin', 3]], mult: 1.75 },
+  japan_gunner:   { title: '철포 시합',       desc: '이름난 사수들과 솜씨를 겨뤄라.', foes: [['japan_gunner', 4], ['japan_gunner', 4], ['japan_gunner', 4], ['namman_gunner', 4]], mult: 2.4 },
+  japan_samurai:  { title: '결투',           desc: '이름 높은 낭인 검객이 결투를 청했다.', foes: [['ronin', 9], ['ronin', 4]], mult: 3.15 },
+  japan_spear:    { title: '백전의 창',       desc: '수많은 싸움터를 지나 상처 없이 돌아와라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 2 },
+  japan_ninja:    { title: '이가 넘기',       desc: '산적이 지키는 험한 산길로 주군을 빼내라.', foes: [['bandit', 5], ['bandit', 5], ['bandit_bow', 5], ['bandit_bow', 5], ['ronin', 4]], mult: 2.7 },
+  japan_cavalry:  { title: '붉은 돌격',       desc: '창병의 벽을 기마대로 뚫어라.', foes: [['japan_spear', 3], ['japan_spear', 3], ['japan_spear', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.6 },
+  jurchen_axe:    { title: '부족 통일',       desc: '맞서는 부족의 용사들을 꺾어라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['tiger', 5]], mult: 2.05 },
+  jurchen_rider:  { title: '팔기의 깃발',     desc: '흩어진 부족과 명의 철기를 함께 상대하라.', foes: [['jurchen_axe', 3], ['jurchen_axe', 3], ['jurchen_rider', 3], ['ming_cavalry', 3]], mult: 1.85 },
+  ryukyu_staff:   { title: '슈리성의 밤',     desc: '성에 밀려든 무사들을 막아라.', foes: [['japan_samurai', 3], ['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.95 },
+  namman_gunner:  { title: '마닐라만',       desc: '바다 건너 온 총병들에게 맞서 만을 지켜라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['bandit_horse', 4]], mult: 2.3 },
+  daiviet_crossbow:{ title: '광남의 바다',  desc: '해안 마을을 노리는 해적선을 쇠뇌로 막아라.', foes: [['wako', 4], ['wako', 4], ['wako_gun', 4], ['pirate_chief', 3]], mult: 2.3 },
+  siam_elephant:  { title: '코끼리 결투',    desc: '적의 전투 코끼리 부대와 정면으로 맞붙어라.', foes: [['siam_elephant', 4], ['siam_elephant', 4], ['japan_gunner', 3], ['japan_gunner', 3]], mult: 1.95 },
+  portugal_halberd:{ title: '상관 수비',    desc: '마카오 상관에 밀려든 해적을 물리쳐라.', foes: [['water_bandit', 5], ['water_bandit', 5], ['wako_gun', 4], ['pirate_chief', 3]], mult: 2.15 },
+  banten_pikeman: { title: '후추 항구',      desc: '항구를 노리는 바다 건너 총병들을 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['portugal_halberd', 3], ['portugal_halberd', 3]], mult: 1.7 },
+  luzon_kris:     { title: '막탄 해변',       desc: '해변에 오른 총병들을 칼 한 자루로 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['luzon_kris', 3]], mult: 2 },
 };
 export const ASCEND_FORM = {
   joseon_archer: { name: '신궁',         skill: 'a_volley' },
@@ -339,10 +433,18 @@ export const ASCEND_FORM = {
   japan_ninja:   { name: '그림자 두령',   skill: 'a_smoke' },
   japan_cavalry: { name: '붉은 기마대장', skill: 'a_horsecharge' },
   luzon_kris:    { name: '섬의 용사',     skill: 'a_kampilan' },
+  daiviet_crossbow:{ name: '대월 노수장',  skill: 'a_dvbow' },
+  siam_elephant: { name: '전상 대장',     skill: 'a_trample' },
+  portugal_halberd:{ name: '카피탕 호위장', skill: 'a_halberd' },
+  banten_pikeman:{ name: '술탄 친위대장', skill: 'a_bpike' },
 };
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
-export const MAX_LEVEL = 30;
+export const MAX_LEVEL = 100;
+// 레벨에 따른 능력치 배율: 30까지는 k씩, 그 뒤로는 절반씩 (후반 완만)
+export const growth = (lv, k) => 1 + k * (Math.min(lv, 30) - 1) + k / 2 * Math.max(0, lv - 30);
+// 옛 저장(레벨 상한 30)의 레벨을 새 기준으로: 정예 10→15, 영웅 20→35, 전설 25→60, 30→70
+export const LEVEL_REMAP = [[1, 1], [10, 15], [20, 35], [25, 60], [30, 70]];
 
 // 도시 주점에 나오는 병종 (도시 주인 나라 기준)
 export const TAVERN_POOL = {
@@ -352,6 +454,10 @@ export const TAVERN_POOL = {
   jurchen:['jurchen_rider', 'jurchen_axe'],
   ryukyu: ['ryukyu_staff', 'ryukyu_staff', 'japan_samurai', 'ming_taoist', 'ming_navy'],
   luzon:  ['namman_gunner', 'luzon_kris', 'luzon_kris', 'ming_spearman'],
+  daiviet:['daiviet_crossbow', 'daiviet_crossbow', 'ming_navy', 'luzon_kris', 'japan_samurai'],
+  siam:   ['siam_elephant', 'siam_elephant', 'japan_samurai', 'daiviet_crossbow', 'luzon_kris'],
+  portugal:['portugal_halberd', 'portugal_halberd', 'namman_gunner', 'ming_marine'],
+  banten: ['banten_pikeman', 'banten_pikeman', 'namman_gunner', 'luzon_kris'],
 };
 // 영웅이 나타나는 도시와 조건(그 나라 관직 1 이상)
 // 이름 있는 영웅은 이제 주점에서 고용하지 않고, 일반 병종이 전설로 전직해야 만난다
@@ -383,6 +489,7 @@ export const ENEMIES = {
   wako:          { name: '왜구',       fam: 'pirate', cls: 'inf', hp: 85, atk: 14, def: 4, spd: 10, mark: '寇', skill: 'cut', drop: 'iron' },
   wako_gun:      { name: '왜구 철포수', fam: 'pirate', cls: 'rng', hp: 60, atk: 16, def: 2, spd: 7,  mark: '銃', skill: 'snipe', drop: 'iron' },
   water_bandit:  { name: '수적',       fam: 'pirate', cls: 'inf', hp: 75, atk: 13, def: 3, spd: 11, mark: '水', skill: 'hook', drop: 'iron', ab: ['flee'] },
+  renegade:      { name: '탈영 용병',   fam: 'pirate', cls: 'rng', hp: 70, atk: 17, def: 3, spd: 8, mark: '逃', skill: 'snipe', drop: 'iron', ab: ['flee'] },
   pirate_chief:  { name: '해적 선장',   fam: 'pirate', cls: 'inf', hp: 150, atk: 19, def: 7, spd: 10, mark: '船', skill: 'plunder', drop: 'iron', chief: true, ab: ['summon'], summon: 'wako' },
   // 짐승
   wolf:          { name: '늑대',       fam: 'beast', cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼', drop: 'hide' },
@@ -392,6 +499,9 @@ export const ENEMIES = {
   python:        { name: '구렁이',     fam: 'beast', cls: 'mag', hp: 90,  atk: 14, def: 4, spd: 9,  mark: '蛇', skill: 'coil', drop: 'hide' },
   habu:          { name: '하부 독사',   fam: 'beast', cls: 'rng', hp: 50,  atk: 14, def: 2, spd: 14, mark: '毒', drop: 'hide', ab: ['poison'] },
   croc:          { name: '악어',       fam: 'beast', cls: 'inf', hp: 130, atk: 17, def: 8, spd: 7,  mark: '鰐', skill: 'maul', drop: 'hide' },
+  wild_elephant: { name: '들코끼리',   fam: 'beast', cls: 'inf', hp: 220, atk: 20, def: 9, spd: 6,  mark: '象', skill: 'trample', drop: 'hide' },
+  cobra:         { name: '코브라',     fam: 'beast', cls: 'rng', hp: 55,  atk: 16, def: 2, spd: 14, mark: '蝮', drop: 'hide', ab: ['poison'] },
+  leopard:       { name: '표범',       fam: 'beast', cls: 'cav', hp: 85,  atk: 17, def: 3, spd: 15, mark: '豹', skill: 'claw', drop: 'hide', ab: ['evade'] },
   monkey:        { name: '원숭이 떼',   fam: 'beast', cls: 'cav', hp: 50,  atk: 10, def: 2, spd: 15, mark: '猿', skill: 'pester', drop: 'hide', ab: ['evade'] },
   // 요괴
   ghost:         { name: '잡귀',       fam: 'yokai', cls: 'mag', hp: 60,  atk: 13, def: 2, spd: 10, mark: '鬼', drop: 'spirit' },
@@ -406,8 +516,16 @@ export const ENEMIES = {
   mazimun:       { name: '마지문',     fam: 'yokai', cls: 'mag', hp: 70,  atk: 14, def: 3, spd: 11, mark: '魔', skill: 'hex', drop: 'spirit', ab: ['evade'] },
   tikbalang:     { name: '틱발랑',     fam: 'yokai', cls: 'cav', hp: 110, atk: 17, def: 5, spd: 13, mark: '蹄', skill: 'gore', drop: 'spirit' },
   manananggal:   { name: '마나낭갈',   fam: 'yokai', cls: 'mag', hp: 80,  atk: 17, def: 3, spd: 13, mark: '翼', skill: 'leech', drop: 'spirit', ab: ['split'], split: 'mana_upper' },
+  ma_da:         { name: '마다(물귀신)', fam: 'yokai', cls: 'mag', hp: 75,  atk: 16, def: 2, spd: 10, mark: '溺', skill: 'drown', drop: 'spirit' },
+  phi_pop:       { name: '피 폽',       fam: 'yokai', cls: 'mag', hp: 80,  atk: 17, def: 3, spd: 11, mark: '魄', skill: 'leech', drop: 'spirit', ab: ['regen'] },
+  kuntilanak:    { name: '쿤틸라낙',   fam: 'yokai', cls: 'mag', hp: 80,  atk: 18, def: 3, spd: 12, mark: '哭', skill: 'wail', drop: 'spirit', ab: ['evade'] },
+  wisp:          { name: '도깨비 불덩이', fam: 'yokai', cls: 'mag', hp: 45, atk: 15, def: 1, spd: 14, mark: '燐', drop: 'spirit', ab: ['evade'] },
+  spiderling:    { name: '새끼 거미',   fam: 'yokai', cls: 'cav', hp: 50,  atk: 13, def: 2, spd: 14, mark: '蛛', drop: 'hide', ab: ['poison'] },
   mana_upper:    { name: '마나낭갈 상체', fam: 'yokai', cls: 'mag', hp: 40, atk: 15, def: 1, spd: 16, mark: '翼', drop: 'spirit' },
   // 산채 두령 (지어낸 인물, 쓰러뜨리면 현상금)
+  den_yalu:      { name: '압록 철기 두령', fam: 'thief', cls: 'cav', hp: 680, atk: 27, def: 12, spd: 13, mark: '鴨', skill: 'raid', drop: 'hide', boss: true, bounty: 8000, ab: ['summon'], summon: 'mazeok_archer' },
+  den_nanhai:    { name: '남해 해적왕', fam: 'pirate', cls: 'inf', hp: 720, atk: 28, def: 12, spd: 11, mark: '帆', skill: 'whirl', drop: 'iron', boss: true, bounty: 12000, ab: ['summon'], summon: 'wako' },
+  den_macau:     { name: '흑선 밀수왕', fam: 'pirate', cls: 'rng', hp: 700, atk: 30, def: 10, spd: 10, mark: '黑', skill: 'broadside', drop: 'iron', boss: true, bounty: 18000, ab: ['summon'], summon: 'renegade' },
   den_jiri:      { name: '흑호 두령',   fam: 'thief', cls: 'inf', hp: 600, atk: 22, def: 11, spd: 10, mark: '黑', skill: 'den_fire', drop: 'iron', boss: true, bounty: 2500, ab: ['summon'], summon: 'hwajeok' },
   den_taihu:     { name: '태호 수적왕', fam: 'pirate', cls: 'inf', hp: 620, atk: 23, def: 10, spd: 11, mark: '湖', skill: 'whirl', drop: 'iron', boss: true, bounty: 3500, ab: ['summon'], summon: 'water_bandit' },
   den_mazeok:    { name: '장백 마적왕', fam: 'thief', cls: 'cav', hp: 640, atk: 25, def: 10, spd: 13, mark: '狼', skill: 'raid', drop: 'hide', boss: true, bounty: 5000, ab: ['summon'], summon: 'mazeok_archer' },
@@ -423,24 +541,38 @@ export const REGION_FOES = {
   jurchen: { thief: ['bandit_horse', 'mazeok_archer', 'bandit'], beast: ['wolf', 'tiger', 'bear'], yokai: ['ghost', 'fox_spirit'], chief: 'bandit_chief' },
   ryukyu:  { thief: ['wako', 'water_bandit', 'wako_gun'], beast: ['habu', 'boar'], yokai: ['mazimun', 'funayurei'], chief: 'pirate_chief' },
   luzon:   { thief: ['wako', 'wako_gun', 'water_bandit'], beast: ['croc', 'monkey', 'python'], yokai: ['manananggal', 'tikbalang'], chief: 'pirate_chief' },
+  daiviet: { thief: ['water_bandit', 'wako', 'renegade'], beast: ['croc', 'python', 'leopard'], yokai: ['ma_da', 'fox_spirit'], chief: 'pirate_chief' },
+  siam:    { thief: ['renegade', 'water_bandit', 'bandit_bow'], beast: ['wild_elephant', 'cobra', 'leopard'], yokai: ['phi_pop', 'ghost'], chief: 'bandit_chief' },
+  portugal:{ thief: ['renegade', 'wako', 'water_bandit'], beast: ['python', 'monkey'], yokai: ['funayurei', 'ghost'], chief: 'pirate_chief' },
+  banten:  { thief: ['wako', 'renegade', 'water_bandit'], beast: ['leopard', 'cobra', 'croc'], yokai: ['kuntilanak', 'wisp'], chief: 'pirate_chief' },
   sea:     { thief: ['wako', 'wako_gun', 'water_bandit'], beast: ['wako'], yokai: ['funayurei', 'funayurei', 'ghost'], chief: 'pirate_chief' },
 };
 export const CHIEF_CHANCE = 0.3;   // 넷 이상 무리에 두목이 섞여 나올 확률
 
-// 사냥터. den: 도적 산채(두령은 봉인석 대신 현상금·공적). chief: 셋째 판부터 섞여 나오는 두목
+// 사냥터. mult/bmult: 고레벨 사냥터의 일반 적·보스 세기 배율. den: 도적 산채(두령은 봉인석 대신 현상금·공적). chief: 셋째 판부터 섞여 나오는 두목
 export const HUNTS = {
-  bukhansan: { name: '북한산',     city: 'hanyang',  lv: 1,  foes: ['wolf', 'bandit', 'ghost', 'imp'],             boss: 'dokkaebi', bossLv: 9 },
-  jirisan:   { name: '지리산 산채', city: 'busanpo',  lv: 4,  foes: ['hwajeok', 'bandit', 'bandit_bow'],          boss: 'den_jiri', bossLv: 12, den: true, chief: 'bandit_chief' },
-  geumjeong: { name: '금정산',     city: 'busanpo',  lv: 6,  foes: ['tiger', 'ghost', 'boar', 'maiden'],           boss: 'gumiho',   bossLv: 14 },
-  xishan:    { name: '서산 고묘',   city: 'beijing',  lv: 8,  foes: ['jiangshi', 'ghost', 'fox_spirit'],           boss: 'gangsi',   bossLv: 17 },
-  taihu:     { name: '태호 수채',   city: 'hangzhou', lv: 10, foes: ['water_bandit', 'greenwood', 'greenwood_bow'], boss: 'den_taihu', bossLv: 18, den: true, chief: 'pirate_chief' },
-  kurama:    { name: '구라마산',   city: 'kyoto',    lv: 11, foes: ['ronin', 'kappa', 'crow_tengu', 'oni'],        boss: 'tengu',    bossLv: 19 },
-  goto:      { name: '고토 해적섬', city: 'nagasaki', lv: 12, foes: ['wako', 'wako_gun', 'funayurei'],             boss: 'umibozu',  bossLv: 21, chief: 'pirate_chief' },
-  baekdu:    { name: '백두산',     city: 'geonju',   lv: 14, foes: ['tiger', 'wolf', 'bear', 'ghost'],             boss: 'sangun',   bossLv: 23 },
-  yanbaru:   { name: '얀바루 숲',   city: 'naha',     lv: 15, foes: ['habu', 'mazimun', 'boar'],                   boss: 'kijimuna', bossLv: 24 },
-  changbai:  { name: '장백 마적 소굴', city: 'geonju', lv: 16, foes: ['bandit_horse', 'mazeok_archer', 'bandit'],   boss: 'den_mazeok', bossLv: 25, den: true, chief: 'bandit_chief' },
-  leifeng:   { name: '뇌봉탑',     city: 'hangzhou', lv: 18, foes: ['fox_spirit', 'python', 'maiden'],             boss: 'baeksa',   bossLv: 27 },
-  jungle:    { name: '루손 밀림',   city: 'luzon',    lv: 20, foes: ['croc', 'tikbalang', 'manananggal', 'monkey'], boss: 'aswang',   bossLv: 30 },
+  bukhansan: { name: '북한산',     city: 'hanyang',  lv: 1,  foes: ['wolf', 'bandit', 'ghost', 'imp'],             boss: 'dokkaebi', bossLv: 13 },
+  jirisan:   { name: '지리산 산채', city: 'busanpo',  lv: 6,  foes: ['hwajeok', 'bandit', 'bandit_bow'],          boss: 'den_jiri', bossLv: 19, den: true, chief: 'bandit_chief' },
+  geumjeong: { name: '금정산',     city: 'busanpo',  lv: 9,  foes: ['tiger', 'ghost', 'boar', 'maiden'],           boss: 'gumiho',   bossLv: 23 },
+  xishan:    { name: '서산 고묘',   city: 'beijing',  lv: 12,  foes: ['jiangshi', 'ghost', 'fox_spirit'],           boss: 'gangsi',   bossLv: 29 },
+  taihu:     { name: '태호 수채',   city: 'hangzhou', lv: 15, foes: ['water_bandit', 'greenwood', 'greenwood_bow'], boss: 'den_taihu', bossLv: 31, den: true, chief: 'pirate_chief' },
+  kurama:    { name: '구라마산',   city: 'kyoto',    lv: 17, foes: ['ronin', 'kappa', 'crow_tengu', 'oni'],        boss: 'tengu',    bossLv: 33 },
+  goto:      { name: '고토 해적섬', city: 'nagasaki', lv: 19, foes: ['wako', 'wako_gun', 'funayurei'],             boss: 'umibozu',  bossLv: 40, chief: 'pirate_chief' },
+  baekdu:    { name: '백두산',     city: 'geonju',   lv: 23, foes: ['tiger', 'wolf', 'bear', 'ghost'],             boss: 'sangun',   bossLv: 50 },
+  yanbaru:   { name: '얀바루 숲',   city: 'naha',     lv: 25, foes: ['habu', 'mazimun', 'boar'],                   boss: 'kijimuna', bossLv: 55 },
+  changbai:  { name: '장백 마적 소굴', city: 'geonju', lv: 27, foes: ['bandit_horse', 'mazeok_archer', 'bandit'],   boss: 'den_mazeok', bossLv: 60, den: true, chief: 'bandit_chief' },
+  leifeng:   { name: '뇌봉탑',     city: 'hangzhou', lv: 31, foes: ['fox_spirit', 'python', 'maiden'],             boss: 'baeksa',   bossLv: 64 },
+  myohyang:  { name: '묘향산',     city: 'pyongyang', lv: 40, foes: ['tiger', 'bear', 'imp', 'maiden'],           boss: 'bulgasari', bossLv: 66, mult: 2.85, bmult: 2.8 },
+  yalu:      { name: '압록강 산채', city: 'uiju',     lv: 44, foes: ['bandit_horse', 'mazeok_archer', 'renegade'], boss: 'den_yalu', bossLv: 70, mult: 4.3, bmult: 4.5, den: true, chief: 'bandit_chief' },
+  zhongshan: { name: '종산 고릉',   city: 'nanjing',  lv: 50, foes: ['jiangshi', 'fox_spirit', 'maiden'],          boss: 'jiutou',   bossLv: 74, mult: 2.6, bmult: 3.8 },
+  nanhai:    { name: '남해 해적 소굴', city: 'guangzhou', lv: 55, foes: ['wako', 'wako_gun', 'water_bandit', 'renegade'], boss: 'den_nanhai', bossLv: 78, mult: 4.35, bmult: 4.5, den: true, chief: 'pirate_chief' },
+  katsuragi: { name: '가쓰라기산', city: 'osaka',    lv: 60, foes: ['oni', 'crow_tengu', 'spiderling'],           boss: 'tsuchigumo', bossLv: 82, mult: 3.25, bmult: 3.0 },
+  marble:    { name: '오행산',     city: 'hoian',    lv: 65, foes: ['ma_da', 'python', 'leopard'],                boss: 'thuongluong', bossLv: 86, mult: 4.5, bmult: 4.0 },
+  wat:       { name: '밀림 폐사원', city: 'ayutthaya', lv: 70, foes: ['phi_pop', 'wild_elephant', 'cobra'],       boss: 'naga',     bossLv: 90, mult: 2.85, bmult: 3.0 },
+  blackship: { name: '흑선 밀수항', city: 'macau',    lv: 75, foes: ['renegade', 'wako_gun', 'water_bandit'],      boss: 'den_macau', bossLv: 93, mult: 4.5, bmult: 3.8, den: true, chief: 'pirate_chief' },
+  fuji:      { name: '후지산',     city: 'edo',      lv: 80, foes: ['oni', 'crow_tengu', 'kappa', 'spiderling'],  boss: 'orochi',   bossLv: 96, mult: 3.25, bmult: 3.2 },
+  krakatau:  { name: '불의 섬',     city: 'banten',   lv: 86, foes: ['wisp', 'kuntilanak', 'leopard', 'cobra'],    boss: 'banaspati', bossLv: 100, mult: 3.35, bmult: 4.0 },
+  jungle:    { name: '루손 밀림',   city: 'luzon',    lv: 35, foes: ['croc', 'tikbalang', 'manananggal', 'monkey'], boss: 'aswang',   bossLv: 70 },
 };
 export const HUNT_STAGES = 3;
 
@@ -491,7 +623,7 @@ export const ACHIEVEMENTS = [
   { id: 'hero',         name: '영웅과 함께',   desc: '영웅 용병 영입', title: '영웅의 벗' },
   { id: 'beast20',      name: '견문록',       desc: '적 도감에 20종 올리기', title: '박물가' },
   { id: 'beast_all',    name: '천하 요괴록',   desc: '적 도감을 모두 채우기', title: '백귀를 아는 자' },
-  { id: 'den3',         name: '산채 소탕',     desc: '세 산채의 두령을 모두 토벌', title: '포도대장' },
+  { id: 'den3',         name: '산채 소탕',     desc: '모든 산채의 두령을 토벌', title: '포도대장' },
   { id: 'legend',       name: '봉인 해제',     desc: '전설 요괴 용병 획득', title: '요괴 사냥꾼' },
   { id: 'war',          name: '참전',         desc: '전쟁에서 전공 세우기', title: '의병' },
   { id: 'rank2',        name: '벼슬길',       desc: '관직 2단계 달성', title: '나리' },
@@ -500,7 +632,7 @@ export const ACHIEVEMENTS = [
   { id: 'smith',        name: '명품 장비',     desc: '명품 장비 만들기', title: '장인의 벗' },
   { id: 'plus10',       name: '극한 강화',     desc: '장비를 +10까지 강화', title: '쇠를 다루는 자' },
   { id: 'yut',          name: '모 잡았다',     desc: '윷놀이에서 윷이나 모 맞히기', title: '윷판 도사' },
-  { id: 'frontier',     name: '팔방 유람',     desc: '아홉 도시를 모두 가 보기', title: '천하 행상' },
+  { id: 'frontier',     name: '팔방 유람',     desc: '모든 도시를 가 보기', title: '천하 행상' },
   { id: 'monopoly',     name: '독점',         desc: '특산품 독점 허가 받기', title: '도고' },
   { id: 'top1',         name: '천하제일 상단', desc: '자산 순위 1위', title: '천상(天商)' },
 ];
@@ -552,6 +684,13 @@ export const CHARMS = {
   white_pearl:{ name: '백사 여의주', icon: '珠', legend: 'baeksa',   base: { sp: 0.25, exp: 0.15 },    plus: { sp: 0.03, exp: 0.02 } },
   sea_conch: { name: '해령 소라',   icon: '螺', legend: 'umibozu',  base: { ward: 0.08, sp: 0.20 },   plus: { ward: 0.01, sp: 0.03 } },
   kiji_ember:{ name: '키지무나 불씨', icon: '炎', legend: 'kijimuna', base: { spd: 0.15, crit: 0.10 }, plus: { spd: 0.02, crit: 0.01 } },
+  bulga_iron:{ name: '불가사리 쇳조각', icon: '鐵', legend: 'bulgasari', base: { ward: 0.12, drain: 0.04 }, plus: { ward: 0.012, drain: 0.006 } },
+  nine_feather:{ name: '구두조 깃',  icon: '羽', legend: 'jiutou',   base: { sp: 0.25, spd: 0.10 },   plus: { sp: 0.03, spd: 0.015 } },
+  spider_knot:{ name: '거미줄 매듭', icon: '網', legend: 'tsuchigumo', base: { ward: 0.08, crit: 0.12 }, plus: { ward: 0.01, crit: 0.012 } },
+  jiao_scale:{ name: '교룡 비늘',   icon: '鱗', legend: 'thuongluong', base: { drain: 0.10, ward: 0.08 }, plus: { drain: 0.012, ward: 0.01 } },
+  naga_gem:  { name: '나가 보주',   icon: '寶', legend: 'naga',     base: { sp: 0.20, drain: 0.10 },  plus: { sp: 0.03, drain: 0.012 } },
+  orochi_fang:{ name: '오로치 독니', icon: '牙', legend: 'orochi',   base: { crit: 0.20, drain: 0.06 }, plus: { crit: 0.015, drain: 0.008 } },
+  hell_core: { name: '업화의 핵',   icon: '炎', legend: 'banaspati', base: { crit: 0.15, sp: 0.20 },  plus: { crit: 0.015, sp: 0.03 } },
   aswang_claw:{ name: '아스왕 손톱', icon: '爪', legend: 'aswang',   base: { drain: 0.15, crit: 0.08 }, plus: { drain: 0.015, crit: 0.01 } },
 };
 export const CHARM_CRAFT = { cost: 800, mats: { hide: 2, spirit: 1 } };
@@ -563,7 +702,8 @@ export const LEGEND_CHARM_DROP = 0.35;
 
 // ---------- 점포, 교역대 ----------
 export const SHOP = {
-  price: { hanyang: 7000, busanpo: 5000, beijing: 8000, hangzhou: 7000, nagasaki: 6000, kyoto: 7000, geonju: 4000, naha: 4500, luzon: 5000 },
+  price: { hanyang: 7000, busanpo: 5000, beijing: 8000, hangzhou: 7000, nagasaki: 6000, kyoto: 7000, geonju: 4000, naha: 4500, luzon: 5000,
+    pyongyang: 5000, uiju: 4000, nanjing: 7500, guangzhou: 7000, macau: 6500, osaka: 7000, edo: 6000, hoian: 5000, ayutthaya: 5500, banten: 5000 },
   upgrade: [null, 6000, 15000],      // 2단계, 3단계로 올리는 값
   rent: [0, 250, 600, 1200],         // 매달 기본 수입
   store: [0, 100, 200, 400],         // 창고 칸
@@ -597,6 +737,7 @@ export const BONDS = [
   { id: 'wokou',    name: '왜구 토벌',     need: ['ming_shield', 'ming_marine'],      eff: { ward: 0.08 }, desc: '받는 피해 −8%', note: '척계광과 등자룡, 해안의 왜구와 싸운 장수들' },
   { id: 'warlords', name: '전국의 맹장',   need: ['japan_spear', 'japan_cavalry'],    eff: { spd: 0.10 },  desc: '속도 +10%', note: '혼다 다다카쓰와 사나다 유키무라, 이름난 두 무장' },
   { id: 'banners',  name: '팔기의 시작',   need: ['jurchen_rider', 'jurchen_axe'],    eff: { atk: 0.10 },  desc: '공격 +10%', note: '누르하치와 에이두, 여진을 하나로 묶은 칸과 맹장' },
+  { id: 'southsea', name: '남해 교역로',   need: ['portugal_halberd', 'banten_pikeman'], eff: { crit: 0.08 }, desc: '치명타 +8%', note: '핀투와 하사누딘, 후추 바닷길에서 만난 떠돌이와 왕' },
   { id: 'islands',  name: '섬의 왕들',     need: ['namman_gunner', 'luzon_kris'],     eff: { drain: 0.06 }, desc: '흡혈 +6%', note: '라자 술레이만과 라푸라푸, 바다 건너 함대에 맞선 섬의 우두머리들' },
 ];
 
