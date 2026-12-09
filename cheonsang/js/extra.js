@@ -9,6 +9,7 @@ import { FACTIONS } from './data.js';
 const FACTIONS_NAME = f => FACTIONS[f]?.name || f;
 import { portrait, unitArtKey } from './art.js';
 import { sfx, jackpot, bigText, coinShower } from './fx.js';
+import { play as music } from './music.js';
 import { esc, won, toast, openSheet, closeSheet, modal } from './kit.js';
 
 let H = null;   // main.js가 넘겨주는 { getS, render }
@@ -325,7 +326,7 @@ export async function checkEnding() {
   if (!s || s.player.ending != null || !goalProgress(s).every(x => x.done)) return;
   s.player.ending = s.day;
   E.log(s, `${s.player.name} 상단이 천하제일이 되어 천상(天商)이라 불리게 되었다.`);
-  sfx.bigcoin(); coinShower(60); bigText('天商', '천하제일 상단');
+  sfx.bigcoin(); coinShower(60); bigText('天商', '천하제일 상단'); music('ending');
   const R = E.ranking(s);
   await modal(`<h3>천상(天商)</h3>
     <p>${E.dateText(0)}에 3,000냥으로 시작한 상단이, ${E.dateText(s.day)} 천하의 돈줄을 쥐었다.</p>

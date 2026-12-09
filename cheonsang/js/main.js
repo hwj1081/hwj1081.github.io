@@ -47,7 +47,7 @@ function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
-  music('city'); XV.setWeather('petal'); XV.resetMoney();
+  music('title'); XV.setWeather('petal'); XV.resetMoney();
   app.innerHTML = `<section class="title">
     ${cityArt('hangzhou')}
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
@@ -86,11 +86,14 @@ function renderCreate() {
   $('#nm').oninput = e => { d.name = e.target.value.trim(); };
 }
 
+// 도시 배경음: 조선·명·일본·북방(여진)·남방(류큐·남양·포르투갈)
+const cityMusic = f => 'city_' + ({ joseon: 'joseon', ming: 'ming', japan: 'japan', jurchen: 'north' }[f] || 'south');
+
 // ---------------- 게임 화면 ----------------
 function render() {
   if (!S) return renderTitle();
   if (S.player.travel) return renderTravel();
-  music('city');
+  music(cityMusic(S.cities[S.player.city].owner));
   for (const n of QU.autoComplete(S)) { sfx.bigcoin(); toast(n, 4200); }
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
   const prevScroll = $('.main')?.dataset.tab === tab + sub ? $('.main').scrollTop : 0;
@@ -530,8 +533,8 @@ function openUnit(uid) {
 
 // ---------------- 이동 ----------------
 function renderTravel() {
-  music('travel');
   const t = S.player.travel;
+  music(t.sea ? 'travel_sea' : 'travel_land');
   const done = t.total - t.left, key = `${t.from}-${t.to}`;
   const status = `${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일`;
   const sec = $('.travel');

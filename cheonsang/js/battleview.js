@@ -6,7 +6,7 @@ import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
 import { portrait, unitArtKey, cityArtUrl } from './art.js';
 import * as XV from './visual.js';
 import { skillTheme } from './visual.js';
-import { HUNTS } from './data.js';
+import { HUNTS, ENEMIES } from './data.js';
 import { sfx } from './fx.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
@@ -40,7 +40,9 @@ export function rankHtml(rec) {
 }
 
 export function runBattle(s, { title, enemies, ctx }) {
-  music('battle');
+  const k = ctx?.kind;
+  music(k === 'tower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
+    : (k === 'weekly' || ctx?.boss || enemies.some(e => ENEMIES[e.eid]?.boss || UNITS[e.tid || e.eid]?.rarity === 4)) ? 'battle_boss' : 'battle');
   return new Promise(resolve => {
     const b = createBattle(s, partyUnits(s), enemies);
     b.autoSkill = pref.auto;
