@@ -1,5 +1,5 @@
 // 장수 카드: 초상화 전면 + 나무·금테 틀. 큰 카드는 눌러서 뒤집는다.
-import { h, icon, modal, fmt, toast } from './dom.js';
+import { h, icon, modal, fmt, toast, fill } from './dom.js';
 import { portrait } from '../art.js';
 import { fac } from '../data/factions.js';
 import { cityById } from '../data/cities.js';
@@ -11,7 +11,7 @@ import {
 } from '../engine/officers.js';
 import { j } from '../josa.js';
 
-const STATUS = { serving: '임관', free: '재야', captive: '포로', injured: '부상', dead: '전사' };
+const STATUS = { serving: '임관', free: '재야', captive: '포로', injured: '부상', dead: '전사', hostage: '인질' };
 const pct = p => Math.round(p * 100) + '%';
 
 function gems(rank) {
@@ -59,6 +59,7 @@ function back(st, o, live) {
       h('tr', {}, h('th', {}, '병종'), h('td', {}, UNITS[o.unit] + (live?.troops ? ` · ${fmt(live.troops)}명 · 훈련 ${live.train}` : ''))),
       live && h('tr', {}, h('th', {}, '상태·위치'), h('td', {}, `${STATUS[live.status] || ''} · ${where}`)),
       live && h('tr', {}, h('th', {}, '경험'), h('td', {}, lvRow)),
+      live?.spouse && h('tr', {}, h('th', {}, '혼인'), h('td', {}, `${fac(live.spouse).name} 왕가와 혼인`)),
       loyal && h('tr', {}, h('th', {}, '충성'), h('td', {}, h('span', { class: 'meter' + (live.loyalty < 40 ? ' low' : '') }, h('i', { style: { width: live.loyalty + '%' } })),
         ` ${live.loyalty}`, h('small', { class: 'tgt' }, ` → ${loyaltyTarget(st, id)}`)))),
     h('div', { class: 'bk-stats' }, ...s.map((v, i) =>
@@ -132,7 +133,7 @@ export function showCard(st, id, { onChange } = {}) {
       if (e.target.closest('.face.back') && e.target.closest('.skills,.bonds,.bk-stats')) return; // 뒷면 읽는 중 스크롤 터치는 뒤집지 않음
       flipped = !flipped; card.classList.toggle('flipped', flipped);
     });
-    wrap.replaceChildren(card, st ? actions(st, id, () => { draw(); onChange?.(); }, () => close()) : null,
+    fill(wrap, card, st ? actions(st, id, () => { draw(); onChange?.(); }, () => close()) : null,
       h('p', { class: 'hint' }, '카드를 누르면 뒤집힙니다'));
   }
   draw();

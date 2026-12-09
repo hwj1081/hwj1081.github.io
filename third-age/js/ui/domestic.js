@@ -12,6 +12,7 @@ import { ROWS, FORMATIONS, defenseOf } from '../engine/battle.js';
 import { planBattle, playBattle } from './battle.js';
 import { neighbors } from '../data/cities.js';
 import { fac } from '../data/factions.js';
+import { playerCanAttack, level, levelName } from '../engine/diplomacy.js';
 import { RANKS } from '../data/officers.js';
 
 const orderLabel = o => {
@@ -74,10 +75,10 @@ function chooseCommand(st, oid, refresh) {
     } },
       h('span', { class: 'cn' }, c.name), h('span', { class: 'cs' }, stat), h('small', {}, sub || c.desc));
   });
-  const foes = neighbors(live.city).filter(n => st.cities[n].owner !== st.player);
+  const foes = neighbors(live.city).filter(n => st.cities[n].owner !== st.player && playerCanAttack(st, st.cities[n].owner));
   items.push(h('button', { class: 'cmd war', disabled: !foes.length || live.troops < 100, onclick: () => { close(); chooseTarget(st, oid, foes, refresh); } },
     h('span', { class: 'cn' }, '출정'), h('span', { class: 'cs' }, `통솔 ${live.s[1]}`),
-    h('small', {}, !foes.length ? '이웃한 적의 성이 없다' : live.troops < 100 ? '병력이 모자라다' : `이웃한 적 성 ${foes.length}곳 — 편성과 진형을 정한다`)));
+    h('small', {}, !foes.length ? '칠 수 있는 이웃 성이 없다 (동맹·휴전 제외)' : live.troops < 100 ? '병력이 모자라다' : `이웃한 적 성 ${foes.length}곳 — 편성과 진형을 정한다`)));
   close = modal(h('div', { class: 'cmd-pick' },
     h('div', { class: 'who' }, h('img', { src: portrait(o, true), alt: '' }),
       h('div', {}, h('b', {}, o.name), h('small', {}, `병력 ${fmt(live.troops)} / ${fmt(troopCap(st, oid))} · 훈련 ${live.train}`))),

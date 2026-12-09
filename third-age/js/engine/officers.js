@@ -62,6 +62,7 @@ export function loyaltyTarget(st, oid) {
   if (officerById[oid].faction === live.faction) t += 10; // 본래 이 나라 사람
   t += activeBonds(st, oid).length * 5;
   if (st.factions[live.faction].gold <= 0) t -= 10;         // 급료가 밀림
+  if (live.spouse) t = Math.max(t, 70);                     // 혼인한 장수는 쉽게 떠나지 않는다
   return Math.max(0, Math.min(100, Math.round(t)));
 }
 

@@ -1,5 +1,5 @@
 // 출전 편성 화면과 전투 재생 화면
-import { h, icon, fmt, modal, toast } from './dom.js';
+import { h, icon, fmt, modal, toast, fill } from './dom.js';
 import { officerById, UNITS, STAT_NAMES } from '../data/officers.js';
 import { cityById, TERRAIN, neighbors as neighborsOf } from '../data/cities.js';
 import { fac } from '../data/factions.js';
@@ -8,6 +8,7 @@ import { portrait, battleArt, emblem } from '../art.js';
 import { ROWS, FORMATIONS, formationOk, attackers, defenseOf, predict, unitMul, UNIT_NOTE, battleTitle } from '../engine/battle.js';
 import { cityFx } from '../engine/domestic.js';
 import { j } from '../josa.js';
+import { level, levelName } from '../engine/diplomacy.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -70,10 +71,11 @@ export function planBattle(st, from, target, { preset, onDone } = {}) {
     const chosen = ids.filter(Boolean);
     const p = chosen.length ? predict(st, { atk: { fid: st.player, from, ids, form }, def }) : 0;
     const fx = cityFx(st, target);
-    box.replaceChildren(
+    fill(box, 
       h('div', { class: 'plan-head', style: { backgroundImage: `url(${battleArt(tc.terrain, (fx.def || 0) > 0 || tc.def >= 4)})` } },
         h('div', {}, h('small', {}, `${cityById[from].name}에서 출정`), h('h2', {}, `${tc.name} 공략`),
           h('span', {}, `${fac(ts.owner).name} · ${TERRAIN[tc.terrain]} · 방어 ${'■'.repeat(tc.def)}${fx.def ? ` · 성벽 +${fx.def}` : ''}`))),
+      ts.owner && level(st, st.player, ts.owner) !== 'hostile' ? h('p', { class: 'warn' }, `${j(fac(ts.owner).name, '과/와')}는 지금 ${levelName(level(st, st.player, ts.owner))} 관계다. 출정하면 전쟁이 된다.`) : null,
       h('h4', { class: 'sec-h' }, '적의 수비'),
       enemyRow(),
       h('h4', { class: 'sec-h' }, '우리 편성'),

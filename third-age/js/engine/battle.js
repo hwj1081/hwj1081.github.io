@@ -7,6 +7,7 @@ import { OFFICER_SKILLS, SKILLS, BONDS } from '../data/skills.js';
 import { DIFFICULTY } from './state.js';
 import { cityFx } from './domestic.js';
 import { sideOf, isRuler, rulerOf, gainExp, capture, nearestCity } from './officers.js';
+import { PERSONA, AI_WAR, canAttack } from './diplomacy.js';
 import { j } from '../josa.js';
 
 export const ROWS = ['선봉', '중군', '후위'];
@@ -306,7 +307,7 @@ export function checkFall(st, fid) {
 }
 
 // AI 출정 ---------------------------------------------------------------
-const AGGR = { easy: 0.2, normal: 0.3, hard: 0.4 };
+const AGGR = { easy: 0.7, normal: 1, hard: 1.3 };
 const GRACE = { easy: 6, normal: 4, hard: 2 };
 export function aiPlans(st, rnd = Math.random) {
   const plans = [];
@@ -315,8 +316,8 @@ export function aiPlans(st, rnd = Math.random) {
   const busy = new Set(); // 이미 공격받기로 된 도시
   for (const [fid, F] of Object.entries(st.factions)) {
     if (!F.alive || fid === st.player) continue;
-    if (rnd() > (AGGR[st.difficulty] ?? 0.3)) continue;
-    const side = factionById[fid].side;
+    const [war, need] = AI_WAR[PERSONA[fid]] || [0.3, 0.6];
+    if (rnd() > war * (AGGR[st.difficulty] ?? 1)) continue;
     let best = null;
     for (const [cid, cs] of Object.entries(st.cities)) {
       if (cs.owner !== fid) continue;
@@ -327,13 +328,12 @@ export function aiPlans(st, rnd = Math.random) {
         const ts = st.cities[n];
         if (ts.owner === fid || busy.has(n)) continue;
         if (ts.owner === st.player && months < (GRACE[st.difficulty] ?? 4)) continue; // 처음 몇 달은 플레이어를 건드리지 않는다
-        const tside = ts.owner ? factionById[ts.owner].side : null;
-        if (tside === side) continue;               // 같은 진영끼리는 싸우지 않는다 (외교는 M5)
+        if (!canAttack(st, fid, ts.owner, rnd)) continue; // 동맹·휴전·우호는 치지 않는다
         if (!ts.owner && rnd() < 0.6) continue;     // 중립 마을은 가끔만
         const plan = { atk: { fid, from: cid, ids: [...ids, null, null].slice(0, 3), form: 'atk' }, def: defenseOf(st, n) };
         const p = predict(st, plan, 10);
         const score = p + (ts.owner === st.player ? 0.02 : 0) + rnd() * 0.1;
-        if (p >= 0.6 && (!best || score > best.score)) best = { plan, score };
+        if (p >= need && (!best || score > best.score)) best = { plan, score };
       }
     }
     if (best) { busy.add(best.plan.def.city); plans.push(best.plan); }

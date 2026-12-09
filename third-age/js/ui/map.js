@@ -1,5 +1,5 @@
 // 지도 화면: 유화 지도 + 길 + 세력 깃발. 끌어서 이동, 두 손가락(또는 휠)으로 확대.
-import { h, icon, fmt, modal, toast } from './dom.js';
+import { h, icon, fmt, modal, toast, fill } from './dom.js';
 import { CITIES, ROADS, cityById, neighbors, TERRAIN } from '../data/cities.js';
 import { FACTIONS, fac } from '../data/factions.js';
 import { officerById } from '../data/officers.js';
@@ -12,6 +12,8 @@ import { idleOfficers } from '../engine/turn.js';
 import { rosterScreen } from './roster.js';
 import { planBattle, attackSources } from './battle.js';
 import { attackers } from '../engine/battle.js';
+import { diplomacyScreen } from './diplomacy.js';
+import { level, levelName, link, playerCanAttack } from '../engine/diplomacy.js';
 
 const MW = 1536, MH = 1024;
 const capitals = new Set(FACTIONS.map(f => f.capital));
@@ -50,6 +52,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       const im = m.querySelector('img'); im.src = emblemMark(own); im.classList.toggle('art', hasArt('emblem-' + (own || 'lord')));
       m.classList.toggle('mine', own === st.player);
       m.classList.toggle('neutral', !own);
+      m.classList.toggle('ally', !!own && own !== st.player && level(st, st.player, own) === 'ally');
       m.classList.toggle('tgt', Object.values(st.orders).some(o => o.cmd === 'attack' && o.target === c.id));
     }
   }
@@ -120,7 +123,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
   const top = h('header', { class: 'hud top' });
   function paintTop() {
     const me = st.factions[st.player];
-    top.replaceChildren(
+    fill(top, 
       h('img', { class: 'hud-emb', src: emblem(st.player), alt: '' }),
       h('div', { class: 'hud-name' }, h('b', {}, player.name), h('small', {}, `${dateText(st.date)} · ${season(st.date.m)}`)),
       h('div', { class: 'hud-res' },
@@ -131,7 +134,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
   const idleBtn = h('button', { class: 'btn small idle', onclick: nextIdle });
   const bottom = h('footer', { class: 'hud bottom' },
     h('button', { class: 'btn small', onclick: () => onMenu() }, '메뉴'),
-    h('button', { class: 'btn small', onclick: showRealm }, '세력'),
+    h('button', { class: 'btn small', onclick: () => diplomacyScreen(st, { onChange: () => api.refresh() }) }, '외교'),
     h('button', { class: 'btn small', onclick: () => rosterScreen(st, { onChange: () => api.refresh(), onGo: id => { centerOn(id); openCity(id, 'officers'); } }) }, '장수'),
     idleBtn,
     h('button', { class: 'btn gold', onclick: () => onEndTurn() }, '턴 종료'));
@@ -191,7 +194,9 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
             kv('민심', h('span', { class: 'meter' }, h('i', { style: { width: cs.morale + '%' } })), ' ' + cs.morale),
             kv('병력', fmt(troops)),
             kv('태수', gov ? gov.name : '없음')),
-          cs.owner !== st.player && attackSources(st, id).length ? h('button', { class: 'btn gold wide war', onclick: () => {
+          cs.owner && cs.owner !== st.player ? kv('관계', h('span', { class: 'rel ' + level(st, st.player, cs.owner) }, levelName(level(st, st.player, cs.owner))), link(st, st.player, cs.owner).truce > 0 ? ` 휴전 ${link(st, st.player, cs.owner).truce}달` : '') : null,
+          cs.owner !== st.player && attackSources(st, id).length && !playerCanAttack(st, cs.owner) ? h('p', { class: 'note' }, `${link(st, st.player, cs.owner).ally ? '동맹' : '휴전'} 중이라 칠 수 없다. 외교에서 먼저 관계를 끊어야 한다.`) : null,
+          cs.owner !== st.player && attackSources(st, id).length && playerCanAttack(st, cs.owner) ? h('button', { class: 'btn gold wide war', onclick: () => {
             const src = attackSources(st, id);
             const go = from => planBattle(st, from, id, { onDone: refresh });
             if (src.length === 1) return go(src[0]);
@@ -235,17 +240,6 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     s.classList.remove('in'); setTimeout(() => s.remove(), 220);
   }
   const kv = (k, ...v) => h('div', { class: 'kvr' }, h('span', {}, k), h('b', {}, ...v));
-
-  function showRealm() {
-    const rows = FACTIONS.map(f => {
-      const cities = factionCities(st, f.id).length;
-      return h('tr', { class: f.id === st.player ? 'me' : '' },
-        h('td', {}, h('img', { class: 'emb-s', src: emblem(f.id), alt: '' }), f.name),
-        h('td', {}, cities), h('td', {}, fmt(factionTroops(st, f.id))), h('td', {}, fmt(st.factions[f.id].gold)));
-    });
-    modal(h('div', { class: 'realm' }, h('h2', {}, '천하 판도'),
-      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, '세력'), h('th', {}, '도시'), h('th', {}, '병력'), h('th', {}, '금'))), h('tbody', {}, rows))));
-  }
 
   const api = {
     refresh() { paintMarkers(); paintTop(); paintIdle(); if (sheet && sheetShow) sheetShow(sheetTab); },

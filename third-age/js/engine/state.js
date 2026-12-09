@@ -2,8 +2,9 @@
 import { FACTIONS } from '../data/factions.js';
 import { CITIES } from '../data/cities.js';
 import { OFFICERS, START_TROOPS } from '../data/officers.js';
+import { initDiplomacy } from './diplomacy.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -58,6 +59,8 @@ export function newGame(playerFaction, difficulty = 'normal') {
     factions, cities, officers,
     orders: {},   // 이번 달 명령 {장수id: {cmd, ...}}
     reports: [],  // 지난 월말 보고 (최근 12개)
+    dip: initDiplomacy(), // 세력 사이 관계
+    proposals: [], // 다른 세력이 보내온 제안
   };
 }
 
@@ -96,6 +99,10 @@ function migrate(s) {
   if (s.version === 3) { // M3 → M4: 군주 승계
     for (const f of FACTIONS) if (s.factions[f.id]) s.factions[f.id].ruler ??= f.ruler;
     s.version = 4;
+  }
+  if (s.version === 4) { // M4 → M5: 외교
+    s.dip = initDiplomacy(); s.proposals = [];
+    s.version = 5;
   }
   return s.version === SAVE_VERSION ? s : null;
 }
