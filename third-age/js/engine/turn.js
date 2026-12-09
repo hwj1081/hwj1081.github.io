@@ -1,0 +1,87 @@
+// 턴(한 달) 처리. 명령 실행 → 수입·지출 → 민심 → 날짜. 월말 보고를 돌려준다.
+import { CITIES, cityById } from '../data/cities.js';
+import { FACTIONS } from '../data/factions.js';
+import { officerById } from '../data/officers.js';
+import { execute, autoOrder, canOrder, cityIncome, upkeep, cityFx } from './domestic.js';
+import { dateText, season } from './state.js';
+
+// 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
+export function idleOfficers(st) {
+  return Object.keys(st.officers).filter(id =>
+    canOrder(st, id) && !st.orders[id] && !st.cities[st.officers[id].city].policy);
+}
+
+export function endTurn(st, rnd = Math.random) {
+  const rep = { date: { ...st.date }, title: dateText(st.date), mine: [], world: [], income: null, found: [] };
+  const say = (fid, text) => { if (fid === st.player) rep.mine.push(text); };
+
+  // 1) 명령: 플레이어의 직접 명령 → 위임 도시 → AI 세력 (도시 순서대로)
+  const ids = Object.keys(st.officers);
+  for (const oid of ids) {
+    const order = st.orders[oid];
+    if (!order || !canOrder(st, oid)) continue;
+    const r = execute(st, oid, order, rnd);
+    if (r) say(st.player, r.text || r);
+    if (r?.found) rep.found.push(r.found);
+  }
+  for (const oid of ids) {
+    const live = st.officers[oid];
+    if (st.orders[oid] || !canOrder(st, oid, live.faction)) continue;
+    const cs = st.cities[live.city];
+    const isPlayer = live.faction === st.player;
+    if (isPlayer && !cs.policy) continue;
+    const order = autoOrder(st, oid, isPlayer ? cs.policy : 'bal');
+    const r = execute(st, oid, order, rnd);
+    if (r && isPlayer) say(st.player, (r.text || r) + ' (위임)');
+    if (r?.found && isPlayer) rep.found.push(r.found);
+  }
+  st.orders = {}; st.devDone = {};
+
+  // 2) 수입과 지출
+  for (const f of FACTIONS) {
+    const F = st.factions[f.id];
+    if (!F.alive) continue;
+    let gold = 0, food = 0;
+    for (const c of CITIES) {
+      if (st.cities[c.id].owner !== f.id) continue;
+      const inc = cityIncome(st, c.id);
+      gold += inc.gold; food += inc.food;
+    }
+    const up = upkeep(st, f.id);
+    F.gold += gold - up.gold; F.food += food - up.food;
+    if (f.id === st.player) rep.income = { gold, food, salary: up.gold, ration: up.food, harvest: st.date.m === 9 };
+    // 굶주림: 식량이 바닥나면 병사가 달아난다
+    if (F.food < 0) {
+      F.food = 0;
+      for (const [id, o] of Object.entries(st.officers)) if (o.faction === f.id && o.status === 'serving') o.troops = Math.round(o.troops * 0.92);
+      for (const c of CITIES) if (st.cities[c.id].owner === f.id) st.cities[c.id].morale = Math.max(0, st.cities[c.id].morale - 5);
+      say(f.id, '식량이 바닥나 병사들이 흩어지고 민심이 흉흉하다!');
+    }
+    if (F.gold < 0) F.gold = 0;
+  }
+  if (rep.income?.harvest) rep.mine.unshift('가을걷이가 끝나 창고가 가득 찼다.');
+
+  // 3) 민심: 태수의 매력을 향해 천천히 움직이고, 건물 효과를 더한다
+  for (const c of CITIES) {
+    const cs = st.cities[c.id];
+    if (!cs.owner) continue;
+    const gov = cs.governor && st.officers[cs.governor]?.city === c.id ? officerById[cs.governor] : null;
+    const target = 45 + (gov ? gov.s[4] / 4 : 0);
+    const fx = cityFx(st, c.id);
+    cs.morale += Math.sign(target - cs.morale) * Math.min(1, Math.abs(target - cs.morale)) + (fx.morale || 0);
+    cs.morale = Math.max(0, Math.min(100, Math.round(cs.morale)));
+  }
+
+  // 4) 날짜
+  st.date.m++;
+  if (st.date.m > 12) { st.date.m = 1; st.date.y++; }
+  if (st.date.m === 9) rep.world.push('들판이 누렇게 익어 간다. 이달에 수확이 있다.');
+  if (st.date.m === 12) rep.world.push('겨울이 다가온다.');
+
+  st.reports.unshift(rep);
+  st.reports.length = Math.min(st.reports.length, 12);
+  return rep;
+}
+
+export { season };
+export const cityName = id => cityById[id]?.name;

@@ -3,7 +3,7 @@ import { FACTIONS } from '../data/factions.js';
 import { CITIES } from '../data/cities.js';
 import { OFFICERS, START_TROOPS } from '../data/officers.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -24,7 +24,8 @@ export function newGame(playerFaction, difficulty = 'normal') {
       owner: c.owner,
       morale: c.owner ? 65 + c.pop * 3 : 55, // 민심
       buildings: Array(6).fill(null),
-      governor: null,
+      governor: null, general: null, advisor: null,
+      policy: null, // 위임 방침: null 직접, dev 내정, mil 군사, bal 균형
     };
   }
   const officers = {};
@@ -34,7 +35,7 @@ export function newGame(playerFaction, difficulty = 'normal') {
       city: o.city,
       troops: o.faction ? START_TROOPS[o.rank] : 0,
       loyalty: o.faction ? 80 : 0,
-      level: 1, exp: 0,
+      level: 1, exp: 0, train: 50,
       status: o.faction ? 'serving' : 'free', // serving 임관 / free 재야 / captive 포로 / injured 부상 / dead 전사
       hidden: !o.faction, // 재야 장수는 탐색으로 찾아야 보인다
     };
@@ -52,7 +53,8 @@ export function newGame(playerFaction, difficulty = 'normal') {
     player: playerFaction,
     difficulty,
     factions, cities, officers,
-    log: [],
+    orders: {},   // 이번 달 명령 {장수id: {cmd, ...}}
+    reports: [],  // 지난 월말 보고 (최근 12개)
   };
 }
 
@@ -78,7 +80,12 @@ export function factionCities(st, fid) {
 // 저장 ---------------------------------------------------------------
 function migrate(s) {
   if (!s || typeof s !== 'object' || !s.version) return null;
-  // 버전이 오르면 여기에 단계별 변환을 둔다.
+  if (s.version === 1) { // M1 → M2: 명령·관직·위임·훈련도
+    for (const c of Object.values(s.cities)) Object.assign(c, { general: null, advisor: null, policy: null });
+    for (const o of Object.values(s.officers)) o.train = 50;
+    s.orders = {}; s.reports = []; delete s.log;
+    s.version = 2;
+  }
   return s.version === SAVE_VERSION ? s : null;
 }
 
@@ -88,6 +95,12 @@ export function save(st, key = SAVE_KEY, store = globalThis.localStorage) {
 
 export function load(key = SAVE_KEY, store = globalThis.localStorage) {
   try { return migrate(JSON.parse(store.getItem(key))); } catch { return null; }
+}
+
+export const SLOTS = ['ta-slot1', 'ta-slot2', 'ta-slot3'];
+export function slotInfo(key, store = globalThis.localStorage) {
+  const s = load(key, store);
+  return s ? { date: s.date, player: s.player, difficulty: s.difficulty } : null;
 }
 
 export function hasSave(key = SAVE_KEY, store = globalThis.localStorage) {
