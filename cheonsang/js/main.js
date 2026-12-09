@@ -16,7 +16,7 @@ import * as XV from './visual.js';
 import * as RD from './road.js';
 import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
-import { TRAITS, CLASS_TRAIT, TRAIT_LEVEL } from './data.js';
+import { TRAITS, CLASS_TRAIT, TRAIT_LEVEL, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
@@ -461,30 +461,30 @@ function legendBlock(u) {
   const L = LEGEND_FORM[u.tid], Tr = TRIALS[u.tid], uid = u.uid;
   const legNeed = Object.entries(LEGEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
   if (E.legendTaken(S, u)) return `<div class="card legnote">이미 「${esc(L.name)}」이(가) 상단에 있다. 역사 인물은 한 명씩만 될 수 있어, 이 용병은 영웅으로 남는다.</div>`;
-  if (!u.trial) {
+  if (!u.trial && !E.isHero(u)) {
     const why = E.canTrial(S, u);
     return `<div class="card legnote"><b>전설 시험 · ${esc(Tr.title)}</b><div class="stat">${esc(Tr.desc)}</div>
       <div class="dim2">이기면 「${esc(L.name)}」(으)로 전직할 수 있다. 일행은 다 나은 몸으로 나서고, 져도 돈은 잃지 않는다.</div>
       <button class="legbtn" style="width:100%;margin-top:8px" data-act="trial" data-u="${uid}" ${why ? 'disabled' : ''}>시험에 나서기<small style="display:block;margin-top:2px">${why ? esc(why) : `적 ${Tr.foes.length}명 · Lv${u.lv + Math.min(...Tr.foes.map(f => f[1]))}~${u.lv + Math.max(...Tr.foes.map(f => f[1]))}`}</small></button></div>`;
   }
-  return `<button class="${u.lv >= LEGEND.level ? 'pri' : ''} legbtn" style="width:100%;margin-top:8px" data-act="legend" data-u="${uid}">전설 「${esc(L.name)}」(으)로 전직<small style="display:block;margin-top:2px">시험 통과 · ${won(LEGEND.cost)} · ${legNeed} · 능력치 25% 상승, 필살기 「${SKILLS[L.skill].name}」</small></button>`;
+  return `<button class="${u.lv >= LEGEND.level ? 'pri' : ''} legbtn" style="width:100%;margin-top:8px" data-act="legend" data-u="${uid}">전설 「${esc(L.name)}」(으)로 전직<small style="display:block;margin-top:2px">${E.isHero(u) ? '' : '시험 통과 · '}${won(LEGEND.cost)} · ${legNeed} · 능력치 25% 상승, 필살기 「${SKILLS[L.skill].name}」</small></button>`;
 }
 function openUnit(uid) {
   const u = E.unitById(S, uid); if (!u) return;
   const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u), hero = E.isHero(u);
-  const canPro = T.rarity === 1 && !u.promoted;
+  const canPro = (T.rarity === 1 || hero) && !u.promoted;
   const canAsc = u.promoted && !u.ascended && ASCEND_FORM[u.tid];
   const canLeg = u.ascended && !u.legend && LEGEND_FORM[u.tid];
   const sk = E.unitSkill(u);
   // 전직 길: 일반 → 정예 → 영웅
   const tierN = E.unitTier(u);
-  const path = T.rarity === 1 && ASCEND_FORM[u.tid] ? `<div class="tpath">${[T.name, '정예 ' + T.name, ASCEND_FORM[u.tid].name, LEGEND_FORM[u.tid].name].map((n, i) =>
+  const path = (T.rarity === 1 || hero) && ASCEND_FORM[u.tid] ? `<div class="tpath">${(hero ? [HERO_BASE_NAME[u.tid], PROMOTE_NAME[u.tid]] : [T.name, '정예 ' + T.name]).concat(ASCEND_FORM[u.tid].name, LEGEND_FORM[u.tid].name).map((n, i) =>
     `<span class="${i === tierN ? 'on' : i < tierN ? 'done' : ''} ${i === 3 ? 'leg' : ''}">${'★'.repeat(i + 1)}<b>${esc(n)}</b><small>Lv${[1, PROMOTE.level, ASCEND.level, LEGEND.level][i]}</small></span>`).join('<i>›</i>')}</div>` : '';
   const legNeed = Object.entries(LEGEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
   const ascNeed = Object.entries(ASCEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
   openSheet(`<div class="row" style="align-items:flex-start;gap:14px">
       <div class="ucard r${r}" style="width:120px;flex:none">${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}</div>
-      <div class="sp"><h3>${esc(E.unitName(S, u))}</h3>${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span>
+      <div class="sp"><h3>${esc(E.unitName(S, u))}${hero ? ` <small class="dim2">${esc(E.heroTitle(u))}</small>` : ''}</h3>${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span>
         <div class="stat" style="margin-top:6px">${CLASS[T.cls].name} (${CLASS[T.cls].beats ? `${CLASS[CLASS[T.cls].beats].name}에 강함` : '상성 없음'})</div>
         <div class="stat">Lv${u.lv} · 경험 ${u.exp}/${E.expNeed(u.lv)}</div>
         <div class="stat">체력 ${u.hp}/${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
@@ -499,9 +499,10 @@ function openUnit(uid) {
       <button class="warn" data-act="dismiss" data-u="${uid}">내보내기</button></div>`}
     <div class="two"><button data-act="row" data-u="${uid}">${(u.row || defaultRow(T.cls)) === 'f' ? '뒷줄로 옮기기' : '앞줄로 옮기기'}<small>${(u.row || defaultRow(T.cls)) === 'f' ? '지금: 먼저 맞음' : '지금: 덜 맞음'}</small></button>
     <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
-    ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>정예로 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
+    ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>${hero ? `「${esc(PROMOTE_NAME[u.tid])}」(으)로` : '정예로'} 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
-    ${canLeg ? legendBlock(u) : ''}`);
+    ${canLeg ? legendBlock(u) : ''}
+    ${E.canAwakenKind(u) && !u.awakened ? `<button class="${u.lv >= AWAKEN.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="awaken" data-u="${uid}" ${u.lv < AWAKEN.level ? 'disabled' : ''}>각성<small style="display:block;margin-top:2px">${won(AWAKEN.cost)} · ${Object.entries(AWAKEN.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')} · ${u.lv < AWAKEN.level ? `Lv${AWAKEN.level} 필요` : `능력치 ${Math.round((AWAKEN.mult[T.rarity] - 1) * 100)}% 상승 (한 번뿐)`}</small></button>` : ''}`);
 }
 
 // ---------------- 이동 ----------------
@@ -695,6 +696,11 @@ document.addEventListener('click', async ev => {
       for (const x of E.partyUnits(S)) x.hp = E.unitStats(S, x).hp;   // 시험은 몸을 추스른 채로 치른다
       await runBattle(S, { title: `전설 시험 · ${TRIALS[u.tid].title}`, enemies: E.trialEnemies(S, u), ctx: { kind: 'trial', uid: u.uid } });
       commit(); render(); openUnit(u.uid); break;
+    }
+    case 'awaken': {
+      const u = E.unitById(S, +el.dataset.u);
+      if (fail(E.awaken(S, u.uid))) break;
+      closeSheet(); render(); sfx.bigcoin(); bigText('각성!', E.unitName(S, u)); break;
     }
     case 'promote': case 'ascend': case 'legend': {
       const u = E.unitById(S, +el.dataset.u), before = E.unitTier(u);
