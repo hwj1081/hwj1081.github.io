@@ -481,7 +481,7 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 .lstat small.up { color: #9ccc65; font-size: 11px; } .lstat small.down { color: #e07a5f; font-size: 11px; }
 
 /* ---------- M8 엔딩 ---------- */
-.ending-back { z-index: 60; background: rgba(3,2,1,.9); }
+.ending-back { z-index: 80; background: rgba(3,2,1,.9); }
 .ending { width: min(460px, 100%); max-height: 92vh; overflow-y: auto; border-radius: 12px; border: 1px solid var(--gold3); background: linear-gradient(180deg, #1c130b, #0c0805); animation: pop .4s ease-out; }
 .end-art { position: relative; aspect-ratio: 16 / 10; overflow: hidden; }
 .end-art img { width: 100%; height: 100%; object-fit: cover; display: block; animation: evzoom 14s ease-out both; }
