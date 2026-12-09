@@ -1,5 +1,5 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { CLASS, SKILLS, UNITS, ENEMIES, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT, growth } from './data.js';
+import { CLASS, SKILLS, UNITS, ENEMIES, CLASS_TRAIT, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier } from './data.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
@@ -33,7 +33,7 @@ export function createBattle(s, partyUnits, enemyList) {
 }
 
 function mkEnemy(e, id) {
-  const D = enemyDef(e), m = growth(e.lv, 0.07) * (e.mult || 1);
+  const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1);
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),
@@ -102,13 +102,16 @@ export function advantage(att, def) {
   return 1;
 }
 
+// 격전: 싸움이 길어지면 서로 지쳐 피해는 커지고 회복은 줄어든다 (끝없는 버티기 방지)
+export const FATIGUE_T = 90;
+const fatigue = b => 1 + Math.max(0, b.t - FATIGUE_T) / 15;
 function damage(b, att, def, power) {
   const adv = advantage(att, def);
   const atk = att.atk * (1 + (b.t < att.buffUntil ? att.buffAtk : 0));
   const dfn = def.def * (1 + (b.t < def.buffUntil ? def.buffDef : 0));
   const guard = b.t < def.buffUntil && def.guard ? 1 - def.guard : 1;
   const crit = !!att.crit && Math.random() < att.crit;
-  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0))));
+  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0)) * fatigue(b)));
   def.hp = Math.max(0, def.hp - d);
   if (att.drain && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + Math.round(d * att.drain));
   spGain(def, SP_HIT);
@@ -200,7 +203,7 @@ export function useSkill(b, id) {
   if (S.kind === 'single') { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'multi') for (let i = 0; i < S.n; i++) { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'heal' || S.heal) friends.forEach(t => {
-    const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal));
+    const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal) / fatigue(b) ** 2);
     t.hp = Math.min(t.maxHp, t.hp + h);
     ev.push({ type: 'heal', id: t.id, amt: h });
   });
@@ -226,6 +229,7 @@ export function step(b, dt) {
   const ev = [];
   if (b.over) return ev;
   b.t += dt;
+  if (!b.tired && b.t >= FATIGUE_T) { b.tired = true; const f = b.enemies.find(x => x.hp > 0); if (f) ev.push({ type: 'tag', id: f.id, text: '격전! 모두 지쳐 간다' }); }
   poisonTick(b, dt, ev);
   checkOver(b, ev);
   for (const f of [...b.allies, ...b.enemies]) {
@@ -233,7 +237,7 @@ export function step(b, dt) {
     f.gauge += f.spd * dt * 100 / ACT_TIME;
     if (f.gauge >= 100) {
       f.gauge -= 100;
-      if (has(f, 'regen') && f.hp < f.maxHp) { const h = Math.round(f.maxHp * 0.05); f.hp = Math.min(f.maxHp, f.hp + h); ev.push({ type: 'heal', id: f.id, amt: h }); }
+      if (has(f, 'regen') && f.hp < f.maxHp) { const h = Math.round(f.maxHp * 0.05 / fatigue(b) ** 2); f.hp = Math.min(f.maxHp, f.hp + h); ev.push({ type: 'heal', id: f.id, amt: h }); }
       if (f.boss && bossTurn(b, f, ev)) { checkOver(b, ev); continue; }
       if (canSkill(f) && (f.side === 'e' || b.autoSkill)) ev.push(...useSkill(b, f.id));
       else attack(b, f, ev);

@@ -3,7 +3,7 @@ import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
-  REGION_FOES, CHIEF_CHANCE, growth, LEVEL_REMAP,
+  REGION_FOES, CHIEF_CHANCE, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
 } from './data.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
@@ -132,6 +132,7 @@ export function unitStats(s, u) {
   if (u.promoted) m *= PROMOTE.mult;
   if (u.ascended) m *= ASCEND.mult;
   if (u.legend) m *= LEGEND.mult;
+  if (u.awakened) m *= AWAKEN.mult[UNITS[u.tid].rarity] || 1;
   if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
   const w = u.eq?.w, a = u.eq?.a;
   const atkB = w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0;
@@ -158,7 +159,7 @@ export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
   if (u.legend && LEGEND_FORM[u.tid]) return LEGEND_FORM[u.tid].name;
   if (u.ascended && ASCEND_FORM[u.tid]) return ASCEND_FORM[u.tid].name;
-  return (u.promoted ? '정예 ' : '') + UNITS[u.tid].name;
+  return (u.awakened ? '각성 ' : '') + (u.promoted ? '정예 ' : '') + UNITS[u.tid].name;
 }
 export const unitRarity = u => u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
 // 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
@@ -174,10 +175,11 @@ export function recordCodex(s, u) {
 }
 // 다음 전직 단계 안내 (목록 표시용). 없으면 null
 export function nextStep(s, u) {
-  if (UNITS[u.tid].rarity !== 1) return null;
+  if (canAwakenKind(u)) return u.awakened ? null : { to: '각성', lv: AWAKEN.level, ready: u.lv >= AWAKEN.level };
+  if (UNITS[u.tid].rarity !== 1 && !isHero(u)) return null;
   if (!u.promoted) return { to: '정예', lv: PROMOTE.level, ready: u.lv >= PROMOTE.level };
   if (!u.ascended) return { to: '영웅', lv: ASCEND.level, ready: u.lv >= ASCEND.level };
-  if (!u.legend && !legendTaken(s, u)) return { to: u.trial ? '전설' : '전설 시험', lv: LEGEND.level, ready: u.lv >= LEGEND.level };
+  if (!u.legend && !legendTaken(s, u)) return { to: u.trial || isHero(u) ? '전설' : '전설 시험', lv: LEGEND.level, ready: u.lv >= LEGEND.level };
   return null;
 }
 // 인연: 출전 파티 기준. { nation: {f, n, pct}, bonds: [BOND], eff: {atk, ward, sp, crit, spd, drain} }
@@ -209,12 +211,33 @@ export function canTrial(s, u) {
   if (!s.party.includes(u.uid)) return '시험에 나서려면 출전시켜야 합니다';
   return null;
 }
+// 주인공 직업 이름 (전직 단계별)
+export function heroTitle(u) {
+  if (u.legend) return LEGEND_FORM[u.tid].name;
+  if (u.ascended) return ASCEND_FORM[u.tid].name;
+  return u.promoted ? PROMOTE_NAME[u.tid] : HERO_BASE_NAME[u.tid];
+}
+// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv60에 한 번
+export const canAwakenKind = u => !!AWAKEN.mult[UNITS[u.tid].rarity] && !isHero(u);
+export function awaken(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !canAwakenKind(u) || u.awakened) return '각성할 수 없는 용병입니다';
+  if (u.lv < AWAKEN.level) return `레벨 ${AWAKEN.level} 이상이어야 합니다`;
+  if (s.player.gold < AWAKEN.cost) return '돈이 모자랍니다';
+  for (const [m, n] of Object.entries(AWAKEN.mats)) if ((s.player.mats[m] || 0) < n) return '영석이 모자랍니다 (요괴에게서 얻음)';
+  const before = unitStats(s, u).hp;
+  s.player.gold -= AWAKEN.cost;
+  for (const [m, n] of Object.entries(AWAKEN.mats)) s.player.mats[m] -= n;
+  u.awakened = true;
+  u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  return null;
+}
 export function legendUp(s, uid) {
   const u = unitById(s, uid);
   if (!u || !u.ascended || u.legend || !LEGEND_FORM[u.tid]) return '전설로 전직할 수 없는 용병입니다';
   if (u.lv < LEGEND.level) return `레벨 ${LEGEND.level} 이상이어야 합니다`;
   if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」이(가) 상단에 있습니다`;
-  if (!u.trial) return '먼저 전설 시험을 통과해야 합니다';
+  if (!u.trial && !isHero(u)) return '먼저 전설 시험을 통과해야 합니다';
   if (s.player.gold < LEGEND.cost) return '돈이 모자랍니다';
   for (const [m, n] of Object.entries(LEGEND.mats)) if ((s.player.mats[m] || 0) < n) return '영석이 모자랍니다 (요괴에게서 얻음)';
   const before = unitStats(s, u).hp;
@@ -257,7 +280,7 @@ export function rosterCap(s) { return 6 + Math.max(...Object.keys(FACTIONS).map(
 
 export function promote(s, uid) {
   const u = unitById(s, uid);
-  if (!u || u.promoted || UNITS[u.tid].rarity !== 1) return '전직할 수 없는 용병입니다';
+  if (!u || u.promoted || (UNITS[u.tid].rarity !== 1 && !isHero(u))) return '전직할 수 없는 용병입니다';
   if (u.lv < PROMOTE.level) return `레벨 ${PROMOTE.level} 이상이어야 합니다`;
   if (s.player.gold < PROMOTE.cost) return '돈이 모자랍니다';
   const before = unitStats(s, u).hp;

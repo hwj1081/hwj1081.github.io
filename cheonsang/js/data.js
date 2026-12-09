@@ -262,6 +262,12 @@ export const SKILLS = {
   l_hattori:  { name: '이가의 그림자', kind: 'multi', n: 6, power: 1.25 },
   l_sanada:   { name: '사나다 붉은 갑주', kind: 'all', power: 1.6, rally: 0.25 },
   l_lapulapu: { name: '막탄의 칼날', kind: 'single', power: 5.0 },
+  h_slash2:   { name: '천검 일섬',   kind: 'single', power: 3.6 },
+  h_slash3:   { name: '검신 난무',   kind: 'multi', n: 3, power: 2.3 },
+  h_arrow2:   { name: '연환시',     kind: 'multi', n: 4, power: 1.4 },
+  h_arrow3:   { name: '궁신 천시',   kind: 'multi', n: 6, power: 1.5 },
+  h_thunder2: { name: '오뢰부',     kind: 'all', power: 1.7 },
+  h_thunder3: { name: '구천 뇌정',   kind: 'all', power: 2.0, rally: 0.2 },
   l_nguyen:   { name: '광남 개척',   kind: 'all', power: 1.6, rally: 0.25 },
   l_naresuan: { name: '코끼리 결투', kind: 'single', power: 5.2 },
   l_pinto:    { name: '동방 편력',   kind: 'multi', n: 5, power: 1.5 },
@@ -373,6 +379,9 @@ export const LEGEND_FORM = {
   japan_spear:   { name: '혼다 다다카쓰',   skill: 'l_honda',    tale: '평생 크고 작은 싸움에서 한 번도 다치지 않았다는 창의 명인. 날아가던 잠자리가 창날에 닿아 갈라졌다는 그 창을 든다.' },
   japan_ninja:   { name: '핫토리 한조',     skill: 'l_hattori',  tale: '이가 사람들을 이끈 무사. 위험한 산길에서 주군을 무사히 빼낸 그 길 찾기 솜씨가 상단의 길도 지킨다.' },
   japan_cavalry: { name: '사나다 유키무라', skill: 'l_sanada',   tale: '붉은 갑주의 기마대를 이끈 무장. 마지막 싸움에서 보여 준 돌격은 두고두고 이야기가 되었다.' },
+  hero_sword:    { name: '검신',   skill: 'h_slash3',   tale: '장사꾼의 칼이 천하에 이름을 떨쳤다. 이제 그 검을 막을 자가 없다.' },
+  hero_bow:      { name: '궁신',   skill: 'h_arrow3',   tale: '상단을 지키던 활이 하늘의 별까지 맞힌다는 소문이 바다 건너까지 퍼졌다.' },
+  hero_taoist:   { name: '선인',   skill: 'h_thunder3', tale: '저잣거리의 도사가 마침내 하늘의 이치를 깨쳤다. 부적 한 장에 천둥이 따른다.' },
   daiviet_crossbow:{ name: '응우옌 호앙',   skill: 'l_nguyen',   tale: '남쪽 땅 투안호아와 광남을 맡아 호이안을 큰 항구로 키운 군주. 그가 연 길로 온 바다의 상선이 모여들었다.' },
   siam_elephant: { name: '나레쑤언',       skill: 'l_naresuan', tale: '아유타야를 다시 일으킨 왕. 코끼리 등 위에서 적장과 맞붙은 결투가 전설로 남았다.' },
   portugal_halberd:{ name: '페르낭 멘데스 핀투', skill: 'l_pinto', tale: '동방의 바다를 스무 해 넘게 떠돌며 상인·병사·사절로 살았던 사내. 그의 편력기는 믿기 어려울 만큼 기이했다.' },
@@ -383,32 +392,32 @@ export const LEGEND_FORM = {
 // 전설 시험 전투: 영웅 Lv60이 되면 열림. foes: [적 id, 레벨 더하기]. 이기면 전설 전직(돈·영석)이 가능해진다
 // 적 id가 용병(UNITS)이면 그 병종 병사로, 아니면 ENEMIES의 적으로 나온다. 시험에 나서는 용병은 출전 중이어야 한다
 export const TRIALS = {
-  joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.95 },
-  joseon_infantry:{ title: '행주산성 수비',   desc: '몇 배의 적이 산성을 에워쌌다. 끝까지 버텨라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2], ['japan_spear', 2]], mult: 1.85 },
-  joseon_monk:    { title: '승군의 맹세',     desc: '절을 노리는 잡귀와 산짐승, 낭인을 몰아내라.', foes: [['ghost', 4], ['ghost', 4], ['tiger', 4], ['ronin', 4], ['ronin', 4]], mult: 4.3 },
-  joseon_militia: { title: '의령 매복',       desc: '강나루에서 적의 보급대를 기습하라.', foes: [['japan_spear', 2], ['japan_spear', 2], ['japan_gunner', 2], ['ronin', 3], ['bandit_horse', 4]], mult: 1.85 },
-  joseon_cavalry: { title: '상주 구출',       desc: '사로잡힌 장수를 구하러 단기로 적진에 뛰어들어라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_spear', 2], ['japan_spear', 2]], mult: 1.95 },
-  joseon_cannon:  { title: '진주성',         desc: '성벽에 달라붙는 적을 화포로 막아라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 2], ['japan_samurai', 2], ['japan_cavalry', 2]], mult: 1.7 },
-  ming_spearman:  { title: '평양성 탈환',     desc: '성을 지키는 적을 몰아내고 성문을 열어라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.95 },
-  ming_shield:    { title: '왜구 소탕',       desc: '해안을 어지럽히는 왜구를 원앙진으로 쓸어 내라.', foes: [['ronin', 4], ['ronin', 4], ['ronin', 4], ['japan_samurai', 3]], mult: 3.15 },
-  ming_taoist:    { title: '역병의 산',       desc: '약초가 나는 산에 요괴가 들끓는다. 일행을 지키며 이겨라.', foes: [['ghost', 4], ['ghost', 4], ['kappa', 4], ['kappa', 4], ['ghost', 4]], mult: 2.6 },
-  ming_cavalry:   { title: '대도의 시험',     desc: '북방 기병과 정면으로 맞서라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['jurchen_axe', 3]], mult: 1.9 },
-  ming_navy:      { title: '왜구 선단',       desc: '바다 위에서 적선과 포격전을 벌여라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 3], ['ronin', 3]], mult: 2.15 },
-  ming_marine:    { title: '노량의 밤',       desc: '불타는 바다 한가운데서 적선에 올라타라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['japan_samurai', 3], ['ronin', 3], ['ronin', 3]], mult: 1.75 },
-  japan_gunner:   { title: '철포 시합',       desc: '이름난 사수들과 솜씨를 겨뤄라.', foes: [['japan_gunner', 4], ['japan_gunner', 4], ['japan_gunner', 4], ['namman_gunner', 4]], mult: 2.4 },
-  japan_samurai:  { title: '결투',           desc: '이름 높은 낭인 검객이 결투를 청했다.', foes: [['ronin', 9], ['ronin', 4]], mult: 3.15 },
-  japan_spear:    { title: '백전의 창',       desc: '수많은 싸움터를 지나 상처 없이 돌아와라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 2 },
-  japan_ninja:    { title: '이가 넘기',       desc: '산적이 지키는 험한 산길로 주군을 빼내라.', foes: [['bandit', 5], ['bandit', 5], ['bandit_bow', 5], ['bandit_bow', 5], ['ronin', 4]], mult: 2.7 },
-  japan_cavalry:  { title: '붉은 돌격',       desc: '창병의 벽을 기마대로 뚫어라.', foes: [['japan_spear', 3], ['japan_spear', 3], ['japan_spear', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.6 },
-  jurchen_axe:    { title: '부족 통일',       desc: '맞서는 부족의 용사들을 꺾어라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['tiger', 5]], mult: 2.05 },
-  jurchen_rider:  { title: '팔기의 깃발',     desc: '흩어진 부족과 명의 철기를 함께 상대하라.', foes: [['jurchen_axe', 3], ['jurchen_axe', 3], ['jurchen_rider', 3], ['ming_cavalry', 3]], mult: 1.85 },
-  ryukyu_staff:   { title: '슈리성의 밤',     desc: '성에 밀려든 무사들을 막아라.', foes: [['japan_samurai', 3], ['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.95 },
-  namman_gunner:  { title: '마닐라만',       desc: '바다 건너 온 총병들에게 맞서 만을 지켜라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['bandit_horse', 4]], mult: 2.3 },
-  daiviet_crossbow:{ title: '광남의 바다',  desc: '해안 마을을 노리는 해적선을 쇠뇌로 막아라.', foes: [['wako', 4], ['wako', 4], ['wako_gun', 4], ['pirate_chief', 3]], mult: 2.3 },
-  siam_elephant:  { title: '코끼리 결투',    desc: '적의 전투 코끼리 부대와 정면으로 맞붙어라.', foes: [['siam_elephant', 4], ['siam_elephant', 4], ['japan_gunner', 3], ['japan_gunner', 3]], mult: 1.95 },
-  portugal_halberd:{ title: '상관 수비',    desc: '마카오 상관에 밀려든 해적을 물리쳐라.', foes: [['water_bandit', 5], ['water_bandit', 5], ['wako_gun', 4], ['pirate_chief', 3]], mult: 2.15 },
-  banten_pikeman: { title: '후추 항구',      desc: '항구를 노리는 바다 건너 총병들을 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['portugal_halberd', 3], ['portugal_halberd', 3]], mult: 1.7 },
-  luzon_kris:     { title: '막탄 해변',       desc: '해변에 오른 총병들을 칼 한 자루로 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['luzon_kris', 3]], mult: 2 },
+  joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.22 },
+  joseon_infantry:{ title: '행주산성 수비',   desc: '몇 배의 적이 산성을 에워쌌다. 끝까지 버텨라.', foes: [['japan_samurai', 2], ['japan_spear', 2], ['japan_gunner', 2], ['japan_cavalry', 2], ['japan_spear', 2]], mult: 1.15 },
+  joseon_monk:    { title: '승군의 맹세',     desc: '절을 노리는 잡귀와 산짐승, 낭인을 몰아내라.', foes: [['ghost', 4], ['ghost', 4], ['tiger', 4], ['ronin', 4], ['ronin', 4]], mult: 1.75 },
+  joseon_militia: { title: '의령 매복',       desc: '강나루에서 적의 보급대를 기습하라.', foes: [['japan_spear', 2], ['japan_spear', 2], ['japan_gunner', 2], ['ronin', 3], ['bandit_horse', 4]], mult: 1.15 },
+  joseon_cavalry: { title: '상주 구출',       desc: '사로잡힌 장수를 구하러 단기로 적진에 뛰어들어라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_spear', 2], ['japan_spear', 2]], mult: 1.2 },
+  joseon_cannon:  { title: '진주성',         desc: '성벽에 달라붙는 적을 화포로 막아라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 2], ['japan_samurai', 2], ['japan_cavalry', 2]], mult: 1.12 },
+  ming_spearman:  { title: '평양성 탈환',     desc: '성을 지키는 적을 몰아내고 성문을 열어라.', foes: [['japan_gunner', 2], ['japan_gunner', 2], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.22 },
+  ming_shield:    { title: '왜구 소탕',       desc: '해안을 어지럽히는 왜구를 원앙진으로 쓸어 내라.', foes: [['ronin', 4], ['ronin', 4], ['ronin', 4], ['japan_samurai', 3]], mult: 1.6 },
+  ming_taoist:    { title: '역병의 산',       desc: '약초가 나는 산에 요괴가 들끓는다. 일행을 지키며 이겨라.', foes: [['ghost', 4], ['ghost', 4], ['kappa', 4], ['kappa', 4], ['ghost', 4]], mult: 1.55 },
+  ming_cavalry:   { title: '대도의 시험',     desc: '북방 기병과 정면으로 맞서라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['jurchen_axe', 3]], mult: 1.2 },
+  ming_navy:      { title: '왜구 선단',       desc: '바다 위에서 적선과 포격전을 벌여라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['ronin', 3], ['ronin', 3]], mult: 1.35 },
+  ming_marine:    { title: '노량의 밤',       desc: '불타는 바다 한가운데서 적선에 올라타라.', foes: [['japan_gunner', 3], ['japan_gunner', 3], ['japan_samurai', 3], ['ronin', 3], ['ronin', 3]], mult: 1.12 },
+  japan_gunner:   { title: '철포 시합',       desc: '이름난 사수들과 솜씨를 겨뤄라.', foes: [['japan_gunner', 4], ['japan_gunner', 4], ['japan_gunner', 4], ['namman_gunner', 4]], mult: 1.47 },
+  japan_samurai:  { title: '결투',           desc: '이름 높은 낭인 검객이 결투를 청했다.', foes: [['ronin', 9], ['ronin', 4]], mult: 1.9 },
+  japan_spear:    { title: '백전의 창',       desc: '수많은 싸움터를 지나 상처 없이 돌아와라.', foes: [['japan_cavalry', 3], ['japan_cavalry', 3], ['japan_samurai', 3], ['japan_samurai', 3]], mult: 1.25 },
+  japan_ninja:    { title: '이가 넘기',       desc: '산적이 지키는 험한 산길로 주군을 빼내라.', foes: [['bandit', 5], ['bandit', 5], ['bandit_bow', 5], ['bandit_bow', 5], ['ronin', 4]], mult: 1.7 },
+  japan_cavalry:  { title: '붉은 돌격',       desc: '창병의 벽을 기마대로 뚫어라.', foes: [['japan_spear', 3], ['japan_spear', 3], ['japan_spear', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1 },
+  jurchen_axe:    { title: '부족 통일',       desc: '맞서는 부족의 용사들을 꺾어라.', foes: [['jurchen_rider', 3], ['jurchen_rider', 3], ['jurchen_axe', 3], ['tiger', 5]], mult: 1.32 },
+  jurchen_rider:  { title: '팔기의 깃발',     desc: '흩어진 부족과 명의 철기를 함께 상대하라.', foes: [['jurchen_axe', 3], ['jurchen_axe', 3], ['jurchen_rider', 3], ['ming_cavalry', 3]], mult: 1.15 },
+  ryukyu_staff:   { title: '슈리성의 밤',     desc: '성에 밀려든 무사들을 막아라.', foes: [['japan_samurai', 3], ['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2]], mult: 1.25 },
+  namman_gunner:  { title: '마닐라만',       desc: '바다 건너 온 총병들에게 맞서 만을 지켜라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['bandit_horse', 4]], mult: 1.4 },
+  daiviet_crossbow:{ title: '광남의 바다',  desc: '해안 마을을 노리는 해적선을 쇠뇌로 막아라.', foes: [['wako', 4], ['wako', 4], ['wako_gun', 4], ['pirate_chief', 3]], mult: 1.4 },
+  siam_elephant:  { title: '코끼리 결투',    desc: '적의 전투 코끼리 부대와 정면으로 맞붙어라.', foes: [['siam_elephant', 4], ['siam_elephant', 4], ['japan_gunner', 3], ['japan_gunner', 3]], mult: 1.22 },
+  portugal_halberd:{ title: '상관 수비',    desc: '마카오 상관에 밀려든 해적을 물리쳐라.', foes: [['water_bandit', 5], ['water_bandit', 5], ['wako_gun', 4], ['pirate_chief', 3]], mult: 1.35 },
+  banten_pikeman: { title: '후추 항구',      desc: '항구를 노리는 바다 건너 총병들을 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['portugal_halberd', 3], ['portugal_halberd', 3]], mult: 1.07 },
+  luzon_kris:     { title: '막탄 해변',       desc: '해변에 오른 총병들을 칼 한 자루로 막아라.', foes: [['namman_gunner', 3], ['namman_gunner', 3], ['namman_gunner', 3], ['luzon_kris', 3]], mult: 1.2 },
 };
 export const ASCEND_FORM = {
   joseon_archer: { name: '신궁',         skill: 'a_volley' },
@@ -434,6 +443,9 @@ export const ASCEND_FORM = {
   japan_cavalry: { name: '붉은 기마대장', skill: 'a_horsecharge' },
   luzon_kris:    { name: '섬의 용사',     skill: 'a_kampilan' },
   daiviet_crossbow:{ name: '대월 노수장',  skill: 'a_dvbow' },
+  hero_sword:    { name: '검호',         skill: 'h_slash2' },
+  hero_bow:      { name: '궁호',         skill: 'h_arrow2' },
+  hero_taoist:   { name: '진인',         skill: 'h_thunder2' },
   siam_elephant: { name: '전상 대장',     skill: 'a_trample' },
   portugal_halberd:{ name: '카피탕 호위장', skill: 'a_halberd' },
   banten_pikeman:{ name: '술탄 친위대장', skill: 'a_bpike' },
@@ -441,8 +453,22 @@ export const ASCEND_FORM = {
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
 export const MAX_LEVEL = 100;
-// 레벨에 따른 능력치 배율: 30까지는 k씩, 그 뒤로는 절반씩 (후반 완만)
-export const growth = (lv, k) => 1 + k * (Math.min(lv, 30) - 1) + k / 2 * Math.max(0, lv - 30);
+// 레벨에 따른 능력치 배율: 30까지는 k씩, 그 뒤로는 3/4씩 (후반 완만)
+export const growth = (lv, k) => 1 + k * (Math.min(lv, 30) - 1) + k * 0.75 * Math.max(0, lv - 30);
+// 적의 전직 따라잡기: 아군이 전직(15·35·60)할 때마다 세지는 만큼, 적도 레벨에 따라 서서히 세진다.
+// 전직 직후엔 아군이 크게 앞서고(약 1.4배), 다음 전직 직전엔 거의 따라잡힌다(약 1.1배). Lv100에서 약 1.1배
+export const FOE_TIER = [[14, 1], [34, 1.3], [59, 1.75], [100, 2.2]];
+export function foeTier(lv) {
+  const T = FOE_TIER;
+  if (lv <= T[0][0]) return T[0][1];
+  for (let i = 1; i < T.length; i++) if (lv <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + (lv - a) * (y - x) / (b - a); }
+  return T[T.length - 1][1];
+}
+// 주인공 전직 (전설 시험 없음). 정예 이름은 PROMOTE_NAME, 영웅·전설은 ASCEND_FORM·LEGEND_FORM에 함께 둔다
+export const PROMOTE_NAME = { hero_sword: '검사', hero_bow: '명궁', hero_taoist: '도인' };
+export const HERO_BASE_NAME = { hero_sword: '검객', hero_bow: '궁사', hero_taoist: '도사' };
+// 떠돌이 장수(★3)·전설 요괴(★4) 각성: Lv60에 한 번
+export const AWAKEN = { level: 60, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.3, 4: 1.2 } };
 // 옛 저장(레벨 상한 30)의 레벨을 새 기준으로: 정예 10→15, 영웅 20→35, 전설 25→60, 30→70
 export const LEVEL_REMAP = [[1, 1], [10, 15], [20, 35], [25, 60], [30, 70]];
 
@@ -549,12 +575,12 @@ export const REGION_FOES = {
 };
 export const CHIEF_CHANCE = 0.3;   // 넷 이상 무리에 두목이 섞여 나올 확률
 
-// 사냥터. mult/bmult: 고레벨 사냥터의 일반 적·보스 세기 배율. den: 도적 산채(두령은 봉인석 대신 현상금·공적). chief: 셋째 판부터 섞여 나오는 두목
+// 사냥터. mult/bmult(선택): 일반 적·보스 세기 배율. den: 도적 산채(두령은 봉인석 대신 현상금·공적). chief: 셋째 판부터 섞여 나오는 두목
 export const HUNTS = {
   bukhansan: { name: '북한산',     city: 'hanyang',  lv: 1,  foes: ['wolf', 'bandit', 'ghost', 'imp'],             boss: 'dokkaebi', bossLv: 13 },
   jirisan:   { name: '지리산 산채', city: 'busanpo',  lv: 6,  foes: ['hwajeok', 'bandit', 'bandit_bow'],          boss: 'den_jiri', bossLv: 19, den: true, chief: 'bandit_chief' },
   geumjeong: { name: '금정산',     city: 'busanpo',  lv: 9,  foes: ['tiger', 'ghost', 'boar', 'maiden'],           boss: 'gumiho',   bossLv: 23 },
-  xishan:    { name: '서산 고묘',   city: 'beijing',  lv: 12,  foes: ['jiangshi', 'ghost', 'fox_spirit'],           boss: 'gangsi',   bossLv: 29 },
+  xishan:    { name: '서산 고묘',   city: 'beijing',  lv: 12,  foes: ['jiangshi', 'ghost', 'fox_spirit'],           boss: 'gangsi',   bossLv: 26 },
   taihu:     { name: '태호 수채',   city: 'hangzhou', lv: 15, foes: ['water_bandit', 'greenwood', 'greenwood_bow'], boss: 'den_taihu', bossLv: 31, den: true, chief: 'pirate_chief' },
   kurama:    { name: '구라마산',   city: 'kyoto',    lv: 17, foes: ['ronin', 'kappa', 'crow_tengu', 'oni'],        boss: 'tengu',    bossLv: 33 },
   goto:      { name: '고토 해적섬', city: 'nagasaki', lv: 19, foes: ['wako', 'wako_gun', 'funayurei'],             boss: 'umibozu',  bossLv: 40, chief: 'pirate_chief' },
@@ -562,16 +588,16 @@ export const HUNTS = {
   yanbaru:   { name: '얀바루 숲',   city: 'naha',     lv: 25, foes: ['habu', 'mazimun', 'boar'],                   boss: 'kijimuna', bossLv: 55 },
   changbai:  { name: '장백 마적 소굴', city: 'geonju', lv: 27, foes: ['bandit_horse', 'mazeok_archer', 'bandit'],   boss: 'den_mazeok', bossLv: 60, den: true, chief: 'bandit_chief' },
   leifeng:   { name: '뇌봉탑',     city: 'hangzhou', lv: 31, foes: ['fox_spirit', 'python', 'maiden'],             boss: 'baeksa',   bossLv: 64 },
-  myohyang:  { name: '묘향산',     city: 'pyongyang', lv: 40, foes: ['tiger', 'bear', 'imp', 'maiden'],           boss: 'bulgasari', bossLv: 66, mult: 2.85, bmult: 2.8 },
-  yalu:      { name: '압록강 산채', city: 'uiju',     lv: 44, foes: ['bandit_horse', 'mazeok_archer', 'renegade'], boss: 'den_yalu', bossLv: 70, mult: 4.3, bmult: 4.5, den: true, chief: 'bandit_chief' },
-  zhongshan: { name: '종산 고릉',   city: 'nanjing',  lv: 50, foes: ['jiangshi', 'fox_spirit', 'maiden'],          boss: 'jiutou',   bossLv: 74, mult: 2.6, bmult: 3.8 },
-  nanhai:    { name: '남해 해적 소굴', city: 'guangzhou', lv: 55, foes: ['wako', 'wako_gun', 'water_bandit', 'renegade'], boss: 'den_nanhai', bossLv: 78, mult: 4.35, bmult: 4.5, den: true, chief: 'pirate_chief' },
-  katsuragi: { name: '가쓰라기산', city: 'osaka',    lv: 60, foes: ['oni', 'crow_tengu', 'spiderling'],           boss: 'tsuchigumo', bossLv: 82, mult: 3.25, bmult: 3.0 },
-  marble:    { name: '오행산',     city: 'hoian',    lv: 65, foes: ['ma_da', 'python', 'leopard'],                boss: 'thuongluong', bossLv: 86, mult: 4.5, bmult: 4.0 },
-  wat:       { name: '밀림 폐사원', city: 'ayutthaya', lv: 70, foes: ['phi_pop', 'wild_elephant', 'cobra'],       boss: 'naga',     bossLv: 90, mult: 2.85, bmult: 3.0 },
-  blackship: { name: '흑선 밀수항', city: 'macau',    lv: 75, foes: ['renegade', 'wako_gun', 'water_bandit'],      boss: 'den_macau', bossLv: 93, mult: 4.5, bmult: 3.8, den: true, chief: 'pirate_chief' },
-  fuji:      { name: '후지산',     city: 'edo',      lv: 80, foes: ['oni', 'crow_tengu', 'kappa', 'spiderling'],  boss: 'orochi',   bossLv: 96, mult: 3.25, bmult: 3.2 },
-  krakatau:  { name: '불의 섬',     city: 'banten',   lv: 86, foes: ['wisp', 'kuntilanak', 'leopard', 'cobra'],    boss: 'banaspati', bossLv: 100, mult: 3.35, bmult: 4.0 },
+  myohyang:  { name: '묘향산',     city: 'pyongyang', lv: 40, foes: ['tiger', 'bear', 'imp', 'maiden'],           boss: 'bulgasari', bossLv: 66 },
+  yalu:      { name: '압록강 산채', city: 'uiju',     lv: 44, foes: ['bandit_horse', 'mazeok_archer', 'renegade'], boss: 'den_yalu', bossLv: 70, den: true, chief: 'bandit_chief' },
+  zhongshan: { name: '종산 고릉',   city: 'nanjing',  lv: 50, foes: ['jiangshi', 'fox_spirit', 'maiden'],          boss: 'jiutou',   bossLv: 74 },
+  nanhai:    { name: '남해 해적 소굴', city: 'guangzhou', lv: 55, foes: ['wako', 'wako_gun', 'water_bandit', 'renegade'], boss: 'den_nanhai', bossLv: 78, den: true, chief: 'pirate_chief' },
+  katsuragi: { name: '가쓰라기산', city: 'osaka',    lv: 60, foes: ['oni', 'crow_tengu', 'spiderling'],           boss: 'tsuchigumo', bossLv: 82 },
+  marble:    { name: '오행산',     city: 'hoian',    lv: 65, foes: ['ma_da', 'python', 'leopard'],                boss: 'thuongluong', bossLv: 86 },
+  wat:       { name: '밀림 폐사원', city: 'ayutthaya', lv: 70, foes: ['phi_pop', 'wild_elephant', 'cobra'],       boss: 'naga',     bossLv: 87 },
+  blackship: { name: '흑선 밀수항', city: 'macau',    lv: 75, foes: ['renegade', 'wako_gun', 'water_bandit'],      boss: 'den_macau', bossLv: 93, den: true, chief: 'pirate_chief' },
+  fuji:      { name: '후지산',     city: 'edo',      lv: 80, foes: ['oni', 'crow_tengu', 'kappa', 'spiderling'],  boss: 'orochi',   bossLv: 96 },
+  krakatau:  { name: '불의 섬',     city: 'banten',   lv: 86, foes: ['wisp', 'kuntilanak', 'leopard', 'cobra'],    boss: 'banaspati', bossLv: 100 },
   jungle:    { name: '루손 밀림',   city: 'luzon',    lv: 35, foes: ['croc', 'tikbalang', 'manananggal', 'monkey'], boss: 'aswang',   bossLv: 70 },
 };
 export const HUNT_STAGES = 3;
