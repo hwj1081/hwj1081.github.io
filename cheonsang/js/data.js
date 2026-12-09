@@ -125,6 +125,15 @@ export const SKILLS = {
   falcon:   { name: '해동청',     kind: 'multi', n: 4, power: 1.35 },
   tidal:    { name: '노도 연타',   kind: 'multi', n: 6, power: 0.9 },
   culverin: { name: '남만 대포',   kind: 'all', power: 1.45 },
+  // 새 일반 병종 필살기
+  lancer:     { name: '돌격 창',     kind: 'single', power: 2.6 },
+  hwacha:     { name: '화차',       kind: 'all', power: 1.0 },
+  ironhorse:  { name: '철기 돌파',   kind: 'multi', n: 3, power: 1.15 },
+  cannon:     { name: '불랑기포',   kind: 'all', power: 1.05 },
+  yari:       { name: '창 찌르기',   kind: 'multi', n: 2, power: 1.4 },
+  smoke:      { name: '연막 표창',   kind: 'multi', n: 4, power: 0.95 },
+  horsecharge:{ name: '기마 돌격',   kind: 'single', power: 2.7 },
+  kampilan:   { name: '캄필란',     kind: 'single', power: 2.8 },
   // 영웅 각성 필살기 (일반 용병이 3단계에 이르면 바뀜)
   a_volley:   { name: '천궁 연사',   kind: 'multi', n: 4, power: 1.35 },
   a_vajra:    { name: '호국 금강진', kind: 'guard', power: 0.55, heal: 0.25 },
@@ -137,6 +146,14 @@ export const SKILLS = {
   a_staff:    { name: '선풍 봉',     kind: 'multi', n: 7, power: 0.85 },
   a_musket:   { name: '정밀 사격',   kind: 'single', power: 4.2 },
   a_horsebow: { name: '질풍 기사',   kind: 'multi', n: 5, power: 1.15 },
+  a_lancer:   { name: '철기 돌격',   kind: 'single', power: 3.4 },
+  a_hwacha:   { name: '신기전 화차', kind: 'all', power: 1.35 },
+  a_ironhorse:{ name: '철기 종횡',   kind: 'multi', n: 4, power: 1.4 },
+  a_cannon:   { name: '대장군포',   kind: 'all', power: 1.4 },
+  a_yari:     { name: '창 삼단',     kind: 'multi', n: 3, power: 1.6 },
+  a_smoke:    { name: '그림자 습격', kind: 'multi', n: 5, power: 1.2 },
+  a_horsecharge:{ name: '붉은 기마대', kind: 'single', power: 3.6 },
+  a_kampilan: { name: '쌍날 캄필란', kind: 'multi', n: 2, power: 2.2 },
   // 전설 전직 필살기 (역사 인물)
   l_haengju:  { name: '행주 화살비', kind: 'all', power: 1.7, rally: 0.2 },
   l_samyeong: { name: '승군 호법',   kind: 'guard', power: 0.6, heal: 0.35 },
@@ -149,6 +166,14 @@ export const SKILLS = {
   l_jana:     { name: '충절의 봉',   kind: 'multi', n: 8, power: 0.95 },
   l_sulayman: { name: '마닐라 포성', kind: 'all', power: 1.7 },
   l_banner:   { name: '팔기 돌격',   kind: 'all', power: 1.6, rally: 0.3 },
+  l_jeong:    { name: '상주 돌파',   kind: 'multi', n: 4, power: 1.8 },
+  l_jinju:    { name: '진주성 화포', kind: 'all', power: 1.65, guard: 0.3 },
+  l_liu:      { name: '유대도',     kind: 'multi', n: 3, power: 2.1 },
+  l_chen:     { name: '노량 포격',   kind: 'all', power: 1.75 },
+  l_honda:    { name: '잠자리 베기', kind: 'multi', n: 4, power: 1.7 },
+  l_hattori:  { name: '이가의 그림자', kind: 'multi', n: 6, power: 1.25 },
+  l_sanada:   { name: '사나다 붉은 갑주', kind: 'all', power: 1.6, rally: 0.25 },
+  l_lapulapu: { name: '막탄의 칼날', kind: 'single', power: 5.0 },
 };
 
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
@@ -163,6 +188,14 @@ export const UNITS = {
   jurchen_axe:   { name: '여진 도끼병', nation: 'jurchen', cls: 'inf', rarity: 1, hp: 130, atk: 15, def: 6, spd: 9, skill: 'cleave', mark: '斧', wage: 35 },
   ryukyu_staff:  { name: '류큐 봉술가', nation: 'ryukyu', cls: 'inf', rarity: 1, hp: 100, atk: 13, def: 7, spd: 12, skill: 'staff', mark: '棒', wage: 30 },
   namman_gunner: { name: '남만 화승총병', nation: 'luzon', cls: 'rng', rarity: 1, hp: 85, atk: 19, def: 5, spd: 7, skill: 'musket', mark: '南', wage: 45 },
+  joseon_cavalry:{ name: '조선 기병', nation: 'joseon', cls: 'cav', rarity: 1, hp: 110, atk: 14, def: 6, spd: 12, skill: 'lancer', mark: '馬', wage: 35 },
+  joseon_cannon: { name: '조선 화포수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 80, atk: 15, def: 4, spd: 7, skill: 'hwacha', mark: '火', wage: 35 },
+  ming_cavalry:  { name: '명 철기',   nation: 'ming',   cls: 'cav', rarity: 1, hp: 120, atk: 14, def: 7, spd: 11, skill: 'ironhorse', mark: '鐵', wage: 35 },
+  ming_navy:     { name: '명 수군 포수', nation: 'ming', cls: 'rng', rarity: 1, hp: 85, atk: 15, def: 5, spd: 8, skill: 'cannon', mark: '船', wage: 35 },
+  japan_spear:   { name: '일본 창병', nation: 'japan',  cls: 'inf', rarity: 1, hp: 115, atk: 14, def: 7, spd: 10, skill: 'yari', mark: '鑓', wage: 30 },
+  japan_ninja:   { name: '일본 닌자', nation: 'japan',  cls: 'mag', rarity: 1, hp: 70, atk: 15, def: 3, spd: 14, skill: 'smoke', mark: '忍', wage: 40 },
+  japan_cavalry: { name: '일본 기마무사', nation: 'japan', cls: 'cav', rarity: 1, hp: 110, atk: 15, def: 6, spd: 12, skill: 'horsecharge', mark: '騎', wage: 40 },
+  luzon_kris:    { name: '루손 칼잡이', nation: 'luzon', cls: 'inf', rarity: 1, hp: 105, atk: 16, def: 5, spd: 11, skill: 'kampilan', mark: '刃', wage: 35 },
   jurchen_rider: { name: '여진 기마궁수', nation: 'jurchen', cls: 'cav', rarity: 1, hp: 105, atk: 15, def: 5, spd: 13, skill: 'horsebow', mark: '騎', wage: 40 },
 
   yi_sunsin:  { name: '이순신', nation: 'joseon', cls: 'inf', rarity: 3, hp: 210, atk: 26, def: 13, spd: 11, skill: 'crane',    mark: '舜', wage: 150, price: 7000 },
@@ -203,6 +236,14 @@ export const LEGEND_FORM = {
   jurchen_axe:   { name: '에이두',         skill: 'l_eidu',     tale: '누르하치와 함께 여진을 하나로 묶은 맹장. 큰 도끼로 적진의 한가운데를 가른다.' },
   ryukyu_staff:  { name: '자나 우에카타',   skill: 'l_jana',     tale: '류큐 왕국의 충신. 나라가 흔들릴 때에도 끝까지 뜻을 굽히지 않았다는 그 기개가 봉 끝에 서린다.' },
   namman_gunner: { name: '라자 술레이만',   skill: 'l_sulayman', tale: '마닐라를 다스리며 바다 건너 온 함대에 맞선 왕. 그의 포성이 만(灣)을 울린다.' },
+  joseon_cavalry:{ name: '정기룡',         skill: 'l_jeong',    tale: '단기로 적진에 뛰어들어 포로가 된 장수를 구해 냈다는 조선의 기병장. 말발굽 소리만 들려도 적이 길을 비켰다고 한다.' },
+  joseon_cannon: { name: '김시민',         skill: 'l_jinju',    tale: '진주성에서 몇 배의 적을 화포와 성벽으로 막아 낸 목사. "성을 지키는 것은 돌이 아니라 사람이다."' },
+  ming_cavalry:  { name: '유정',           skill: 'l_liu',      tale: '무거운 큰 칼을 가볍게 휘둘러 유대도라 불린 명의 장수. 조선의 전장에도 여러 번 나섰다.' },
+  ming_navy:     { name: '진린',           skill: 'l_chen',     tale: '명 수군을 이끌고 조선 수군과 함께 마지막 바다 싸움에 나선 제독. 그의 포격이 바다를 가른다.' },
+  japan_spear:   { name: '혼다 다다카쓰',   skill: 'l_honda',    tale: '평생 크고 작은 싸움에서 한 번도 다치지 않았다는 창의 명인. 날아가던 잠자리가 창날에 닿아 갈라졌다는 그 창을 든다.' },
+  japan_ninja:   { name: '핫토리 한조',     skill: 'l_hattori',  tale: '이가 사람들을 이끈 무사. 위험한 산길에서 주군을 무사히 빼낸 그 길 찾기 솜씨가 상단의 길도 지킨다.' },
+  japan_cavalry: { name: '사나다 유키무라', skill: 'l_sanada',   tale: '붉은 갑주의 기마대를 이끈 무장. 마지막 싸움에서 보여 준 돌격은 두고두고 이야기가 되었다.' },
+  luzon_kris:    { name: '라푸라푸',       skill: 'l_lapulapu', tale: '막탄 섬의 우두머리. 바다 건너 온 함대에 맞서 섬을 지켜 낸 그 칼날이 다시 빛난다.' },
   jurchen_rider: { name: '누르하치',       skill: 'l_banner',   tale: '흩어진 여진 부족을 모아 팔기를 세운 칸. 그가 깃발을 들면 기병이 바람처럼 내달린다.' },
 };
 export const ASCEND_FORM = {
@@ -217,6 +258,14 @@ export const ASCEND_FORM = {
   ryukyu_staff:  { name: '봉술 종사',     skill: 'a_staff' },
   namman_gunner: { name: '남만 포병대장', skill: 'a_musket' },
   jurchen_rider: { name: '바투르',       skill: 'a_horsebow' },
+  joseon_cavalry:{ name: '철기 장군',     skill: 'a_lancer' },
+  joseon_cannon: { name: '화차 대장',     skill: 'a_hwacha' },
+  ming_cavalry:  { name: '철기 총병',     skill: 'a_ironhorse' },
+  ming_navy:     { name: '수군 유격',     skill: 'a_cannon' },
+  japan_spear:   { name: '창의 달인',     skill: 'a_yari' },
+  japan_ninja:   { name: '그림자 두령',   skill: 'a_smoke' },
+  japan_cavalry: { name: '붉은 기마대장', skill: 'a_horsecharge' },
+  luzon_kris:    { name: '섬의 용사',     skill: 'a_kampilan' },
 };
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
@@ -224,12 +273,12 @@ export const MAX_LEVEL = 30;
 
 // 도시 주점에 나오는 병종 (도시 주인 나라 기준)
 export const TAVERN_POOL = {
-  joseon: ['joseon_archer', 'joseon_monk', 'jurchen_rider'],
-  ming:   ['ming_spearman', 'ming_shield', 'ming_taoist', 'jurchen_rider'],
-  japan:  ['japan_gunner', 'japan_samurai'],
+  joseon: ['joseon_archer', 'joseon_monk', 'joseon_cavalry', 'joseon_cannon', 'jurchen_rider'],
+  ming:   ['ming_spearman', 'ming_shield', 'ming_taoist', 'ming_cavalry', 'ming_navy', 'jurchen_rider'],
+  japan:  ['japan_gunner', 'japan_samurai', 'japan_spear', 'japan_ninja', 'japan_cavalry'],
   jurchen:['jurchen_rider', 'jurchen_axe'],
-  ryukyu: ['ryukyu_staff', 'ryukyu_staff', 'japan_samurai', 'ming_taoist'],
-  luzon:  ['namman_gunner', 'namman_gunner', 'ming_spearman'],
+  ryukyu: ['ryukyu_staff', 'ryukyu_staff', 'japan_samurai', 'ming_taoist', 'ming_navy'],
+  luzon:  ['namman_gunner', 'luzon_kris', 'luzon_kris', 'ming_spearman'],
 };
 // 영웅이 나타나는 도시와 조건(그 나라 관직 1 이상)
 export const HERO_SPAWN = { yi_sunsin: 'busanpo', gwak_jaeu: 'hanyang', qi_jiguang: 'hangzhou' };
@@ -384,3 +433,6 @@ export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 
 export const TRAIT_LEVEL = 15;
 // 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
 export const ROW = { backMelee: 0.6, frontBias: 0.85 };
+
+// 규칙 검사: 일반 병종은 모두 영웅·전설(역사 인물) 전직 모습을 가져야 하고, 떠돌이 장수는 지어낸 인물이어야 한다
+for (const t in UNITS) if (UNITS[t].rarity === 1 && (!ASCEND_FORM[t] || !LEGEND_FORM[t])) console.warn(`[천상] ${t}: 영웅·전설 전직 모습이 없음`);

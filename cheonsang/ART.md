@@ -73,6 +73,19 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `ryukyu_staff.webp` | 류큐 봉술가 | Ryukyu martial artist, simple cotton clothes and headband, holding a long bo staff |
 | `namman_gunner.webp` | 남만 총수 | Southeast Asian mercenary musketeer in 16th century Manila, morion helmet, holding a long musket |
 
+### 3.2c 새 일반 병종 8장 — 우선순위 2
+
+| 파일 이름 | 용병 | 프롬프트 (앞부분) |
+|---|---|---|
+| `joseon_cavalry.webp` | 조선 기병 | Joseon dynasty cavalryman, red-tasseled helmet, quilted armor, holding a lance, on horseback |
+| `joseon_cannon.webp` | 조선 화포수 | Joseon dynasty gunner beside a small bronze cannon and a hwacha rocket cart, cotton armor, lit fuse |
+| `ming_cavalry.webp` | 명 철기 | Ming dynasty heavy cavalryman, iron lamellar armor, round helmet, saber, armored horse |
+| `ming_navy.webp` | 명 수군 포수 | Ming dynasty naval gunner on a warship deck, light armor, bronze breech-loading cannon |
+| `japan_spear.webp` | 일본 창병 | Japanese ashigaru spearman, jingasa hat, simple armor, very long yari spear |
+| `japan_ninja.webp` | 일본 닌자 | Japanese shinobi in dark grey clothes, face mask, holding shuriken, smoke around |
+| `japan_cavalry.webp` | 일본 기마무사 | Japanese mounted samurai, lacquered armor, horo cloak on the back, spear, war horse |
+| `luzon_kris.webp` | 루손 칼잡이 | 16th century Philippine warrior, red headcloth, tattooed arms, wielding a long kampilan sword and wooden shield |
+
 ### 3.3 영웅 3장 (실명) — 우선순위 2
 
 | 파일 이름 | 영웅 | 프롬프트 (앞부분) |
@@ -136,6 +149,14 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `ryukyu_staff_elite.webp` | 정예 류큐 봉술가 | Ryukyu royal court martial arts master, red and gold kingdom robes, hachimaki, lacquered bo staff, ocean wind |
 | `namman_gunner_elite.webp` | 정예 남만 총수 | veteran Manila mercenary musketeer sergeant, polished morion helmet with plume, breastplate, bandolier, long musket |
 | `jurchen_rider_elite.webp` | 정예 여진 기마궁수 | Jurchen elite horse archer captain, fur-trimmed iron helmet with tall spike, lamellar armor, composite bow, eagle feather |
+| `joseon_cavalry_elite.webp` | 정예 조선 기병 | Joseon cavalry officer, ornate helmet with red plume, studded armor, lance with banner |
+| `joseon_cannon_elite.webp` | 정예 조선 화포수 | Joseon artillery officer, armored robe, commanding a hwacha rocket cart |
+| `ming_cavalry_elite.webp` | 정예 명 철기 | Ming heavy cavalry captain, gleaming iron armor, red cape, heavy saber |
+| `ming_navy_elite.webp` | 정예 명 수군 포수 | Ming naval gunnery officer, armored coat, ornate bronze cannon, sea spray |
+| `japan_spear_elite.webp` | 정예 일본 창병 | Japanese spear squad leader, lacquered armor, long ornate yari, clan banner |
+| `japan_ninja_elite.webp` | 정예 일본 닌자 | veteran shinobi leader, dark armor under black cloth, kusarigama, piercing eyes |
+| `japan_cavalry_elite.webp` | 정예 일본 기마무사 | Japanese mounted samurai captain, crested kabuto, red horo cloak, spear |
+| `luzon_kris_elite.webp` | 정예 루손 칼잡이 | veteran Philippine warrior chief, gold armbands, kampilan sword, carved shield |
 
 ### 3.7 영웅 전직 모습 11장 — 우선순위 3
 
@@ -157,6 +178,14 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `ryukyu_staff_hero.webp` | 봉술 종사 | legendary Ryukyu staff grandmaster, royal red and gold garments, spinning staff leaving a trail of light, sea spray |
 | `namman_gunner_hero.webp` | 남만 포병대장 | legendary Manila artillery captain, gilded breastplate and plumed helmet, ornate long musket, cannon smoke |
 | `jurchen_rider_hero.webp` | 바투르 | legendary Jurchen hero horse archer, golden lamellar armor, eagle on the shoulder, powerful composite bow |
+| `joseon_cavalry_hero.webp` | 철기 장군 | legendary Joseon cavalry general, shining armor, charging lance, wind-blown banner |
+| `joseon_cannon_hero.webp` | 화차 대장 | legendary Joseon artillery general, golden-trimmed armor, hwacha rockets firing behind |
+| `ming_cavalry_hero.webp` | 철기 총병 | legendary Ming cavalry commander, gilded iron armor, huge saber, armored war horse |
+| `ming_navy_hero.webp` | 수군 유격 | legendary Ming naval commander, golden armor, standing on a warship prow, cannons firing |
+| `japan_spear_hero.webp` | 창의 달인 | legendary Japanese spear master, black and gold armor, gleaming long spear |
+| `japan_ninja_hero.webp` | 그림자 두령 | legendary shinobi master, shadowy aura, twin blades, moonlit smoke |
+| `japan_cavalry_hero.webp` | 붉은 기마대장 | legendary Japanese red-armored cavalry commander, crimson armor, war horse rearing |
+| `luzon_kris_hero.webp` | 섬의 용사 | legendary Philippine island hero, gold ornaments, twin kampilan swords, ocean behind |
 
 ### 3.8 전설 전직 모습 11장 (역사 인물) — 우선순위 3
 
@@ -178,6 +207,14 @@ PNG나 JPG로 받아도 괜찮다. 넣어 주시면 변환과 크기 조정은 C
 | `ryukyu_staff_legend.webp` | 자나 우에카타 | Ryukyu kingdom noble minister Jana Ueekata, red court robes and hachimaki, holding a staff, loyal and resolute, sea and castle behind |
 | `namman_gunner_legend.webp` | 라자 술레이만 | Rajah Sulayman, 16th century ruler of Maynila, gold ornaments, red and gold garments, kris dagger and musket, bay of Manila behind |
 | `jurchen_rider_legend.webp` | 누르하치 | Nurhaci, founder of the Eight Banners, Jurchen khan in golden armor with fur hat, bow, banners in the wind |
+| `joseon_cavalry_legend.webp` | 정기룡 | Joseon cavalry general Jeong Gi-ryong, heroic armor, charging on horseback with a spear |
+| `joseon_cannon_legend.webp` | 김시민 | Joseon magistrate general Kim Si-min, armor over official robes, defending a fortress wall with cannons |
+| `ming_cavalry_legend.webp` | 유정 | Ming general Liu Ting, massive great sword, heavy ornate armor, powerful build |
+| `ming_navy_legend.webp` | 진린 | Ming admiral Chen Lin, admiral's armor, on a flagship deck at night battle, cannons flashing |
+| `japan_spear_legend.webp` | 혼다 다다카쓰 | Honda Tadakatsu, black armor with antler helmet, legendary long spear |
+| `japan_ninja_legend.webp` | 핫토리 한조 | Hattori Hanzo, samurai leader of Iga warriors, dark armor, spear and shadows |
+| `japan_cavalry_legend.webp` | 사나다 유키무라 | Sanada Yukimura, crimson armor with antler helmet, six coins crest, cavalry charge |
+| `luzon_kris_legend.webp` | 라푸라푸 | Lapulapu, chieftain of Mactan, tattoos, gold ornaments, kampilan sword, shoreline battle |
 
 ## 4. 완성 프롬프트 예시
 
