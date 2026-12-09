@@ -1,8 +1,9 @@
 // 상단 확장 화면: 점포·창고, 교역대, 대장간, 도박장, 독점 허가
-import { CITIES, GOODS, UNITS, MATS, SHOP, CARAVAN, MONOPOLY, RANKS, PRICE_MULT, EQUIP, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, BAG_MAX } from './data.js';
+import { CITIES, GOODS, UNITS, MATS, SHOP, CARAVAN, MONOPOLY, RANKS, PRICE_MULT, EQUIP, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, BAG_MAX, roleOf } from './data.js';
 import * as E from './engine.js';
 import * as X from './economy.js';
 import * as M from './smith.js';
+import { SETS, SET_ORDER, defaultSet, weaponName, ROLE_STAT, STAT_FMT, SUB_NAME } from './gear.js';
 import * as G from './gamble.js';
 import * as Q_ from './quest.js';
 import { FACTIONS } from './data.js';
@@ -74,40 +75,58 @@ export function renderSmith() {
 const diff = (a, b, label) => a === b ? '' : `<span class="${b > a ? 'up' : 'down'}">${label} ${a}→${b}</span>`;
 function previewText(s, u, slot, item) {
   const { now, next } = M.preview(s, u, slot, item);
-  const parts = [diff(now.hp, next.hp, '체력'), diff(now.atk, next.atk, '공격'), diff(now.def, next.def, '방어')];
-  if (slot === 'r') for (const k in CHARM_STATS) if (Math.abs((now[k] || 0) - (next[k] || 0)) > 1e-6)
+  const parts = [diff(now.hp, next.hp, '체력'), diff(now.atk, next.atk, '공격'), diff(now.def, next.def, '방어'), diff(now.spd, next.spd, '속도')];
+  for (const k of ['crit', 'eva', now.rk]) if (Math.abs((now[k] || 0) - (next[k] || 0)) > 1e-6)
+    parts.push(`<span class="${next[k] > now[k] ? 'up' : 'down'}">${SUB_NAME[k]} ${STAT_FMT[k](now[k])}→${STAT_FMT[k](next[k])}</span>`);
+  if (slot === 'r') for (const k of ['sp', 'drain', 'ward', 'exp']) if (Math.abs((now[k] || 0) - (next[k] || 0)) > 1e-6)
     parts.push(`<span class="${next[k] > now[k] ? 'up' : 'down'}">${CHARM_STATS[k].name} ${Math.round(now[k] * 100)}→${Math.round(next[k] * 100)}%</span>`);
-  if (slot === 'r' && now.spd !== next.spd) parts.push(diff(now.spd, next.spd, '속도'));
-  return parts.filter(Boolean).join(' ');
+  return parts.filter(Boolean).join(' ') || '<span class="dim2">변화 없음</span>';
 }
 
+let craftSet = {};   // 제작할 계열 고르기 (uid-slot → set)
 export function openEquip(uid) {
   const s = S(), u = E.unitById(s, uid);
   if (!u) return;
+  const T = UNITS[u.tid];
   const swaps = k => s.player.bag.map((it, i) => it.slot === k ? bagRow(it, i,
     `<button class="sm pri" data-act="bag-eq" data-u="${uid}" data-i="${i}">끼우기</button>`) + `<div class="pv">${previewText(s, u, k, (({ slot, ...r }) => r)(it))}</div>` : '').join('');
   const slot = k => {
-    const cr = M.craftInfo(u, k), en = M.enhanceInfo(u, k), it = u.eq?.[k];
-    let craftBtn = '';
-    if (k !== 'r') craftBtn = `<button data-act="craft" data-u="${uid}" data-k="${k}" ${cr ? '' : 'disabled'}>${cr ? `${cr.name}${k === 'w' ? ' 무기' : ' 갑옷'} 제작<small>${won(cr.cost)} · ${matTxt(cr.mats)}</small>` : '최고 등급'}</button>`;
+    const cr = M.craftInfo(u, k), en = M.enhanceInfo(u, k), it = u.eq?.[k], rr = M.rerollInfo(u, k);
+    const cs = craftSet[uid + k] || it?.set || defaultSet(T);
+    let craftBtn = '', setPick = '';
+    if (k !== 'r') {
+      craftBtn = `<button data-act="craft" data-u="${uid}" data-k="${k}" data-s="${cs}" ${cr ? '' : 'disabled'}>${cr ? `${SETS[cs].icon} ${cr.name}${k === 'w' ? ' ' + weaponName(T) : ' 갑옷'} 제작<small>${won(cr.cost)} · ${matTxt(cr.mats)}</small>` : '최고 등급'}</button>`;
+      if (cr) setPick = `<div class="setpick"><span class="dim2">만들 계열</span>${SET_ORDER.map(x => `<button class="sm ${x === cs ? 'pri' : ''}" data-act="cset" data-u="${uid}" data-k="${k}" data-s="${x}">${SETS[x].icon} ${SETS[x].name}</button>`).join('')}</div>`;
+    }
     const enhBtn = `<button class="pri" data-act="enh" data-u="${uid}" data-k="${k}" ${en ? '' : 'disabled'}>${en ? `+${en.next} 강화<small>${won(en.cost)} · ${MATS[en.mat].name} 1</small>` : (it ? '최대 강화' : '장비 없음')}</button>`;
-    const pv = (cr ? `<div class="pv">제작하면 ${previewText(s, u, k, { tier: cr.tier, plus: Math.floor((it?.plus || 0) / 2) })}</div>` : '')
+    const pv = (cr ? `<div class="pv">제작하면 ${previewText(s, u, k, { tier: cr.tier, plus: Math.floor((it?.plus || 0) / 2), set: cs, ax: it?.ax })} <span class="dim2">(부가 옵션은 새로 1~2개)</span></div>` : '')
       + (en ? `<div class="pv">강화하면 ${previewText(s, u, k, { ...it, plus: en.next })}</div>` : '');
+    const ax = M.affixLine(u, k);
     const sw = swaps(k);
     return `<div class="card" style="margin:8px 0">
       <div class="row"><b class="sp">${esc(M.eqName(u, k))}</b>${it ? `<button class="sm" data-act="unequip" data-u="${uid}" data-k="${k}">빼기</button>` : ''}</div>
       <div class="stat">${M.bonusText(u, k) || '보너스 없음'}</div>
-      ${k === 'r' ? charmMaker(s, u) : ''}
+      ${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}
+      ${rr ? `<button class="sm" style="margin:4px 0" data-act="reroll" data-u="${uid}" data-k="${k}">옵션 다시 뽑기 · ${won(rr.cost)} · ${MATS[rr.mat].name} 1</button>` : ''}
+      ${k === 'r' ? charmMaker(s, u) : setPick}
       <div class="${k === 'r' ? '' : 'two'}">${craftBtn}${enhBtn}</div>${pv}
       ${sw ? `<div class="dim2" style="margin-top:8px">가방에서 바꾸기</div>${sw}` : ''}</div>`;
   };
   const st = E.unitStats(s, u);
-  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid, E.unitTier(u)), UNITS[u.tid])}</div>
+  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid, E.unitTier(u)), T)}</div>
       <div class="sp"><h3>${esc(E.unitName(s, u))}</h3><div class="stat">Lv${u.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
       <div class="dim2">가진 재료: ${Object.entries(MATS).map(([m, x]) => `${x.name} ${s.player.mats[m] || 0}`).join(' · ')} · ${won(s.player.gold)}</div></div></div>
-    <div class="sec" style="margin:12px 0 0">무기</div>${slot('w')}<div class="sec" style="margin:12px 0 0">갑옷</div>${slot('a')}
+    ${setCard(u)}
+    <div class="sec" style="margin:12px 0 0">무기 · ${esc(weaponName(T))}</div>${slot('w')}<div class="sec" style="margin:12px 0 0">갑옷</div>${slot('a')}
     <div class="sec" style="margin:12px 0 0">장신구</div>${slot('r')}
-    <div class="dim2">새 등급을 만들면 지금 강화 수치의 절반을 이어받는다. 무기·갑옷은 +${EQUIP.maxPlus}, 장신구는 +${CHARM_MAX}까지, 실패하지 않는다. 뺀 장비는 가방으로 간다.</div>`);
+    <div class="dim2">새 등급을 만들면 지금 강화 수치의 절반을 이어받고, 부가 옵션은 새로 붙는다. 무기는 역할 능력치(${ROLE_STAT[roleOf(T)].name})를 올린다. 무기·갑옷은 +${EQUIP.maxPlus}, 장신구는 +${CHARM_MAX}까지, 실패하지 않는다. 뺀 장비는 가방으로 간다.</div>`);
+}
+// 세트 현황: 무기·갑옷·장신구의 계열이 같으면 2개·3개 효과
+export function setCard(u) {
+  const L = M.setLines(u);
+  const rows = SET_ORDER.map(k => { const c = L.find(x => x.k === k)?.c || 0, S2 = SETS[k];
+    return `<div class="setrow ${c >= 2 ? 'on' : ''}"><b>${S2.icon} ${S2.name} ${c}/3</b><span class="${c >= 2 ? 'gold' : 'dim2'}">2개: ${S2.desc2}</span><span class="${c >= 3 ? 'gold' : 'dim2'}">3개: ${S2.desc3}</span></div>`; }).join('');
+  return `<div class="card setcard">${rows}<div class="dim2" style="font-size:11px">무기·갑옷은 만들 때 계열을 고른다. 장신구는 종류마다 계열이 정해져 있다.</div></div>`;
 }
 function charmMaker(s, u) {
   const ok = s.player.gold >= CHARM_CRAFT.cost && Object.entries(CHARM_CRAFT.mats).every(([m, n]) => (s.player.mats[m] || 0) >= n);
@@ -246,9 +265,14 @@ export async function handle(a, el) {
       if (!ok || fail(M.salvage(s, +el.dataset.i))) break;
       sfx.coin(); H.render(); break;
     }
+    case 'cset': craftSet[el.dataset.u + el.dataset.k] = el.dataset.s; sfx.tap(); openEquip(+el.dataset.u); break;
+    case 'reroll': {
+      const uid = +el.dataset.u, k = el.dataset.k; if (fail(M.reroll(s, uid, k))) break;
+      sfx.skill(); H.render(); openEquip(uid); toast(`새 옵션: ${M.affixLine(E.unitById(s, uid), k)}`); break;
+    }
     case 'craft': case 'enh': {
       const uid = +el.dataset.u, k = el.dataset.k;
-      if (fail(a === 'craft' ? M.craft(s, uid, k) : M.enhance(s, uid, k))) break;
+      if (fail(a === 'craft' ? M.craft(s, uid, k, el.dataset.s) : M.enhance(s, uid, k))) break;
       const u = E.unitById(s, uid);
       sfx.skill(); H.render(); openEquip(uid);
       toast(`${M.eqName(u, k)} 완성!`);
@@ -295,7 +319,7 @@ export async function handle(a, el) {
     }
     case 'price-table': openPriceTable(); break;
     case 'dest': s.player.dest = el.dataset.c; sfx.tap(); closeSheet(); H.render(); toast(`${CITIES[el.dataset.c].name}까지 길을 안내한다.`); break;
-    case 'dest-off': s.player.dest = null; sfx.tap(); H.render(); break;
+    case 'dest-off': { s.player.dest = null; sfx.tap(); const inPt = !!document.querySelector('#sheet .ptab'); H.render(); if (inPt) openPriceTable(); break; }
     default: return false;
   }
   return true;
@@ -390,9 +414,35 @@ export function openPriceTable() {
     return { g, lo, hi, m };
   }).sort((a, b) => b.m - a.m);
   const age = c => c === s.player.city ? '지금' : `${s.day - K[c].day}일 전`;
-  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 차이가 큰 순. 오래된 시세는 달라졌을 수 있다.</div>
+  // 지금 이 도시에서 사서 다른 곳에 팔면 남는 것 (재고가 있는 것만)
+  const here = s.player.city, stock = s.cities[here].stock;
+  const buyHere = Object.keys(GOODS).filter(g => (stock[g] || 0) >= 1).map(g => {
+    const p = K[here].prices[g], best = cs.filter(c => c !== here).map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => b.p - a.p)[0];
+    return { g, p, best, m: best ? Math.round((best.p / p - 1) * 100) : 0 };
+  }).filter(x => x.m > 0).sort((a, b) => b.m - a.m).slice(0, 6);
+  const hereHtml = buyHere.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">지금 ${esc(CITIES[here].name)}에서 사면 좋은 것</div>
+    <div class="ptab here">${buyHere.map(x => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
+      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="buyhere">여기서 살 수 있음</span><div class="stat">여기 ${won(x.p)} (재고 ${Math.round(stock[x.g])}) → ${esc(CITIES[x.best.c].name)} ${won(x.best.p)}</div></div>
+      <b class="${x.m >= 60 ? 'gold' : 'dim2'}">+${x.m}%</b></div>
+      <div class="pgo"><button class="sm" data-act="good" data-g="${x.g}">여기서 사기</button><button class="sm" data-act="dest" data-c="${x.best.c}">${esc(CITIES[x.best.c].name)}(팔기) 길 안내</button></div>`).join('')}</div>`
+    : `<div class="dim2" style="margin-top:8px">아는 시세로는 ${esc(CITIES[here].name)}에서 사서 남길 만한 물건이 없다.</div>`;
+  // 수레에 실은 짐: 어디서 팔면 가장 남는지 (산 값 평균과 비교). 사고 나서 다시 열어도 길 안내가 남는다
+  const cargo = Object.entries(s.player.cargo).filter(([, x]) => x.q > 0).map(([g, x]) => {
+    const avg = x.cost, best = cs.filter(c => c !== here).map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => b.p - a.p)[0];
+    return { g, q: x.q, avg, best, gain: best ? Math.round((best.p - avg) * x.q) : 0, m: best ? Math.round((best.p / avg - 1) * 100) : 0 };
+  }).sort((a, b) => b.gain - a.gain);
+  const dest = s.player.dest;
+  const cargoHtml = cargo.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">수레 짐 · 팔 곳</div>
+    <div class="ptab here">${cargo.map(x => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
+      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="dim2">${x.q}개 · 산 값 ${won(Math.round(x.avg))}</span>
+      <div class="stat">${x.best ? `${esc(CITIES[x.best.c].name)} ${won(x.best.p)} · 다 팔면 ${x.gain >= 0 ? '+' : ''}${won(x.gain)}` : '비교할 도시 시세가 없다'}</div></div>
+      ${x.best ? `<b class="${x.m >= 30 ? 'gold' : x.m < 0 ? 'down' : 'dim2'}">${x.m >= 0 ? '+' : ''}${x.m}%</b>` : ''}</div>
+      ${x.best && x.best.c !== here ? `<div class="pgo"><button class="sm ${dest === x.best.c ? 'pri' : ''}" data-act="dest" data-c="${x.best.c}">${dest === x.best.c ? '안내 중 · ' : ''}${esc(CITIES[x.best.c].name)}(팔기) 길 안내</button></div>` : ''}`).join('')}</div>` : '';
+  const destHtml = dest && CITIES[dest] ? `<div class="card dest" style="margin:8px 0"><b>길 안내 중:</b> ${esc(CITIES[dest].name)} <button class="sm" data-act="dest-off">안내 끄기</button></div>` : '';
+  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 오래된 시세는 달라졌을 수 있다.</div>${destHtml}${cargoHtml}${hereHtml}
+    <div class="sec" style="margin:12px 0 2px;padding:0">모든 물건 · 도시 사이 차이가 큰 순</div>
     <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
-      <div class="sp"><b>${GOODS[r.g].name}</b><div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
+      <div class="sp"><b>${GOODS[r.g].name}</b>${r.lo.c === here ? ' <span class="buyhere">여기가 가장 쌈</span>' : ''}<div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
       <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>
       <div class="pgo">${[r.lo.c, r.hi.c].filter(c => c !== s.player.city).map(c => `<button class="sm" data-act="dest" data-c="${c}">${esc(CITIES[c].name)}${c === r.lo.c ? '(사기)' : '(팔기)'} 길 안내</button>`).join('')}</div>`).join('')}</div>
     <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);

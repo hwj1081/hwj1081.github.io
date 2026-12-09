@@ -1,13 +1,14 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
 import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier } from './data.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
+import { baseSub } from './gear.js';
 
 const ACT_TIME = 32;      // spd 10이면 3.2초마다 행동
 const SP_ATTACK = 22, SP_HIT = 8;
 // 역할: 방패·돌격은 근접(앞줄), 사격·책사·의원은 뒷줄
 const MELEE = { grd: 1, asl: 1 };
 export const defaultRow = role => ROLES[role]?.front ? 'f' : 'b';
-export const TAUNT = 0.5, GUARD_CUT = 0.85;
+export const TAUNT = 0.5, GUARD_CUT = 0.85;   // GUARD_CUT: 옛 방패 피해 감소 (v0.14부터 막기 능력치로 바뀜)
 export function traitOf(tid, lv, rarity) {
   const T = UNITS[tid]; if (!T) return null;
   return (rarity >= 3 || lv >= TRAIT_LEVEL) ? ROLE_TRAIT[roleOf(T)] : null;
@@ -21,8 +22,11 @@ export function createBattle(s, partyUnits, enemyList) {
     return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, role: roleOf(T), maxHp: st.hp, hp: u.hp,
       atk: st.atk, def: st.def, spd: st.spd, skill: unitSkill(u), rarity: unitRarity(u), tier: unitTier(u), nation: T.nation, mark: T.mark,
       row: u.row || defaultRow(roleOf(T)), trait: traitOf(u.tid, u.lv, unitRarity(u)), lv: u.lv,
-      crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0 });
+      crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0,
+      eva: st.eva, cdmg: st.cdmg, block: st.block, pierce: st.pierce, weak: st.weak, heal: st.heal });
   });
+  // 줄은 넷까지: 넘치면 다른 줄로
+  for (const r of ['f', 'b']) allies.filter(f => f.row === r).slice(4).forEach(f => { f.row = r === 'f' ? 'b' : 'f'; });
   const enemies = enemyList.map((e, i) => mkEnemy(e, 'e' + i));
   // 파티가 5명보다 많으면 적도 한 명당 체력 +15%, 공격 +5% (큰 공격은 아군 모두를 치므로 공격은 조금만)
   const big = 1 + PARTY_SCALE * Math.max(0, allies.length - 5);
@@ -57,8 +61,10 @@ function mkEnemy(e, id) {
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, role: roleOf(D), maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
     atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
-    row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult });
+    row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult, ...foeSub(D, !!UNITS[e.tid || e.eid]) });
 }
+// 적 장수(병종)는 아군과 같은 능력치, 도적·요괴는 역할 고유 능력치만
+function foeSub(D, unit) { const o = baseSub(D); return unit ? o : { block: o.block, pierce: o.pierce, weak: o.weak, heal: o.heal, cdmg: o.cdmg }; }
 const has = (f, a) => f.ab?.includes(a);
 
 // 싸움 도중 적이 새로 나온다 (분열, 부하 부르기). 한 번에 살아 있는 적은 여섯까지
@@ -125,17 +131,19 @@ export const FATIGUE_T = 90;
 const fatigue = b => 1 + Math.max(0, b.t - FATIGUE_T) / 15;
 function damage(b, att, def, power) {
   const adv = advantage(att, def);
-  const atk = att.atk * (1 + (b.t < att.buffUntil ? att.buffAtk : 0)) * (weak(b, att) ? 0.9 : 1);
-  const dfn = def.def * (1 + (b.t < def.buffUntil ? def.buffDef : 0)) * (weak(b, def) ? 1 - def.weakPct : 1);
+  const atk = att.atk * (1 + (b.t < att.buffUntil ? att.buffAtk : 0)) * (weak(b, att) ? 1 - att.weakPct / 2 : 1);
+  const dfn = def.def * (1 + (b.t < def.buffUntil ? def.buffDef : 0)) * (weak(b, def) ? 1 - def.weakPct : 1) * (1 - (att.pierce || 0));
   const guard = b.t < def.buffUntil && def.guard ? 1 - def.guard : 1;
   const crit = !!att.crit && Math.random() < att.crit;
-  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0)) * (def.role === 'grd' ? GUARD_CUT : 1) * fatigue(b)));
+  const block = !!def.block && Math.random() < def.block;
+  const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? att.cdmg || CRIT_MULT : 1) * (1 - (def.ward || 0)) * (block ? BLOCK_CUT : 1) * fatigue(b)));
   def.hp = Math.max(0, def.hp - d);
   att.dealt = (att.dealt || 0) + d; def.taken = (def.taken || 0) + d;   // 전투 기록
   if (att.drain && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + Math.round(d * att.drain));
   spGain(def, SP_HIT);
-  return { d, adv, crit };
+  return { d, adv, crit, block };
 }
+export const BLOCK_CUT = 0.5;
 
 function chooseTarget(b, f, skill = false) {
   let foes = alive(foesOf(b, f));
@@ -153,17 +161,17 @@ function chooseTarget(b, f, skill = false) {
 function attack(b, f, ev, again = false) {
   const t = chooseTarget(b, f);
   if (!t) return;
-  if (has(t, 'evade') && Math.random() < 0.2) { spGain(f, SP_ATTACK / 2); ev.push({ type: 'tag', id: t.id, text: '회피' }); return; }
+  if ((has(t, 'evade') && Math.random() < 0.2) || (t.eva && Math.random() < t.eva)) { spGain(f, SP_ATTACK / 2); ev.push({ type: 'tag', id: t.id, text: '회피' }); return; }
   let power = MELEE[f.role] && f.row === 'b' ? ROW.backMelee : 1;
   if (f.trait === 'charge' && !f.struck) { power *= 1.5; f.struck = true; }
   const r = damage(b, f, t, power);
   spGain(f, SP_ATTACK);
-  ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit });
+  ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit, block: r.block });
   if (t.hp <= 0) { ev.push({ type: 'die', id: t.id }); afterHit(b, t, ev); return; }
   // 책사: 때린 적을 약하게 (연환계면 더 깊고 길게)
   if (f.role === 'tac') {
     if (!weak(b, t)) ev.push({ type: 'tag', id: t.id, text: '약화' });
-    t.weakUntil = b.t + (f.plot ? 9 : 6); t.weakPct = f.plot ? 0.3 : 0.2;
+    t.weakUntil = b.t + (f.plot ? 9 : 6); t.weakPct = Math.min(0.6, (f.weak || 0.2) + (f.plot ? 0.1 : 0));
   }
   if (has(f, 'poison') && t.side === 'a') {
     if (!t.poison) ev.push({ type: 'tag', id: t.id, text: '중독' });
@@ -277,7 +285,7 @@ function mend(b, f, ev) {
   const hurt = alive(friendsOf(b, f)).filter(t => t.hp < t.maxHp * 0.75);
   if (!hurt.length) return false;
   const t = hurt.reduce((a, x) => x.hp / x.maxHp < a.hp / a.maxHp ? x : a);
-  const h = Math.max(1, Math.round(f.atk * MEND * (f.cure || 1) / fatigue(b) ** 2));
+  const h = Math.max(1, Math.round(f.atk * (f.heal || MEND) * (f.cure || 1) / fatigue(b) ** 2));
   f.healed = (f.healed || 0) + Math.min(h, t.maxHp - t.hp);
   t.hp = Math.min(t.maxHp, t.hp + h);
   spGain(f, SP_ATTACK);
