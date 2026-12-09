@@ -36,7 +36,7 @@ function mkEnemy(e, id) {
   const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1);
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
-  return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m), hp: Math.round(D.hp * m),
+  return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
     atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
     row: defaultRow(D.cls), trait: D.boss ? CLASS_TRAIT[D.cls] : null, ab, summon: D.summon, split: D.split, mult: e.mult });
 }
@@ -113,6 +113,7 @@ function damage(b, att, def, power) {
   const crit = !!att.crit && Math.random() < att.crit;
   const d = Math.max(1, Math.round(atk * power * adv * (60 / (60 + dfn * 4)) * (0.9 + Math.random() * 0.2) * guard * (crit ? CRIT_MULT : 1) * (1 - (def.ward || 0)) * fatigue(b)));
   def.hp = Math.max(0, def.hp - d);
+  att.dealt = (att.dealt || 0) + d; def.taken = (def.taken || 0) + d;   // 전투 기록
   if (att.drain && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + Math.round(d * att.drain));
   spGain(def, SP_HIT);
   return { d, adv, crit };

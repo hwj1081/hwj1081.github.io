@@ -11,6 +11,7 @@ import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
+import * as LV from './lateview.js';
 import * as QU from './quest.js';
 import * as XV from './visual.js';
 import * as RD from './road.js';
@@ -27,6 +28,7 @@ let lastTab = null;
 let traveling = false;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render() });
+LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => { tab = t; render(); }, commit: () => commit() });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
@@ -96,7 +98,7 @@ function render() {
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}
-      <div class="rank">${esc(S.player.title || '초짜 상인')} · ${esc(E.rankName(S, C.owner))}</div>
+      <div class="rank">${esc(S.player.title || '초짜 상인')} · ${esc(E.rankName(S, C.owner))}</div>${LV.todoButton()}
       <div class="money num">${won(S.player.gold)}</div>
       <div class="ov"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁 중</span>' : ''}</div>
         <div class="meta">${E.dateText(S.day)} · 세금 ${Math.round(E.taxRate(S, c) * 100)}% · 수레 ${E.cargoCount(S)}/${E.cartCap(S)}</div></div>
@@ -119,6 +121,7 @@ const TABS = {
   temple: { icon: '寺', name: '의원·절', render: renderTemple },
   map:    { icon: '圖', name: '지도', render: renderMap },
   company:{ icon: '團', name: '상단', render: renderCompany },
+  base:   { icon: '本', name: '본거지', render: () => LV.renderBase() },
 };
 
 // ---------------- 시장 ----------------
@@ -235,11 +238,12 @@ function renderOffice() {
         <button data-act="supply" data-w="${w.id}">군수품 납품<small>시세보다 15% 비싸게</small></button></div>
         ${!w.siegeDone ? `<button class="warn" style="width:100%;margin-top:8px" data-act="siege" data-w="${w.id}" ${w.warMerit < 20 ? 'disabled' : ''}>${w.side === 'att' ? '공성전' : '수성전'}: 적장과 결전${w.warMerit < 20 ? ' (공적 20 필요)' : ''}</button>` : ''}`;
     } else if (w.side) html += `<div class="muted" style="margin-top:8px">${esc(FACTIONS[E.mySide(w)].name)} 편으로 참전 중. 그 나라 관청에서 임무를 받는다.</div>`;
-    html += '</div>';
+    html += LV.warCard(w, owner) + '</div>';
   }
   const pw = S.plannedWar;
   if (pw && pw.known) html += `<div class="card war"><b>소문</b> · ${esc(jo(FACTIONS[pw.att].name, '이', '가'))} ${esc(CITIES[pw.city].name)} 침공을 준비 중. 무기와 화약을 미리 사 두면 큰돈이 된다.</div>`;
   if (!wars.length) html += '<div class="empty">지금은 이 나라에 전쟁이 없다.</div>';
+  html += LV.officeExtra(owner);
   html += XT.monopolyCard();
   html += `<div class="sec">나라별 관계</div><div class="card">${Object.keys(FACTIONS).map(f => `<div class="row"><span class="sp">${fTag(f)} ${esc(E.rankName(S, f))}</span><span class="dim2">공적 ${S.player.merit[f]}${E.hostile(S, f) ? ' · <span class="up">적대</span>' : ''} · 국력 ${E.factionPower(S, f)}</span></div>`).join('')}</div>`;
   return html;
@@ -307,6 +311,7 @@ function renderMap() {
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${H.den ? '두령' : '보스'} 도전</button></div></div>
+      ${LV.huntExtras(h)}
       <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령' : '보스'}이 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   requestAnimationFrame(scrollMap);
@@ -330,6 +335,7 @@ function renderMap() {
       ${routes}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
+    ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
 }
@@ -588,6 +594,7 @@ document.addEventListener('click', async ev => {
   const a = el.dataset.act;
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };
   if (S && await XT.handle(a, el)) return;
+  if (S && await LV.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
     case 'title': renderTitle(); break;

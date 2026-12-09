@@ -16,8 +16,8 @@
 | 정예 전직 | 26 | 0 | 26 | 2 |
 | 영웅 전직 | 26 | 0 | 26 | 3 |
 | 전설 전직(역사 인물) | 26 | 3 | 23 | 3 |
-| 적 | 51 | 0 | 51 | 4 (선택) |
-| **합계** | **203** | **33** | **170** | |
+| 적 | 55 | 0 | 55 | 4 (선택) |
+| **합계** | **207** | **33** | **174** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -282,7 +282,7 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |  | `luzon_kris_legend` | 라푸라푸 | Lapulapu, chieftain of Mactan, tattoos, gold ornaments, kampilan sword, shoreline battle |
 |  | `jurchen_rider_legend` | 누르하치 | Nurhaci, founder of the Eight Banners, Jurchen khan in golden armor with fur hat, bow, banners in the wind |
 
-### 3.9 적 51장 — 우선순위 4 (선택)
+### 3.9 적 55장 — 우선순위 4 (선택)
 
 없으면 무리별 색(도적 갈색, 해적 청록, 짐승 녹색, 요괴 자주)의 임시 그림이 나온다. 파일 이름이 곧 적 id.
 
@@ -356,6 +356,10 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 |  | `wisp` | 도깨비 불덩이 | floating ball of ghost fire |
 |  | `spiderling` | 새끼 거미 | giant spiderling yokai, hairy legs |
 |  | `mana_upper` | 마나낭갈 상체 | severed winged upper half of a manananggal, bat wings, night sky |
+|  | `heukryong` | 천지 흑룡 (신화) | colossal black dragon rising from a volcanic crater lake on a snowy mountain, lightning storm |
+|  | `eungryong` | 응룡 (신화) | ancient winged Chinese dragon descending through storm clouds over mountains, rain and wind |
+|  | `daidara` | 다이다라봇치 (신화) | towering mountain-sized giant striding beside Mount Fuji, tiny villages at its feet |
+|  | `garuda` | 가루다 (신화) | enormous golden divine bird with spread wings over a volcanic island and stormy sea |
 
 ## 4. 완성 프롬프트 예시
 

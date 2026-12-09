@@ -23,6 +23,18 @@ function card(s, f) {
   </button>`;
 }
 
+// 전투 기록: 최근 다섯 판의 피해량 (상단 탭 '지난 전투')
+export function recordBattle(s, title, win, b) {
+  const rec = { title, day: s.day, win, allies: b.allies.map(f => ({ name: f.name, dealt: Math.round(f.dealt || 0), taken: Math.round(f.taken || 0) })) };
+  s.battleLog = [rec, ...(s.battleLog || [])].slice(0, 5);
+  return rec;
+}
+export function rankHtml(rec) {
+  const top = Math.max(1, ...rec.allies.map(a => a.dealt));
+  const list = [...rec.allies].sort((x, y) => y.dealt - x.dealt);
+  return `<div class="dmgrank">${list.map((a, i) => `<div class="dr"><span>${i === 0 && a.dealt ? '★ ' : ''}${esc(a.name)}</span><i style="width:${Math.round(100 * a.dealt / top)}%"></i><b class="num">${a.dealt.toLocaleString()}</b></div>`).join('')}</div>`;
+}
+
 export function runBattle(s, { title, enemies, ctx }) {
   music('battle');
   return new Promise(resolve => {
@@ -38,7 +50,7 @@ export function runBattle(s, { title, enemies, ctx }) {
       <div class="side allies">${b.allies.map(f => card(s, f)).join('')}</div>
       <div class="hint">금빛으로 빛나는 아군 카드를 누르면 필살기!</div>
       <div class="bt-ctl">
-        <button data-c="speed" class="${pref.speed === 2 ? 'on' : ''}">${pref.speed}배속</button>
+        <button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>
         <button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>
         <button data-c="skip">건너뛰기</button>
       </div>`;
@@ -116,7 +128,7 @@ export function runBattle(s, { title, enemies, ctx }) {
       if (!done) requestAnimationFrame(loop);
     };
     root.querySelectorAll('.ft.a').forEach(el => el.onclick = () => handle(useSkill(b, el.dataset.id)));
-    root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed === 1 ? 2 : 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed === 2); savePref(); };
+    root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed % 3 + 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed > 1); savePref(); };
     root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
     root.querySelector('[data-c="skip"]').onclick = () => { if (!done) finish(runToEnd(b)); };
 
@@ -129,6 +141,8 @@ export function runBattle(s, { title, enemies, ctx }) {
       win ? sfx.win() : sfx.lose();
       await new Promise(r => setTimeout(r, 1100));
       const survivors = b.allies.map(f => ({ uid: f.uid, hp: f.hp }));
+      if (ctx) ctx.foeHp = b.enemies.map(f => ({ max: f.maxHp, hp: f.hp, boss: f.boss }));   // 주간 강적: 깎은 체력
+      const rec = recordBattle(s, title, win, b);
       const out = resolveBattle(s, ctx, win, enemies.concat(b.extra), survivors);
       for (const h of BATTLE_HOOKS) h(s, ctx, win, out);
       root.hidden = true; root.innerHTML = ''; root.className = '';
@@ -139,9 +153,12 @@ export function runBattle(s, { title, enemies, ctx }) {
         if (out.ups.length) html += `<p>${out.ups.map(u => `${esc(u.name)} Lv${u.lv}`).join(', ')} 레벨 업!</p>`;
         if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
+        html += rankHtml(rec);
         if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 의원·절에서 해봉하면 용병이 된다.</p>`;
       } else {
         html = `<h3>패배</h3><p>일행이 부상을 입고 물러났다.${out.lost ? ` 노자 ${won(out.lost)}을 잃었다.` : ''}</p><p class="muted">의원이나 여관에서 몸을 추스르자.</p>`;
+        if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
+        html += rankHtml(rec);
       }
       await modal(html);
       resolve(out);

@@ -502,3 +502,17 @@ button .ink { position: absolute; border-radius: 50%; background: radial-gradien
 .codex { grid-template-columns: 1fr 1fr; gap: 6px 8px; }
 .cxrow { gap: 2px; }
 .cx small { font-size: 8.5px; }
+/* 전투 기록: 피해 순위 */
+.dmgrank { display: grid; gap: 3px; margin: 8px 0 2px; font-size: 12px; }
+.dmgrank .dr { display: grid; grid-template-columns: 7.5em 1fr 4.2em; align-items: center; gap: 6px; }
+.dmgrank .dr span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmgrank .dr i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #8a6a2c, var(--gold)); min-width: 2px; }
+.dmgrank .dr b { text-align: right; font-weight: 600; color: var(--ink2, #d9c9a8); }
+/* 할 일 알림 */
+.todo-btn { position: absolute; top: calc(var(--sat) + 38px); left: 12px; z-index: 3; font-size: 11.5px; padding: 4px 9px; border-radius: 12px; background: rgba(20,14,9,.78); border: 1px solid var(--gold2, #b8924a); color: var(--gold); min-height: 0; }
+.todo-list { display: grid; gap: 6px; }
+.todo-list .ti { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); text-align: left; width: 100%; }
+.todo-list .ti b { color: var(--gold); flex: none; font-family: var(--serif); }
+.bld { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.bld:first-of-type { border-top: 0; }
+.floor { font-family: var(--serif); font-size: 28px; color: var(--gold); }
