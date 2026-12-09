@@ -397,7 +397,7 @@ function knownPrices(s) {
 export function destCard() {
   const s = S(), d = s.player.dest, here = s.player.city;
   if (!d || s.player.travel) return '';
-  if (d === here) { s.player.dest = null; return `<div class="card dest"><b>목적지 ${esc(CITIES[d].name)}에 닿았다.</b></div>`; }
+  if (d === here) { s.player.dest = null; return `<div class="card dest"><b>목적지 ${esc(CITIES[d].name)}에 닿았다.</b> <span class="dim2">길 안내를 마쳤다.</span></div>`; }
   const r = X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked);
   if (!r) return `<div class="card dest"><div class="row"><span class="sp">${esc(CITIES[d].name)}까지 갈 길이 막혔다.</span><button class="sm" data-act="dest-off">안내 끄기</button></div></div>`;
   return `<div class="card dest"><div class="row"><div class="sp"><b>길 안내 · ${esc(CITIES[d].name)}</b> <span class="dim2">약 ${r.days}일</span>
