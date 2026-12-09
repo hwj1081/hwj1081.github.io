@@ -441,3 +441,20 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 .ring-kv span { color: var(--ink2); } .ring-kv b { font-weight: 600; } .ring-kv b.bad { color: #e07a5f; }
 .chron summary { color: var(--ink2); cursor: pointer; font-size: 14px; }
 .chron li b { color: var(--gold2); font-weight: 600; }
+
+/* ---------- M7 장비·각성 ---------- */
+.awk { font-style: normal; font-size: 10px; margin-left: 5px; padding: 1px 5px; border-radius: 6px; background: linear-gradient(180deg, #f0d27a, #b8860b); color: #2a1a06; font-weight: 700; vertical-align: 2px; }
+.awk.fall { background: linear-gradient(180deg, #c0392b, #5a120a); color: #f6d9c8; }
+.gear { display: grid; gap: 6px; }
+.gslot, .irow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 7px; background: rgba(0,0,0,.22); border: 1px solid rgba(201,162,39,.18); }
+.gslot { grid-template-columns: 34px 1fr; }
+.gslot img, .irow img, .empty-i { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; display: block; border: 1px solid var(--gold3); }
+.irow img, .irow .empty-i { width: 40px; height: 40px; }
+.empty-i { background: repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 4px, transparent 4px 8px); }
+.gslot b, .irow b { font-size: 13px; display: block; } .gslot small, .irow small { display: block; color: var(--ink3); font-size: 11px; line-height: 1.4; }
+.irow small.desc { color: var(--ink2); font-family: var(--serif); } .irow .sl { display: inline; }
+.gslot.tre b, .irow.tre b { color: var(--gold2); } .irow.tre { border-color: rgba(240,210,122,.45); }
+.equip { display: grid; gap: 8px; } .equip h2 { margin-bottom: 4px; }
+.islots, .ilist { display: grid; gap: 6px; }
+.irow.none { grid-template-columns: 40px 1fr; opacity: .7; }
+.menu .row2 .btn.on { border-color: var(--gold); color: var(--gold2); }

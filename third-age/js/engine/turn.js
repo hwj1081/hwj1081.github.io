@@ -9,6 +9,7 @@ import { fight, applyBattle, aiPlans, playerPlans, defenseOf } from './battle.js
 import { afterBattle, monthlyDiplomacy } from './diplomacy.js';
 import { monthlyRing } from './ring.js';
 import { checkEvents } from './events.js';
+import { monthlyItems, gearFx } from './items.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
 export function idleOfficers(st) {
@@ -112,7 +113,7 @@ export function endTurn(st, rnd = Math.random) {
   // 부상 회복
   for (const o of Object.values(st.officers)) {
     if (o.status !== 'injured') continue;
-    o.injured -= 1 + (o.faction && st.cities[o.city]?.owner === o.faction && cityFx(st, o.city).heal ? 1 : 0); // 치유의 집
+    o.injured -= 1 + (o.faction && st.cities[o.city]?.owner === o.faction && cityFx(st, o.city).heal ? 1 : 0) + gearFx(o).heal; // 치유의 집, 저녁별
     if (o.injured <= 0) o.status = 'serving';
   }
 
@@ -123,6 +124,9 @@ export function endTurn(st, rnd = Math.random) {
   const rg = monthlyRing(st, rnd);
   rep.mine.push(...rg.mine); rep.world.push(...rg.world);
   rep.world.push(...checkEvents(st, [...(st.trig || []), ...rg.events], rnd));
+  const it = monthlyItems(st, rnd);
+  rep.world.push(...it.world);
+  for (const id of it.awaken) (st.pending ||= []).push({ id: 'awaken', who: id });
   st.trig = [];
   if (st.date.m === 9) rep.world.push('들판이 누렇게 익어 간다. 이달에 수확이 있다.');
   if (st.date.m === 12) rep.world.push('겨울이 다가온다.');

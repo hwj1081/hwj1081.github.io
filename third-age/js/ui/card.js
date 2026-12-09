@@ -1,6 +1,10 @@
 // 장수 카드: 초상화 전면 + 나무·금테 틀. 큰 카드는 눌러서 뒤집는다.
 import { h, icon, modal, fmt, toast, fill } from './dom.js';
-import { portrait } from '../art.js';
+import { portrait, itemArt } from '../art.js';
+import { sfx } from '../audio.js';
+import { stats, battleSkill, formName, itemText, canEquip, equip, unequip, smithLevel, craftLeft, canCraft, craft } from '../engine/items.js';
+import { SLOTS, CRAFT, itemDef, isTreasure } from '../data/items.js';
+import { SKILLS } from '../data/skills.js';
 import { fac } from '../data/factions.js';
 import { cityById } from '../data/cities.js';
 import { officerById, STAT_NAMES, RANKS, UNITS, RACES } from '../data/officers.js';
@@ -18,19 +22,19 @@ function gems(rank) {
   return h('span', { class: 'gems r-' + rank }, ...Array.from({ length: RANKS[rank].gems }, () => h('i')));
 }
 
-function front(o, live, big) {
+function front(o, live, big, st0) {
   const F = fac(live?.faction ?? o.faction);
-  const s = live?.s || o.s;
+  const s = live ? stats(live) : o.s;
   const tag = live?.status === 'captive' ? '포' : live?.status === 'free' || !(live ? live.faction : o.faction) ? '재' : F.name[0];
   return h('div', { class: 'face front' + (live?.status === 'captive' ? ' captive' : '') + (live?.status === 'injured' ? ' injured' : '') },
     h('img', { class: 'pt', src: portrait(o, !big), alt: '', loading: 'lazy', decoding: 'async' }),
     h('div', { class: 'top' },
       h('span', { class: 'flag', style: { background: tag === F.name[0] ? F.color : '#3a2c1c', color: tag === F.name[0] ? F.color2 : '#e8d9b0' } }, tag),
-      h('span', { class: 'nm' }, o.name),
+      h('span', { class: 'nm' }, o.name, live?.aw ? h('i', { class: 'awk' }, '각성') : live?.fall ? h('i', { class: 'awk fall' }, '타락') : null),
       gems(o.rank)),
     live?.level > 1 && h('span', { class: 'lvb' }, live.level),
     h('div', { class: 'bot' },
-      big && h('div', { class: 'ttl' }, o.title),
+      big && h('div', { class: 'ttl' }, (live?.aw || live?.fall) && st0 ? formName(st0, o.id) : o.title),
       h('div', { class: 'stats' }, ...s.map((v, i) =>
         h('span', { class: 'st' + (v >= 90 ? ' hi' : '') + (v > o.s[i] ? ' up' : '') }, h('b', {}, v), h('small', {}, STAT_NAMES[i])))),
       h('div', { class: 'meta' },
@@ -42,9 +46,11 @@ function front(o, live, big) {
 function back(st, o, live) {
   const F = fac(live?.faction ?? o.faction);
   const where = live?.city ? cityById[live.city]?.name : '-';
-  const s = live?.s || o.s;
+  const s = live ? stats(live) : o.s;
   const id = o.id;
-  const skills = skillsOf(id);
+  const bs = st && live ? battleSkill(st, id) : null;
+  const skills = skillsOf(id).map(k => (k.kind === 'battle' && bs && SKILLS[bs] && k.id !== bs ? { id: bs, ...SKILLS[bs], changed: true } : k));
+  if (bs && bs !== skillsOf(id).find(k => k.kind === 'battle')?.id && !skills.some(k => k.kind === 'battle')) skills.unshift({ id: bs, ...SKILLS[bs], changed: true });
   const act = st ? new Set(activeBonds(st, id).map(b => b.other)) : new Set();
   const bonds = bondsOf(id);
   const lvRow = live && (live.level >= MAX_LV
@@ -67,19 +73,24 @@ function back(st, o, live) {
         h('b', {}, v, v > o.s[i] ? h('small', { class: 'up' }, `+${v - o.s[i]}`) : null)))),
     h('h4', { class: 'bk-h' }, '기술'),
     skills.length ? h('div', { class: 'skills' }, skills.map(k => h('div', { class: 'sk ' + k.kind },
-      h('b', {}, k.name), h('small', {}, (k.kind === 'battle' ? '전투 · ' : '내정 · ') + k.desc))))
+      h('b', {}, k.name, k.changed ? h('i', { class: 'awk' }, '각성') : null), h('small', {}, (k.kind === 'battle' ? '전투 · ' : '내정 · ') + k.desc))))
       : h('p', { class: 'bk-note' }, '특별한 기술이 없다.'),
     bonds.length ? h('h4', { class: 'bk-h' }, '인연') : null,
     bonds.length ? h('div', { class: 'bonds' }, bonds.map(b => h('div', { class: 'bond' + (act.has(b.other) ? ' on' : '') },
       h('b', {}, b.name), h('small', {}, officerById[b.other].name + (act.has(b.other) ? ' · 함께 있음 (충성 +5)' : ''))))) : null,
-    h('p', { class: 'bk-note' }, '장비와 각성은 뒤 단계(M7)에서 열립니다.'));
+    live?.eq ? h('h4', { class: 'bk-h' }, '장비') : null,
+    live?.eq ? h('div', { class: 'gear' }, Object.entries(SLOTS).map(([sl, nm]) => {
+      const k = live.eq[sl], d = k && itemDef(k);
+      return h('div', { class: 'gslot' + (k && isTreasure(k) ? ' tre' : '') }, k ? h('img', { src: itemArt(k), alt: '' }) : h('span', { class: 'empty-i' }),
+        h('div', {}, h('b', {}, d ? d.name : `${nm} 없음`), d ? h('small', {}, itemText(k)) : null));
+    })) : null);
 }
 
 // 작은 카드 (목록용)
 export function miniCard(st, id, onClick) {
   const o = officerById[id], live = st?.officers[id];
   return h('button', { class: 'card mini r-' + o.rank + (live?.status === 'captive' ? ' is-captive' : '') + (live?.status === 'free' ? ' is-free' : ''), onclick: onClick, 'aria-label': o.name },
-    h('div', { class: 'inner' }, front(o, live, false)));
+    h('div', { class: 'inner' }, front(o, live, false, st)));
 }
 
 // 카드 아래 행동 단추
@@ -90,10 +101,11 @@ function actions(st, id, redraw, close) {
     const ok = canReward(st, id);
     out.push(h('button', { class: 'btn small gold', disabled: !ok, onclick: () => {
       const v = reward(st, id);
-      if (v != null) { toast(`${j(o.name, '이/가')} 포상에 감격했다. 충성 ${v}`); redraw(); }
+      if (v != null) { sfx('coin'); toast(`${j(o.name, '이/가')} 포상에 감격했다. 충성 ${v}`); redraw(); }
     } }, `포상 (금 ${fmt(cost)})`));
     if (!ok && live.rewarded === st.date.y * 12 + st.date.m) out.push(h('small', { class: 'why' }, '이번 달에는 이미 포상했다'));
   }
+  if (canEquip(st, id)) out.push(h('button', { class: 'btn small', onclick: () => showEquip(st, id, { onChange: redraw }) }, '장비'));
   if (live.status === 'captive' && live.heldBy === st.player) {
     const done = handledThisMonth(st, id);
     const p = persuadeChance(st, id);
@@ -127,11 +139,11 @@ export function showCard(st, id, { onChange } = {}) {
   let flipped = false, close;
   function draw() {
     const live = st?.officers[id];
-    const inner = h('div', { class: 'inner' }, front(o, live, true), back(st, o, live));
+    const inner = h('div', { class: 'inner' }, front(o, live, true, st), back(st, o, live));
     const card = h('div', { class: 'card big r-' + o.rank + (flipped ? ' flipped' : ''), role: 'button', tabindex: '0', 'aria-label': o.name + ' 카드, 눌러서 뒤집기' }, inner);
     card.addEventListener('click', e => {
       if (e.target.closest('.face.back') && e.target.closest('.skills,.bonds,.bk-stats')) return; // 뒷면 읽는 중 스크롤 터치는 뒤집지 않음
-      flipped = !flipped; card.classList.toggle('flipped', flipped);
+      flipped = !flipped; card.classList.toggle('flipped', flipped); sfx('flip');
     });
     fill(wrap, card, st ? actions(st, id, () => { draw(); onChange?.(); }, () => close()) : null,
       h('p', { class: 'hint' }, '카드를 누르면 뒤집힙니다'));
@@ -139,4 +151,31 @@ export function showCard(st, id, { onChange } = {}) {
   draw();
   close = modal(wrap, { cls: 'bare', onClose: onChange });
   return close;
+}
+
+// 장비 창: 칸 셋, 창고, 대장간
+export function showEquip(st, id, { onChange } = {}) {
+  const box = h('div', { class: 'equip' });
+  const F = st.factions[st.player];
+  const row = (k, btn) => { const d = itemDef(k); return h('div', { class: 'irow' + (isTreasure(k) ? ' tre' : '') },
+    h('img', { src: itemArt(k), alt: '' }), h('div', {}, h('b', {}, d.name, h('small', { class: 'sl' }, ' · ' + SLOTS[d.slot])), h('small', {}, itemText(k)), isTreasure(k) ? h('small', { class: 'desc' }, d.desc) : null), btn); };
+  const draw = () => {
+    const live = st.officers[id], sm = smithLevel(st), left = craftLeft(st);
+    fill(box,
+      h('h2', {}, `${officerById[id].name}의 장비`),
+      h('div', { class: 'islots' }, Object.entries(SLOTS).map(([sl, nm]) => live.eq[sl]
+        ? row(live.eq[sl], h('button', { class: 'btn small ghost', onclick: () => { unequip(st, id, sl); draw(); onChange?.(); } }, '벗기'))
+        : h('div', { class: 'irow none' }, h('span', { class: 'empty-i' }), h('div', {}, h('b', {}, nm), h('small', {}, '비어 있음'))))),
+      h('h4', { class: 'bk-h' }, `창고 (${F.inv.length})`),
+      F.inv.length ? h('div', { class: 'ilist' }, [...new Set(F.inv)].map(k => row(k, h('button', { class: 'btn small gold', onclick: () => { toast(equip(st, id, k)); sfx('flip'); draw(); onChange?.(); } }, '갖추기'))))
+        : h('p', { class: 'note' }, '창고가 비어 있다. 보물은 탐색·전투·포로에게서 얻는다.'),
+      h('h4', { class: 'bk-h' }, '대장간'),
+      sm.lv ? h('div', { class: 'ilist' },
+        h('p', { class: 'note' }, `대장간 ${sm.n}곳 · 최고 ${sm.lv}단계 · 이번 달 ${Math.max(0, left)}번 더 만들 수 있다.`),
+        Object.entries(CRAFT).filter(([, d]) => d.tier <= sm.lv).map(([k, d]) => row(k,
+          h('button', { class: 'btn small', disabled: !canCraft(st, k), onclick: () => { toast(craft(st, k)); sfx('coin'); draw(); onChange?.(); } }, `금 ${fmt(d.cost)}`))))
+        : h('p', { class: 'note' }, '대장간을 지으면 무기와 갑옷을 만들 수 있다. 단계가 높을수록 좋은 장비가 나온다.'));
+  };
+  draw();
+  return modal(box, { cls: 'tall', onClose: onChange });
 }

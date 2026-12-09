@@ -5,6 +5,8 @@ import { officerById, OFFICERS } from '../data/officers.js';
 import { CITIES } from '../data/cities.js';
 import { titleArt, emblem, portrait, hasArt } from '../art.js';
 import { DIFFICULTY, hasSave } from '../engine/state.js';
+import { AWAKEN, FALL, TREASURES } from '../data/items.js';
+import { EVENTS } from '../engine/events.js';
 
 export function titleScreen(root, { onNew, onContinue }) {
   root.replaceChildren(
@@ -80,6 +82,9 @@ export const ART_GROUPS = [
   ['B 도시', CITIES.map(c => 'city-' + c.id)],
   ['C 장수', [...OFFICERS.map(o => 'o-' + o.id), 'o-lord-man', 'o-lord-hobbit', 'o-lord-dwarf']],
   ['D 전장', ['plains', 'forest', 'mountain', 'siege', 'river', 'marsh', 'ashland', 'desert'].map(t => 'bf-' + t)],
+  ['E 사건', [...new Set(Object.values(EVENTS).map(e => e.art).filter(a => typeof a === 'string'))]],
+  ['F 각성·타락', [...Object.values(AWAKEN).map(a => 'aw-' + a.key), ...Object.values(FALL).map(f => 'fall-' + f.key)]],
+  ['G 보물', [...Object.keys(TREASURES), 'ring'].map(k => 'it-' + k)],
 ];
 export function showArtStatus() {
   const rows = ART_GROUPS.map(([name, list]) => {
@@ -92,6 +97,6 @@ export function showArtStatus() {
   });
   modal(h('div', { class: 'art-status' },
     h('h2', {}, '그림 현황'),
-    h('p', { class: 'sub' }, '없는 그림 자리에는 임시 그림이 나옵니다. 묶음 E~G는 해당 단계에서 추가됩니다.'),
+    h('p', { class: 'sub' }, '없는 그림 자리에는 임시 그림이 나옵니다.'),
     rows));
 }

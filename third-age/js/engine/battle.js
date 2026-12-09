@@ -9,6 +9,7 @@ import { cityFx } from './domestic.js';
 import { sideOf, isRuler, rulerOf, gainExp, capture, nearestCity } from './officers.js';
 import { PERSONA, AI_WAR, canAttack } from './diplomacy.js';
 import { ringPower, ringCity, transfer } from './ring.js';
+import { stats, gearFx, battleSkill, strip } from './items.js';
 import { j } from '../josa.js';
 
 export const ROWS = ['선봉', '중군', '후위'];
@@ -68,10 +69,13 @@ export function defenseOf(st, cityId) {
 
 function card(st, id, row, side) {
   const o = st.officers[id], d = officerById[id];
-  return { id, name: d.name, side, row, unit: d.unit, rank: d.rank, race: d.race, troops: o.troops, start: o.troops, s: [...o.s], lv: o.level, train: o.train, skill: OFFICER_SKILLS[id]?.[0] || null, alive: true, dealt: 0 };
+  const g = gearFx(o);
+  return { id, name: d.name, side, row, unit: d.unit, rank: d.rank, race: d.race, troops: o.troops, start: o.troops, s: stats(o), lv: o.level, train: o.train, skill: battleSkill(st, id), alive: true, dealt: 0,
+    out: g.out, in: g.in, vsShadow: g.vsShadow, gm: g.morale, dodge: g.dodge, fear: g.fear, aw: !!(o.aw || o.fall) };
 }
 function garrisonCard(n, row, side, owner) {
-  return { id: null, name: owner ? '수비대' : '민병대', side, row, unit: 'inf', rank: 'N', troops: n, start: n, s: [55, 55, 40, 40, 40], lv: 1, train: owner ? 50 : 35, skill: null, alive: true, dealt: 0 };
+  return { id: null, name: owner ? '수비대' : '민병대', side, row, unit: 'inf', rank: 'N', troops: n, start: n, s: [55, 55, 40, 40, 40], lv: 1, train: owner ? 50 : 35, skill: null, alive: true, dealt: 0,
+    out: 1, in: 1, vsShadow: 1, gm: 0, dodge: 0, fear: 0 };
 }
 
 // 전투 한 판 ------------------------------------------------------------
@@ -93,6 +97,7 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
   const sideTag = [factionById[fid[0]]?.side, factionById[fid[1]]?.side];
   const startTroops = [0, 1].map(s => cards.filter(c => c.side === s).reduce((n, c) => n + c.troops, 0));
   const morale = [100, 100];
+  for (const c of cards) morale[c.side] += c.gm; // 뿔나팔·안두릴 같은 보물
   // 그날의 운(날씨·사기): 양쪽 0.72~1.28
   const pmul = [0, 1].map(s => (fid[s] === st.player ? diff.playerBattle : 1) * ringPower(st, fid[s]) * (0.72 + rnd() * 0.56));
   // 인연: 같은 편에 함께 있으면 서로 +10%
@@ -111,13 +116,15 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
     const atkP = (a.s[0] * 0.45 + a.s[1] * 0.55 + a.lv * 1.5) * (0.7 + a.train / 250);
     const defP = (t.s[1] * 0.7 + t.s[2] * 0.3 + t.lv * 1.5) * (0.85 + t.train / 500);
     let m = mul * (atkP / defP) * unitMul(a.unit, t.unit) * (TERRAIN_UNIT[terrain]?.[a.unit] || 1);
-    m *= form[a.side].out * form[t.side].in * a.bond * pmul[a.side];
+    m *= form[a.side].out * form[t.side].in * a.bond * pmul[a.side] * a.out * t.in;
+    if (sideTag[t.side] === 'shadow') m *= a.vsShadow;
     if (a.row === 2 && a.unit !== 'arc') m *= 0.85;
     if (a.unit === 'sie') m *= 0.8;
     if (t.side === 1 && !(a.unit === 'sie' || a.skill === 'siegecraft')) m *= wall; // 성벽
     if (a.skill === 'unyielding' && a.troops < a.start * 0.5) m *= 1.35;
     if (a.skill === 'valor') m *= 1 + Math.max(0, a.s[0] - 70) / 100;
     if (t.skill === 'stealth' && rnd() < 0.25) { ev({ r, k: 'dodge', a: idx(a), t: idx(t), skill: 'stealth' }); return 0; }
+    if (t.dodge && rnd() < t.dodge) { ev({ r, k: 'dodge', a: idx(a), t: idx(t), skill: null }); return 0; }
     if (t.skill === 'shieldwall' && trig(t, 1)) { m *= 0.55; ev({ r, k: 'skill', a: idx(t), skill: 'shieldwall' }); }
     const dmg = Math.max(1, Math.min(t.troops, Math.round((a.troops * 0.1 + 60) * m * (0.75 + rnd() * 0.5))));
     t.troops -= dmg; a.dealt += dmg;
@@ -175,6 +182,7 @@ export function fight(st, plan, rnd = Math.random, { record = true } = {}) {
       hit(a, t, mul, r, tag);
       for (const s of [0, 1]) if (routed < 0 && (morale[s] <= 30 || total(s) <= startTroops[s] * 0.2)) routed = s;
     }
+    for (const c of cards) if (c.alive && c.fear) morale[1 - c.side] -= c.fear;
     ev({ r, k: 'end', morale: [...morale].map(Math.round), troops: [total(0), total(1)] });
   }
   let win;
@@ -240,11 +248,13 @@ export function applyBattle(st, b, rnd = Math.random) {
   // 운명 반영
   for (const [id, fate] of Object.entries(fates)) {
     const o = st.officers[id], name = officerById[id].name;
-    if (fate === 'dead') { die(st, id); out.push(`${j(name, '이/가')} 전사했다.`); }
+    if (fate === 'dead') { const got = strip(st, id, winF, { lose: true }); die(st, id); if (got.length) out.push(`${j(fn(winF), '이/가')} 전사한 ${officerById[id].name}의 보물을 거두었다.`); out.push(`${j(name, '이/가')} 전사했다.`); }
     else if (fate === 'captured') { const was = isRuler(st, id); capture(st, id, winF, cityId); out.push(`${j(name, '이/가')} 사로잡혔다!`); if (was) out.push(...succession(st, loseF)); }
     else if (fate === 'injured') { o.status = 'injured'; o.injured = 1 + ((rnd() * 3) | 0); out.push(`${j(name, '이/가')} 다쳤다 (${o.injured}달).`); }
   }
-  // 공격군 이동: 이기면 성으로 들어간다
+  // 나즈굴을 무찌른 자 (에오윈 각성 조건)
+  if (b.cards.some(c => c.side !== b.win && c.race === 'wraith')) for (const c of b.cards) if (c.id && c.side === b.win) st.officers[c.id].slewWraith = true;
+    // 공격군 이동: 이기면 성으로 들어간다
   if (taken) {
     for (const c of b.cards) if (c.id && c.side === 0 && st.officers[c.id].faction === b.atk) st.officers[c.id].city = cityId;
     const gen = b.cards.filter(c => c.id && c.side === 0 && st.officers[c.id].status === 'serving').sort((a, x) => x.s[3] - a.s[3])[0];

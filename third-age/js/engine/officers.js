@@ -4,8 +4,9 @@ import { factionById } from '../data/factions.js';
 import { cityById, neighbors } from '../data/cities.js';
 import { bondsOf, domesticFx, ALLEGIANCE } from '../data/skills.js';
 import { j } from '../josa.js';
+import { stats, strip } from './items.js';
 
-export const S = (st, id) => st.officers[id].s;               // 현재 능력치 (레벨업 반영)
+export const S = (st, id) => stats(st.officers[id]);         // 현재 능력치 (레벨업·장비 반영)
 export const sideOf = id => ALLEGIANCE[id] || factionById[officerById[id].faction]?.side || 'any';
 export const rulerOf = (st, fid) => st.factions[fid]?.ruler ?? factionById[fid]?.ruler;
 export const isRuler = (st, id) => !!st.officers[id].faction && rulerOf(st, st.officers[id].faction) === id;
@@ -165,6 +166,7 @@ export function capture(st, tid, byFid, cityId) {
   if (cs) for (const k of ['governor', 'general', 'advisor']) if (cs[k] === tid) cs[k] = null;
   delete st.orders[tid];
   const wasRuler = isRuler(st, tid) ? o.faction : null;
+  strip(st, tid, byFid);
   Object.assign(o, { prevFaction: o.faction, wasRuler, faction: null, status: 'captive', heldBy: byFid, city: cityId, troops: 0, handled: null, loyalty: Math.max(50, o.loyalty) });
 }
 

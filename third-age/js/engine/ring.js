@@ -5,6 +5,8 @@ import { cityById, neighbors as neighborsOf } from '../data/cities.js';
 import { rulerOf, capture } from './officers.js';
 import { bump, link } from './diplomacy.js';
 import { j } from '../josa.js';
+import { fall } from './items.js';
+import { FALL } from '../data/items.js';
 
 // 원정 길: 단계마다 머무는 곳, 걸리는 달, 기본 위험
 export const STAGES = [
@@ -99,6 +101,14 @@ export function monthlyRing(st, rnd = Math.random) {
     R.stage = STAGES[i + 1].k; R.progress = 0;
     const ev = { rivendell: 'council', moria: 'balrog', breaking: 'breaking', cirith: 'cirith-ungol', doom: 'black-gate' }[R.stage];
     if (ev) out.events.push(ev);
+    // 라우로스: 보로미르가 반지를 탐낸다
+    if (R.stage === 'breaking' && R.fellowship.includes('boromir') && rnd() < 0.5) {
+      R.fellowship = R.fellowship.filter(x => x !== 'boromir');
+      const b = st.officers.boromir;
+      Object.assign(b, b.faction ? { status: 'serving' } : { status: 'free', hidden: false });
+      out.world.push(fall(st, 'boromir') || '', '보로미르가 반지를 빼앗으려다 원정대를 떠났다.');
+      R.progress = -30; // 원정대가 흩어져 길이 늦어진다
+    }
     if (factionById[st.player].side === 'free') out.mine.push(`반지 원정대가 ${stageOf(R.stage).name}에 이르렀다는 소식이 들려온다.`);
     else out.mine.push(`첩자들이 수군거린다. 반지를 지닌 자들이 ${stageOf(R.stage).name} 쪽으로 움직였다고.`);
   }
@@ -202,7 +212,8 @@ export function corruptRuler(st, fid) {
   if (!r) return [];
   const o = st.officers[r];
   o.corrupted = true;
-  o.s[0] = Math.min(100, o.s[0] + 10); o.s[1] = Math.min(100, o.s[1] + 10); o.s[4] = Math.max(1, o.s[4] - 20);
+  const fl = FALL[r] ? fall(st, r) : null; // 사루만·갈라드리엘은 타락 카드로 바뀐다
+  if (!fl) { o.s[0] = Math.min(100, o.s[0] + 10); o.s[1] = Math.min(100, o.s[1] + 10); o.s[4] = Math.max(1, o.s[4] - 20); }
   for (const f of FACTIONS) if (f.id !== fid && f.side === 'free') bump(st, fid, f.id, -40);
   for (const x of Object.values(st.officers)) if (x.faction === fid && x.status === 'serving') x.loyalty = Math.max(0, x.loyalty - 15);
   (st.flags ||= {}).corrupted = fid;

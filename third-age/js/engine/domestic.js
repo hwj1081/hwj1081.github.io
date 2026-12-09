@@ -5,6 +5,8 @@ import { BUILDINGS, BUILD_ORDER, buildingInfo } from '../data/buildings.js';
 import { factionById } from '../data/factions.js';
 import { DIFFICULTY } from './state.js';
 import { j } from '../josa.js';
+import { findLoose } from './items.js';
+import { itemDef } from '../data/items.js';
 import { level } from './diplomacy.js';
 import { S, skillFx, gainExp as addExp, cmdStat, court, courtTargets, courtChance, HIRE_COST } from './officers.js';
 
@@ -125,7 +127,7 @@ const searchChance = (o, fx) => Math.min(0.9, 0.2 + o.s[2] / 300 + (fx.search ||
 
 // 명령 실행. 결과 문장을 돌려준다(없으면 null).
 export function execute(st, oid, order, rnd = Math.random) {
-  const live = st.officers[oid], o = { id: oid, name: officerById[oid].name, s: live.s };
+  const live = st.officers[oid], o = { id: oid, name: officerById[oid].name, s: S(st, oid) };
   if (!canOrder(st, oid, live.faction)) return null;
   const gainExp = (_st, id, n) => { const m = addExp(st, id, n, cmdStat(order.cmd)); if (m) (st.notes ||= []).push({ fid: live.faction, text: m }); };
   const fid = live.faction, F = st.factions[fid], city = live.city, cs = st.cities[city], cn = cityById[city].name;
@@ -183,6 +185,8 @@ export function execute(st, oid, order, rnd = Math.random) {
         st.officers[found].hidden = false;
         return { text: `${cn} — ${j(o.name, '이/가')} 재야의 인재 ${j(officerById[found].name, '을/를')} 찾아냈다!`, found };
       }
+      const tr = findLoose(st, city, fid);
+      if (tr) return { text: `${cn} — ${j(o.name, '이/가')} 오래 잊힌 보물 ${j(itemDef(tr).name, '을/를')} 찾아냈다!`, treasure: tr };
       const g = 60 + Math.round(rnd() * 120);
       F.gold += g;
       return `${cn} — ${j(o.name, '이/가')} 숨은 재물을 찾았다 (금 +${g}).`;

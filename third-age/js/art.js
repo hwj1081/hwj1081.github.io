@@ -1,5 +1,6 @@
 // 그림 불러오기. art/manifest.json에 있는 그림은 실제 그림을, 없는 그림은 코드로 그린 임시 그림을 쓴다.
 import { fac } from './data/factions.js';
+import { AWAKEN, FALL, TREASURES, itemDef } from './data/items.js';
 
 let have = new Set();
 export async function initArt() {
@@ -184,7 +185,38 @@ export function emblemPlaceholder(fid) {
   cache.set(key, url); return url;
 }
 
-export const portrait = (o, thumb) => artUrl('o-' + o.id, thumb) || portraitPlaceholder(o);
+// 각성·타락한 장수는 다른 그림을 쓴다 (setVariants로 알려 준다)
+let variants = {};
+export function setVariants(st) {
+  variants = {};
+  for (const [id, o] of Object.entries(st?.officers || {})) {
+    if (o.fall && FALL[id]) variants[id] = 'fall-' + FALL[id].key;
+    else if (o.aw && AWAKEN[id]) variants[id] = 'aw-' + AWAKEN[id].key;
+  }
+}
+export const portrait = (o, thumb) => (variants[o.id] && artUrl(variants[o.id], thumb)) || artUrl('o-' + o.id, thumb) || portraitPlaceholder(o);
+
+// 보물·장비 (정사각). 그림이 없으면 코드로 그린 표식
+export function itemArt(k) {
+  const a = artUrl('it-' + k, true);
+  if (a) return a;
+  const key = 'i:' + k;
+  if (cache.has(key)) return cache.get(key);
+  const d = itemDef(k), W = 128, r = rng(k);
+  const [c, g] = canvas(W, W);
+  const tre = !!TREASURES[k];
+  const bg = g.createRadialGradient(W / 2, W / 2, 8, W / 2, W / 2, W * 0.7);
+  bg.addColorStop(0, tre ? '#5a4318' : '#3a3530'); bg.addColorStop(1, '#120c07');
+  g.fillStyle = bg; g.fillRect(0, 0, W, W);
+  strokes(g, W, W, r, tre ? ['#f0d27a', '#8a6a16'] : ['#9a948a', '#4a4540'], 60, 20, 0.12);
+  g.strokeStyle = tre ? '#f0d27a' : '#c9c2b2'; g.fillStyle = g.strokeStyle; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath();
+  if (d?.slot === 'w') { g.moveTo(34, 94); g.lineTo(94, 34); g.moveTo(40, 74); g.lineTo(54, 88); g.stroke(); }
+  else if (d?.slot === 'a') { g.moveTo(64, 28); g.lineTo(96, 40); g.lineTo(92, 76); g.quadraticCurveTo(80, 98, 64, 104); g.quadraticCurveTo(48, 98, 36, 76); g.lineTo(32, 40); g.closePath(); g.stroke(); }
+  else { g.arc(64, 64, 22, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(64, 64, 8, 0, Math.PI * 2); g.fill(); }
+  const url = c.toDataURL('image/png');
+  cache.set(key, url); return url;
+}
 export const cityArt = city => artUrl('city-' + city.id) || cityPlaceholder(city);
 export function emblemGlyph(fid) {
   const key = 'g:' + fid;

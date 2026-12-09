@@ -5,22 +5,28 @@ import { cityById } from '../data/cities.js';
 import { officerById } from '../data/officers.js';
 import { factionById } from '../data/factions.js';
 import { eventView, resolveEvent } from '../engine/events.js';
+import { sfx, music } from '../audio.js';
+import { setVariants } from '../art.js';
 import { STAGES, stageOf, danger, ringStatusText, canSupport, support, canHunt, hunt, RING_COST } from '../engine/ring.js';
 
-const eventArt = v => (v.art && artUrl(v.art)) || (v.city && cityById[v.city] && cityArt(cityById[v.city])) || titleArt();
+const eventArt = v => (v.art && artUrl(v.art)) || (v.city && cityById[v.city] && cityArt(cityById[v.city]))
+  || (v.officers[0] && portrait(officerById[v.officers[0]])) || titleArt();
 
 // 쌓인 사건을 차례로 보여 준다. 끝나면 done(결과 글 목록)
 export function showEvents(st, done) {
   const results = [];
   const next = () => {
-    if (!st.pending?.length) return done?.(results);
+    if (!st.pending?.length) { if (results.length) music('map'); return done?.(results); }
+    music('event');
     showEvent(st, 0, t => { if (t) results.push(t); next(); });
   };
   next();
 }
 
 export function showEvent(st, i, after) {
+  setVariants(st);
   const v = eventView(st, st.pending[i]);
+  sfx('bell');
   // 바깥을 눌러도 닫히지 않는다: 반드시 골라야 한다
   const back = h('div', { class: 'modal-back ev-back' });
   const box = h('div', { class: 'modal event' });
@@ -58,7 +64,7 @@ export function ringPanel(st, { onChange } = {}) {
     const d = onQuest ? Math.round(danger(st) * 100) : null;
     fill(el,
       h('h2', {}, '절대반지'),
-      h('div', { class: 'ring-art' }, h('img', { src: artUrl('ev-ring-temptation') || titleArt(), alt: '' })),
+      h('div', { class: 'ring-art' }, h('img', { src: artUrl('it-ring') || artUrl('ev-ring-temptation') || titleArt(), alt: '' })),
       h('p', { class: 'ring-status' }, ringStatusText(st)),
       h('ol', { class: 'ring-path' }, STAGES.map((s, k) => h('li', { class: k < idx || R.stage === 'destroyed' ? 'done' : k === idx ? 'here' : '' },
         h('i', {}), h('span', {}, s.name), k === idx ? h('small', {}, `${Math.min(99, Math.round(R.progress))}%`) : null))),

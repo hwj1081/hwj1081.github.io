@@ -9,6 +9,7 @@ import { rulerOf, capture, isRuler, gainExp } from './officers.js';
 import { bump, link, declareWar, level } from './diplomacy.js';
 import { STAGES, stageOf, joinFellowship, sendToDestroy, ringCity } from './ring.js';
 import { j } from '../josa.js';
+import { AWAKEN } from '../data/items.js';
 
 const mk = st => st.date.y * 12 + st.date.m;
 const at = (y, m) => y * 12 + m;
@@ -158,6 +159,14 @@ export const EVENTS = {
       ok('힘을 받아들인다', '타락 +20 · 반지의 힘이 커진다', st => { st.ring.corrupt = Math.min(100, st.ring.corrupt + 20); return '군주의 눈빛이 차갑게 빛났다.'; }),
       ...(side(st) === 'free' ? [ok('운명의 산으로 보낸다', '반지를 내려놓는다 · 원정이 로리엔에서 다시 시작된다', st => { sendToDestroy(st); return '반지를 지닐 자들을 몰래 동쪽으로 떠나보냈다.'; })] : []),
     ],
+  },
+
+  awaken: {
+    title: (st, d) => `각성 — ${AWAKEN[d.who].name}`, art: (st, d) => 'aw-' + AWAKEN[d.who].key, trigger: true,
+    officers: (st, d) => [d.who],
+    player: () => true,
+    text: (st, d) => `${j(nm(d.who), '이/가')} 오랜 시련 끝에 새로운 모습으로 일어섰다. 능력이 크게 오르고 전투 기술이 바뀐다. (${AWAKEN[d.who].cond})`,
+    choices: (st, d) => [ok('맞이한다', '카드 그림과 기술이 바뀐다', (st, rnd, d) => `${AWAKEN[d.who].name}의 이름이 온 땅에 퍼졌다.`)],
   },
 
   // ---------------------------------------------------------------- 원작 사건
@@ -522,11 +531,12 @@ export function resolveEvent(st, i, choice, rnd = Math.random) {
   st.pending.splice(i, 1);
   const text = ch.run(st, rnd, p) || '';
   if (!st.events.seen.includes(p.id)) st.events.seen.push(p.id);
-  (st.chronicle ||= []).push({ date: { ...st.date }, id: p.id, title: ev.title, choice: ch.label, text });
+  (st.chronicle ||= []).push({ date: { ...st.date }, id: p.id, title: val(ev.title, st, p), choice: ch.label, text });
   return text;
 }
 
+const val = (x, st, p) => (typeof x === 'function' ? x(st, p) : x);
 export const eventView = (st, p) => {
   const ev = EVENTS[p.id];
-  return { id: p.id, title: ev.title, art: ev.art, city: p.city || ev.city, officers: (ev.officers || []).filter(id => st.officers[id]), text: ev.text(st, p), choices: ev.choices(st, p) };
+  return { id: p.id, title: val(ev.title, st, p), art: val(ev.art, st, p), city: p.city || ev.city, officers: (val(ev.officers, st, p) || []).filter(id => st.officers[id]), text: ev.text(st, p), choices: ev.choices(st, p) };
 };
