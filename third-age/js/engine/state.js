@@ -3,8 +3,11 @@ import { FACTIONS } from '../data/factions.js';
 import { CITIES } from '../data/cities.js';
 import { OFFICERS, START_TROOPS } from '../data/officers.js';
 import { initDiplomacy } from './diplomacy.js';
+import { initRing } from './ring.js';
+import { initEvents } from './events.js';
+import { initItems } from './items.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 7;
 export const SAVE_KEY = 'ta-save';
 export const DIFFICULTY = {
   easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
@@ -51,7 +54,7 @@ export function newGame(playerFaction, difficulty = 'normal') {
     const gov = here.find(o => o.id === ruler) || [...here].sort((a, b) => b.s[3] - a.s[3])[0];
     if (gov) cities[c.id].governor = gov.id;
   }
-  return {
+  const st = {
     version: SAVE_VERSION,
     date: { y: 3018, m: 3 },
     player: playerFaction,
@@ -61,7 +64,14 @@ export function newGame(playerFaction, difficulty = 'normal') {
     reports: [],  // 지난 월말 보고 (최근 12개)
     dip: initDiplomacy(), // 세력 사이 관계
     proposals: [], // 다른 세력이 보내온 제안
+    ring: initRing(), // 절대반지
+    events: initEvents(), // 일어난 사건
+    pending: [], // 플레이어가 골라야 할 사건
+    flags: {}, chronicle: [],
+    loose: {}, // 성에 숨은 보물
   };
+  initItems(st);
+  return st;
 }
 
 export const season = m => (m >= 3 && m <= 5 ? '봄' : m <= 8 ? '여름' : m <= 11 ? '가을' : '겨울');
@@ -103,6 +113,14 @@ function migrate(s) {
   if (s.version === 4) { // M4 → M5: 외교
     s.dip = initDiplomacy(); s.proposals = [];
     s.version = 5;
+  }
+  if (s.version === 5) { // M5 → M6: 사건과 반지
+    Object.assign(s, { ring: initRing(), events: initEvents(), pending: [], flags: {}, chronicle: [] });
+    s.version = 6;
+  }
+  if (s.version === 6) { // M6 → M7: 장비와 보물
+    initItems(s);
+    s.version = 7;
   }
   return s.version === SAVE_VERSION ? s : null;
 }

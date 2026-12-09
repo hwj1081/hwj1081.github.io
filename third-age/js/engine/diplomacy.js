@@ -56,7 +56,7 @@ export function level(st, a, b) {
 }
 export const levelName = k => LEVELS.find(x => x.k === k)?.name || k;
 const cap = (st, a, b) => (sideOf(a) === sideOf(b) ? 100 : 35); // 진영이 다르면 우호까지만
-function bump(st, a, b, n) {
+export function bump(st, a, b, n) {
   const L = link(st, a, b); if (!L) return;
   L.v = Math.max(-100, Math.min(cap(st, a, b), Math.round(L.v + n)));
 }

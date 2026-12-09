@@ -6,24 +6,45 @@
 ## 0. 처음 한 번만: ChatGPT 프로젝트 만들기
 
 1. ChatGPT 왼쪽 메뉴에서 **프로젝트 → 새 프로젝트**를 누르고, 이름을 `제3시대 연대기 그림`으로 정합니다.
-2. 프로젝트 **지침(Instructions)**에 아래 내용을 그대로 붙여 넣습니다. 그러면 모든 대화에 화풍이 자동으로 적용됩니다.
+2. 프로젝트 **지침(Instructions)**에 아래 내용을 그대로 붙여 넣습니다. 이미 예전 지침을 넣었다면 **이것으로 바꿔 주세요.** (예전 지침의 "한 메시지에 한 장만"이 매번 확인을 묻게 만든 원인이었습니다.)
 
 ```
-이 프로젝트에서는 내가 보내는 설명으로 그림을 한 장씩 만든다. 설명이 영어여도 그대로 그린다.
+이 프로젝트에서는 내가 보내는 목록대로 그림을 만든다. 설명이 영어여도 그대로 그린다.
 Style: classical oil painting in the tradition of 19th-century romantic landscape and fantasy book-cover painters — visible brushstrokes, rich glazes, warm golden light against deep shadow, muted earthy palette with jewel-tone accents, painterly not photographic. Tolkien's Middle-earth, Third Age. Original designs — do not imitate any film or game, no likeness of any real actor. Absolutely no text, letters, captions, signatures, borders or frames in the image.
-내가 Format을 주면 그 크기와 구도를 반드시 지킨다. 한 메시지에 그림 한 장만 만든다.
+목록을 받으면 1번부터 끝까지 차례로 그린다. 그림마다 바로 위에 파일명을 한 줄 적는다.
+확인하거나 "다음 것도 그릴까요?"라고 묻지 않는다. 한 장이 끝나면 곧바로 다음 번호를 그린다.
+멈춘 뒤 내가 "계속"이라고 하면 멈춘 다음 번호부터 이어서 그린다.
+Format(크기·구도)이 주어지면 반드시 지킨다.
 ```
 
-## 1. 묶음을 만들 때
+## 1. 묶음을 만들 때 — 두 가지 방법
 
-1. 프로젝트 안에서 **새 대화**를 엽니다. 대화 하나에 묶음 하나를 만듭니다.
-2. 첫 메시지로 그 묶음의 **형식 문단**을 보냅니다. 앞에 "앞으로 이 형식으로 그려줘."를 붙입니다.
-3. 그다음부터 표의 **내용**을 한 줄씩 보냅니다. 메시지 하나에 그림 한 장입니다.
-4. 고칠 때는 짧게 말합니다. 예: "다시", "더 어둡게", "얼굴을 더 크게", "배경을 단순하게", "글자 지워줘".
-5. **같은 인물의 다른 모습**(묶음 F)은 묶음 C에서 만든 원래 그림을 첨부하고 이렇게 말합니다: "이 그림과 같은 얼굴·같은 인물로, 아래 모습으로 그려줘."
-6. 거절되면 이렇게 합니다:
-   - 원작 인물 이름을 빼고 내용만 보냅니다. 내용에는 이름이 없습니다.
-   - 그래도 안 되면 끝에 "original fantasy character"를 붙입니다.
+### 방법 1: ChatGPT에 주문서 통째로 붙여 넣기 (요금 없음)
+
+1. **`ART-BATCH.md`**를 엽니다. 10장씩 묶은 주문서 상자가 들어 있습니다(아직 없는 그림만).
+2. 프로젝트 안에서 **새 대화**를 열고 상자 하나를 통째로 붙여 넣습니다.
+3. ChatGPT가 차례로 그립니다. 멈추면 **"계속"**만 보냅니다.
+   - ChatGPT는 한 답변에 그릴 수 있는 장수와 시간당 장수에 제한이 있습니다. 몇 장마다 멈추거나 "잠시 후 다시"라고 하는 것은 정상이고, 프롬프트 문제가 아닙니다.
+4. 고칠 때는 짧게 말합니다. 예: "3번 다시", "5번 더 어둡게", "글자 지워줘".
+5. 묶음 F(같은 인물의 다른 모습)는 상자 위에 적힌 원래 장수 그림을 함께 첨부합니다.
+6. 거절되면 그 번호를 빼고 넘어가게 하거나, 끝에 "original fantasy character"를 붙여 다시 보냅니다.
+
+### 방법 2: API로 한꺼번에 자동 생성 (사람 손 없음, 요금 있음)
+
+ChatGPT 대화창 대신 OpenAI API로 목록 전체를 알아서 만들고, 파일 이름까지 맞춰 저장합니다. ChatGPT 구독과 별개로 [platform.openai.com](https://platform.openai.com)에서 API 키를 만들고 결제 수단을 등록해야 하며, 그림마다 요금이 나갑니다(정확한 값은 OpenAI 요금표 참고). 먼저 `--dry`로 장수를 확인하세요.
+
+```
+cd third-age
+export OPENAI_API_KEY=sk-...          # 윈도우 PowerShell: $env:OPENAI_API_KEY="sk-..."
+python3 tools/gen_art.py --dry        # 무엇을 몇 장 만들지 (요금 없음)
+python3 tools/gen_art.py E            # 묶음 E 를 모두 만든다 → art-src/
+python3 tools/gen_art.py --only ev-council   # 마음에 안 드는 한 장만 다시
+python3 tools/add_art.py              # WebP 로 바꿔 게임에 붙인다
+```
+
+또는 만든 `art-src/`를 저장소에 올리고 저에게 "올렸어"라고 하시면 변환은 제가 합니다.
+
+`ART.md`의 표를 고치면 `python3 tools/art_batch.py`로 주문서를 다시 만듭니다. 그림이 들어온 뒤에 다시 돌리면 남은 것만 나옵니다.
 
 ## 2. 저에게 주는 방법
 

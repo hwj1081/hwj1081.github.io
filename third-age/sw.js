@@ -1,6 +1,6 @@
 // 범위: third-age/ . 코드는 네트워크 우선, 그림은 캐시 우선. ta- 캐시만 다룬다.
 const PREFIX = 'ta-';
-const VERSION = PREFIX + 'm5-1';
+const VERSION = PREFIX + 'm7-1';
 const ART = PREFIX + 'art';
 const CORE = ['./', 'index.html', 'css/style.css', 'js/main.js', 'manifest.json', 'icon.svg'];
 
