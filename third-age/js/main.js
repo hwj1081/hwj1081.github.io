@@ -1,6 +1,6 @@
 import { initArt, setVariants, artFiles } from './art.js';
 import { initPwa, canInstall, install, installLabel, fsOn, setFs, fsSupported, standalone, onInstallChange, exportSave, importSave, cacheArt } from './pwa.js';
-import { sfx, music, settings, toggle } from './audio.js';
+import { sfx, music, settings, toggle, setMusicTheme } from './audio.js';
 import { h, modal, toast } from './ui/dom.js';
 import { titleScreen, selectScreen, showArtStatus } from './ui/screens.js';
 import { mapScreen } from './ui/map.js';
@@ -28,7 +28,7 @@ function toTitle() {
   view?.destroy?.(); view = null;
   closeTips(); document.querySelectorAll('.modal-back').forEach(e => e.remove()); // 남은 말풍선·창을 닫는다
   activate(null);
-  music('map');
+  setMusicTheme(null); music('title');
   titleScreen(root, {
     onNew: () => selectScreen(root, { onStart: (fid, diff) => (fid === 'lord' ? lordScreen(root, { onStart: lord => start('lord', diff, lord), onBack: toTitle }) : start(fid, diff)), onBack: toTitle }),
     onContinue: () => { st = activate(load()); if (st) { toMap(); pendingEvents(); } else toast('저장된 연대기가 없습니다.'); },
@@ -57,7 +57,7 @@ function start(fid, diff, lord = null) {
 
 function toMap() {
   view?.destroy?.();
-  setVariants(st); music('map');
+  setVariants(st); setMusicTheme(st.player, st.lord); music('map');
   view = mapScreen(root, st, { onEndTurn: endTurn, onMenu: openMenu });
   setTimeout(() => tip(st, 'map'), 900);
 }

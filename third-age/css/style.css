@@ -577,7 +577,7 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 @keyframes minepulse { 50% { box-shadow: 0 0 0 5px rgba(240,210,122,.25), 0 0 18px rgba(240,210,122,.9); } }
 .res-back .scroll-res { position: relative; z-index: 3; }
 .battle .fx-canvas.burst { position: absolute; z-index: 8; }
-[data-fx="off"] .mordor-glow, [data-fx="off"] .clouds { display: none; }
+[data-fx="off"] .mordor-glow, [data-fx="off"] .clouds, [data-fx="off"] .title-screen::after { display: none; }
 .card.big.tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out; }
 .card.r-L .face:not(.back)::after, .card.big.r-H .face:not(.back)::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
   background: linear-gradient(115deg, transparent 30%, rgba(255,240,200,.35) 46%, rgba(255,255,255,.12) 50%, transparent 62%);
@@ -601,3 +601,78 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 @keyframes delta { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
 .hud.bottom .btn.end.ready { animation: ready 1.8s ease-in-out infinite; }
 @keyframes ready { 50% { box-shadow: 0 0 0 3px rgba(240,210,122,.35), 0 0 18px rgba(255,210,110,.75); } }
+
+/* ---------- M11 연출 ---------- */
+.cutin { position: absolute; inset: 0; z-index: 9; pointer-events: none; display: grid; place-items: center; }
+.ci-band { position: absolute; left: -10%; right: -10%; top: 34%; height: 30%; transform: skewY(-8deg); overflow: hidden;
+  background: linear-gradient(90deg, rgba(60,40,8,.95), rgba(150,110,30,.95) 50%, rgba(60,40,8,.95));
+  border-top: 2px solid #ffe7a0; border-bottom: 2px solid #ffe7a0; box-shadow: 0 0 40px rgba(255,200,90,.6); animation: ciband 1.15s cubic-bezier(.2,.8,.2,1) both; }
+.cutin.foe .ci-band { background: linear-gradient(90deg, rgba(50,6,4,.95), rgba(140,30,20,.95) 50%, rgba(50,6,4,.95)); border-color: #ff9a7a; box-shadow: 0 0 40px rgba(255,70,40,.6); }
+.ci-band img { position: absolute; left: 8%; top: -40%; height: 190%; aspect-ratio: 2 / 3; object-fit: cover; object-position: 50% 20%; transform: skewY(8deg);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 70%, transparent);
+  animation: ciimg 1.15s cubic-bezier(.2,.8,.2,1) both; }
+.cutin.foe .ci-band img { left: auto; right: 8%; }
+.ci-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 40px, rgba(255,255,255,.14) 40px 42px, transparent 42px 90px);
+  animation: cilines .35s linear infinite; mix-blend-mode: screen; }
+.ci-text { position: relative; z-index: 2; text-align: right; width: 100%; padding: 0 7%; animation: citext 1.15s cubic-bezier(.2,.8,.2,1) both; }
+.cutin.foe .ci-text { text-align: left; }
+.ci-text b { display: block; font: 900 clamp(30px, 10vw, 46px) var(--serif); color: #fff6dc; letter-spacing: .08em;
+  text-shadow: 0 0 18px rgba(255,200,90,.9), 0 3px 0 #5a3a08, 0 6px 14px #000; }
+.cutin.foe .ci-text b { text-shadow: 0 0 18px rgba(255,90,50,.9), 0 3px 0 #4a0a04, 0 6px 14px #000; }
+.ci-text small { font: 700 15px var(--serif); color: #ffe7b0; letter-spacing: .2em; text-shadow: 0 2px 4px #000; }
+.cutin.out { animation: fadeout .3s both; }
+@keyframes ciband { 0% { clip-path: inset(0 100% 0 0); } 18% { clip-path: inset(0 0 0 0); } 85% { opacity: 1; } 100% { opacity: .9; } }
+@keyframes ciimg { 0% { transform: skewY(8deg) translateX(-60px); opacity: 0; } 25% { transform: skewY(8deg) translateX(0); opacity: 1; } 100% { transform: skewY(8deg) translateX(18px); } }
+.cutin.foe .ci-band img { animation-name: ciimgf; }
+@keyframes ciimgf { 0% { transform: skewY(8deg) translateX(60px); opacity: 0; } 25% { transform: skewY(8deg) translateX(0); opacity: 1; } 100% { transform: skewY(8deg) translateX(-18px); } }
+@keyframes cilines { to { background-position: -90px 0; } }
+@keyframes citext { 0%, 15% { transform: scale(2.4); opacity: 0; filter: blur(6px); } 32% { transform: scale(1); opacity: 1; filter: none; } 100% { transform: scale(1.04); } }
+@keyframes fadeout { to { opacity: 0; } }
+
+.duel .dz:first-child { animation: dzl .5s cubic-bezier(.2,.8,.2,1) both; }
+.duel .dz:last-child { animation: dzr .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes dzl { from { transform: translateX(-60vw) rotate(-8deg); } }
+@keyframes dzr { from { transform: translateX(60vw) rotate(8deg); } }
+.duel.clash .dz:first-child { animation: hitl .35s ease-out; }
+.duel.clash .dz:last-child { animation: hitr .35s ease-out; }
+@keyframes hitl { 40% { transform: translateX(18px) scale(1.06); } }
+@keyframes hitr { 40% { transform: translateX(-18px) scale(1.06); } }
+.duel.clash .vs { animation: vspop .5s ease-out; }
+@keyframes vspop { 30% { transform: scale(2.2); color: #fff3c0; text-shadow: 0 0 20px #ffcf6a; } }
+.duel h3 { animation: titlein .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes titlein { from { transform: scale(2); opacity: 0; letter-spacing: .5em; } }
+
+.conquest { position: absolute; inset: 0; z-index: 10; background: #000; overflow: hidden; display: grid; place-items: center; animation: fade .3s; }
+.conquest.out { animation: fadeout .4s both; }
+.cq-city { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55) saturate(1.1); animation: cqcity 2.8s ease-out both; }
+.conquest.lose .cq-city { filter: brightness(.4) sepia(.5) hue-rotate(-20deg) saturate(1.6); }
+@keyframes cqcity { from { transform: scale(1.25); } to { transform: scale(1.05); } }
+.cq-emb { position: relative; z-index: 3; width: 42vw; max-width: 200px; aspect-ratio: 1; object-fit: contain; border-radius: 12px;
+  filter: drop-shadow(0 0 24px rgba(255,210,120,.8)) drop-shadow(0 10px 20px #000); animation: cqemb .6s cubic-bezier(.6,0,.9,.6) .1s both; }
+@keyframes cqemb { 0% { transform: scale(4) rotate(-12deg); opacity: 0; } 90% { transform: scale(.92); opacity: 1; } 100% { transform: scale(1); } }
+.cq-text { position: absolute; z-index: 3; left: 0; right: 0; bottom: 22%; text-align: center; animation: cqtext .6s ease-out .75s both; }
+.cq-text b { display: block; font: 900 clamp(32px, 10vw, 48px) var(--serif); color: var(--gold2); letter-spacing: .15em; text-shadow: 0 0 20px rgba(255,190,80,.8), 0 4px 10px #000; }
+.conquest.lose .cq-text b { color: #ff9a7a; text-shadow: 0 0 20px rgba(255,60,30,.8), 0 4px 10px #000; }
+.cq-text small { color: #f0e2c0; letter-spacing: .15em; text-shadow: 0 2px 4px #000; }
+@keyframes cqtext { from { opacity: 0; transform: translateY(20px); letter-spacing: .6em; } }
+.conquest .fx-canvas { z-index: 2; }
+
+/* 화면 전환: 어둠 속에서 떠오른다 */
+.screen { animation: screenin .7s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes screenin { from { opacity: 0; transform: scale(1.04); filter: blur(6px) brightness(.4); } }
+.battle.in { animation: battlein .6s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes battlein { from { clip-path: circle(0% at 50% 50%); filter: brightness(2); } to { clip-path: circle(150% at 50% 50%); } }
+
+/* 새 달 띠: 빛이 지나간다 */
+.fx-banner { overflow: hidden; }
+.fx-banner::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -40%;
+  background: linear-gradient(100deg, transparent, rgba(255,230,160,.35), transparent); animation: sweep 1.2s ease-out .2s both; }
+@keyframes sweep { to { left: 110%; } }
+.fx-banner b { animation: titlein .7s cubic-bezier(.2,.8,.2,1) both; }
+/* 표지: 저무는 해에서 퍼지는 빛줄기 */
+.title-screen::after { content: ""; position: absolute; left: 8%; top: 44%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; pointer-events: none; z-index: 1;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,200,120,.07) 0deg 4deg, transparent 4deg 13deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 40%); mask-image: radial-gradient(circle, #000 0, transparent 40%);
+  animation: rays 90s linear infinite; mix-blend-mode: screen; }
+@keyframes rays { to { transform: rotate(360deg); } }
+.title-screen { overflow: hidden; }

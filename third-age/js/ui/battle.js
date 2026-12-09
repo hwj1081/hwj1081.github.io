@@ -5,7 +5,7 @@ import { cityById, TERRAIN, neighbors as neighborsOf } from '../data/cities.js';
 import { fac } from '../data/factions.js';
 import { SKILLS } from '../data/skills.js';
 import { burst, shake, flash, buzz, particles } from '../fx.js';
-import { portrait, battleArt, emblem } from '../art.js';
+import { portrait, battleArt, emblem, cityArt } from '../art.js';
 import { ROWS, FORMATIONS, formationOk, attackers, defenseOf, predict, unitMul, UNIT_NOTE, battleTitle } from '../engine/battle.js';
 import { cityFx } from '../engine/domestic.js';
 import { j } from '../josa.js';
@@ -159,13 +159,37 @@ export function playBattle(st, b, { onEnd } = {}) {
     els[a].style.transform = '';
     setTimeout(() => { els[t].classList.remove('hurt'); els[a].classList.remove('act'); }, 260 / speed);
   }
+  // 기술 컷인: 장수 초상이 비스듬한 띠를 타고 들어오고 기술 이름이 크게 찍힌다
+  async function cutin(e) {
+    const c = b.cards[e.a], o = c.id && officerById[c.id];
+    if (skip) return;
+    if (!o || document.documentElement.dataset.fx === 'off') { ribbon(SKILLS[e.skill]?.name || e.skill, c.name); await wait(750); return; }
+    const foe = c.side !== mine;
+    const el = h('div', { class: 'cutin' + (foe ? ' foe' : '') },
+      h('div', { class: 'ci-band' }, h('img', { src: portrait(o), alt: '' }), h('div', { class: 'ci-lines' })),
+      h('div', { class: 'ci-text' }, h('small', {}, c.name), h('b', {}, SKILLS[e.skill]?.name || e.skill)));
+    scr.append(el);
+    sfx('skill'); buzz(foe ? 15 : [10, 30, 25]);
+    flash(scr, foe ? 'rgba(255,80,40,.5)' : 'rgba(255,220,140,.6)', 600);
+    setTimeout(() => shake(scr, 7, 320), 380 / speed);
+    await wait(1150);
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 300);
+  }
   async function duel(e) {
     const A = b.cards[e.a], B = b.cards[e.t], W = e.win;
     if (skip) { setTroops(e.lose, b.cards[e.lose].start); return; }
     const big = c => h('div', { class: 'dz' }, h('img', { src: portrait(officerById[c.id]), alt: '' }), h('b', {}, c.name), h('small', {}, `무용 ${c.s[0]}`));
     const ov = h('div', { class: 'duel' }, h('h3', {}, '일기토!'), h('div', { class: 'dz-row' }, big(A), h('span', { class: 'vs' }, '對'), big(B)));
     scr.append(ov);
-    await wait(1300);
+    sfx('whoosh');
+    await wait(900);
+    // 맞부딪힘
+    const R0 = scr.getBoundingClientRect(), vs = ov.querySelector('.vs').getBoundingClientRect();
+    ov.classList.add('clash'); sfx('sword'); setTimeout(() => sfx('sword'), 160 / speed);
+    burst(scr, vs.left - R0.left + vs.width / 2, vs.top - R0.top + vs.height / 2, { n: 40, speed: 7, life: 40, size: 3 });
+    flash(scr, 'rgba(255,240,210,.7)', 400); shake(scr, 10, 380); buzz([20, 40, 20]);
+    await wait(700);
     ov.querySelectorAll('.dz')[e.win === e.a ? 1 : 0].classList.add('lost');
     ov.querySelector('h3').textContent = `${b.cards[W].name} 승리!`;
     await wait(1100);
@@ -176,7 +200,7 @@ export function playBattle(st, b, { onEnd } = {}) {
     await wait(500);
     for (const e of b.events) {
       if (e.k === 'round') { if (!skip) sfx('drum'); roundEl.textContent = `제 ${e.r} 합 / ${5}`; ribbon(`제 ${e.r} 합`); await wait(650); }
-      else if (e.k === 'skill') { if (!skip) flash(scr, 'rgba(255,215,130,.45)', 500); els[e.a].classList.add('cast'); ribbon(SKILLS[e.skill]?.name || e.skill, b.cards[e.a].name); await wait(750); els[e.a].classList.remove('cast'); }
+      else if (e.k === 'skill') { els[e.a].classList.add('cast'); await cutin(e); els[e.a].classList.remove('cast'); }
       else if (e.k === 'hit') {
         await lunge(e.a, e.t);
         if (!skip) sfx('sword');
@@ -200,10 +224,28 @@ export function playBattle(st, b, { onEnd } = {}) {
     result();
   })();
 
+  // 성이 넘어갈 때: 도시 그림 위로 이긴 쪽 문장이 내려찍힌다. 누르면 넘어간다
+  function conquest(next) {
+    if (skip && document.documentElement.dataset.fx === 'off') return next();
+    const city = cityById[b.city], mineWon = b.win === mine;
+    const ov = h('div', { class: 'conquest' + (mineWon ? ' win' : ' lose') },
+      h('img', { class: 'cq-city', src: cityArt(city), alt: '' }),
+      h('img', { class: 'cq-emb', src: emblem(b.atk), alt: '' }),
+      h('div', { class: 'cq-text' }, h('b', {}, `${city.name} 함락`), h('small', {}, `${fac(b.atk).name}의 깃발이 올랐다`)));
+    scr.append(ov);
+    sfx('fall'); if (mineWon) setTimeout(() => sfx('fanfare'), 700);
+    const stop = particles(ov, mineWon ? 'gold' : 'embers', { density: 1.2 });
+    setTimeout(() => { shake(scr, 12, 450); flash(ov, mineWon ? 'rgba(255,230,160,.7)' : 'rgba(255,90,40,.6)', 600); buzz([40, 60, 80]); }, 560);
+    let done = false;
+    const end = () => { if (done) return; done = true; ov.classList.add('out'); setTimeout(() => { stop(); ov.remove(); }, 400); next(); };
+    ov.addEventListener('click', end);
+    setTimeout(end, 2600);
+  }
   function result() {
     const won = b.win === mine;
     const taken = b.win === 0;
-    sfx(won ? 'shout' : 'drum');
+    if (taken && !result.shown) { result.shown = true; scr.querySelector('.bf-ctl')?.remove(); return conquest(result); }
+    sfx(won ? 'shout' : 'drum'); if (won) setTimeout(() => sfx('fanfare'), 300);
     buzz(won ? [30, 60, 30] : 80);
     const fateTxt = { injured: '부상', captured: '포로', dead: '전사', ok: '무사' };
     const people = b.cards.filter(c => c.id).map(c => h('div', { class: 'fate f-' + (b.fates?.[c.id] || 'ok') },
@@ -216,7 +258,7 @@ export function playBattle(st, b, { onEnd } = {}) {
       b.lines?.length ? h('ul', { class: 'rep' }, b.lines.map(t => h('li', {}, t))) : null,
       h('p', { class: 'note' }, '싸운 장수는 모두 경험치를 얻었다.'),
       h('button', { class: 'btn gold wide', onclick: () => { scr.classList.remove('in'); setTimeout(() => scr.remove(), 250); music('map'); onEnd?.(); } }, '확인'));
-    scr.querySelector('.bf-ctl').remove();
+    scr.querySelector('.bf-ctl')?.remove();
     const back = h('div', { class: 'res-back' }, scroll);
     scr.append(back);
     particles(back, won ? 'gold' : 'ash', { density: 0.7 });
