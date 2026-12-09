@@ -53,7 +53,7 @@ const bagRow = (it, i, extra = '') => `<div class="bagit ${it.kind && CHARMS[it.
 export function renderSmith() {
   const s = S(), P = s.player;
   const mats = Object.entries(MATS).map(([m, x]) => `<div class="mat"><b class="gico" style="width:34px;height:34px;font-size:17px">${x.icon}</b>
-    <div class="sp">${x.name} <b class="num">${P.mats[m] || 0}</b><div class="dim2">${x.price ? `개당 ${won(x.price)}` : '요괴에게서만 얻음'}</div></div>
+    <div class="sp">${x.name} <b class="num">${P.mats[m] || 0}</b><div class="dim2">${x.price ? `개당 ${won(x.price)}` : (x.note || '요괴에게서만 얻음')}</div></div>
     ${x.price ? `<button class="sm" data-act="mat" data-m="${m}" data-n="5">5개 ${won(x.price * 5)}</button>` : ''}</div>`).join('');
   const list = [...E.partyUnits(s), ...s.units.filter(u => !s.party.includes(u.uid))];
   const rows = list.map(u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">

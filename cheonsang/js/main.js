@@ -11,6 +11,7 @@ import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
+import * as LV from './lateview.js';
 import * as QU from './quest.js';
 import * as XV from './visual.js';
 import * as RD from './road.js';
@@ -27,6 +28,7 @@ let lastTab = null;
 let traveling = false;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render() });
+LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit() });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
@@ -91,21 +93,21 @@ function render() {
   music('city');
   for (const n of QU.autoComplete(S)) { sfx.bigcoin(); toast(n, 4200); }
   const c = S.player.city, C = S.cities[c], CI = CITIES[c];
-  const prevScroll = $('.main')?.dataset.tab === tab ? $('.main').scrollTop : 0;
+  const prevScroll = $('.main')?.dataset.tab === tab + sub ? $('.main').scrollTop : 0;
   const tut = E.TUTORIAL[S.player.tutorial];
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}
-      <div class="rank">${esc(S.player.title || '초짜 상인')} · ${esc(E.rankName(S, C.owner))}</div>
-      <div class="money num">${won(S.player.gold)}</div>
-      <div class="ov"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁 중</span>' : ''}</div>
-        <div class="meta">${E.dateText(S.day)} · 세금 ${Math.round(E.taxRate(S, c) * 100)}% · 수레 ${E.cargoCount(S)}/${E.cartCap(S)}</div></div>
+      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
+        <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
+        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${LV.todoButton()}</div></div>
     </header>
     ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span></div>` : ''}
-    <div class="main" data-tab="${tab}">${TABS[tab].render()}</div>
-    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i>${t.name}</button>`).join('')}</nav>`;
+    <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
+    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${k === 'company' && LV.companyAlert() ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
+  foldSections($('.main'));
   $('.main').scrollTop = prevScroll;
-  if (lastTab !== tab) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab; }
+  if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
   XT.checkEnding();
@@ -114,12 +116,49 @@ function render() {
 const TABS = {
   market: { icon: '市', name: '시장', render: renderMarket },
   tavern: { icon: '酒', name: '주점', render: renderTavern },
-  smith:  { icon: '鍛', name: '대장간', render: XT.renderSmith },
-  office: { icon: '官', name: '관청', render: renderOffice },
-  temple: { icon: '寺', name: '의원·절', render: renderTemple },
   map:    { icon: '圖', name: '지도', render: renderMap },
-  company:{ icon: '團', name: '상단', render: renderCompany },
+  company:{ icon: '團', name: '상단', render: () => SUBS[sub].render() },
+  office: { icon: '官', name: '관청', render: renderOffice },
 };
+// 상단 안의 작은 탭
+const SUBS = {
+  units:  { name: '용병', render: renderCompany },
+  smith:  { name: '대장간', render: () => XT.renderSmith() },
+  base:   { name: '본거지', render: () => LV.renderBase() },
+  heal:   { name: '치료', render: renderTemple },
+  record: { name: '기록', render: renderRecord },
+};
+let sub = 'units';
+// 예전 탭 이름도 받아 준다 (할 일 알림 등)
+const ALIAS = { smith: ['company', 'smith'], temple: ['company', 'heal'], heal: ['company', 'heal'], base: ['company', 'base'], record: ['company', 'record'] };
+function goTab(t) {
+  const a = ALIAS[t];
+  if (a) { tab = a[0]; sub = a[1]; } else if (TABS[t]) tab = t;
+  render();
+}
+function subBar() {
+  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${k === 'heal' && S.player.seals.length ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
+}
+
+// 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
+const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|도감|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
+let folds = {};
+try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
+function foldSections(root) {
+  let cur = null;
+  for (const k of [...root.children]) {
+    if (k.classList.contains('sec')) {
+      const title = k.textContent.trim(), key = tab + ':' + title.replace(/[\d/·.,%\s]+/g, '').slice(0, 14);
+      const d = document.createElement('details'); d.className = 'fold'; d.dataset.k = key;
+      const sm = document.createElement('summary'); sm.className = 'sec'; sm.innerHTML = k.innerHTML;
+      d.append(sm); k.replaceWith(d); d.open = folds[key] ?? !FOLD_SHUT.test(title); cur = d;
+    } else if (cur && !k.classList.contains('subtabs')) cur.append(k);
+  }
+}
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.classList?.contains('fold')) return;
+  folds[d.dataset.k] = d.open; try { localStorage.setItem('cheonsang.folds', JSON.stringify(folds)); } catch (er) { /* */ }
+}, true);
 
 // ---------------- 시장 ----------------
 function goodTags(c, g) {
@@ -235,11 +274,12 @@ function renderOffice() {
         <button data-act="supply" data-w="${w.id}">군수품 납품<small>시세보다 15% 비싸게</small></button></div>
         ${!w.siegeDone ? `<button class="warn" style="width:100%;margin-top:8px" data-act="siege" data-w="${w.id}" ${w.warMerit < 20 ? 'disabled' : ''}>${w.side === 'att' ? '공성전' : '수성전'}: 적장과 결전${w.warMerit < 20 ? ' (공적 20 필요)' : ''}</button>` : ''}`;
     } else if (w.side) html += `<div class="muted" style="margin-top:8px">${esc(FACTIONS[E.mySide(w)].name)} 편으로 참전 중. 그 나라 관청에서 임무를 받는다.</div>`;
-    html += '</div>';
+    html += LV.warCard(w, owner) + '</div>';
   }
   const pw = S.plannedWar;
   if (pw && pw.known) html += `<div class="card war"><b>소문</b> · ${esc(jo(FACTIONS[pw.att].name, '이', '가'))} ${esc(CITIES[pw.city].name)} 침공을 준비 중. 무기와 화약을 미리 사 두면 큰돈이 된다.</div>`;
   if (!wars.length) html += '<div class="empty">지금은 이 나라에 전쟁이 없다.</div>';
+  html += LV.officeExtra(owner);
   html += XT.monopolyCard();
   html += `<div class="sec">나라별 관계</div><div class="card">${Object.keys(FACTIONS).map(f => `<div class="row"><span class="sp">${fTag(f)} ${esc(E.rankName(S, f))}</span><span class="dim2">공적 ${S.player.merit[f]}${E.hostile(S, f) ? ' · <span class="up">적대</span>' : ''} · 국력 ${E.factionPower(S, f)}</span></div>`).join('')}</div>`;
   return html;
@@ -261,16 +301,6 @@ function renderTemple() {
 }
 
 // ---------------- 지도 ----------------
-const LAND = [
-  'M-130 0 H196 L188 40 L170 64 L150 110 L136 170 L160 214 L142 280 L112 330 L130 380 L102 470 L96 520 L104 560 L96 592 L70 614 L40 624 L12 640 L-4 668 L-8 700 L0 724 L-12 760 L-36 790 L-58 802 L-72 784 L-88 776 L-104 790 L-100 830 L-112 870 L-130 880Z',
-  'M150 492 L188 486 L200 512 L186 548 L156 556 L144 528Z',
-  'M244 446 L258 440 L264 452 L252 462 L242 458Z',
-  'M196 64 L214 72 L208 100 L236 110 L252 150 L276 196 L282 240 L258 262 L234 250 L222 210 L206 178 L190 146 L176 112 L168 84Z',
-  'M206 352 L224 326 L250 314 L266 300 L300 284 L340 260 L380 236 V300 L350 318 L332 336 L300 340 L270 346 L252 372 L224 380Z',
-  'M118 470 L130 462 L136 486 L124 500 L116 488Z',
-  'M18 664 L34 660 L38 676 L22 682Z',
-  'M-130 912 L-60 906 L20 914 L70 926 L30 940 L-60 944 L-130 942Z',
-];
 let mapZoom = 1;
 try { mapZoom = +(localStorage.getItem('cheonsang.mapzoom') || 1); } catch (e) { /* */ }
 // 확대했을 때 지금 있는 도시가 보이게 스크롤
@@ -283,7 +313,7 @@ function scrollMap() {
 function renderMap() {
   const here = S.player.city;
   const adj = E.neighbors(here).map(n => n.to);
-  const routes = ROUTES.map(([a, b, , sea]) => { const on = a === here || b === here; return `<line class="${sea ? 'sea-route' : ''}" x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#8fc0dc' : '#d8b27a'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
+  const routes = ROUTES.map(([a, b, , sea]) => { const on = a === here || b === here; return `<line class="${sea ? 'sea-route' : ''}" x1="${CITIES[a].x}" y1="${CITIES[a].y}" x2="${CITIES[b].x}" y2="${CITIES[b].y}" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city" data-act="city" data-c="${id}">
@@ -293,7 +323,7 @@ function renderMap() {
       <circle cx="${C.x}" cy="${C.y + 1.5}" r="9.5" fill="#000" opacity=".45"/>
       <circle cx="${C.x}" cy="${C.y}" r="9" fill="${factionColor(own)}" stroke="#f3e7cf" stroke-width="1.5"/>
       <circle cx="${C.x - 2.5}" cy="${C.y - 3}" r="3" fill="#fff" opacity=".35"/>
-      <text x="${C.x}" y="${C.y + 26}" text-anchor="middle" font-size="13">${esc(C.name)}</text>
+      <text x="${C.x}" y="${C.y + 23}" text-anchor="middle" font-size="11.5">${esc(C.name)}</text>
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
     </g>`;
   }).join('');
@@ -307,30 +337,20 @@ function renderMap() {
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${H.den ? '두령' : '보스'} 도전</button></div></div>
+      ${LV.huntExtras(h)}
       <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령' : '보스'}이 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
   return `<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
-      <defs>
-        <filter id="brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
-        <filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        <radialGradient id="landg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#5b4a31"/><stop offset=".7" stop-color="#3b2f20"/><stop offset="1" stop-color="#2a2117"/></radialGradient>
-        <radialGradient id="seag" cx=".6" cy=".55" r=".8"><stop offset="0" stop-color="#22394a"/><stop offset="1" stop-color="#101b23"/></radialGradient>
-        <pattern id="waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10 q7 -6 14 0 t14 0" fill="none" stroke="#6f9bb8" stroke-width=".7" opacity=".22"/></pattern>
-      </defs>
-      <rect x="${B.x}" width="${B.w}" height="${B.h}" fill="url(#seag)"/><rect x="${B.x}" width="${B.w}" height="${B.h}" fill="url(#waves)"/>
-      ${LAND.map(d => `<path d="${d}" fill="#000" opacity=".35" transform="translate(2 4)" filter="url(#brush)"/>`).join('')}
-      ${LAND.map(d => `<path d="${d}" fill="url(#landg)" stroke="#8a7048" stroke-width="1.6" stroke-linejoin="round" filter="url(#brush)"/>`).join('')}
-      <g transform="translate(346 40)" opacity=".6" fill="none" stroke="#d8b27a"><circle r="16" stroke-width="1"/><path d="M0 -22 L4 0 L0 22 L-4 0Z" fill="#d8b27a" stroke="none"/><path d="M-22 0 L0 -3 L22 0 L0 3Z" fill="#8a7048" stroke="none"/><text y="-26" text-anchor="middle" font-size="10" stroke="none" fill="#d8b27a">北</text></g>
-      <text x="300" y="200" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동해</text>
-      <text x="196" y="410" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">동중국해</text>
-      <text x="60" y="740" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">남중국해</text>
-      <text x="-20" y="892" font-size="12" fill="#6f8ea0" stroke="none" style="font-weight:400">자바해</text>
+      <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
+      <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${routes}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
+    ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
+    ${LV.renderChallenges()}
     <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
 }
 
@@ -425,17 +445,20 @@ function openFoe(e) {
     ${D.bounty ? `<p class="gold">현상금 ${won(D.bounty)}</p>` : ''}`);
 }
 function renderCompany() {
-  const rank = E.ranking(S);
   const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
-  return `${XT.goalCard()}<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
+  return `<div class="sec">출전 파티 ${party.length}/5</div>${unitGrid(party)}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
       ${bench.length ? unitGrid(bench) : '<div class="empty">조건에 맞는 용병이 없다.</div>'}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
-    ${XT.caravanSection()}${XT.shopsSection()}
+    ${XT.caravanSection()}${XT.shopsSection()}`;
+}
+function renderRecord() {
+  const rank = E.ranking(S);
+  return `${XT.goalCard()}${LV.renderLog()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     ${codexSection()}
     <div class="sec">업적과 칭호</div>
@@ -588,6 +611,7 @@ document.addEventListener('click', async ev => {
   const a = el.dataset.act;
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };
   if (S && await XT.handle(a, el)) return;
+  if (S && await LV.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
     case 'title': renderTitle(); break;
@@ -599,6 +623,7 @@ document.addEventListener('click', async ev => {
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
     case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;
+    case 'sub': sub = el.dataset.k; sfx.tap(); render(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
     case 'q': {

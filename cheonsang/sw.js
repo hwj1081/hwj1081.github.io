@@ -2,11 +2,11 @@
 // 캐시 이름은 모두 'cheonsang-'로 시작하고, 정리할 때도 이 접두어가 붙은 캐시만 지운다.
 // (같은 사이트의 다른 게임 캐시는 건드리지 않는다)
 const PREFIX = 'cheonsang-';
-const CACHE = PREFIX + 'v14';
+const CACHE = PREFIX + 'v18';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'css/style.css',
   'js/main.js', 'js/engine.js', 'js/data.js', 'js/battle.js', 'js/battleview.js', 'js/art.js', 'js/art-list.js',
-  'js/fx.js', 'js/music.js', 'js/quest.js', 'js/visual.js', 'js/road.js', 'js/kit.js', 'js/storage.js', 'js/economy.js', 'js/smith.js', 'js/gamble.js', 'js/extra.js',
+  'js/fx.js', 'js/music.js', 'js/quest.js', 'js/visual.js', 'js/road.js', 'js/kit.js', 'js/storage.js', 'js/economy.js', 'js/smith.js', 'js/gamble.js', 'js/extra.js', 'js/late.js', 'js/lateview.js',
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

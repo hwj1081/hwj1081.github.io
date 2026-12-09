@@ -117,8 +117,8 @@ export function shake(root, big) {
   if (reduced()) return;
   root.classList.remove('shake', 'shake2'); void root.offsetWidth; root.classList.add(big ? 'shake2' : 'shake');
 }
-export function cutin(root, portraitHtml, name, enemy) {
-  const c = document.createElement('div'); c.className = 'cutin' + (enemy ? ' e' : '');
+export function cutin(root, portraitHtml, name, enemy, theme) {
+  const c = document.createElement('div'); c.className = 'cutin' + (enemy ? ' e' : '') + (theme ? ' t-' + theme : '');
   c.innerHTML = `<div class="cut-band"></div><div class="cut-pt">${portraitHtml}</div><b>${name}</b>`;
   root.appendChild(c); setTimeout(() => c.remove(), 1100);
 }
@@ -152,4 +152,56 @@ export function travelScene(sea, artUrl) {
     ${artUrl ? `<div class="bgart" style="background-image:url(${artUrl})"></div>` : ''}
     ${layer('far', 100)}${layer('mid', 100)}${sea ? '' : ''}<div class="veh">${sea ? SHIP : CART}</div>${layer('near', 100)}
   </div>`;
+}
+
+// ---------------- 필살기 갈래별 효과 ----------------
+// 필살기 이름표(키)로 갈래를 고른다: 불·번개·화살·총포·물·바람·칼·돌격·짐승·저주·땅·치유·방어
+const THEMES = [
+  ['fire', /fire|torch|hwacha|cannon|culverin|jinju|sulayman/],
+  ['gun', /musket|salvo|saika|snipe/],
+  ['thunder', /thunder|starfall|dragonstorm/],
+  ['arrow', /volley|arrow|horsebow|falcon|haengju|shoot2|bolt/],
+  ['water', /tidal|tsunami|flood|whirl|deng|boarding|sumo/],
+  ['wind', /gale|cloud|goldwing|smoke|staff|jana/],
+  ['beast', /claw|howl|roar|maul|pester|peck|coil|leech/],
+  ['dark', /hex|wail|corpse|bloodfeast|foxlight/],
+  ['earth', /club|bonk|giantstep/],
+  ['blade', /iai|slash|kensei|niten|cut|liu|kampilan|cleave|eidu|redrobe/],
+  ['charge', /charge|lancer|ironhorse|pyongyang|jeong|banner|yari|pike|raid|ambush|plunder|hook|gore|hop/],
+];
+export function skillTheme(key, S) {
+  if (S?.kind === 'heal') return 'heal';
+  if (S?.kind === 'guard') return 'guard';
+  for (const [t, re] of THEMES) if (re.test(key)) return t;
+  return S?.kind === 'all' ? 'wind' : 'blade';
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+// 화면 전체 연출 (카드는 움직이지 않는다)
+export function skillFx(root, theme, enemy) {
+  if (reduced()) return;
+  const d = document.createElement('div'); d.className = `sfx t-${theme}${enemy ? ' e' : ''}`;
+  let h = '<i class="sfx-wash"></i>';
+  const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  if (theme === 'fire') h += many(22, () => `<i class="ember" style="left:${rnd(0, 100)}%;--d:${rnd(0, .5)}s;--s:${rnd(4, 10)}px;--x:${rnd(-30, 30)}px"></i>`);
+  if (theme === 'thunder') h += many(3, i => `<svg class="bolt" style="left:${10 + i * 30 + rnd(0, 12)}%;--d:${i * .12}s" viewBox="0 0 40 200"><path d="M24 0 L8 86 L22 86 L4 200 L34 70 L19 70 L32 0Z"/></svg>`);
+  if (theme === 'arrow' || theme === 'gun') h += many(theme === 'arrow' ? 16 : 6, () => `<i class="${theme === 'arrow' ? 'arw' : 'muz'}" style="left:${rnd(4, 96)}%;--d:${rnd(0, .45)}s"></i>`);
+  if (theme === 'water') h += '<i class="wave"></i><i class="wave w2"></i>' + many(14, () => `<i class="drop" style="left:${rnd(0, 100)}%;--d:${rnd(.1, .5)}s"></i>`);
+  if (theme === 'wind') h += many(7, i => `<i class="gust" style="top:${8 + i * 13}%;--d:${rnd(0, .35)}s"></i>`);
+  if (theme === 'blade') h += '<i class="bigslash"></i><i class="bigslash s2"></i>';
+  if (theme === 'charge') h += many(12, () => `<i class="speed" style="top:${rnd(5, 95)}%;--d:${rnd(0, .3)}s;--w:${rnd(30, 70)}%"></i>`);
+  if (theme === 'beast') h += many(3, i => `<i class="claw" style="left:${32 + i * 13}%;--d:${i * .06}s"></i>`);
+  if (theme === 'dark') h += many(10, () => `<i class="wisp" style="left:${rnd(5, 95)}%;top:${rnd(20, 80)}%;--d:${rnd(0, .5)}s"></i>`);
+  if (theme === 'earth') h += '<i class="quake"></i><i class="quake q2"></i>' + many(12, () => `<i class="rock" style="left:${rnd(10, 90)}%;--d:${rnd(0, .3)}s;--x:${rnd(-40, 40)}px"></i>`);
+  if (theme === 'heal') h += many(18, () => `<i class="mote" style="left:${rnd(5, 95)}%;--d:${rnd(0, .6)}s"></i>`);
+  if (theme === 'guard') h += '<i class="ward"></i>';
+  d.innerHTML = h;
+  root.appendChild(d); setTimeout(() => d.remove(), 1500);
+  if (theme === 'thunder' || theme === 'earth') shake(root.querySelector('.bt-shk') || root, true);
+}
+// 필살기에 맞은 카드 위의 작은 효과
+export function hitFx(card, theme) {
+  if (theme === 'blade' || theme === 'charge') { slash(card, true); return; }
+  const i = document.createElement('i'); i.className = `hfx t-${theme}`;
+  card.appendChild(i); setTimeout(() => i.remove(), 650);
+  if (!reduced() && theme !== 'heal' && theme !== 'guard') slash(card, false);
 }

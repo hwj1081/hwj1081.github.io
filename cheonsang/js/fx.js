@@ -46,6 +46,26 @@ export const sfx = {
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.12, at: i * 0.12 })); },
   lose() { [392, 330, 262].forEach((f, i) => tone(f, 0.4, { type: 'triangle', vol: 0.1, at: i * 0.18 })); },
   tap() { tone(880, 0.04, { vol: 0.04 }); },
+  // 필살기 갈래마다 다른 소리
+  theme(t) {
+    const T = {
+      fire()    { noise(0.6, 0.22, 0, 300); noise(0.4, 0.12, 0.1, 1400); tone(120, 0.5, { type: 'sawtooth', vol: 0.05, slide: -60 }); },
+      thunder() { noise(0.08, 0.35, 0, 3000); noise(0.7, 0.25, 0.05, 160); tone(70, 0.8, { type: 'square', vol: 0.06, slide: -30 }); },
+      arrow()   { for (let i = 0; i < 6; i++) noise(0.07, 0.12, i * 0.06, 3200 - i * 200); },
+      gun()     { for (let i = 0; i < 3; i++) { noise(0.18, 0.3, i * 0.09, 600); tone(90, 0.2, { type: 'square', vol: 0.05, at: i * 0.09, slide: -40 }); } },
+      water()   { noise(0.9, 0.2, 0, 500); noise(0.6, 0.1, 0.2, 1800); },
+      wind()    { noise(0.9, 0.16, 0, 2400); noise(0.7, 0.1, 0.15, 900); },
+      blade()   { noise(0.12, 0.25, 0, 5000); tone(1800, 0.35, { type: 'sine', vol: 0.06, slide: -900 }); },
+      charge()  { for (let i = 0; i < 4; i++) noise(0.1, 0.18, i * 0.08, 250); tone(160, 0.4, { type: 'sawtooth', vol: 0.05, slide: 80 }); },
+      beast()   { tone(140, 0.5, { type: 'sawtooth', vol: 0.09, slide: -70 }); noise(0.3, 0.15, 0.05, 700); },
+      dark()    { tone(220, 0.9, { type: 'sine', vol: 0.08, slide: -110 }); tone(233, 0.9, { type: 'sine', vol: 0.06, slide: -120 }); },
+      earth()   { tone(60, 0.7, { type: 'sine', vol: 0.3, slide: -25 }); noise(0.5, 0.25, 0, 120); },
+      heal()    { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.4, { vol: 0.07, at: i * 0.07 })); },
+      guard()   { tone(330, 0.6, { type: 'triangle', vol: 0.1 }); tone(495, 0.6, { type: 'triangle', vol: 0.07, at: 0.05 }); noise(0.2, 0.08, 0, 4000); },
+    }[t];
+    tone(392, 0.2, { type: 'triangle', vol: 0.08 });
+    (T || this.skill)();
+  },
   gong() { tone(110, 1.6, { type: 'sine', vol: 0.25, slide: -20 }); tone(220, 1.2, { type: 'triangle', vol: 0.08 }); },
 };
 

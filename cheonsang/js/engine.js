@@ -10,6 +10,8 @@ import {
 export const DAILY = [];
 // 전투가 끝난 뒤 부르는 훅: (s, ctx, won, out). out.notes에 결과 창에 보일 문구를 더할 수 있다
 export const BATTLE_HOOKS = [];
+// 확장 모듈(late.js)이 끼워 넣는 계산: 수레 칸, 세금 감면, 용병 자리, 길 정보, 풍랑 확률
+export const HOOK = { cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08 };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -139,8 +141,11 @@ export function unitStats(s, u) {
   const defB = a ? EQUIP.armor.tier * a.tier + EQUIP.armor.plus * a.plus : 0;
   const hpB = a ? EQUIP.armor.hp * a.tier + EQUIP.armor.plus * a.plus : 0;
   const c = charmStats(u.eq?.r);
-  return { hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB)), def: Math.round(T.def * m * (1 + defB)),
-    spd: Math.round(T.spd * (1 + c.spd) * 10) / 10, crit: c.crit, sp: c.sp, drain: c.drain, ward: c.ward, exp: c.exp };
+  // 전설 장비 세트: 전설 무기와 갑옷을 함께 끼면 공격·방어, 전설 장신구까지 갖추면 필살 게이지
+  const set = w?.tier >= 4 && a?.tier >= 4, setSp = set && CHARMS[u.eq?.r?.kind]?.legend ? EQUIP.set.sp : 0;
+  const sm = set ? 1 + EQUIP.set.atk : 1;
+  return { hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB) * sm), def: Math.round(T.def * m * (1 + defB) * sm),
+    spd: Math.round(T.spd * (1 + c.spd) * 10) / 10, crit: c.crit, sp: c.sp + setSp, set, drain: c.drain, ward: c.ward, exp: c.exp };
 }
 // 장신구 효과 합계. it = { kind, plus }
 export function charmStats(it) {
@@ -276,7 +281,7 @@ export function gainExp(s, u, n) {
   return ups;
 }
 
-export function rosterCap(s) { return 6 + Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f))); }
+export function rosterCap(s) { return 6 + Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f))) + HOOK.roster(s); }
 
 export function promote(s, uid) {
   const u = unitById(s, uid);
@@ -330,7 +335,7 @@ export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
-export const cartCap = s => CART[s.player.cartLv];
+export const cartCap = s => CART[s.player.cartLv] + HOOK.cart(s);
 export const cartNext = s => s.player.cartLv < CART_COST.length ? { cap: CART[s.player.cartLv + 1], cost: CART_COST[s.player.cartLv] } : null;
 export function upgradeCart(s) {
   const n = cartNext(s);
@@ -365,8 +370,8 @@ export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
 export function taxRate(s, c) {
   const f = s.cities[c].owner;
-  if (hostile(s, f)) return 0.15;
-  return Math.max(0, 0.05 - rankOf(s, f) * 0.0125);
+  if (hostile(s, f)) return Math.max(0, 0.15 - HOOK.tax(s, c));
+  return Math.max(0, 0.05 - rankOf(s, f) * 0.0125 - HOOK.tax(s, c));
 }
 
 // 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
@@ -451,11 +456,12 @@ export function routeInfo(s, to) {
   const n = neighbors(s.player.city).find(x => x.to === to);
   if (!n) return null;
   const days = n.sea || s.player.perk !== 'swift' ? n.days : Math.max(1, Math.round(n.days * 0.75));
-  return { ...n, days, fee: n.sea ? FERRY_FEE : 0 };
+  return HOOK.route(s, { ...n, days, fee: n.sea ? FERRY_FEE : 0 });
 }
 export function startTravel(s, to) {
   const r = routeInfo(s, to);
   if (!r) return '바로 갈 수 없는 곳입니다';
+  if (r.blocked) return r.blocked;
   if (s.player.gold < r.fee) return '뱃삯이 모자랍니다';
   s.player.gold -= r.fee;
   s.player.travel = { from: s.player.city, to, left: r.days, total: r.days, sea: r.sea };
@@ -470,7 +476,7 @@ export function travelDay(s) {
   t.left--;
   for (const u of partyUnits(s)) u.hp = Math.min(unitStats(s, u).hp, u.hp + Math.round(unitStats(s, u).hp * 0.1));
   let enc = null, storm = false;
-  if (t.sea) { if (Math.random() < 0.08) { storm = true; t.left++; } }
+  if (t.sea) { if (Math.random() < HOOK.storm(s)) { storm = true; t.left++; } }
   else {
     const value = Object.entries(s.player.cargo).reduce((a, [g, x]) => a + x.q * GOODS[g].base, 0);
     if (Math.random() < (value > 8000 ? 0.16 : 0.1)) enc = travelEncounter(s);
@@ -787,14 +793,16 @@ export function bossAvailable(s, h) {
 }
 
 // 전투 결과 처리. ctx: {kind:'road'|'hunt'|'boss'|'war'|'siege', hunt, war}
+const NO_LOSS = { trial: 1, tower: 1, weekly: 1, big: 1 };   // 져도 돈을 잃지 않는 싸움
+const NO_TICK = { tower: 1, auto: 1, big: 1 };               // 한 번에 하루가 지나지 않는 싸움 (따로 하루를 센다)
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
   if (!won) {
-    out.lost = ctx.kind === 'trial' ? 0 : Math.round(s.player.gold * 0.1);
+    out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(s.player.gold * 0.1);
     s.player.gold -= out.lost;
     for (const u of partyUnits(s)) u.hp = Math.max(1, Math.round(unitStats(s, u).hp * 0.15));
-    tick(s);
+    if (!NO_TICK[ctx.kind]) tick(s);
     return out;
   }
   const lvSum = enemies.reduce((t, e) => t + e.lv * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
@@ -855,7 +863,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   }
   if (ctx.kind === 'siege') { warContribute(s, ctx.war, 35, 40); ctx.war.siegeDone = true; out.merit = 40; }
   tutorialEvent(s, 'win');
-  if (ctx.kind !== 'road') tick(s);
+  if (ctx.kind !== 'road' && !NO_TICK[ctx.kind]) tick(s);
   return out;
 }
 
