@@ -1,0 +1,95 @@
+// 게임 상태: 만들기, 저장, 불러오기. DOM을 쓰지 않는다.
+import { FACTIONS } from '../data/factions.js';
+import { CITIES } from '../data/cities.js';
+import { OFFICERS, START_TROOPS } from '../data/officers.js';
+
+export const SAVE_VERSION = 1;
+export const SAVE_KEY = 'ta-save';
+export const DIFFICULTY = {
+  easy: { name: '쉬움', aiIncome: 0.8, playerBattle: 1.1 },
+  normal: { name: '보통', aiIncome: 1, playerBattle: 1 },
+  hard: { name: '어려움', aiIncome: 1.25, playerBattle: 1 },
+};
+
+const START_GOLD = { 1: 2400, 2: 1600, 3: 1200 };
+
+export function newGame(playerFaction, difficulty = 'normal') {
+  const factions = {};
+  for (const f of FACTIONS) {
+    factions[f.id] = { gold: START_GOLD[f.stars] ?? 1500, food: 4000, alive: true };
+  }
+  const cities = {};
+  for (const c of CITIES) {
+    cities[c.id] = {
+      owner: c.owner,
+      morale: c.owner ? 65 + c.pop * 3 : 55, // 민심
+      buildings: Array(6).fill(null),
+      governor: null,
+    };
+  }
+  const officers = {};
+  for (const o of OFFICERS) {
+    officers[o.id] = {
+      faction: o.faction,
+      city: o.city,
+      troops: o.faction ? START_TROOPS[o.rank] : 0,
+      loyalty: o.faction ? 80 : 0,
+      level: 1, exp: 0,
+      status: o.faction ? 'serving' : 'free', // serving 임관 / free 재야 / captive 포로 / injured 부상 / dead 전사
+      hidden: !o.faction, // 재야 장수는 탐색으로 찾아야 보인다
+    };
+  }
+  for (const c of CITIES) {
+    if (!c.owner) continue;
+    const here = OFFICERS.filter(o => o.faction === c.owner && o.city === c.id);
+    const ruler = FACTIONS.find(f => f.id === c.owner).ruler;
+    const gov = here.find(o => o.id === ruler) || [...here].sort((a, b) => b.s[3] - a.s[3])[0];
+    if (gov) cities[c.id].governor = gov.id;
+  }
+  return {
+    version: SAVE_VERSION,
+    date: { y: 3018, m: 3 },
+    player: playerFaction,
+    difficulty,
+    factions, cities, officers,
+    log: [],
+  };
+}
+
+export const season = m => (m >= 3 && m <= 5 ? '봄' : m <= 8 ? '여름' : m <= 11 ? '가을' : '겨울');
+export const dateText = d => `제3시대 ${d.y}년 ${d.m}월`;
+
+export function cityOfficers(st, cityId, factionId) {
+  return Object.entries(st.officers)
+    .filter(([, o]) => o.city === cityId && o.status !== 'dead' && (factionId === undefined || o.faction === factionId))
+    .map(([id]) => id);
+}
+
+export function factionTroops(st, fid) {
+  let n = 0;
+  for (const o of Object.values(st.officers)) if (o.faction === fid && o.status === 'serving') n += o.troops;
+  return n;
+}
+
+export function factionCities(st, fid) {
+  return Object.keys(st.cities).filter(id => st.cities[id].owner === fid);
+}
+
+// 저장 ---------------------------------------------------------------
+function migrate(s) {
+  if (!s || typeof s !== 'object' || !s.version) return null;
+  // 버전이 오르면 여기에 단계별 변환을 둔다.
+  return s.version === SAVE_VERSION ? s : null;
+}
+
+export function save(st, key = SAVE_KEY, store = globalThis.localStorage) {
+  try { store.setItem(key, JSON.stringify(st)); return true; } catch { return false; }
+}
+
+export function load(key = SAVE_KEY, store = globalThis.localStorage) {
+  try { return migrate(JSON.parse(store.getItem(key))); } catch { return null; }
+}
+
+export function hasSave(key = SAVE_KEY, store = globalThis.localStorage) {
+  return !!load(key, store);
+}
