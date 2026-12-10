@@ -1,0 +1,53 @@
+rules_version = '2';
+// 천상(天商) Firestore 접근 규칙 — Firebase 콘솔 › Firestore › 규칙 에 통째로 붙여 넣고 «게시»
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function guild(code) { return get(/databases/$(database)/documents/guilds/$(code)).data; }
+    function isMember(code) { return signedIn() && me() in guild(code).members; }
+
+    // 내 저장: 나만 읽고 쓴다
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // 동료 상단(모임)
+    match /guilds/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()]
+        && request.resource.data.name is string && request.resource.data.name.size() <= 12;
+      // 참가(나를 더함)·나가기(나를 뺌)만 허용, 최대 8명. 모임장은 이름 등도 바꿀 수 있다
+      allow update: if signedIn() && (
+        resource.data.owner == me() && request.resource.data.owner == me() && request.resource.data.members.size() <= 8
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) && (
+             (request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet())
+               && request.resource.data.members.size() <= 8)
+          || request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())
+        )
+      );
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      // 동료에게 보이는 내 요약 정보
+      match /members/{uid} {
+        allow read: if isMember(code);
+        allow write: if isMember(code) && me() == uid;
+        allow delete: if signedIn() && me() == uid;
+      }
+
+      // 선물: 보낸 사람이 만들고, 받는 사람이 받으면서 지운다
+      match /gifts/{id} {
+        allow create: if isMember(code)
+          && request.resource.data.from == me()
+          && request.resource.data.to in guild(code).members
+          && request.resource.data.to != me()
+          && request.resource.data.kind in ['gold', 'mat', 'good']
+          && request.resource.data.n is int && request.resource.data.n > 0;
+        allow read: if signedIn() && (resource.data.to == me() || resource.data.from == me());
+        allow delete: if signedIn() && (resource.data.to == me() || resource.data.from == me());
+      }
+    }
+  }
+}

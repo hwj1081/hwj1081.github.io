@@ -19,6 +19,7 @@ import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
+import * as ON from './online.js';
 import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
@@ -58,6 +59,7 @@ function renderTitle() {
       ${S ? `<button class="pri" data-act="continue">이어하기 <span class="dim2">(${esc(S.player.name)}, ${E.dateText(S.day)})</span></button>` : ''}
       <button class="${S ? '' : 'pri'}" data-act="new">새 게임</button>
       <button data-act="import">백업 코드로 불러오기</button>
+      ${ON.signedIn() ? '<span class="dim2">클라우드 저장 켜짐</span>' : '<button data-act="on-login">구글 로그인 (다른 기기 기록 불러오기)</button>'}
     </div>
   </section>`;
 }
@@ -133,6 +135,7 @@ const SUBS = {
   base:   { name: '본거지', render: () => LV.renderBase() },
   heal:   { name: '치료', render: renderTemple },
   record: { name: '기록', render: renderRecord },
+  friends:{ name: '동료', render: () => ON.render() },
 };
 let sub = 'units';
 // 예전 탭 이름도 받아 준다 (할 일 알림 등)
@@ -143,7 +146,7 @@ function goTab(t) {
   render();
 }
 function subBar() {
-  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${k === 'heal' && S.player.seals.length ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
+  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${(k === 'heal' && S.player.seals.length) || (k === 'friends' && (ON.giftCount() || ON.pendingJoin())) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
@@ -698,6 +701,7 @@ document.addEventListener('click', async ev => {
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };
   if (S && await XT.handle(a, el)) return;
   if (S && await LV.handle(a, el)) return;
+  if (await ON.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
     case 'title': renderTitle(); break;
@@ -709,7 +713,7 @@ document.addEventListener('click', async ev => {
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
     case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;
-    case 'sub': sub = el.dataset.k; sfx.tap(); render(); break;
+    case 'sub': sub = el.dataset.k; sfx.tap(); render(); if (sub === 'friends') ON.onOpen(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
     case 'q': {
@@ -940,6 +944,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 // 시작
 renderTitle();
 watchLeave(() => S);
+ON.init({ getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

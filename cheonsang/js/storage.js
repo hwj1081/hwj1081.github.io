@@ -6,6 +6,8 @@ let pending = null;      // 아직 올리지 않은 저장 문자열
 let writing = false;
 let timer = null;
 let getState = () => null;
+let hook = null;          // 온라인(구글 로그인) 저장에 알리기
+export function setSaveHook(fn) { hook = fn; }
 
 export function localLoad() {
   try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
@@ -18,6 +20,7 @@ export function save(s) {
   const json = JSON.stringify(s);
   localSave(json);
   pending = json;
+  if (hook) try { hook(json, false); } catch (e) { /* */ }
   clearTimeout(timer);
   timer = setTimeout(push, 1500);
 }
@@ -43,7 +46,7 @@ export function watchLeave(current) {
   getState = current;
   const flush = () => {
     const s = getState();
-    if (s) { s.savedAt = Date.now(); const json = JSON.stringify(s); localSave(json); pending = json; }
+    if (s) { s.savedAt = Date.now(); const json = JSON.stringify(s); localSave(json); pending = json; if (hook) try { hook(json, true); } catch (e) { /* */ } }
     clearTimeout(timer); push();
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
