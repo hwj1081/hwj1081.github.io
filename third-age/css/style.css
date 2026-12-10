@@ -901,3 +901,15 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .song.on .song-ic{animation:songPulse 1.2s ease-in-out infinite}
 .song-t{display:flex;flex-direction:column}.song-t small{opacity:.65;font-size:12px}
 @keyframes songPulse{50%{transform:scale(1.12)}}
+
+/* 추천 명령: 이유·공격 기회 */
+.rec-sum { font-size: 12px; color: var(--ink2); margin: -4px 0 8px; }
+.rec-row .rec-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rec-row .rec-t > div { display: flex; gap: 6px; align-items: baseline; }
+.rec-row .rec-o { margin-left: auto; color: var(--gold2); font-size: 12px; white-space: nowrap; }
+.rec-row .rec-t small { margin-left: 0; text-align: left; font-size: 11px; opacity: .8; }
+.rec-atk { border: 1px solid rgba(220,80,60,.5); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; background: rgba(120,20,10,.18); display: flex; flex-direction: column; gap: 4px; }
+.rec-atk > b { color: #f08a70; font-size: 13px; }
+.rec-atk-row { appearance: none; display: flex; justify-content: space-between; align-items: center; border: 0; border-radius: 4px; padding: 6px 8px; background: rgba(0,0,0,.25); color: var(--ink); font: 14px var(--serif); cursor: pointer; }
+.rec-atk-row small { margin-left: 6px; color: var(--ink2); font-size: 11px; }
+.rec-atk-row em { font-style: normal; color: #ffb39a; font-size: 13px; }

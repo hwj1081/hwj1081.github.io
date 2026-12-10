@@ -29,7 +29,7 @@ export function attackSources(st, target) {
 
 // 출전 편성 -----------------------------------------------------------
 // preset: 미리 선봉에 둘 장수
-export function planBattle(st, from, target, { preset, onDone } = {}) {
+export function planBattle(st, from, target, { preset, plan, onDone } = {}) {
   tip(st, 'battle');
   const tc = cityById[target], ts = st.cities[target];
   const def = defenseOf(st, target);
@@ -40,6 +40,7 @@ export function planBattle(st, from, target, { preset, onDone } = {}) {
   let form = cur[0]?.[1].form || 'atk';
   for (const [id, o] of cur) ids[o.row] = id;
   if (preset && !ids.includes(preset)) ids[ids.indexOf(null) >= 0 ? ids.indexOf(null) : 0] = preset;
+  if (plan && !cur.length) { plan.ids.forEach((id, i) => { ids[i] = id; }); form = plan.form; } // 추천이 미리 짠 편성
   const sources = attackSources(st, target);
   const pool = () => sources.flatMap(c => attackers(st, c, st.player));
   const multi = sources.length > 1;

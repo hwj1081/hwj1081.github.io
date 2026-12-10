@@ -17,6 +17,8 @@ import { RANKS } from '../data/officers.js';
 import { goodsOf, tradeIncome, GOODS, slotCount } from '../engine/realm.js';
 import { autoOrder } from '../engine/domestic.js';
 import { resetThreat, threatOf, threatFrom, CRISIS } from '../engine/delegate.js';
+import { adviseOrders, attackChances } from '../engine/advise.js';
+import { bestPlan, attackers } from '../engine/battle.js';
 
 export const orderLabel = o => {
   if (!o) return null;
@@ -58,22 +60,21 @@ export function ordersTab(st, cityId, refresh) {
   });
   const idle = list.filter(id => !st.orders[id]);
   return h('div', {}, policyBar, list.length ? h('div', { class: 'olist' }, rows) : h('p', { class: 'empty' }, '명령할 장수가 없습니다.'),
-    idle.length ? h('button', { class: 'btn wide', onclick: () => { fillRecommended(st, idle); refresh(); } }, `남은 ${idle.length}명에게 추천 명령`) : null,
+    idle.length ? h('button', { class: 'btn wide', onclick: () => recommendAll(st, idle, refresh) }, `남은 ${idle.length}명에게 추천 명령`) : null,
     h('p', { class: 'note' }, '장수 한 명이 한 달에 명령 하나를 맡습니다. 개발은 한 도시에 한 달 한 번입니다. 명령은 턴을 끝낼 때 실행됩니다.'));
 }
 
-// 추천 명령: 위임과 같은 판단으로 이번 달 명령만 채운다 (방침은 그대로 '직접')
+// 추천 명령: 나라 사정과 장수 능력을 보고 이번 달 명령만 채운다 (방침은 그대로 '직접'). 정한 까닭은 WHY에 둔다
+const WHY = new Map();
+export const whyOf = id => WHY.get(id);
 export function fillRecommended(st, ids) {
   resetThreat();
-  for (const id of ids) if (!st.orders[id]) {
-    const o = autoOrder(st, id, 'bal');
-    if (!o) continue;
-    if (o.cmd === 'develop') o.label = buildingInfo(o.type, st.cities[st.officers[id].city].owner)?.name;
-    st.orders[id] = o;
-  }
+  const res = adviseOrders(st, ids);
+  for (const [id, r] of Object.entries(res)) { st.orders[id] = r.order; WHY.set(id, r.why); }
+  return res;
 }
 
-// 모든 성의 남은 장수에게 추천 명령을 주고, 무엇을 정했는지 보여 준다 (되돌릴 수 있다)
+// 추천 명령을 주고, 무엇을 왜 정했는지 보여 준다 (되돌릴 수 있다). 공격할 만한 성이 있으면 알려 준다
 export function recommendAll(st, ids, refresh, { onGo } = {}) {
   if (!ids.length) return;
   const before = new Set(Object.keys(st.orders));
@@ -83,13 +84,24 @@ export function recommendAll(st, ids, refresh, { onGo } = {}) {
   const byCity = {};
   for (const id of got) (byCity[st.officers[id].city] ||= []).push(id);
   const rest = ids.length - got.length;
+  const kinds = {};
+  for (const id of got) { const k = st.orders[id].cmd; kinds[k] = (kinds[k] || 0) + 1; }
+  const sum = Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${COMMANDS[k]?.name || k} ${n}`).join(' · ');
+  const chances = attackChances(st, bestPlan, attackers, playerCanAttack);
   let close;
   close = modal(h('div', { class: 'rec-all' },
     h('h2', {}, '추천 명령'),
     h('p', { class: 'note' }, got.length ? `장수 ${got.length}명에게 명령을 내렸습니다.` + (rest ? ` ${rest}명은 할 만한 일이 없어 쉽니다.` : '') : '지금 할 만한 일이 없습니다.'),
+    sum ? h('p', { class: 'rec-sum' }, sum) : null,
+    chances.length ? h('div', { class: 'rec-atk' }, h('b', {}, '⚔ 공격 기회'),
+      chances.map(c => h('button', { class: 'rec-atk-row', onclick: () => { close(); planBattle(st, c.from, c.target, { plan: c, onDone: refresh }); } },
+        h('span', {}, cityById[c.target].name, h('small', {}, st.cities[c.target].owner ? fac(st.cities[c.target].owner)?.name || '' : '주인 없음')),
+        h('em', {}, `이길 확률 ${Math.round(c.p * 100)}% ›`)))) : null,
     h('div', { class: 'rec-list' }, Object.entries(byCity).map(([c, list]) => h('div', { class: 'rec-city' },
       h('button', { class: 'rec-h', onclick: () => { close(); onGo?.(c); } }, cityById[c].name, h('small', {}, `${list.length}명 ›`)),
-      list.map(id => h('div', { class: 'rec-row' }, face(id), h('b', {}, officerById[id].name), h('small', {}, orderLabel(st.orders[id]))))))),
+      list.map(id => h('div', { class: 'rec-row' }, face(id), h('div', { class: 'rec-t' },
+        h('div', {}, h('b', {}, officerById[id].name), h('span', { class: 'rec-o' }, orderLabel(st.orders[id]))),
+        WHY.get(id) ? h('small', {}, WHY.get(id)) : null)))))),
     h('div', { class: 'row2' },
       h('button', { class: 'btn', onclick: () => { for (const id of got) delete st.orders[id]; close(); refresh(); } }, '되돌리기'),
       h('button', { class: 'btn gold', onclick: () => close() }, '좋다'))), { cls: 'tall' });
