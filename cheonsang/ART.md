@@ -539,4 +539,4 @@ Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bo
 
 ## 주인공 전직 그림 (성별 × 직업 × 단계)
 
-주인공은 전직할 때 모습이 바뀐다. 이름은 `hero_<m|f>_<sword|bow|taoist>` 뒤에 단계를 붙인다: 일반 `hero_f_sword`(있음), 정예 `_elite`, 영웅 `_hero`, 전설 `_legend`. 예) `hero_f_sword_elite`. 나라와는 무관하다(검객·궁사·도사 × 남·여 = 6세트, 새로 그릴 것은 18장). 없는 단계는 바로 아래 단계 그림을 그대로 쓴다.
+주인공은 전직할 때 모습이 바뀐다. 이름은 `hero_<m|f>_<sword|bow|taoist>` 뒤에 단계를 붙인다: 일반 `hero_f_sword`(있음), 정예 `_elite`, 영웅 `_hero`, 전설 `_legend`. 예) `hero_f_sword_elite`. 나라와는 무관하다(검객·궁사·도사 × 남·여 = 6세트, 일반 단계까지 다시 그리면 24장, 자세한 프롬프트는 HERO_ART.md). 없는 단계는 바로 아래 단계 그림을 그대로 쓴다.
