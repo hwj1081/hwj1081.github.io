@@ -892,3 +892,12 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .tr-line { width: 100%; }
 .tbar { min-width: 60px; max-width: none; }
 .city-link { appearance: none; border: 0; background: none; padding: 0; color: var(--gold2); font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+/* 음악실 */
+.song-list{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
+.song{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:1px solid rgba(214,178,94,.25);background:rgba(0,0,0,.25);color:inherit;text-align:left;font:inherit}
+.song.on{border-color:#d6b25e;background:rgba(214,178,94,.16);box-shadow:0 0 12px rgba(214,178,94,.25)}
+.song-ic{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:50%;background:rgba(214,178,94,.2);color:#ffd85a}
+.song.on .song-ic{animation:songPulse 1.2s ease-in-out infinite}
+.song-t{display:flex;flex-direction:column}.song-t small{opacity:.65;font-size:12px}
+@keyframes songPulse{50%{transform:scale(1.12)}}

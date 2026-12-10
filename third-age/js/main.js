@@ -1,7 +1,7 @@
 import { initArt, setVariants, artFiles } from './art.js';
 import { initPwa, canInstall, install, installLabel, fsOn, setFs, fsSupported, standalone, onInstallChange, exportSave, importSave, cacheArt } from './pwa.js';
-import { sfx, music, settings, toggle, setMusicTheme } from './audio.js';
-import { h, modal, toast } from './ui/dom.js';
+import { sfx, music, settings, toggle, setMusicTheme, musicWant, musicPlaying } from './audio.js';
+import { h, fill, modal, toast } from './ui/dom.js';
 import { titleScreen, selectScreen, showArtStatus } from './ui/screens.js';
 import { mapScreen } from './ui/map.js';
 import { banner, fxLevel, setFxLevel } from './fx.js';
@@ -128,10 +128,28 @@ function openMenu() {
     h('div', { class: 'row2' },
       h('button', { class: 'btn', onclick: () => { close(); showArtStatus(); } }, '그림 현황'),
       artBtn()),
+    h('button', { class: 'btn wide', onclick: () => { close(); musicRoom(); } }, '음악실'),
     fxBtn(),
     fsSupported() && !standalone() ? fsBtn() : null,
     canInstall() ? h('button', { class: 'btn wide', onclick: () => { close(); install(); } }, installLabel()) : null,
     h('button', { class: 'btn wide ghost', onclick: () => { save(st); close(); toTitle(); } }, '저장하고 표지로')));
+}
+
+// 음악실: 모든 곡을 골라 듣는다. 닫으면 원래 곡으로 돌아간다
+const SONG_LIST = [
+  ['title', '표지', '제3시대의 서곡'], ['realm', '인간의 왕국', '곤도르·너른골'], ['rohan', '말의 나라', '로한'],
+  ['elves', '요정의 숲', '깊은골·로리엔·어둠숲'], ['dwarf', '산 아래', '에레보르'], ['shire', '샤이어', '호빗의 마을'],
+  ['shadow', '그림자', '모르도르·아이센가드'], ['south', '남쪽과 동쪽', '하라드·룬'], ['battle', '전투', '빛의 편'],
+  ['battleDark', '어둠의 전투', '그림자의 편'], ['event', '사건', '이야기가 일어날 때'], ['lament', '애가', '성을 잃었을 때'],
+];
+function musicRoom() {
+  const back = musicWant();
+  if (!settings().music) toast('음악이 꺼져 있습니다. 메뉴에서 음악을 켜 주세요.');
+  const list = h('div', { class: 'song-list' });
+  const draw = () => fill(list, SONG_LIST.map(([k, name, sub]) => h('button', { class: 'song' + (musicPlaying() === k ? ' on' : ''), onclick: () => { music(k); setTimeout(draw, 50); } },
+    h('span', { class: 'song-ic' }, musicPlaying() === k ? '♫' : '▶'), h('span', { class: 'song-t' }, h('b', {}, name), h('small', {}, sub)))));
+  draw();
+  modal(h('div', { class: 'menu' }, h('h2', {}, '음악실'), list), { onClose: () => { if (back) music(back); } });
 }
 
 // 그림을 모두 받아 두어 인터넷 없이도 보이게 한다
