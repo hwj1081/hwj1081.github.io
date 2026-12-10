@@ -586,7 +586,7 @@ function openUnit(uid) {
         return `<div class="upbox"><div class="uplab">${{ w: '무기', a: '갑옷', r: '장신구' }[k]}</div><b>${esc(SM.eqName(u, k))}</b>
         ${it ? `<div class="stat">${SM.bonusText(u, k)}</div>${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}` : '<div class="dim2">비어 있음</div>'}</div>`; }).join('')}
       ${XT.setCard(u)}`,
-    story: () => `${(() => { const tl = (u.legend && LEGEND_FORM[u.tid]?.tale) || QU.taleFor(u.tid); return tl ? `<div class="upbox tale">${esc(tl)}</div>` : '<div class="dim2">전해지는 이야기가 없다.</div>'; })()}${path}`,
+    story: () => `${(() => { const tl = (u.legend && LEGEND_FORM[u.tid]?.tale) || QU.taleFor(u.tid); return tl ? `<div class="upbox tale">${esc(tl)}</div>` : path ? '' : '<div class="dim2">전해지는 이야기가 없다.</div>'; })()}${path}`,
   };
   openSheet(`<div class="uhead">
       <div class="ucard r${r}" style="width:96px;flex:none">${portrait(unitArtKey(S, u.tid, tierN), T)}</div>
