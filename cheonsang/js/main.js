@@ -19,7 +19,7 @@ import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
-import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
+import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
@@ -147,7 +147,7 @@ function subBar() {
 }
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|도감|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
+const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -348,7 +348,7 @@ function renderMap() {
   const huntCards = nearHunt.map(([h, H]) => {
     const st = S.hunts[h], bossOk = E.bossAvailable(S, h);
     return `<div class="card"><div class="hunt"><div class="sp"><h4>${esc(H.name)}</h4>
-      <div class="stat">적 레벨 ${H.lv + st.stage * 2} 안팎 · ${H.den ? '두령' : '보스'} ${esc(E.foeName(H.boss))} Lv${H.bossLv}</div>
+      <div class="stat">적 레벨 ${Math.round(shiftLv(H.lv, st.stage * 2))} 안팎 · ${H.den ? '두령' : '보스'} ${esc(E.foeName(H.boss))} Lv${H.bossLv}</div>
       <div class="dim2">${H.foes.map(f => esc(ENEMIES[f].name)).join(' · ')}${H.chief ? ` · 두목 ${esc(ENEMIES[H.chief].name)}` : ''}</div>
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
@@ -815,7 +815,7 @@ document.addEventListener('click', async ev => {
     case 'pre-load': { const msg = E.loadPreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(msg || `${E.PRESETS[el.dataset.k]} 편성을 불러왔다.`); break; }
     case 'artpv': {   // 전직 단계 그림 미리보기
       const u = E.unitById(S, +el.dataset.u), t = +el.dataset.t; if (!u) break;
-      const ready = E.isHero(u) || t === 0 || hasTierArt(u.tid, t);
+      const ready = E.isHero(u) || t === 0 || hasTierArt(u.tid, t, S.player.gender);
       await modal(`<div class="artpv">${portrait(unitArtKey(S, u.tid, t), UNITS[u.tid])}</div><h3 style="text-align:center;margin:8px 0 2px">${esc(el.dataset.n)}</h3>
         <p class="dim2" style="text-align:center">${t === E.unitTier(u) ? '지금 모습' : t < E.unitTier(u) ? '지나온 모습' : '전직하면 이 모습이 된다'}${ready ? '' : ' · 이 단계 그림은 아직 없어 앞 단계 그림으로 보인다'}</p>`, [{ label: '닫기', value: true }]);
       break;
@@ -853,11 +853,11 @@ document.addEventListener('click', async ev => {
       const tier = E.unitTier(u), title = ['', '전직!', '영웅 탄생!', '전설 탄생!'][tier];
       const msg = tier >= 2 ? `필살기가 「${SKILLS[E.unitSkill(u)].name}」으로 강해졌다.` : '능력치가 크게 올랐다.';
       if (tier === 3) coinShower();
-      if (hasTierArt(u.tid, tier)) {   // 새 단계 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
+      if (hasTierArt(u.tid, tier, S.player.gender)) {   // 새 단계 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
         await modal(`<div class="flip ${tier === 2 ? 'gold' : ''}"><div class="inner"><div class="face back pt-old">${portrait(unitArtKey(S, u.tid, before), UNITS[u.tid])}</div><div class="face front">${portrait(unitArtKey(S, u.tid, tier), UNITS[u.tid])}</div></div></div>
           <h3 style="text-align:center">${title}</h3><p style="text-align:center">${esc(E.unitName(S, u))}<br><span class="dim2">${msg} 새 모습이 되었다.</span></p>`);
       } else bigText(title, `${E.unitName(S, u)}`);
-      if (tier >= 2 && !hasTierArt(u.tid, tier)) toast(msg);
+      if (tier >= 2 && !hasTierArt(u.tid, tier, S.player.gender)) toast(msg);
       if (tier === 3) await modal(`<h3>${esc(E.unitName(S, u))}</h3><p class="serif">${esc(LEGEND_FORM[u.tid].tale)}</p>`);
       break;
     }

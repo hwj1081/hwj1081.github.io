@@ -436,11 +436,11 @@ export const UNITS = {
 };
 
 export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
-export const PROMOTE = { level: 15, cost: 1500, mult: 1.35 };
+export const PROMOTE = { level: 30, cost: 1500, mult: 1.35 };
 // 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
-export const ASCEND = { level: 35, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
+export const ASCEND = { level: 60, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
 // 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
-export const LEGEND = { level: 60, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
+export const LEGEND = { level: 90, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
 export const LEGEND_FORM = {
   joseon_archer: { name: '이순신',         skill: 'crane',      art: 'yi_sunsin', tale: '"바다를 지키는 일에 장사꾼의 배도 다르지 않소." 활 한 자루로 시작한 그대의 궁수가 마침내 바다의 장수가 되었다. 학이 날개를 펴듯 적을 감싸 친다.' },
   joseon_infantry:{ name: '권율',          skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 장창을 든 보병이 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
@@ -556,14 +556,30 @@ export const ASCEND_FORM = {
 };
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
-export const MAX_LEVEL = 100;
-// 레벨에 따른 능력치 배율: 30까지는 k씩, 그 뒤로는 3/4씩 (후반 완만)
-export const growth = (lv, k) => 1 + k * (Math.min(lv, 30) - 1) + k * 0.75 * Math.max(0, lv - 30);
+export const MAX_LEVEL = 120;
+// 레벨 눈금(v0.15): 전직 기준이 15·35·60 → 30·60·90으로 올랐다. 힘의 크기는 예전 눈금(옛 레벨)으로 재서
+// 능력치·적 세기·돈·경험치 공식은 그대로 두고, 화면에 보이는 레벨만 새 눈금이다. [옛, 새]
+export const LV_KNOTS = [[1, 1], [15, 30], [35, 60], [60, 90], [100, 120]];
+export function toNewLv(o, raw = false) {
+  const K = LV_KNOTS;
+  for (let i = 1; i < K.length; i++) if (o <= K[i][0]) { const v = K[i - 1][1] + (o - K[i - 1][0]) * (K[i][1] - K[i - 1][1]) / (K[i][0] - K[i - 1][0]); return raw ? v : Math.round(v); }
+  return K[K.length - 1][1];
+}
+export function toOldLv(n) {
+  const K = LV_KNOTS;
+  if (n <= 1) return 1;
+  for (let i = 1; i < K.length; i++) if (n <= K[i][1]) return K[i - 1][0] + (n - K[i - 1][1]) * (K[i][0] - K[i - 1][0]) / (K[i][1] - K[i - 1][1]);
+  return K[K.length - 1][0];
+}
+// 레벨 lv에서 옛 눈금으로 d만큼 위·아래 (적 레벨 가감용. 위쪽 눈금이 촘촘해도 세기 차이가 일정하다)
+export const shiftLv = (lv, d) => Math.max(1, Math.round(toNewLv(Math.max(1, toOldLv(lv) + d), true) * 10) / 10);   // 적 레벨은 소수 첫째 자리까지 (세기를 정확히 맞춤)
+// 레벨에 따른 능력치 배율: 옛 눈금 30까지는 k씩, 그 뒤로는 3/4씩 (후반 완만)
+export const growth = (lv, k) => { const o = toOldLv(lv); return 1 + k * (Math.min(o, 30) - 1) + k * 0.75 * Math.max(0, o - 30); };
 // 적의 전직 따라잡기: 아군이 전직(15·35·60)할 때마다 세지는 만큼, 적도 레벨에 따라 서서히 세진다.
-// 전직 직후엔 아군이 크게 앞서고(약 1.4배), 다음 전직 직전엔 거의 따라잡힌다(약 1.1배). Lv100에서 약 1.1배
+// 전직 직후엔 아군이 크게 앞서고(약 1.4배), 다음 전직 직전엔 거의 따라잡힌다(약 1.1배). 최고 레벨(옛 눈금 100)에서 약 1.1배
 export const FOE_TIER = [[14, 1], [34, 1.3], [59, 1.75], [100, 2.2]];
 export function foeTier(lv) {
-  const T = FOE_TIER;
+  const T = FOE_TIER; lv = toOldLv(lv);
   if (lv <= T[0][0]) return T[0][1];
   for (let i = 1; i < T.length; i++) if (lv <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + (lv - a) * (y - x) / (b - a); }
   return T[T.length - 1][1];
@@ -571,8 +587,8 @@ export function foeTier(lv) {
 // 주인공 전직 (전설 시험 없음). 정예 이름은 PROMOTE_NAME, 영웅·전설은 ASCEND_FORM·LEGEND_FORM에 함께 둔다
 export const PROMOTE_NAME = { hero_sword: '검사', hero_bow: '명궁', hero_taoist: '도인' };
 export const HERO_BASE_NAME = { hero_sword: '검객', hero_bow: '궁사', hero_taoist: '도사' };
-// 떠돌이 장수(★3)·전설 요괴(★4) 각성: Lv60에 한 번
-export const AWAKEN = { level: 60, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.3, 4: 1.2 } };
+// 떠돌이 장수(★3)·전설 요괴(★4) 각성: Lv90에 한 번
+export const AWAKEN = { level: 90, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.3, 4: 1.2 } };
 // 옛 저장(레벨 상한 30)의 레벨을 새 기준으로: 정예 10→15, 영웅 20→35, 전설 25→60, 30→70
 export const LEVEL_REMAP = [[1, 1], [10, 15], [20, 35], [25, 60], [30, 70]];
 
@@ -709,6 +725,8 @@ export const HUNTS = {
   krakatau:  { name: '불의 섬',     city: 'banten',   lv: 86, foes: ['wisp', 'kuntilanak', 'leopard', 'cobra'],    boss: 'banaspati', bossLv: 100 },
   jungle:    { name: '루손 밀림',   city: 'luzon',    lv: 35, foes: ['croc', 'tikbalang', 'manananggal', 'monkey'], boss: 'aswang',   bossLv: 70 },
 };
+// 사냥터 레벨은 옛 눈금으로 적어 두고 새 눈금으로 바꿔 쓴다 (lv0: 옛 눈금, 보상 계산용)
+for (const H of Object.values(HUNTS)) { H.lv0 = H.lv; H.lv = toNewLv(H.lv); H.bossLv = toNewLv(H.bossLv); }
 export const HUNT_STAGES = 3;
 
 export const JOBS = {
@@ -865,7 +883,7 @@ export const SHOP = {
 export const CARAVAN = { cost: 3000, cap: 20, sell: 0.85, upkeep: 400, risk: 0.12, escortRisk: 0.03 };
 export const MONOPOLY = { rank: 3, cost: 12000, discount: 0.9 };
 
-// 전투 특성: 일반 용병은 Lv15에 깨우치고, 영웅·전설은 처음부터 가진다
+// 전투 특성: 일반 용병은 Lv30에 깨우치고, 영웅·전설은 처음부터 가진다
 export const TRAITS = {
   counter: { name: '반격', desc: '맞으면 25% 확률로 되받아친다' },
   charge:  { name: '선봉', desc: '전투가 시작되면 먼저 움직이고 첫 공격이 1.5배' },
@@ -874,7 +892,7 @@ export const TRAITS = {
 };
 export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 'focus' };
 export const ROLE_TRAIT = { grd: 'counter', asl: 'charge', sht: 'double', tac: 'focus', med: 'focus' };
-export const TRAIT_LEVEL = 15;
+export const TRAIT_LEVEL = 30;
 // 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
 export const ROW = { backMelee: 0.6, frontBias: 0.85 };
 

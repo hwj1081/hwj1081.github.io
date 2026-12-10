@@ -4,6 +4,7 @@ import {
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
+  toNewLv, toOldLv, shiftLv,
 } from './data.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 
@@ -37,7 +38,7 @@ function targetStock(c, g) {
 
 export function newGame({ name, nation, gender, job, perk }) {
   const s = {
-    v: 1, day: 0, nextUid: 1, nextId: 1,
+    v: 1, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
     player: {
       name, nation, gender, job, perk, gold: 3000, city: START_CITY[nation], cargo: {}, cartLv: 0, travel: null,
       merit: { joseon: 0, ming: 0, japan: 0 }, standing: { joseon: 0, ming: 0, japan: 0 },
@@ -112,6 +113,19 @@ export function migrate(s) {
     for (const u of s.units) { u.lv = remapLevel(u.lv); u.exp = 0; }
     for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = remapLevel(o.lv);
     s.lv100 = true;
+  }
+  // 레벨 눈금 v0.15(전직 30·60·90): 저장된 레벨을 힘이 같게 새 눈금으로 옮긴다. 이미 한 전직은 그대로 둔다
+  if (!s.lvScale) {
+    for (const u of s.units) { u.lv = toNewLv(u.lv); u.exp = 0; }
+    for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = toNewLv(o.lv);
+    s.lvScale = true; s.lvScale2 = true;
+  }
+  // 최고 레벨 100 → 120(v0.15b): Lv90 위는 옛 눈금 4칸이던 것을 다시 펼친다 (힘은 그대로)
+  if (!s.lvScale2) {
+    const up = lv => lv > 90 ? toNewLv(60 + (lv - 90) * 4) : lv;
+    for (const u of s.units) if (u.lv > 90) { u.lv = up(u.lv); u.exp = 0; }
+    for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = up(o.lv);
+    s.lvScale2 = true;
   }
   for (const u of s.units) u.eq ??= { w: null, a: null };
   return s;
@@ -226,7 +240,7 @@ export const legendTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.ti
 export let TRIAL_MULT = null;   // 시험용 덮어쓰기. 평소에는 TRIALS[병종].mult (시험 적은 보통 적보다 단단하다)
 export const setTrialMult = v => { TRIAL_MULT = v; };
 export function trialEnemies(s, u) {
-  return TRIALS[u.tid].foes.map(([id, dl]) => ({ ...(UNITS[id] ? { tid: id } : { eid: id }), lv: u.lv + dl, mult: TRIAL_MULT ?? TRIALS[u.tid].mult ?? 1.6 }));
+  return TRIALS[u.tid].foes.map(([id, dl]) => ({ ...(UNITS[id] ? { tid: id } : { eid: id }), lv: shiftLv(u.lv, dl), mult: TRIAL_MULT ?? TRIALS[u.tid].mult ?? 1.6 }));
 }
 export function canTrial(s, u) {
   if (!u || !u.ascended || u.legend || u.trial || !TRIALS[u.tid]) return '시험을 볼 수 없습니다';
@@ -241,7 +255,7 @@ export function heroTitle(u) {
   if (u.ascended) return ASCEND_FORM[u.tid].name;
   return u.promoted ? PROMOTE_NAME[u.tid] : HERO_BASE_NAME[u.tid];
 }
-// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv60에 한 번
+// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv90에 한 번
 export const canAwakenKind = u => !!AWAKEN.mult[UNITS[u.tid].rarity] && !isHero(u);
 export function awaken(s, uid) {
   const u = unitById(s, uid);
@@ -290,8 +304,10 @@ export function ascend(s, uid) {
 }
 export const BENCH_EXP = 0.3;
 // 주점에서 고용하는 용병 레벨: 주인공 레벨의 10% (최소 1, 최대 10)
-export function hireLevel(s) { const h = s.units.find(isHero); return clamp(Math.round((h?.lv || 1) / 10), 1, 10); }
-export const expNeed = lv => Math.round(lv * 40 * (lv > 30 ? 1 + (lv - 30) * 0.04 : 1));
+export function hireLevel(s) { const h = s.units.find(isHero); return toNewLv(clamp(Math.round(toOldLv(h?.lv || 1) / 10), 1, 10)); }
+// 레벨 하나에 필요한 경험치: 옛 곡선을 새 눈금으로 옮기고(눈금 간격만큼 보정) 2배로 — 레벨 오르는 속도는 예전의 절반
+const oldNeed = l => l * 40 * (l > 30 ? 1 + (l - 30) * 0.04 : 1);
+export const expNeed = lv => Math.round(2 * (toOldLv(lv + 1) - toOldLv(lv)) * oldNeed(toOldLv(lv)));
 
 export function gainExp(s, u, n) {
   const ups = [];
@@ -622,9 +638,9 @@ export function regionOf(s, sea) {
 // 지역의 적 무리. kind: thief / beast / yokai. 넷 이상이면 두목이 섞여 나올 수 있다
 export function regionFoes(s, kind, n, dl = 0, sea) {
   const R = REGION_FOES[regionOf(s, sea)] || REGION_FOES.joseon;
-  const lv = Math.max(1, avgLevel(s) + dl);
-  const list = Array.from({ length: n }, () => ({ eid: pick(R[kind]), lv: Math.max(1, lv + ri(-1, 0)) }));
-  if (kind === 'thief' && n >= 4 && Math.random() < CHIEF_CHANCE) list[0] = { eid: R.chief, lv: lv + 1 };
+  const lv = shiftLv(avgLevel(s), dl);
+  const list = Array.from({ length: n }, () => ({ eid: pick(R[kind]), lv: shiftLv(lv, ri(-1, 0)) }));
+  if (kind === 'thief' && n >= 4 && Math.random() < CHIEF_CHANCE) list[0] = { eid: R.chief, lv: shiftLv(lv, 1) };
   return list;
 }
 function travelEncounter(s) {
@@ -886,10 +902,10 @@ export function warContribute(s, w, amount, merit) {
 
 export function warSquad(s, w, siege) {
   const foe = enemySide(w);
-  const lv = avgLevel(s) + (siege ? 3 : 1);
+  const lv = shiftLv(avgLevel(s), siege ? 3 : 1);
   const pool = TAVERN_POOL[foe];
   const list = Array.from({ length: siege ? 3 : ri(3, 4) }, () => ({ tid: pick(pool), lv }));
-  if (siege) list.unshift({ general: foe, lv: lv + 2 });
+  if (siege) list.unshift({ general: foe, lv: shiftLv(lv, 2) });
   return list;
 }
 
@@ -898,10 +914,10 @@ export function huntParty(s, h, boss) {
   const H = HUNTS[h], st = s.hunts[h];
   const mult = H.mult || 1;
   const bm = H.bmult || mult;
-  if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: H.bossLv - 3, mult: bm }, { eid: H.foes[1], lv: H.bossLv - 3, mult: bm }];
-  const lv = H.lv + st.stage * 2;
-  const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: lv + ri(-1, 1), mult }));
-  if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: lv + 1, mult };
+  if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }];
+  const lv = shiftLv(H.lv, st.stage * 2);
+  const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: shiftLv(lv, ri(-1, 1)), mult }));
+  if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: shiftLv(lv, 1), mult };
   return list;
 }
 export function bossAvailable(s, h) {
@@ -921,7 +937,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (!NO_TICK[ctx.kind]) tick(s);
     return out;
   }
-  const lvSum = enemies.reduce((t, e) => t + e.lv * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
+  const lvSum = enemies.reduce((t, e) => t + toOldLv(e.lv) * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
   // 적 도감
   const known = Object.keys(s.bestiary).length;
   for (const e of enemies) if (ENEMIES[e.eid]) s.bestiary[e.eid] = (s.bestiary[e.eid] || 0) + 1;
@@ -994,7 +1010,7 @@ export function unseal(s, bossId) {
   if (s.player.gold < UNSEAL_COST) return '해봉 비용이 모자랍니다';
   s.player.gold -= UNSEAL_COST;
   s.player.seals = s.player.seals.filter(x => x !== bossId);
-  const u = addUnit(s, bossId, clamp(avgLevel(s), 10, MAX_LEVEL));
+  const u = addUnit(s, bossId, clamp(avgLevel(s), toNewLv(10), MAX_LEVEL));
   if (s.party.length < partyCap(s)) { s.party.push(u.uid); fixRows(s); }
   unlock(s, 'legend');
   return null;

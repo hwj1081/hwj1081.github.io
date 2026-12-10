@@ -28,7 +28,7 @@ def known():
     jobs = block_keys(src, 'JOBS')
     units = [u for u in block_keys(src, 'UNITS') if not u.startswith('hero_')]
     enemies = block_keys(src, 'ENEMIES')
-    heroes = [f'hero_{g}_{j}' for g in 'mf' for j in jobs]
+    heroes = [f'hero_{g}_{j}{t}' for g in 'mf' for j in jobs for t in ('', '_elite', '_hero', '_legend')]   # 주인공: 성별×직업×전직 단계
     elites = [f'{u}_elite' for u in units if re.search(r'^  ' + u + r':.*rarity: 1,', src, re.M)]
     tiers = elites + [e[:-6] + '_hero' for e in elites] + [e[:-6] + '_legend' for e in elites]
     return cities, units + heroes + enemies + tiers

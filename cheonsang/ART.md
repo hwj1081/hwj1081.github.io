@@ -536,3 +536,7 @@ Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bo
 2. 대화창에 한꺼번에 올린다 → Claude가 변환해 넣고 커밋한다 (지도는 도시 위치까지 맞춘다)
 3. 직접 넣을 때: `python3 tools/add_art.py <그림 파일> <이름>` (Pillow 필요). `--list`로 넣을 수 있는 이름과 이미 들어간 그림을, `--scan`으로 목록 다시 쓰기
 - 초상화는 얼굴이 잘리지 않게 위쪽 기준으로, 도시 배경은 가운데 기준으로 자른다
+
+## 주인공 전직 그림 (성별 × 직업 × 단계)
+
+주인공은 전직할 때 모습이 바뀐다. 이름은 `hero_<m|f>_<sword|bow|taoist>` 뒤에 단계를 붙인다: 일반 `hero_f_sword`(있음), 정예 `_elite`, 영웅 `_hero`, 전설 `_legend`. 예) `hero_f_sword_elite`. 나라와는 무관하다(검객·궁사·도사 × 남·여 = 6세트, 일반 단계까지 다시 그리면 24장, 자세한 프롬프트는 HERO_ART.md). 없는 단계는 바로 아래 단계 그림을 그대로 쓴다.
