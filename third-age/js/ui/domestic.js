@@ -18,7 +18,7 @@ import { goodsOf, tradeIncome, GOODS, slotCount } from '../engine/realm.js';
 import { autoOrder } from '../engine/domestic.js';
 import { resetThreat, threatOf, threatFrom, CRISIS } from '../engine/delegate.js';
 
-const orderLabel = o => {
+export const orderLabel = o => {
   if (!o) return null;
   const c = COMMANDS[o.cmd]?.name || o.cmd;
   if (o.cmd === 'develop') return `${c}: ${o.label || ''}`;
@@ -71,6 +71,28 @@ export function fillRecommended(st, ids) {
     if (o.cmd === 'develop') o.label = buildingInfo(o.type, st.cities[st.officers[id].city].owner)?.name;
     st.orders[id] = o;
   }
+}
+
+// 모든 성의 남은 장수에게 추천 명령을 주고, 무엇을 정했는지 보여 준다 (되돌릴 수 있다)
+export function recommendAll(st, ids, refresh, { onGo } = {}) {
+  if (!ids.length) return;
+  const before = new Set(Object.keys(st.orders));
+  fillRecommended(st, ids);
+  const got = ids.filter(id => st.orders[id] && !before.has(id));
+  refresh();
+  const byCity = {};
+  for (const id of got) (byCity[st.officers[id].city] ||= []).push(id);
+  const rest = ids.length - got.length;
+  let close;
+  close = modal(h('div', { class: 'rec-all' },
+    h('h2', {}, '추천 명령'),
+    h('p', { class: 'note' }, got.length ? `장수 ${got.length}명에게 명령을 내렸습니다.` + (rest ? ` ${rest}명은 할 만한 일이 없어 쉽니다.` : '') : '지금 할 만한 일이 없습니다.'),
+    h('div', { class: 'rec-list' }, Object.entries(byCity).map(([c, list]) => h('div', { class: 'rec-city' },
+      h('button', { class: 'rec-h', onclick: () => { close(); onGo?.(c); } }, cityById[c].name, h('small', {}, `${list.length}명 ›`)),
+      list.map(id => h('div', { class: 'rec-row' }, face(id), h('b', {}, officerById[id].name), h('small', {}, orderLabel(st.orders[id]))))))),
+    h('div', { class: 'row2' },
+      h('button', { class: 'btn', onclick: () => { for (const id of got) delete st.orders[id]; close(); refresh(); } }, '되돌리기'),
+      h('button', { class: 'btn gold', onclick: () => close() }, '좋다'))), { cls: 'tall' });
 }
 
 function chooseCommand(st, oid, refresh) {
