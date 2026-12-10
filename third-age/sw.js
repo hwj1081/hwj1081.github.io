@@ -3,7 +3,7 @@
 // 그림·글꼴: 한 번 받으면 캐시에서 꺼내 쓴다.
 // CORE 목록은 tools/build_sw.py가 채운다.
 const PREFIX = 'ta-';
-const VERSION = PREFIX + 'codex-1';
+const VERSION = PREFIX + 'mus-2';
 const ART = PREFIX + 'art';
 const FONT = PREFIX + 'font';
 const CORE = [
