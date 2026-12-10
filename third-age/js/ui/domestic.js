@@ -1,5 +1,5 @@
 // 도시 시트의 명령·건물·관직 탭, 월말 보고
-import { h, icon, fmt, modal } from './dom.js';
+import { h, icon, fmt, modal, fill } from './dom.js';
 import { officerById, STAT_NAMES } from '../data/officers.js';
 import { cityById } from '../data/cities.js';
 import { buildingInfo } from '../data/buildings.js';
@@ -17,7 +17,8 @@ import { RANKS } from '../data/officers.js';
 import { goodsOf, tradeIncome, GOODS, slotCount } from '../engine/realm.js';
 import { autoOrder } from '../engine/domestic.js';
 import { resetThreat, threatOf, threatFrom, CRISIS } from '../engine/delegate.js';
-import { adviseOrders, attackChances } from '../engine/advise.js';
+import { adviseOrders, attackChances, levyAdvice } from '../engine/advise.js';
+import { buyLevy, LEVY_COST } from '../engine/domestic.js';
 import { bestPlan, attackers } from '../engine/battle.js';
 
 export const orderLabel = o => {
@@ -88,6 +89,17 @@ export function recommendAll(st, ids, refresh, { onGo } = {}) {
   for (const id of got) { const k = st.orders[id].cmd; kinds[k] = (kinds[k] || 0) + 1; }
   const sum = Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${COMMANDS[k]?.name || k} ${n}`).join(' · ');
   const chances = attackChances(st, bestPlan, attackers, playerCanAttack);
+  const levy = levyAdvice(st), bought = [];
+  const levyBox = levy.length ? h('div', { class: 'rec-levy' }) : null;
+  const drawLevy = () => levyBox && fill(levyBox, h('b', {}, '🛡 남는 금으로 수비대'),
+    levy.map(l => h('div', { class: 'rec-levy-row' }, h('span', {}, cityById[l.city].name, h('small', {}, l.why)), h('em', {}, `+${fmt(l.n)}명`))),
+    bought.length ? h('p', { class: 'note' }, `수비대 ${fmt(bought.reduce((a, b) => a + b.n, 0))}명을 모았습니다.`)
+      : h('button', { class: 'btn small gold', onclick: () => {
+        for (const l of levy) { let k = l.n; while (k >= 100) { const g = buyLevy(st, l.city); if (!g) break; k -= g; bought.push({ city: l.city, n: g }); } }
+        refresh(); drawLevy();
+      } }, `수비대 사기 (금 −${fmt(levy.reduce((a, b) => a + b.cost, 0))})`),
+    h('small', { class: 'note' }, '수비대는 장수 없이 성을 지킵니다. 매달 25명에 금 1씩 듭니다.'));
+  drawLevy();
   let close;
   close = modal(h('div', { class: 'rec-all' },
     h('h2', {}, '추천 명령'),
@@ -97,13 +109,18 @@ export function recommendAll(st, ids, refresh, { onGo } = {}) {
       chances.map(c => h('button', { class: 'rec-atk-row', onclick: () => { close(); planBattle(st, c.from, c.target, { plan: c, onDone: refresh }); } },
         h('span', {}, cityById[c.target].name, h('small', {}, st.cities[c.target].owner ? fac(st.cities[c.target].owner)?.name || '' : '주인 없음')),
         h('em', {}, `이길 확률 ${Math.round(c.p * 100)}% ›`)))) : null,
+    levyBox,
     h('div', { class: 'rec-list' }, Object.entries(byCity).map(([c, list]) => h('div', { class: 'rec-city' },
       h('button', { class: 'rec-h', onclick: () => { close(); onGo?.(c); } }, cityById[c].name, h('small', {}, `${list.length}명 ›`)),
       list.map(id => h('div', { class: 'rec-row' }, face(id), h('div', { class: 'rec-t' },
         h('div', {}, h('b', {}, officerById[id].name), h('span', { class: 'rec-o' }, orderLabel(st.orders[id]))),
         WHY.get(id) ? h('small', {}, WHY.get(id)) : null)))))),
     h('div', { class: 'row2' },
-      h('button', { class: 'btn', onclick: () => { for (const id of got) delete st.orders[id]; close(); refresh(); } }, '되돌리기'),
+      h('button', { class: 'btn', onclick: () => {
+        for (const id of got) delete st.orders[id];
+        for (const b of bought) { st.cities[b.city].levy -= b.n; st.factions[st.player].gold += b.n * LEVY_COST; }
+        close(); refresh();
+      } }, '되돌리기'),
       h('button', { class: 'btn gold', onclick: () => close() }, '좋다'))), { cls: 'tall' });
 }
 

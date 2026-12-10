@@ -11,7 +11,7 @@ import { officerById } from '../data/officers.js';
 import { buildingInfo } from '../data/buildings.js';
 import { factionById } from '../data/factions.js';
 import { S, skillFx, courtTargets, courtChance, HIRE_COST } from './officers.js';
-import { cityFx, troopCap, cityIncome, upkeep, recruitAmount, recruitCost, developOptions, developCost } from './domestic.js';
+import { cityFx, troopCap, cityIncome, upkeep, recruitAmount, recruitCost, developOptions, developCost, levyCap, LEVY_STEP, LEVY_COST } from './domestic.js';
 import { threatOf, threatWithout, reinforceTarget, CRISIS, wouldDefend } from './delegate.js';
 import { level } from './diplomacy.js';
 import { j } from '../josa.js';
@@ -100,7 +100,7 @@ export function adviseOrders(st, ids) {
       const goal = danger.find(c => c === to) || danger.find(c => neighbors(to).includes(c)) || danger[0];
       if ((helpN[goal] || 0) >= 2 || !wouldDefend(st, goal, id)) continue;
       helped.add(goal); helpN[goal] = (helpN[goal] || 0) + 1; sent.add(st.officers[id].city); free.delete(id);
-      out[id] = { order: { cmd: 'move', to }, why: `${cityById[goal].name} 위태로움 (적이 이길 확률 ${pct(threatOf(st, goal))}%) — 병사 ${st.officers[id].troops} 지원${goal !== to ? ` (${cityById[to].name} 거쳐)` : ''}` };
+      out[id] = { order: { cmd: 'move', to }, why: `${cityById[goal].name} 위태로움 (적이 이길 확률 ${pct(threatOf(st, goal))}%) — 병사 ${st.officers[id].troops.toLocaleString()} 지원${goal !== to ? ` (${cityById[to].name} 거쳐)` : ''}` };
       ctx.here[st.officers[id].city]--;
     }
   }
@@ -214,3 +214,36 @@ export function attackChances(st, bestPlan, attackers, playerCanAttack, need = 0
   return res.sort((a, b) => b.p - a.p).slice(0, 3);
 }
 export { STAT };
+
+// 남는 금으로 수비대를 사자고 권한다: 이번 달 명령에 들 금과 남길 금을 빼고,
+// 위태로운 성 → 싸움터 성 순서로. 수비대는 매달 금을 먹으므로 흑자를 넘지 않게 (위태로운 성은 예외)
+export function levyAdvice(st) {
+  const fid = st.player, F = st.factions[fid], up = upkeep(st, fid);
+  const mine = Object.keys(st.cities).filter(c => st.cities[c].owner === fid);
+  let net = mine.reduce((s, c) => s + cityIncome(st, c, 5).gold, 0) - up.gold;
+  let committed = 0;
+  for (const [id, o] of Object.entries(st.orders)) {
+    if (st.officers[id]?.faction !== fid) continue;
+    if (o.cmd === 'develop') committed += developCost(st, id, o.type) || 0;
+    else if (o.cmd === 'recruit') committed += recruitCost(recruitAmount(st, id));
+    else if (o.cmd === 'court') committed += HIRE_COST[officerById[o.target]?.rank] || 0;
+  }
+  const left = F.gold - committed;
+  let spare = left - Math.max(700, up.gold * 1.5);   // 싸움터 성: 넉넉히 남기고
+  let spareC = left - Math.max(600, up.gold);          // 위태로운 성: 한 달 치만 남기고
+  const order = mine.map(c => ({ c, t: threatOf(st, c), w: warOf(st, c) }))
+    .filter(x => x.t >= CRISIS || x.w >= 0.35).sort((a, b) => b.t - a.t || b.w - a.w);
+  const res = [];
+  for (const { c, t } of order) {
+    const crisis = t >= CRISIS;
+    let n = 0;
+    const room = levyCap(st, c) - (st.cities[c].levy || 0);
+    while (room - n >= 100) {
+      const step = Math.min(LEVY_STEP, room - n), cost = step * LEVY_COST, eat = step / 25;
+      if (cost > (crisis ? spareC : spare) || (!crisis && net - eat < 50)) break;
+      n += step; spare -= cost; spareC -= cost; net -= eat;
+    }
+    if (n) res.push({ city: c, n, cost: n * LEVY_COST, why: crisis ? `위태로움 ${pct(t)}%` : '싸움터' });
+  }
+  return res;
+}

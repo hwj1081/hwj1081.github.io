@@ -913,3 +913,10 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .rec-atk-row { appearance: none; display: flex; justify-content: space-between; align-items: center; border: 0; border-radius: 4px; padding: 6px 8px; background: rgba(0,0,0,.25); color: var(--ink); font: 14px var(--serif); cursor: pointer; }
 .rec-atk-row small { margin-left: 6px; color: var(--ink2); font-size: 11px; }
 .rec-atk-row em { font-style: normal; color: #ffb39a; font-size: 13px; }
+.rec-levy { border: 1px solid rgba(120,170,230,.45); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; background: rgba(30,60,110,.2); display: flex; flex-direction: column; gap: 4px; }
+.rec-levy > b { color: #9cc4f0; font-size: 13px; }
+.rec-levy-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 2px 2px; }
+.rec-levy-row small { margin-left: 6px; color: var(--ink2); font-size: 11px; }
+.rec-levy-row em { font-style: normal; color: #bcd8f5; font-size: 13px; }
+.rec-levy .btn { align-self: flex-end; } .rec-levy > small.note { font-size: 11px; }
+.rec-levy-row em, .rec-levy-row span { white-space: nowrap; }
