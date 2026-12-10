@@ -827,3 +827,68 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .hud.bottom .btn.end { white-space: normal; word-break: keep-all; text-align: center; }
 .hud-name b, .hud-name { white-space: nowrap; }
 .hud-name { flex-shrink: 1; overflow: hidden; } .hud-name small { overflow: hidden; text-overflow: ellipsis; }
+/* 출전 편성: 아래에 붙는 승률과 단추, 자동 편성 */
+.plan-foot { position: sticky; bottom: -1px; margin: 8px -4px -4px; padding: 6px 4px 6px; background: linear-gradient(180deg, rgba(26,18,10,.0), rgba(26,18,10,.97) 18%); z-index: 2; }
+.plan-foot .odds { margin: 6px 0 8px; grid-template-columns: auto 1fr auto auto; }
+.odds .dp { font-style: normal; font-weight: 700; font-size: 13px; animation: delta 2.2s ease-out both; }
+.odds .dp.up { color: #9fe07a; } .odds .dp.down { color: #ff8a6a; }
+.auto-form { margin-top: 10px; border-color: var(--gold2); color: var(--gold2); }
+.pc .from { display: block; color: var(--gold2); font-size: 10px; }
+.cmd .pp { font-size: 13px; margin-right: 6px; padding: 0 6px; border-radius: 8px; }
+.cmd .pp.hi { background: rgba(90,150,90,.3); color: #b8e0a8; } .cmd .pp.mid { background: rgba(200,150,40,.28); color: #f0d27a; } .cmd .pp.lo { background: rgba(190,60,40,.3); color: #ff9a7a; }
+.play-mode { display: block; margin: 0 auto 8px; }
+.plan-foot { background: #1f160d; border-top: 1px solid rgba(201,162,39,.4); box-shadow: 0 -8px 14px rgba(0,0,0,.5); padding: 4px 6px 8px; margin: 8px -8px -8px; }
+/* 월말 보고 */
+.rep-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 6px; }
+.rt { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 2px 6px; border-radius: 8px; background: rgba(0,0,0,.3); border: 1px solid rgba(201,162,39,.28); min-width: 0; }
+.rt b { font-size: 16px; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rt small { color: var(--ink3); font-size: 11px; }
+.rt em { font-style: normal; font-size: 10px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rt.up b { color: #b8e0a8; } .rt.down b { color: #ff9a7a; }
+.rep-sub { text-align: center; margin: 0 0 6px; }
+.rep.imp li { border-left: 3px solid var(--gold); padding-left: 8px; list-style: none; margin: 4px 0; }
+.rep.imp li.bad { border-left-color: #d0533a; } .rep.imp li.good { border-left-color: #8fc47a; }
+.rep-more { border: 1px solid rgba(201,162,39,.22); border-radius: 6px; padding: 0 8px; margin-top: 6px; }
+.rep-more summary { cursor: pointer; padding: 8px 0; font-family: var(--serif); color: var(--gold2); display: flex; align-items: baseline; gap: 8px; }
+.rep-more summary small { color: var(--ink3); font-family: var(--sans, sans-serif); font-size: 11px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rep-more .rep { margin-top: 0; }
+.rep-ok { margin-top: 10px; }
+.rep-more summary > span { white-space: nowrap; flex: none; }
+.rep-more summary small { min-width: 0; flex: 1; text-align: right; }
+.rep-world .sec-h { margin: 8px 0 2px; font-size: 13px; }
+.rep.imp li::before { display: none; } .rep.imp li { padding-left: 10px; }
+/* 장수 명부 */
+.rs-filters { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.rs-filters .chip { flex: none; border-left-width: 1px; display: inline-flex; gap: 5px; align-items: center; }
+.rs-filters .chip em { font-style: normal; font-size: 11px; color: var(--ink3); }
+.rs-filters .chip.on { background: linear-gradient(180deg, #e9c766, #a88020); color: #22160a; font-weight: 700; } .rs-filters .chip.on em { color: #3b2a10; }
+.rs-filters .chip:disabled { opacity: .4; }
+.rs-bar { display: flex; gap: 6px; margin: 6px 0; align-items: center; }
+.rs-bar select { flex: 1; min-width: 0; background: rgba(0,0,0,.35); color: var(--ink); border: 1px solid var(--gold3); border-radius: 6px; padding: 7px 6px; font: 13px var(--serif); }
+.rs-bar .btn { flex: none; }
+.orow.rs { align-items: flex-start; cursor: pointer; }
+.orow.rs .on { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.orow.rs .on b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.orow.rs .rk { font-size: 10px; font-weight: normal; padding: 0 5px; border-radius: 4px; border: 1px solid var(--gold3); color: var(--ink2); }
+.orow.rs .rk.r-L { color: #ffd36b; border-color: #c9a227; } .orow.rs .rk.r-H { color: #d9b3ff; } .orow.rs .rk.r-E { color: #9fd0ff; }
+.orow.rs .tag { font-size: 10px; font-weight: normal; }
+.tag.warn { background: rgba(200,150,40,.25); color: #f0d27a; } .tag.ok { background: rgba(90,150,90,.25); color: #b8e0a8; }
+.tr-line { display: flex; align-items: center; gap: 6px; }
+.tr-line small { font-size: 11px; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tbar { flex: 1; height: 6px; border-radius: 3px; background: rgba(0,0,0,.45); overflow: hidden; max-width: 120px; }
+.tbar i { display: block; height: 100%; background: linear-gradient(90deg, #6a8f4a, #a6d07a); }
+.tbar.mid i { background: linear-gradient(90deg, #8a6a2a, #e3c46a); } .tbar.low i { background: linear-gradient(90deg, #8a2f1e, #e0643f); }
+.orow.rs .sub { color: var(--ink3); font-size: 11px; }
+.orow.rs .gear { display: flex; gap: 3px; }
+.orow.rs .gear img { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--gold3); object-fit: cover; }
+.orow.rs.picked { border-color: var(--gold2); background: rgba(240,210,122,.12); }
+.orow.rs.dim { opacity: .45; }
+.pickbox { flex: none; width: 22px; height: 22px; margin-top: 10px; border-radius: 5px; border: 2px solid var(--gold3); display: grid; place-items: center; color: #22160a; font-weight: 700; }
+.pickbox.on { background: var(--gold2); border-color: var(--gold2); }
+.rs-foot { position: sticky; bottom: -1px; display: flex; gap: 6px; align-items: center; padding: 8px 2px; margin-top: 8px; background: #1f160d; border-top: 1px solid rgba(201,162,39,.4); z-index: 2; }
+.rs-foot span { flex: 1; font-family: var(--serif); color: var(--gold2); }
+.orow.rs .pickbox { flex: 0 0 22px !important; width: 22px !important; max-width: 22px; padding: 0; }
+.orow.rs .on { align-items: stretch; }
+.tr-line { width: 100%; }
+.tbar { min-width: 60px; max-width: none; }
+.city-link { appearance: none; border: 0; background: none; padding: 0; color: var(--gold2); font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

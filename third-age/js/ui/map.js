@@ -375,11 +375,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
           cs.owner && cs.owner !== st.player ? kv('관계', h('span', { class: 'rel ' + level(st, st.player, cs.owner) }, levelName(level(st, st.player, cs.owner))), link(st, st.player, cs.owner).truce > 0 ? ` 휴전 ${link(st, st.player, cs.owner).truce}달` : '') : null,
           cs.owner !== st.player && attackSources(st, id).length && !playerCanAttack(st, cs.owner) ? h('p', { class: 'note' }, `${link(st, st.player, cs.owner).ally ? '동맹' : '휴전'} 중이라 칠 수 없다. 외교에서 먼저 관계를 끊어야 한다.`) : null,
           cs.owner !== st.player && attackSources(st, id).length && playerCanAttack(st, cs.owner) ? h('button', { class: 'btn gold wide war', onclick: () => {
-            const src = attackSources(st, id);
-            const go = from => planBattle(st, from, id, { onDone: refresh });
-            if (src.length === 1) return go(src[0]);
-            const close = modal(h('div', {}, h('h2', {}, '어디에서 출정할까'), src.map(s => h('button', { class: 'cmd', onclick: () => { close(); go(s); } },
-              h('span', { class: 'cn' }, cityById[s].name), h('small', {}, `출정할 수 있는 장수 ${attackers(st, s, st.player).length}명`)))));
+            planBattle(st, attackSources(st, id)[0], id, { onDone: refresh });
           } }, '이 성을 공격') : null,
           h('div', { class: 'nb' }, h('span', {}, '이어진 곳'),
             neighbors(id).map(n => h('button', { class: 'chip', style: { '--fc': fac(st.cities[n].owner).color }, onclick: () => openCity(n) }, cityById[n].name))));

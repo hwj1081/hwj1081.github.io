@@ -381,17 +381,44 @@ export function aiPlans(st, rnd = Math.random) {
   return plans;
 }
 
-// 플레이어 출정 명령을 편성으로 묶는다
+// 플레이어 출정 명령을 편성으로 묶는다. 같은 성을 치는 장수는 어느 성에서 오든 한 군으로 싸운다 (최대 3명)
 export function playerPlans(st) {
   const groups = {};
   for (const [id, ord] of Object.entries(st.orders)) {
     if (ord.cmd !== 'attack') continue;
     const o = st.officers[id];
     if (o.faction !== st.player || o.status !== 'serving') continue;
-    const k = o.city + '>' + ord.target;
-    (groups[k] ||= { atk: { fid: st.player, from: o.city, ids: [null, null, null], form: ord.form || 'atk' }, target: ord.target }).atk.ids[ord.row] = id;
+    const g = (groups[ord.target] ||= { atk: { fid: st.player, from: o.city, ids: [null, null, null], form: ord.form || 'atk' }, target: ord.target });
+    const row = g.atk.ids[ord.row] == null ? ord.row : g.atk.ids.indexOf(null);
+    if (row < 0) continue;
+    g.atk.ids[row] = id;
+    if (row === 0) g.atk.from = o.city;
   }
   return Object.values(groups);
+}
+
+// 자동 편성: 진형마다 열을 하나씩, 이길 확률을 가장 올리는 장수로 채운다
+export function bestPlan(st, pool, target, { forms } = {}) {
+  const def = defenseOf(st, target), terrain = cityById[target].terrain;
+  const cand = [...pool].sort((a, b) => power(st, b) - power(st, a)).slice(0, 6);
+  const from = id => st.officers[id].city;
+  let best = null;
+  for (const form of forms || Object.keys(FORMATIONS).filter(k => formationOk(k, terrain))) {
+    const ids = [null, null, null];
+    for (let r = 0; r < 3; r++) {
+      let pick = null, pv = -1;
+      for (const id of cand) {
+        if (ids.includes(id)) continue;
+        ids[r] = id;
+        const v = predict(st, { atk: { fid: st.player, from: from(ids[0]), ids, form }, def }, 10) + power(st, id) * 1e-9;
+        if (v > pv) { pv = v; pick = id; }
+      }
+      ids[r] = pick;
+    }
+    const p = predict(st, { atk: { fid: st.player, from: from(ids[0]), ids, form }, def }, 24);
+    if (!best || p > best.p) best = { ids: [...ids], form, p };
+  }
+  return best;
 }
 
 export const battleTitle = b => `${cityById[b.city].name} ${b.siege ? '공성전' : '전투'}`;

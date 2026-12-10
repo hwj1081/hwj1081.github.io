@@ -238,20 +238,51 @@ function pickOfficer(st, ids, stat, done, cur) {
 }
 
 // 월말 보고 -----------------------------------------------------------
+// 월말 보고: 맨 위에 요약 칸과 중요한 일, 나머지(성장·장수들의 일·천하 소식)는 접어 둔다
+const IMPORTANT = /함락|사로잡|전사|잃었|빼앗|소요|반란|봉기|각성|타락|합류|등용|떠났|배신|멸망|부흥|일어섰|동맹|휴전|전쟁|선전|포로|풀려|굶주|모자라/;
+const GROWTH = /레벨|재능|승급|강화|경험/;
+const ROUTINE = [['징병', /모았다|징병/], ['훈련', /조련|훈련/], ['이동', /옮겼다|이동/], ['개발', /지었다|올렸다|개발|세웠다/], ['민심', /돌보았다|민심/], ['탐색', /찾아|탐색|살폈다/], ['교역', /교역/]];
 export function showReport(st, rep, { onFound } = {}) {
   const inc = rep.income;
+  const imp = [], grow = [], rest = [];
+  for (const t of rep.mine) (IMPORTANT.test(t) ? imp : GROWTH.test(t) ? grow : rest).push(t);
+  const counts = {};
+  for (const t of rest) { const k = ROUTINE.find(([, re]) => re.test(t))?.[0] || '기타'; counts[k] = (counts[k] || 0) + 1; }
+  const bs = rep.battles || [];
+  const won = bs.filter(b => (b.win === 0) === (b.atk === st.player)).length;
+  const gained = bs.filter(b => b.atk === st.player && b.win === 0).length, lost = bs.filter(b => b.def === st.player && b.win === 0).length;
+  const nCities = Object.values(st.cities).filter(c => c.owner === st.player).length;
+  const net = (a, b) => a - b;
+  const tile = (ic, label, val, cls = '', sub = '') => h('div', { class: 'rt ' + cls }, ic ? icon(ic, 16) : null, h('b', {}, val), h('small', {}, label), sub ? h('em', {}, sub) : null);
+  const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
   const body = [
     h('h2', {}, rep.title + ' 보고'),
-    inc && h('div', { class: 'rep-inc' },
-      h('span', {}, icon('gold', 15), `+${fmt(inc.gold)} −${fmt(inc.salary)}`, h('small', {}, inc.trade ? `수입(교역 ${fmt(inc.trade)} 포함)·유지비` : '수입·유지비')),
-      h('span', {}, icon('food', 15), `+${fmt(inc.food)} −${fmt(inc.ration)}`, h('small', {}, inc.harvest ? '수확·군량' : '수입·군량'))),
-    rep.mine.length ? h('ul', { class: 'rep' }, rep.mine.map(t => h('li', {}, t))) : h('p', { class: 'note' }, '이번 달에는 따로 한 일이 없다.'),
+    h('div', { class: 'rep-tiles' },
+      inc ? tile('gold', '금', sign(net(inc.gold, inc.salary)), net(inc.gold, inc.salary) >= 0 ? 'up' : 'down', `${fmt(inc.gold)} − ${fmt(inc.salary)}`) : null,
+      inc ? tile('food', '식량', sign(net(inc.food, inc.ration)), net(inc.food, inc.ration) >= 0 ? 'up' : 'down', `${fmt(inc.food)} − ${fmt(inc.ration)}`) : null,
+      tile('city', '성', String(nCities), gained > lost ? 'up' : lost > gained ? 'down' : '', gained || lost ? `${gained ? '+' + gained : ''}${lost ? ' −' + lost : ''}` : '변화 없음'),
+      tile('troops', '전투', bs.length ? `${won}승 ${bs.length - won}패` : '-', bs.length ? (won * 2 >= bs.length ? 'up' : 'down') : '')),
+    inc?.trade || inc?.harvest ? h('p', { class: 'note rep-sub' }, [inc.trade ? `교역 수입 ${fmt(inc.trade)} 포함` : '', inc.harvest ? '가을 수확' : ''].filter(Boolean).join(' · ')) : null,
+    imp.length ? h('ul', { class: 'rep imp' }, imp.map(t => h('li', { class: /함락|잃|사로잡|전사|소요|반란|봉기|배신|굶주|모자라/.test(t) && !/차지했다|손에 넣/.test(t) ? 'bad' : 'good' }, t)))
+      : h('p', { class: 'note' }, '큰일 없이 한 달이 지났다.'),
     rep.found?.length || rep.joined?.length ? h('div', { class: 'found' },
       (rep.joined || []).map(id => h('button', { class: 'chip new', onclick: () => onFound?.(id) }, face(id), j(officerById[id].name, '이/가'), ' 합류')),
       (rep.found || []).map(id => h('button', { class: 'chip', onclick: () => onFound?.(id) }, face(id), j(officerById[id].name, '을/를'), ' 만나 보기'))) : null,
-    rep.battles?.length ? h('div', { class: 'found' }, rep.battles.map(b => h('button', { class: 'chip war', onclick: () => playBattle(st, b) },
+    bs.length ? h('div', { class: 'found' }, bs.map(b => h('button', { class: 'chip war', onclick: () => playBattle(st, b) },
       icon('troops', 14), `${cityById[b.city].name} 전투 다시 보기`))) : null,
-    rep.world.length ? h('p', { class: 'world' }, rep.world.join(' ')) : null,
+    grow.length ? h('details', { class: 'rep-more' }, h('summary', {}, h('span', {}, `성장 ${grow.length}건`)), h('ul', { class: 'rep' }, grow.map(t => h('li', {}, t)))) : null,
+    rest.length ? h('details', { class: 'rep-more' }, h('summary', {}, h('span', {}, `장수들의 일 ${rest.length}건`), h('small', {}, Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(' · '))),
+      h('ul', { class: 'rep' }, rest.map(t => h('li', {}, t)))) : null,
+    // 천하의 큰일(함락·멸망·반지)은 펼쳐 두고, 나머지 소식은 접는다
+    ...(() => {
+      const big = rep.world.filter(t => /함락|멸망|반지|일어섰|부흥/.test(t)).slice(0, 3), other = rep.world.filter(t => !big.includes(t));
+      return [big.length ? h('div', { class: 'rep-world' }, h('h4', { class: 'sec-h' }, '천하의 큰일'), h('ul', { class: 'rep world' }, big.map(t => h('li', {}, t)))) : null,
+        other.length ? h('details', { class: 'rep-more' }, h('summary', {}, h('span', {}, `천하 소식 ${other.length}건`), h('small', {}, other[0])),
+          h('ul', { class: 'rep world' }, other.map(t => h('li', {}, t)))) : null];
+    })(),
   ];
-  return modal(h('div', { class: 'report scroll' }, body));
+  let close;
+  body.push(h('button', { class: 'btn gold wide rep-ok', onclick: () => close() }, '확인'));
+  close = modal(h('div', { class: 'report scroll' }, body));
+  return close;
 }
