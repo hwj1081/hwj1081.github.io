@@ -1,6 +1,6 @@
 // 여러 판에 걸친 기록 (ta-meta): 도감, 갤러리, 업적, 조언자 안내. DOM을 쓰지 않는다.
 import { factionById } from '../data/factions.js';
-import { TREASURES, AWAKEN } from '../data/items.js';
+import { TREASURES, AWAKEN, FALL } from '../data/items.js';
 
 const KEY = 'ta-meta';
 const blank = () => ({ officers: [], events: [], items: [], endings: [], ach: [], tips: [], tipsOff: false, runs: 0, wins: 0 });
@@ -52,6 +52,7 @@ export function recordMeta(st, D) {
   }
   for (const id of st.events?.seen || []) add(m.events, id);
   for (const [id, o] of Object.entries(st.officers)) if (o.faction === st.player && o.aw && AWAKEN[id]) add(m.events, 'aw:' + AWAKEN[id].key);
+  for (const [id, o] of Object.entries(st.officers)) if (o.fall && FALL[id]) add(m.events, 'fall:' + FALL[id].key);
   const inv = st.factions[st.player]?.inv || [];
   for (const k of inv) if (TREASURES[String(k).replace(/\+\d$/, '')]) add(m.items, String(k).replace(/\+\d$/, ''));
   for (const o of Object.values(st.officers)) if (o.faction === st.player) for (const k of Object.values(o.eq || {})) if (TREASURES[String(k).replace(/\+\d$/, '')]) add(m.items, String(k).replace(/\+\d$/, ''));
