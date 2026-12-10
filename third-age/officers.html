@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>장수 도감 — 제3시대 연대기</title>
+<style>
+  :root { --bg:#15120e; --card:#211c16; --line:#3a3127; --ink:#eee5d3; --dim:#a8997f; --gold:#d6b25e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Noto Serif KR", "Apple SD Gothic Neo", serif; }
+  header { position:sticky; top:0; z-index:5; background:rgba(21,18,14,.96); padding:10px 12px 8px; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 8px; font-size:18px; color:var(--gold); letter-spacing:.04em; }
+  h1 small { color:var(--dim); font-size:12px; font-weight:normal; margin-left:6px; }
+  .bar { display:flex; gap:6px; }
+  input { flex:1; min-width:0; background:#0e0c09; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  select { background:#0e0c09; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:0 6px; font:inherit; }
+  .chips { display:flex; gap:6px; overflow-x:auto; padding-top:8px; scrollbar-width:none; }
+  .chip { flex:none; border:1px solid var(--line); background:#1b1712; color:var(--dim); border-radius:14px; padding:4px 10px; font-size:13px; }
+  .chip.on { border-color:var(--gold); color:var(--ink); background:#2e2618; }
+  main { padding:4px 10px 40px; }
+  h2 { display:flex; align-items:center; gap:8px; margin:18px 2px 8px; font-size:15px; }
+  h2 .sw { width:14px; height:14px; border-radius:3px; border:1px solid #0008; }
+  h2 span.n { color:var(--dim); font-size:12px; font-weight:normal; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px; }
+  .o { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; cursor:pointer; position:relative; }
+  .o img, .o .ph { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; background:#0e0c09; }
+  .o .ph { display:flex; align-items:center; justify-content:center; color:#6b5f4c; font-size:12px; }
+  .o .t { padding:5px 6px 6px; }
+  .o b { display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .o i { display:block; font-style:normal; color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rk { position:absolute; top:4px; left:4px; font-size:10px; padding:1px 5px; border-radius:4px; background:#000a; color:#fff; }
+  .rk.L { color:#ffd36b; } .rk.H { color:#d9b3ff; } .rk.E { color:#9fd0ff; }
+  .vx { position:absolute; top:4px; right:4px; font-size:10px; padding:1px 5px; border-radius:4px; background:#5a3d10e0; color:#ffe2a0; }
+  .miss { outline:2px dashed #a0402e; }
+  .empty { color:var(--dim); text-align:center; padding:40px 0; }
+  /* 크게 보기 */
+  .ov { position:fixed; inset:0; z-index:10; background:#0b0907; display:none; overflow-y:auto; }
+  .ov.on { display:block; }
+  .ov .in { max-width:520px; margin:0 auto; padding:14px 14px 40px; }
+  .ov .x { position:sticky; top:0; float:right; background:#000a; color:var(--ink); border:1px solid var(--line); border-radius:50%; width:36px; height:36px; font-size:18px; }
+  .ov h3 { margin:2px 0 0; font-size:20px; color:var(--gold); }
+  .ov .sub { color:var(--dim); margin-bottom:10px; }
+  .ov figure { margin:0 0 12px; }
+  .ov figure img { width:100%; border-radius:8px; display:block; }
+  .ov figcaption { color:var(--dim); font-size:12px; margin-top:4px; }
+  .stats { display:grid; grid-template-columns:auto 1fr auto; gap:3px 8px; align-items:center; margin:8px 0 14px; }
+  .stats .b { height:7px; background:#0e0c09; border-radius:4px; overflow:hidden; }
+  .stats .b > div { height:100%; background:linear-gradient(90deg,#8a6a2a,var(--gold)); }
+  .tags { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
+  .tags span { border:1px solid var(--line); border-radius:4px; padding:1px 6px; font-size:12px; color:var(--dim); }
+  a { color:var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>장수 도감 <small id="count"></small></h1>
+  <div class="bar">
+    <input id="q" type="search" placeholder="이름·칭호 검색">
+    <select id="sort">
+      <option value="fac">세력순</option>
+      <option value="rank">등급순</option>
+      <option value="name">이름순</option>
+    </select>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="list"></main>
+<div class="ov" id="ov"><div class="in" id="ovin"></div></div>
+
+<script type="module">
+import { OFFICERS, STAT_NAMES, RANKS, UNITS, RACES } from './js/data/officers.js';
+import { FACTIONS } from './js/data/factions.js';
+import { AWAKEN, FALL } from './js/data/items.js';
+
+const have = new Set((await fetch('art/manifest.json').then(r => r.json()).catch(() => ({ names: [] }))).names);
+const url = (n, thumb) => have.has(n) ? `art/${thumb ? 't/' : ''}${n}.webp` : null;
+const facById = Object.fromEntries(FACTIONS.map(f => [f.id, f]));
+const NOFAC = { id: 'none', name: '재야', color: '#4a4338' };
+const RANK_ORDER = { L: 0, H: 1, E: 2, N: 3 };
+
+// 군주(플레이어 직접 만드는 인물) 초상화도 함께 보여 준다
+const LORDS = ['man', 'hobbit', 'dwarf'].map(r => ({ id: 'lord-' + r, name: '나의 군주', title: RACES[r] + ' 군주', faction: 'lord', race: r, rank: null, lord: true }));
+const ALL = [...OFFICERS, ...LORDS];
+
+const variants = o => [
+  ...(AWAKEN[o.id] ? [{ art: 'aw-' + AWAKEN[o.id].key, label: '각성 · ' + AWAKEN[o.id].name, cond: AWAKEN[o.id].cond }] : []),
+  ...(FALL[o.id] ? [{ art: 'fall-' + FALL[o.id].key, label: '타락 · ' + FALL[o.id].name }] : []),
+];
+const facOf = o => o.faction === 'lord' ? { id: 'lord', name: '군주', color: '#5b4a2a' } : facById[o.faction] || NOFAC;
+
+let cur = 'all';
+const groups = [{ id: 'all', name: '전체' }, ...FACTIONS, NOFAC, { id: 'lord', name: '군주' }];
+const chips = document.getElementById('chips');
+for (const g of groups) {
+  const b = document.createElement('button');
+  b.className = 'chip' + (g.id === cur ? ' on' : '');
+  b.textContent = g.name;
+  b.onclick = () => { cur = g.id; chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); render(); };
+  chips.append(b);
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function cardHtml(o) {
+  const src = url('o-' + o.id, true);
+  const vs = variants(o);
+  return `<div class="o${src ? '' : ' miss'}" data-id="${o.id}">
+    ${o.rank ? `<span class="rk ${o.rank}">${RANKS[o.rank].name}</span>` : ''}
+    ${vs.length ? `<span class="vx">+${vs.length}</span>` : ''}
+    ${src ? `<img loading="lazy" src="${src}" alt="${esc(o.name)}">` : `<div class="ph">그림 없음</div>`}
+    <div class="t"><b>${esc(o.name)}</b><i>${esc(o.title)}</i></div></div>`;
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim();
+  const sort = document.getElementById('sort').value;
+  let list = ALL.filter(o => (cur === 'all' || facOf(o).id === cur) && (!q || (o.name + o.title + o.id).includes(q)));
+  const withArt = ALL.filter(o => have.has('o-' + o.id)).length;
+  document.getElementById('count').textContent = `${list.length}명 · 그림 ${withArt}/${ALL.length}`;
+  const el = document.getElementById('list');
+  if (!list.length) { el.innerHTML = '<div class="empty">찾는 장수가 없습니다</div>'; return; }
+  if (sort === 'fac') {
+    const order = groups.slice(1).map(g => g.id);
+    el.innerHTML = order.map(fid => {
+      const g = list.filter(o => facOf(o).id === fid);
+      if (!g.length) return '';
+      const f = groups.find(x => x.id === fid);
+      const color = f.color || facOf(g[0]).color;
+      return `<h2><span class="sw" style="background:${color}"></span>${esc(f.name)} <span class="n">${g.length}명</span></h2><div class="grid">${g.map(cardHtml).join('')}</div>`;
+    }).join('');
+  } else {
+    list = [...list].sort(sort === 'rank'
+      ? (a, b) => (RANK_ORDER[a.rank] ?? 9) - (RANK_ORDER[b.rank] ?? 9) || a.name.localeCompare(b.name, 'ko')
+      : (a, b) => a.name.localeCompare(b.name, 'ko'));
+    el.innerHTML = `<div class="grid" style="margin-top:12px">${list.map(cardHtml).join('')}</div>`;
+  }
+}
+
+function open(id) {
+  const o = ALL.find(x => x.id === id);
+  const f = facOf(o);
+  const pics = [{ art: 'o-' + o.id, label: '기본 초상화' }, ...variants(o)];
+  document.getElementById('ovin').innerHTML = `
+    <button class="x" aria-label="닫기">✕</button>
+    <h3>${esc(o.name)}</h3>
+    <div class="sub">${esc(o.title)}</div>
+    <div class="tags">
+      <span style="border-color:${f.color}">${esc(f.name)}</span>
+      ${o.rank ? `<span>${RANKS[o.rank].name}</span>` : ''}
+      ${o.race ? `<span>${RACES[o.race]}</span>` : ''}
+      ${o.unit ? `<span>${UNITS[o.unit]}</span>` : ''}
+      <span>o-${esc(o.id)}</span>
+    </div>
+    ${o.s ? `<div class="stats">${o.s.map((v, i) => `<span>${STAT_NAMES[i]}</span><div class="b"><div style="width:${v}%"></div></div><span>${v}</span>`).join('')}</div>` : ''}
+    ${pics.map(p => {
+      const src = url(p.art);
+      return `<figure>${src ? `<img src="${src}" alt="${esc(p.label)}">` : `<div class="o miss"><div class="ph">그림 없음 (${esc(p.art)})</div></div>`}
+        <figcaption>${esc(p.label)}${p.cond ? ` — 조건: ${esc(p.cond)}` : ''}</figcaption></figure>`;
+    }).join('')}`;
+  const ov = document.getElementById('ov');
+  ov.classList.add('on'); ov.scrollTop = 0;
+  history.pushState({ ov: 1 }, '');
+}
+const close = () => document.getElementById('ov').classList.remove('on');
+
+document.getElementById('list').onclick = e => { const c = e.target.closest('.o[data-id]'); if (c) open(c.dataset.id); };
+document.getElementById('ov').onclick = e => { if (e.target.closest('.x') || e.target.id === 'ov') history.back(); };
+window.onpopstate = close;
+document.getElementById('q').oninput = render;
+document.getElementById('sort').onchange = render;
+render();
+</script>
+</body>
+</html>
