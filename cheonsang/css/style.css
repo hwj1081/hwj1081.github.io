@@ -847,3 +847,22 @@ button.warn { background: linear-gradient(#8a352c, #5e231d); border-color: #b452
 .side.allies.rows .ft .ftp { aspect-ratio: 1 / 1; width: 100%; flex: none; }
 .side.allies.rows .ft .fnm { font-size: 10px; }
 .card.dest.mdest { display: flex; align-items: center; gap: 8px; margin: 6px 12px; padding: 8px 12px; }
+/* 아래 시트가 열려 있으면 알림은 위로 (버튼을 가리지 않게) */
+body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto; }
+.resale { margin-top: 8px; color: #d9b98a; font-size: 12px; }
+/* 편성 저장: 세 칸을 한 줄에 */
+.presets { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.presets .pre { display: flex; flex-direction: column; gap: 4px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 6px; text-align: center; }
+.presets .pre .prb { display: flex; gap: 4px; }
+.presets .pre .prb button { flex: 1; min-height: 30px; padding: 0 4px; font-size: 11.5px; }
+.shopmini { margin: 4px 14px 8px; font-size: 12px; }
+/* 급료일 알림, 허 행수 닫기, 편성 접기 */
+.stl .pay { color: #f1d48a; border-color: rgba(201,163,91,.6) !important; }
+.stl .pay.short { color: #ffb4a8; border-color: #c0503a !important; background: rgba(120,30,20,.45) !important; }
+.mentor { position: relative; padding-right: 36px; }
+.mentor .mclose { position: absolute; top: 6px; right: 6px; min-height: 0; width: 26px; height: 26px; padding: 0; font-size: 12px; border-radius: 50%; }
+.fmall { margin: 2px 12px 8px; font-size: 12px; }
+.fmall summary { color: var(--ink2); cursor: pointer; padding: 4px 0; }
+.fmall .rolebar { margin: 4px 0 0; }
+.stl { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
+.stl .pay { cursor: pointer; }

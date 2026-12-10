@@ -15,15 +15,15 @@
 |---|---|---|---|---|
 | 지도 | 1 | 1 | 0 | 1 |
 | 도시 배경 | 19 | 19 | 0 | 1 |
-| 일반 병종 | 33 | 26 | 7 | 1 |
+| 일반 병종 | 33 | 33 | 0 | 1 |
 | 주인공 | 6 | 6 | 0 | 3 |
-| 떠돌이 장수 | 6 | 0 | 6 | 2 |
-| 전설 요괴 | 16 | 4 | 12 | 2 |
-| 정예 전직 | 33 | 0 | 33 | 2 |
-| 영웅 전직 | 33 | 0 | 33 | 3 |
-| 전설 전직(역사 인물) | 33 | 3 | 30 | 3 |
-| 적 | 55 | 0 | 55 | 4 (선택) |
-| **합계** | **235** | **59** | **176** | |
+| 떠돌이 장수 | 6 | 6 | 0 | 2 |
+| 전설 요괴 | 16 | 16 | 0 | 2 |
+| 정예 전직 | 33 | 33 | 0 | 2 |
+| 영웅 전직 | 33 | 33 | 0 | 3 |
+| 전설 전직(역사 인물) | 33 | 33 | 0 | 3 |
+| 적 | 55 | 55 | 0 | 4 (선택) |
+| **합계** | **235** | **235** | **0** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -62,6 +62,7 @@ PNG나 JPG로 받아도 괜찮다. 변환과 크기 조정은 Claude가 한다. 
 ### 3.0 지도 1장 — 우선순위 1
 
 > 지도 상태: **✅ 이미 있음 (assets/map.webp) — 다시 그리지 말 것**
+
 
 
 
@@ -124,24 +125,21 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 ### 3.2 일반 병종 33장 — 우선순위 1
 
 <!-- art:table 용병 -->
-**⬜ 그려야 할 그림 7장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 용병 | 프롬프트 (앞부분) |
-|---|---|---|---|
-| ⬜ 그리기 | `joseon_strategist` | 조선 참모 | Joseon military staff officer, black gat hat, dark blue scholar robe over light armor, holding a folding fan and a rolled campaign map |
-| ⬜ 그리기 | `ming_strategist` | 명 모사 | Ming dynasty strategist, black scholar cap, long grey robe, holding a feather fan, abacus and war map on a table |
-| ⬜ 그리기 | `japan_shield` | 일본 죽속병 | Japanese ashigaru behind a bundle of bamboo shields (takeba), jingasa hat, simple armor, short spear |
-| ⬜ 그리기 | `japan_yamabushi` | 일본 야마부시 | Japanese yamabushi mountain ascetic, small black tokin cap, checkered robe with pompoms, conch shell horn, herb pouch |
-| ⬜ 그리기 | `jurchen_ironclad` | 여진 철갑기병 | Jurchen heavy armored cavalry, iron lamellar covering rider and horse, fur-trimmed helmet, big round shield and mace |
-| ⬜ 그리기 | `ryukyu_noro` | 류큐 노로 | Ryukyu noro priestess, white robe, sacred bead necklace, headband of leaves, holding a fan at a sacred grove |
-| ⬜ 그리기 | `luzon_babaylan` | 루손 바바이란 | Philippine babaylan shaman, woven cloth, gold earrings, holding a ritual staff, smoke of offerings |
-
-**✅ 이미 있음 — 다시 그리지 말 것 (26장):** `joseon_archer`, `joseon_monk`, `ming_spearman`, `ming_shield`, `ming_taoist`, `japan_gunner`, `japan_samurai`, `jurchen_axe`, `ryukyu_staff`, `namman_gunner`, `joseon_infantry`, `joseon_militia`, `ming_marine`, `joseon_cavalry`, `joseon_cannon`, `ming_cavalry`, `ming_navy`, `japan_spear`, `japan_ninja`, `japan_cavalry`, `daiviet_crossbow`, `siam_elephant`, `portugal_halberd`, `banten_pikeman`, `luzon_kris`, `jurchen_rider`
+**✅ 이미 있음 — 다시 그리지 말 것 (33장):** `joseon_strategist`, `ming_strategist`, `japan_shield`, `japan_yamabushi`, `jurchen_ironclad`, `ryukyu_noro`, `luzon_babaylan`, `joseon_archer`, `joseon_monk`, `ming_spearman`, `ming_shield`, `ming_taoist`, `japan_gunner`, `japan_samurai`, `jurchen_axe`, `ryukyu_staff`, `namman_gunner`, `joseon_infantry`, `joseon_militia`, `ming_marine`, `joseon_cavalry`, `joseon_cannon`, `ming_cavalry`, `ming_navy`, `japan_spear`, `japan_ninja`, `japan_cavalry`, `daiviet_crossbow`, `siam_elephant`, `portugal_halberd`, `banten_pikeman`, `luzon_kris`, `jurchen_rider`
 
 <details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
 
 | 상태 | 파일 이름 | 용병 | 프롬프트 (앞부분) |
 |---|---|---|---|
+| ✅ 있음 | `joseon_strategist` | 조선 참모 | Joseon military staff officer, black gat hat, dark blue scholar robe over light armor, holding a folding fan and a rolled campaign map |
+| ✅ 있음 | `ming_strategist` | 명 모사 | Ming dynasty strategist, black scholar cap, long grey robe, holding a feather fan, abacus and war map on a table |
+| ✅ 있음 | `japan_shield` | 일본 죽속병 | Japanese ashigaru behind a bundle of bamboo shields (takeba), jingasa hat, simple armor, short spear |
+| ✅ 있음 | `japan_yamabushi` | 일본 야마부시 | Japanese yamabushi mountain ascetic, small black tokin cap, checkered robe with pompoms, conch shell horn, herb pouch |
+| ✅ 있음 | `jurchen_ironclad` | 여진 철갑기병 | Jurchen heavy armored cavalry, iron lamellar covering rider and horse, fur-trimmed helmet, big round shield and mace |
+| ✅ 있음 | `ryukyu_noro` | 류큐 노로 | Ryukyu noro priestess, white robe, sacred bead necklace, headband of leaves, holding a fan at a sacred grove |
+| ✅ 있음 | `luzon_babaylan` | 루손 바바이란 | Philippine babaylan shaman, woven cloth, gold earrings, holding a ritual staff, smoke of offerings |
 | ✅ 있음 | `joseon_archer` | 조선 궁수 | Joseon dynasty archer, black gat hat, blue robe, holding a traditional Korean bow |
 | ✅ 있음 | `joseon_monk` | 조선 승병 | Joseon Buddhist warrior monk, shaved head, grey robe, holding a long staff |
 | ✅ 있음 | `ming_spearman` | 명 창병 | Ming dynasty spearman, red military uniform and helmet, holding a long spear |
@@ -198,44 +196,47 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 지어낸 인물. 주점에 드물게 나온다.
 
 <!-- art:table 장수 -->
-**⬜ 그려야 할 그림 6장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 장수 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (6장):** `baekun`, `lan_xu`, `mumyo`, `haedong`, `nodo`, `forte`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 장수 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `baekun` | 백운 검객 | wandering Korean swordsman in white robes, long hair tied back, cloud-patterned sword, mountain clouds |
-| ⬜ 그리기 | `lan_xu` | 남허 도인 | Chinese wandering Taoist sage, blue robes with star patterns, horsetail whisk, floating seven-star talismans |
-| ⬜ 그리기 | `mumyo` | 무명 검호 | nameless Japanese ronin sword master, straw hat, plain dark kimono, hand on katana, falling leaves |
-| ⬜ 그리기 | `haedong` | 해동청 기수 | Jurchen falconer horseman, fur hat, gyrfalcon on the arm, bow, snowy steppe |
-| ⬜ 그리기 | `nodo` | 노도 봉술사 | Ryukyu staff fighter by the sea, headband, sleeveless cotton clothes, long bo staff, crashing waves |
-| ⬜ 그리기 | `forte` | 포르테 포수장 | mixed-heritage gunnery captain in Manila, plumed hat, bandolier, small bronze cannon beside |
+| ✅ 있음 | `baekun` | 백운 검객 | wandering Korean swordsman in white robes, long hair tied back, cloud-patterned sword, mountain clouds |
+| ✅ 있음 | `lan_xu` | 남허 도인 | Chinese wandering Taoist sage, blue robes with star patterns, horsetail whisk, floating seven-star talismans |
+| ✅ 있음 | `mumyo` | 무명 검호 | nameless Japanese ronin sword master, straw hat, plain dark kimono, hand on katana, falling leaves |
+| ✅ 있음 | `haedong` | 해동청 기수 | Jurchen falconer horseman, fur hat, gyrfalcon on the arm, bow, snowy steppe |
+| ✅ 있음 | `nodo` | 노도 봉술사 | Ryukyu staff fighter by the sea, headband, sleeveless cotton clothes, long bo staff, crashing waves |
+| ✅ 있음 | `forte` | 포르테 포수장 | mixed-heritage gunnery captain in Manila, plumed hat, bandolier, small bronze cannon beside |
+
+</details>
 <!-- /art:table -->
 
 ### 3.5 전설 요괴 16장 (사냥터 보스 겸 봉인 해제 용병) — 우선순위 2
 
 <!-- art:table 요괴 -->
-**⬜ 그려야 할 그림 12장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 요괴 | 프롬프트 (앞부분) |
-|---|---|---|---|
-| ⬜ 그리기 | `gangsi` | 강시왕 | Chinese jiangshi king, Qing-style official robe and hat, paper talisman on forehead, pale green skin, arms outstretched, graveyard fog |
-| ⬜ 그리기 | `baeksa` | 백사 | great white snake spirit by West Lake, coils around a pagoda, half shown as a woman in white robes, rising flood waves |
-| ⬜ 그리기 | `umibozu` | 우미보즈 | colossal dark sea monk rising from black waves, round bald head, glowing eyes, tiny ship below in a storm |
-| ⬜ 그리기 | `kijimuna` | 키지무나 | Ryukyuan kijimuna tree spirit, child-sized, wild red hair, living in a banyan tree, holding blue fire, mischievous |
-| ⬜ 그리기 | `bulgasari` | 불가사리 | Korean iron-eating monster Bulgasari, bear-like beast with iron spines, eating swords, sparks |
-| ⬜ 그리기 | `jiutou` | 구두조 | nine-headed bird demon from Chinese folklore, dark feathers, nine heads screeching, stormy sky over a tomb |
-| ⬜ 그리기 | `tsuchigumo` | 쓰치구모 | giant earth spider yokai, tiger-striped legs, glowing eyes, webs across a mountain shrine |
-| ⬜ 그리기 | `thuongluong` | 투엉루엉 | Vietnamese water dragon serpent, scaled coils in a muddy river, whirlpool, lightning |
-| ⬜ 그리기 | `naga` | 나가 왕 | multi-headed naga serpent king, jeweled hoods, temple ruins in a jungle, glowing gem |
-| ⬜ 그리기 | `orochi` | 야마타노오로치 | Yamata no Orochi, colossal eight-headed eight-tailed serpent, red eyes, stormy mountains |
-| ⬜ 그리기 | `banaspati` | 바나스파티 | Javanese fire spirit Banaspati, flaming head walking on hands, volcano erupting behind |
-| ⬜ 그리기 | `aswang` | 아스왕 | Philippine aswang shapeshifter in a jungle night, half human half beast, long tongue, red eyes, moonlight |
-
-**✅ 이미 있음 — 다시 그리지 말 것 (4장):** `gumiho`, `dokkaebi`, `sangun`, `tengu`
+**✅ 이미 있음 — 다시 그리지 말 것 (16장):** `gangsi`, `baeksa`, `umibozu`, `kijimuna`, `bulgasari`, `jiutou`, `tsuchigumo`, `thuongluong`, `naga`, `orochi`, `banaspati`, `aswang`, `gumiho`, `dokkaebi`, `sangun`, `tengu`
 
 <details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
 
 | 상태 | 파일 이름 | 요괴 | 프롬프트 (앞부분) |
 |---|---|---|---|
+| ✅ 있음 | `gangsi` | 강시왕 | Chinese jiangshi king, Qing-style official robe and hat, paper talisman on forehead, pale green skin, arms outstretched, graveyard fog |
+| ✅ 있음 | `baeksa` | 백사 | great white snake spirit by West Lake, coils around a pagoda, half shown as a woman in white robes, rising flood waves |
+| ✅ 있음 | `umibozu` | 우미보즈 | colossal dark sea monk rising from black waves, round bald head, glowing eyes, tiny ship below in a storm |
+| ✅ 있음 | `kijimuna` | 키지무나 | Ryukyuan kijimuna tree spirit, child-sized, wild red hair, living in a banyan tree, holding blue fire, mischievous |
+| ✅ 있음 | `bulgasari` | 불가사리 | Korean iron-eating monster Bulgasari, bear-like beast with iron spines, eating swords, sparks |
+| ✅ 있음 | `jiutou` | 구두조 | nine-headed bird demon from Chinese folklore, dark feathers, nine heads screeching, stormy sky over a tomb |
+| ✅ 있음 | `tsuchigumo` | 쓰치구모 | giant earth spider yokai, tiger-striped legs, glowing eyes, webs across a mountain shrine |
+| ✅ 있음 | `thuongluong` | 투엉루엉 | Vietnamese water dragon serpent, scaled coils in a muddy river, whirlpool, lightning |
+| ✅ 있음 | `naga` | 나가 왕 | multi-headed naga serpent king, jeweled hoods, temple ruins in a jungle, glowing gem |
+| ✅ 있음 | `orochi` | 야마타노오로치 | Yamata no Orochi, colossal eight-headed eight-tailed serpent, red eyes, stormy mountains |
+| ✅ 있음 | `banaspati` | 바나스파티 | Javanese fire spirit Banaspati, flaming head walking on hands, volcano erupting behind |
+| ✅ 있음 | `aswang` | 아스왕 | Philippine aswang shapeshifter in a jungle night, half human half beast, long tongue, red eyes, moonlight |
 | ✅ 있음 | `gumiho` | 구미호 | nine-tailed fox spirit in the form of a beautiful woman, white hanbok, nine glowing white tails, fox ears, mysterious smile |
 | ✅ 있음 | `dokkaebi` | 도깨비 대장 | Korean dokkaebi goblin chief, horns, wild hair, holding a magic club, mischievous grin |
 | ✅ 있음 | `sangun` | 산군 | giant spirit tiger of Mount Baekdu, white and black fur, glowing eyes, mountain mist and pine trees |
@@ -252,43 +253,49 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 정예 문구(앞에 붙임): `same character as the reference image, veteran elite officer version, more ornate armor and gear, confident battle-hardened expression, subtle golden accents,`
 
 <!-- art:table 정예 -->
-**⬜ 그려야 할 그림 33장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 정예 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (33장):** `joseon_archer_elite`, `joseon_monk_elite`, `ming_spearman_elite`, `ming_shield_elite`, `ming_taoist_elite`, `japan_gunner_elite`, `japan_samurai_elite`, `jurchen_axe_elite`, `ryukyu_staff_elite`, `namman_gunner_elite`, `joseon_infantry_elite`, `joseon_militia_elite`, `ming_marine_elite`, `joseon_cavalry_elite`, `joseon_cannon_elite`, `ming_cavalry_elite`, `ming_navy_elite`, `japan_spear_elite`, `japan_ninja_elite`, `japan_cavalry_elite`, `daiviet_crossbow_elite`, `siam_elephant_elite`, `portugal_halberd_elite`, `banten_pikeman_elite`, `luzon_kris_elite`, `jurchen_rider_elite`, `joseon_strategist_elite`, `ming_strategist_elite`, `japan_shield_elite`, `japan_yamabushi_elite`, `jurchen_ironclad_elite`, `ryukyu_noro_elite`, `luzon_babaylan_elite`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 정예 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `joseon_archer_elite` | 정예 조선 궁수 | Joseon royal guard archer commander, black gat with red tassel and feather, dark blue armored robe with brass studs, ornate horn bow, full quiver |
-| ⬜ 그리기 | `joseon_monk_elite` | 정예 조선 승병 | Joseon warrior monk leader, grey robe over iron scale vest, prayer beads, iron-capped long staff, stern calm eyes |
-| ⬜ 그리기 | `ming_spearman_elite` | 정예 명 창병 | Ming dynasty spear captain, red lacquered lamellar armor, plumed helmet, long spear with red tassel |
-| ⬜ 그리기 | `ming_shield_elite` | 정예 명 등패수 | Ming rattan shield veteran, painted tiger face on the round rattan shield, broadsword, padded armor with metal plates |
-| ⬜ 그리기 | `ming_taoist_elite` | 정예 명 도사 | Ming high Taoist priest, purple and gold robes with yin yang and star patterns, glowing talismans floating, crown-like Taoist hat |
-| ⬜ 그리기 | `japan_gunner_elite` | 정예 일본 철포병 | Japanese arquebus squad leader, lacquered jingasa with clan crest, armored vest, ornate matchlock with gold inlay, smoking fuse |
-| ⬜ 그리기 | `japan_samurai_elite` | 정예 일본 무사 | Japanese samurai commander, full lacquered armor with crested kabuto, sashimono banner on the back, katana drawn |
-| ⬜ 그리기 | `jurchen_axe_elite` | 정예 여진 도끼병 | Jurchen banner warrior chief, heavy iron lamellar armor with fur mantle, huge double-bladed axe, braided queue |
-| ⬜ 그리기 | `ryukyu_staff_elite` | 정예 류큐 봉술가 | Ryukyu royal court martial arts master, red and gold kingdom robes, hachimaki, lacquered bo staff, ocean wind |
-| ⬜ 그리기 | `namman_gunner_elite` | 정예 남만 총수 | veteran Manila mercenary musketeer sergeant, polished morion helmet with plume, breastplate, bandolier, long musket |
-| ⬜ 그리기 | `joseon_infantry_elite` | 정예 조선 보병 | Joseon infantry officer, studded armor, long spear with banner |
-| ⬜ 그리기 | `joseon_militia_elite` | 정예 조선 의병 | Joseon righteous army captain, red robe over light armor, on horseback |
-| ⬜ 그리기 | `ming_marine_elite` | 정예 명 수군 창병 | Ming marine officer, lamellar armor, ornate boarding spear, ship deck |
-| ⬜ 그리기 | `joseon_cavalry_elite` | 정예 조선 기병 | Joseon cavalry officer, ornate helmet with red plume, studded armor, lance with banner |
-| ⬜ 그리기 | `joseon_cannon_elite` | 정예 조선 화포수 | Joseon artillery officer, armored robe, commanding a hwacha rocket cart |
-| ⬜ 그리기 | `ming_cavalry_elite` | 정예 명 철기 | Ming heavy cavalry captain, gleaming iron armor, red cape, heavy saber |
-| ⬜ 그리기 | `ming_navy_elite` | 정예 명 수군 포수 | Ming naval gunnery officer, armored coat, ornate bronze cannon, sea spray |
-| ⬜ 그리기 | `japan_spear_elite` | 정예 일본 창병 | Japanese spear squad leader, lacquered armor, long ornate yari, clan banner |
-| ⬜ 그리기 | `japan_ninja_elite` | 정예 일본 닌자 | veteran shinobi leader, dark armor under black cloth, kusarigama, piercing eyes |
-| ⬜ 그리기 | `japan_cavalry_elite` | 정예 일본 기마무사 | Japanese mounted samurai captain, crested kabuto, red horo cloak, spear |
-| ⬜ 그리기 | `daiviet_crossbow_elite` | 정예 대월 쇠뇌수 | Dai Viet crossbow captain, lacquered armor over indigo robe, ornate repeating crossbow |
-| ⬜ 그리기 | `siam_elephant_elite` | 정예 시암 코끼리병 | Siamese elephant corps officer, gold-trimmed armor, ornate glaive, decorated war elephant |
-| ⬜ 그리기 | `portugal_halberd_elite` | 정예 포르투갈 미늘창병 | Portuguese veteran sergeant, plumed morion, polished breastplate, ornate halberd |
-| ⬜ 그리기 | `banten_pikeman_elite` | 정예 반텐 창병 | Banten royal spear officer, gold-trimmed batik, ornate spear and kris |
-| ⬜ 그리기 | `luzon_kris_elite` | 정예 루손 칼잡이 | veteran Philippine warrior chief, gold armbands, kampilan sword, carved shield |
-| ⬜ 그리기 | `jurchen_rider_elite` | 정예 여진 기마궁수 | Jurchen elite horse archer captain, fur-trimmed iron helmet with tall spike, lamellar armor, composite bow, eagle feather |
-| ⬜ 그리기 | `joseon_strategist_elite` | 정예 조선 참모 | seasoned Joseon staff officer, red-tasseled gat, armor plates on the robe, commander baton and map case |
-| ⬜ 그리기 | `ming_strategist_elite` | 정예 명 모사 | senior Ming strategist, embroidered official robe, crane fan, scrolls of stratagems |
-| ⬜ 그리기 | `japan_shield_elite` | 정예 일본 죽속병 | veteran ashigaru captain, lacquered armor, sashimono banner, reinforced bamboo shield wall |
-| ⬜ 그리기 | `japan_yamabushi_elite` | 정예 일본 야마부시 | veteran yamabushi, iron-tipped staff, rosary, medicine box on the back, mountain mist |
-| ⬜ 그리기 | `jurchen_ironclad_elite` | 정예 여진 철갑기병 | elite Jurchen armored horseman, gilded lamellar, armored warhorse, banner pole |
-| ⬜ 그리기 | `ryukyu_noro_elite` | 정예 류큐 노로 | senior noro priestess, white and gold robe, jade magatama necklace, offering bowl |
-| ⬜ 그리기 | `luzon_babaylan_elite` | 정예 루손 바바이란 | senior babaylan, beaded headdress, gold ornaments, ancestral carved staff |
+| ✅ 있음 | `joseon_archer_elite` | 정예 조선 궁수 | Joseon royal guard archer commander, black gat with red tassel and feather, dark blue armored robe with brass studs, ornate horn bow, full quiver |
+| ✅ 있음 | `joseon_monk_elite` | 정예 조선 승병 | Joseon warrior monk leader, grey robe over iron scale vest, prayer beads, iron-capped long staff, stern calm eyes |
+| ✅ 있음 | `ming_spearman_elite` | 정예 명 창병 | Ming dynasty spear captain, red lacquered lamellar armor, plumed helmet, long spear with red tassel |
+| ✅ 있음 | `ming_shield_elite` | 정예 명 등패수 | Ming rattan shield veteran, painted tiger face on the round rattan shield, broadsword, padded armor with metal plates |
+| ✅ 있음 | `ming_taoist_elite` | 정예 명 도사 | Ming high Taoist priest, purple and gold robes with yin yang and star patterns, glowing talismans floating, crown-like Taoist hat |
+| ✅ 있음 | `japan_gunner_elite` | 정예 일본 철포병 | Japanese arquebus squad leader, lacquered jingasa with clan crest, armored vest, ornate matchlock with gold inlay, smoking fuse |
+| ✅ 있음 | `japan_samurai_elite` | 정예 일본 무사 | Japanese samurai commander, full lacquered armor with crested kabuto, sashimono banner on the back, katana drawn |
+| ✅ 있음 | `jurchen_axe_elite` | 정예 여진 도끼병 | Jurchen banner warrior chief, heavy iron lamellar armor with fur mantle, huge double-bladed axe, braided queue |
+| ✅ 있음 | `ryukyu_staff_elite` | 정예 류큐 봉술가 | Ryukyu royal court martial arts master, red and gold kingdom robes, hachimaki, lacquered bo staff, ocean wind |
+| ✅ 있음 | `namman_gunner_elite` | 정예 남만 총수 | veteran Manila mercenary musketeer sergeant, polished morion helmet with plume, breastplate, bandolier, long musket |
+| ✅ 있음 | `joseon_infantry_elite` | 정예 조선 보병 | Joseon infantry officer, studded armor, long spear with banner |
+| ✅ 있음 | `joseon_militia_elite` | 정예 조선 의병 | Joseon righteous army captain, red robe over light armor, on horseback |
+| ✅ 있음 | `ming_marine_elite` | 정예 명 수군 창병 | Ming marine officer, lamellar armor, ornate boarding spear, ship deck |
+| ✅ 있음 | `joseon_cavalry_elite` | 정예 조선 기병 | Joseon cavalry officer, ornate helmet with red plume, studded armor, lance with banner |
+| ✅ 있음 | `joseon_cannon_elite` | 정예 조선 화포수 | Joseon artillery officer, armored robe, commanding a hwacha rocket cart |
+| ✅ 있음 | `ming_cavalry_elite` | 정예 명 철기 | Ming heavy cavalry captain, gleaming iron armor, red cape, heavy saber |
+| ✅ 있음 | `ming_navy_elite` | 정예 명 수군 포수 | Ming naval gunnery officer, armored coat, ornate bronze cannon, sea spray |
+| ✅ 있음 | `japan_spear_elite` | 정예 일본 창병 | Japanese spear squad leader, lacquered armor, long ornate yari, clan banner |
+| ✅ 있음 | `japan_ninja_elite` | 정예 일본 닌자 | veteran shinobi leader, dark armor under black cloth, kusarigama, piercing eyes |
+| ✅ 있음 | `japan_cavalry_elite` | 정예 일본 기마무사 | Japanese mounted samurai captain, crested kabuto, red horo cloak, spear |
+| ✅ 있음 | `daiviet_crossbow_elite` | 정예 대월 쇠뇌수 | Dai Viet crossbow captain, lacquered armor over indigo robe, ornate repeating crossbow |
+| ✅ 있음 | `siam_elephant_elite` | 정예 시암 코끼리병 | Siamese elephant corps officer, gold-trimmed armor, ornate glaive, decorated war elephant |
+| ✅ 있음 | `portugal_halberd_elite` | 정예 포르투갈 미늘창병 | Portuguese veteran sergeant, plumed morion, polished breastplate, ornate halberd |
+| ✅ 있음 | `banten_pikeman_elite` | 정예 반텐 창병 | Banten royal spear officer, gold-trimmed batik, ornate spear and kris |
+| ✅ 있음 | `luzon_kris_elite` | 정예 루손 칼잡이 | veteran Philippine warrior chief, gold armbands, kampilan sword, carved shield |
+| ✅ 있음 | `jurchen_rider_elite` | 정예 여진 기마궁수 | Jurchen elite horse archer captain, fur-trimmed iron helmet with tall spike, lamellar armor, composite bow, eagle feather |
+| ✅ 있음 | `joseon_strategist_elite` | 정예 조선 참모 | seasoned Joseon staff officer, red-tasseled gat, armor plates on the robe, commander baton and map case |
+| ✅ 있음 | `ming_strategist_elite` | 정예 명 모사 | senior Ming strategist, embroidered official robe, crane fan, scrolls of stratagems |
+| ✅ 있음 | `japan_shield_elite` | 정예 일본 죽속병 | veteran ashigaru captain, lacquered armor, sashimono banner, reinforced bamboo shield wall |
+| ✅ 있음 | `japan_yamabushi_elite` | 정예 일본 야마부시 | veteran yamabushi, iron-tipped staff, rosary, medicine box on the back, mountain mist |
+| ✅ 있음 | `jurchen_ironclad_elite` | 정예 여진 철갑기병 | elite Jurchen armored horseman, gilded lamellar, armored warhorse, banner pole |
+| ✅ 있음 | `ryukyu_noro_elite` | 정예 류큐 노로 | senior noro priestess, white and gold robe, jade magatama necklace, offering bowl |
+| ✅ 있음 | `luzon_babaylan_elite` | 정예 루손 바바이란 | senior babaylan, beaded headdress, gold ornaments, ancestral carved staff |
+
+</details>
 <!-- /art:table -->
 
 ### 3.7 영웅 전직 33장 — 우선순위 3
@@ -298,43 +305,49 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 영웅 문구(앞에 붙임): `same character as the reference image, legendary hero version, majestic and awe-inspiring, finest ornate armor, faint golden aura, dramatic lighting,`
 
 <!-- art:table 영웅 -->
-**⬜ 그려야 할 그림 33장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 영웅 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (33장):** `joseon_archer_hero`, `joseon_monk_hero`, `ming_spearman_hero`, `ming_shield_hero`, `ming_taoist_hero`, `japan_gunner_hero`, `japan_samurai_hero`, `jurchen_axe_hero`, `ryukyu_staff_hero`, `namman_gunner_hero`, `joseon_infantry_hero`, `joseon_militia_hero`, `ming_marine_hero`, `joseon_cavalry_hero`, `joseon_cannon_hero`, `ming_cavalry_hero`, `ming_navy_hero`, `japan_spear_hero`, `japan_ninja_hero`, `japan_cavalry_hero`, `daiviet_crossbow_hero`, `siam_elephant_hero`, `portugal_halberd_hero`, `banten_pikeman_hero`, `luzon_kris_hero`, `jurchen_rider_hero`, `joseon_strategist_hero`, `ming_strategist_hero`, `japan_shield_hero`, `japan_yamabushi_hero`, `jurchen_ironclad_hero`, `ryukyu_noro_hero`, `luzon_babaylan_hero`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 영웅 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `joseon_archer_hero` | 신궁 | legendary Joseon divine archer, flowing dark robes with golden embroidery, drawing a glowing bow, wind swirling |
-| ⬜ 그리기 | `joseon_monk_hero` | 호국 대사 | legendary Joseon guardian abbot, golden kasaya over armor, radiant halo, holding a ringed monk staff |
-| ⬜ 그리기 | `ming_spearman_hero` | 철창 장군 | legendary Ming spear general, gleaming red and gold armor, dragon-engraved spear, flowing cape |
-| ⬜ 그리기 | `ming_shield_hero` | 철벽 장군 | legendary Ming iron wall general, massive tiger-faced shield reinforced with gold, imposing stance |
-| ⬜ 그리기 | `ming_taoist_hero` | 천사 | legendary Celestial Master Taoist, white and gold robes, floating talismans in a circle of light, long white beard |
-| ⬜ 그리기 | `japan_gunner_hero` | 철포 대장 | legendary Japanese gunnery commander, black and gold armor, ornate golden matchlock, smoke and sparks |
-| ⬜ 그리기 | `japan_samurai_hero` | 검성 | legendary Japanese sword saint, simple elegant armor, serene eyes, katana gleaming with light |
-| ⬜ 그리기 | `jurchen_axe_hero` | 도끼 장군 | legendary Jurchen axe general, banner army armor with gold trim, giant gleaming battle axe, fur cloak |
-| ⬜ 그리기 | `ryukyu_staff_hero` | 봉술 종사 | legendary Ryukyu staff grandmaster, royal red and gold garments, spinning staff leaving a trail of light, sea spray |
-| ⬜ 그리기 | `namman_gunner_hero` | 남만 포병대장 | legendary Manila artillery captain, gilded breastplate and plumed helmet, ornate long musket, cannon smoke |
-| ⬜ 그리기 | `joseon_infantry_hero` | 수성 장군 | legendary Joseon fortress-defense general, gleaming armor, spear, fortress wall behind |
-| ⬜ 그리기 | `joseon_militia_hero` | 홍의 의병장 | legendary Joseon militia leader in flowing red robes, charging on horseback |
-| ⬜ 그리기 | `ming_marine_hero` | 수군 노장 | legendary veteran Ming marine commander, grey beard, golden armor, burning ships behind |
-| ⬜ 그리기 | `joseon_cavalry_hero` | 철기 장군 | legendary Joseon cavalry general, shining armor, charging lance, wind-blown banner |
-| ⬜ 그리기 | `joseon_cannon_hero` | 화차 대장 | legendary Joseon artillery general, golden-trimmed armor, hwacha rockets firing behind |
-| ⬜ 그리기 | `ming_cavalry_hero` | 철기 총병 | legendary Ming cavalry commander, gilded iron armor, huge saber, armored war horse |
-| ⬜ 그리기 | `ming_navy_hero` | 수군 유격 | legendary Ming naval commander, golden armor, standing on a warship prow, cannons firing |
-| ⬜ 그리기 | `japan_spear_hero` | 창의 달인 | legendary Japanese spear master, black and gold armor, gleaming long spear |
-| ⬜ 그리기 | `japan_ninja_hero` | 그림자 두령 | legendary shinobi master, shadowy aura, twin blades, moonlit smoke |
-| ⬜ 그리기 | `japan_cavalry_hero` | 붉은 기마대장 | legendary Japanese red-armored cavalry commander, crimson armor, war horse rearing |
-| ⬜ 그리기 | `daiviet_crossbow_hero` | 대월 노수장 | legendary Dai Viet crossbow general, golden armor, giant crossbow, river and junks behind |
-| ⬜ 그리기 | `siam_elephant_hero` | 전상 대장 | legendary Siamese elephant general, golden armor, towering war elephant in battle dress |
-| ⬜ 그리기 | `portugal_halberd_hero` | 카피탕 호위장 | legendary Portuguese captain guard, gilded armor and red sash, halberd gleaming, carrack behind |
-| ⬜ 그리기 | `banten_pikeman_hero` | 술탄 친위대장 | legendary Banten royal guard commander, golden armor, spear, palace of Banten behind |
-| ⬜ 그리기 | `luzon_kris_hero` | 섬의 용사 | legendary Philippine island hero, gold ornaments, twin kampilan swords, ocean behind |
-| ⬜ 그리기 | `jurchen_rider_hero` | 바투르 | legendary Jurchen hero horse archer, golden lamellar armor, eagle on the shoulder, powerful composite bow |
-| ⬜ 그리기 | `joseon_strategist_hero` | 체찰 막료 | legendary Joseon war council officer, crimson robe with armor, commanding troops with a fan, beacon fires behind |
-| ⬜ 그리기 | `ming_strategist_hero` | 신산 군사 | legendary Ming master strategist, flowing robe, star charts glowing, feather fan raised |
-| ⬜ 그리기 | `japan_shield_hero` | 죽속 대장 | legendary ashigaru general, bamboo shield fortress, banners, unshakeable stance |
-| ⬜ 그리기 | `japan_yamabushi_hero` | 대선달 | legendary yamabushi master, blowing a great conch shell, mountain peaks and clouds |
-| ⬜ 그리기 | `jurchen_ironclad_hero` | 철갑 바야라 | legendary Jurchen elite guard, black iron armor, armored horse, wall of shields behind |
-| ⬜ 그리기 | `ryukyu_noro_hero` | 큰 노로 | legendary Ryukyu high priestess, sacred grove light, wind and sea spray, ritual fan |
-| ⬜ 그리기 | `luzon_babaylan_hero` | 큰 바바이란 | legendary Philippine shaman, ancestral spirits swirling, ritual staff glowing |
+| ✅ 있음 | `joseon_archer_hero` | 신궁 | legendary Joseon divine archer, flowing dark robes with golden embroidery, drawing a glowing bow, wind swirling |
+| ✅ 있음 | `joseon_monk_hero` | 호국 대사 | legendary Joseon guardian abbot, golden kasaya over armor, radiant halo, holding a ringed monk staff |
+| ✅ 있음 | `ming_spearman_hero` | 철창 장군 | legendary Ming spear general, gleaming red and gold armor, dragon-engraved spear, flowing cape |
+| ✅ 있음 | `ming_shield_hero` | 철벽 장군 | legendary Ming iron wall general, massive tiger-faced shield reinforced with gold, imposing stance |
+| ✅ 있음 | `ming_taoist_hero` | 천사 | legendary Celestial Master Taoist, white and gold robes, floating talismans in a circle of light, long white beard |
+| ✅ 있음 | `japan_gunner_hero` | 철포 대장 | legendary Japanese gunnery commander, black and gold armor, ornate golden matchlock, smoke and sparks |
+| ✅ 있음 | `japan_samurai_hero` | 검성 | legendary Japanese sword saint, simple elegant armor, serene eyes, katana gleaming with light |
+| ✅ 있음 | `jurchen_axe_hero` | 도끼 장군 | legendary Jurchen axe general, banner army armor with gold trim, giant gleaming battle axe, fur cloak |
+| ✅ 있음 | `ryukyu_staff_hero` | 봉술 종사 | legendary Ryukyu staff grandmaster, royal red and gold garments, spinning staff leaving a trail of light, sea spray |
+| ✅ 있음 | `namman_gunner_hero` | 남만 포병대장 | legendary Manila artillery captain, gilded breastplate and plumed helmet, ornate long musket, cannon smoke |
+| ✅ 있음 | `joseon_infantry_hero` | 수성 장군 | legendary Joseon fortress-defense general, gleaming armor, spear, fortress wall behind |
+| ✅ 있음 | `joseon_militia_hero` | 홍의 의병장 | legendary Joseon militia leader in flowing red robes, charging on horseback |
+| ✅ 있음 | `ming_marine_hero` | 수군 노장 | legendary veteran Ming marine commander, grey beard, golden armor, burning ships behind |
+| ✅ 있음 | `joseon_cavalry_hero` | 철기 장군 | legendary Joseon cavalry general, shining armor, charging lance, wind-blown banner |
+| ✅ 있음 | `joseon_cannon_hero` | 화차 대장 | legendary Joseon artillery general, golden-trimmed armor, hwacha rockets firing behind |
+| ✅ 있음 | `ming_cavalry_hero` | 철기 총병 | legendary Ming cavalry commander, gilded iron armor, huge saber, armored war horse |
+| ✅ 있음 | `ming_navy_hero` | 수군 유격 | legendary Ming naval commander, golden armor, standing on a warship prow, cannons firing |
+| ✅ 있음 | `japan_spear_hero` | 창의 달인 | legendary Japanese spear master, black and gold armor, gleaming long spear |
+| ✅ 있음 | `japan_ninja_hero` | 그림자 두령 | legendary shinobi master, shadowy aura, twin blades, moonlit smoke |
+| ✅ 있음 | `japan_cavalry_hero` | 붉은 기마대장 | legendary Japanese red-armored cavalry commander, crimson armor, war horse rearing |
+| ✅ 있음 | `daiviet_crossbow_hero` | 대월 노수장 | legendary Dai Viet crossbow general, golden armor, giant crossbow, river and junks behind |
+| ✅ 있음 | `siam_elephant_hero` | 전상 대장 | legendary Siamese elephant general, golden armor, towering war elephant in battle dress |
+| ✅ 있음 | `portugal_halberd_hero` | 카피탕 호위장 | legendary Portuguese captain guard, gilded armor and red sash, halberd gleaming, carrack behind |
+| ✅ 있음 | `banten_pikeman_hero` | 술탄 친위대장 | legendary Banten royal guard commander, golden armor, spear, palace of Banten behind |
+| ✅ 있음 | `luzon_kris_hero` | 섬의 용사 | legendary Philippine island hero, gold ornaments, twin kampilan swords, ocean behind |
+| ✅ 있음 | `jurchen_rider_hero` | 바투르 | legendary Jurchen hero horse archer, golden lamellar armor, eagle on the shoulder, powerful composite bow |
+| ✅ 있음 | `joseon_strategist_hero` | 체찰 막료 | legendary Joseon war council officer, crimson robe with armor, commanding troops with a fan, beacon fires behind |
+| ✅ 있음 | `ming_strategist_hero` | 신산 군사 | legendary Ming master strategist, flowing robe, star charts glowing, feather fan raised |
+| ✅ 있음 | `japan_shield_hero` | 죽속 대장 | legendary ashigaru general, bamboo shield fortress, banners, unshakeable stance |
+| ✅ 있음 | `japan_yamabushi_hero` | 대선달 | legendary yamabushi master, blowing a great conch shell, mountain peaks and clouds |
+| ✅ 있음 | `jurchen_ironclad_hero` | 철갑 바야라 | legendary Jurchen elite guard, black iron armor, armored horse, wall of shields behind |
+| ✅ 있음 | `ryukyu_noro_hero` | 큰 노로 | legendary Ryukyu high priestess, sacred grove light, wind and sea spray, ritual fan |
+| ✅ 있음 | `luzon_babaylan_hero` | 큰 바바이란 | legendary Philippine shaman, ancestral spirits swirling, ritual staff glowing |
+
+</details>
 <!-- /art:table -->
 
 ### 3.8 전설 전직(역사 인물) 33장 — 우선순위 3
@@ -345,47 +358,44 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 전설 문구(앞에 붙임): `legendary historical figure, heroic and dignified, the finest period armor or robes, radiant golden aura, epic atmosphere,`
 
 <!-- art:table 전설 -->
-**⬜ 그려야 할 그림 30장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 전설 | 프롬프트 (앞부분) |
-|---|---|---|---|
-| ⬜ 그리기 | `joseon_monk_legend` | 사명대사 | Joseon warrior monk master Samyeong, grey and brown kasaya, long beard, prayer beads and staff, calm and fearless |
-| ⬜ 그리기 | `ming_spearman_legend` | 이여송 | Ming dynasty general Li Rusong, ornate Ming armor with red cape, long spear, war horse in the background |
-| ⬜ 그리기 | `ming_taoist_legend` | 이시진 | Ming physician and herbalist Li Shizhen, scholar robes, medicine basket with herbs, holding a book, wise old man |
-| ⬜ 그리기 | `japan_gunner_legend` | 사이카 마고이치 | Saika Magoichi, legendary Japanese arquebus mercenary captain, crow crest, black armor, matchlock with smoke |
-| ⬜ 그리기 | `japan_samurai_legend` | 미야모토 무사시 | Miyamoto Musashi, wandering swordsman with two swords, simple dark kimono, wild hair, piercing gaze |
-| ⬜ 그리기 | `jurchen_axe_legend` | 에이두 | Jurchen warlord Eidu, heavy banner armor with fur, enormous battle axe, fierce bearded face |
-| ⬜ 그리기 | `ryukyu_staff_legend` | 자나 우에카타 | Ryukyu kingdom noble minister Jana Ueekata, red court robes and hachimaki, holding a staff, loyal and resolute, sea and castle behind |
-| ⬜ 그리기 | `namman_gunner_legend` | 라자 술레이만 | Rajah Sulayman, 16th century ruler of Maynila, gold ornaments, red and gold garments, kris dagger and musket, bay of Manila behind |
-| ⬜ 그리기 | `joseon_infantry_legend` | 권율 | Joseon dynasty commander-in-chief Gwon Yul, general's armor and helmet, commanding from a mountain fortress wall |
-| ⬜ 그리기 | `ming_marine_legend` | 등자룡 | elderly Ming naval general Deng Zilong, white beard, battle-worn armor, boarding spear, burning warships behind |
-| ⬜ 그리기 | `joseon_cavalry_legend` | 정기룡 | Joseon cavalry general Jeong Gi-ryong, heroic armor, charging on horseback with a spear |
-| ⬜ 그리기 | `joseon_cannon_legend` | 김시민 | Joseon magistrate general Kim Si-min, armor over official robes, defending a fortress wall with cannons |
-| ⬜ 그리기 | `ming_cavalry_legend` | 유정 | Ming general Liu Ting, massive great sword, heavy ornate armor, powerful build |
-| ⬜ 그리기 | `ming_navy_legend` | 진린 | Ming admiral Chen Lin, admiral's armor, on a flagship deck at night battle, cannons flashing |
-| ⬜ 그리기 | `japan_spear_legend` | 혼다 다다카쓰 | Honda Tadakatsu, black armor with antler helmet, legendary long spear |
-| ⬜ 그리기 | `japan_ninja_legend` | 핫토리 한조 | Hattori Hanzo, samurai leader of Iga warriors, dark armor, spear and shadows |
-| ⬜ 그리기 | `japan_cavalry_legend` | 사나다 유키무라 | Sanada Yukimura, crimson armor with antler helmet, six coins crest, cavalry charge |
-| ⬜ 그리기 | `daiviet_crossbow_legend` | 응우옌 호앙 | Nguyen Hoang, 16th century Vietnamese lord of the south, mandarin robes with armor, Hoi An port behind |
-| ⬜ 그리기 | `siam_elephant_legend` | 나레쑤언 | King Naresuan of Ayutthaya, golden royal armor, riding a war elephant, raised glaive in an elephant duel |
-| ⬜ 그리기 | `portugal_halberd_legend` | 페르낭 멘데스 핀투 | Fernao Mendes Pinto, weathered Portuguese adventurer, travel-worn doublet and sword, journal in hand, Asian seas behind |
-| ⬜ 그리기 | `banten_pikeman_legend` | 하사누딘 | Sultan Hasanuddin, founder of Banten, royal Javanese garments, kris, mosque and pepper port behind |
-| ⬜ 그리기 | `luzon_kris_legend` | 라푸라푸 | Lapulapu, chieftain of Mactan, tattoos, gold ornaments, kampilan sword, shoreline battle |
-| ⬜ 그리기 | `jurchen_rider_legend` | 누르하치 | Nurhaci, founder of the Eight Banners, Jurchen khan in golden armor with fur hat, bow, banners in the wind |
-| ⬜ 그리기 | `joseon_strategist_legend` | 류성룡 | Ryu Seong-ryong, Joseon prime minister and war strategist, official robe, writing a war record, battle map |
-| ⬜ 그리기 | `ming_strategist_legend` | 서광계 | Xu Guangqi, Ming scholar official, black cap, astronomy instruments and a western cannon behind |
-| ⬜ 그리기 | `japan_shield_legend` | 도리이 모토타다 | Torii Mototada, old samurai commander defending Fushimi castle gate, armor, spear, burning castle behind |
-| ⬜ 그리기 | `japan_yamabushi_legend` | 마나세 도산 | Manase Dosan, Japanese physician, dark robe, taking a pulse, medicine shelves |
-| ⬜ 그리기 | `jurchen_ironclad_legend` | 피옹돈 | Fiongdon, Jurchen veteran general in heavy iron armor with fur hat, armored horse, banners |
-| ⬜ 그리기 | `ryukyu_noro_legend` | 기코에오오기미 | Kikoe-ogimi, Ryukyu chief priestess in white and gold, sacred Sefa-utaki grove, sea wind |
-| ⬜ 그리기 | `luzon_babaylan_legend` | 라칸둘라 | Lakandula, king of Tondo, gold ornaments, red headcloth, harbor of boats behind |
-
-**✅ 이미 있음 — 다시 그리지 말 것 (3장):** `joseon_archer_legend`, `ming_shield_legend`, `joseon_militia_legend`
+**✅ 이미 있음 — 다시 그리지 말 것 (33장):** `joseon_monk_legend`, `ming_spearman_legend`, `ming_taoist_legend`, `japan_gunner_legend`, `japan_samurai_legend`, `jurchen_axe_legend`, `ryukyu_staff_legend`, `namman_gunner_legend`, `joseon_infantry_legend`, `ming_marine_legend`, `joseon_cavalry_legend`, `joseon_cannon_legend`, `ming_cavalry_legend`, `ming_navy_legend`, `japan_spear_legend`, `japan_ninja_legend`, `japan_cavalry_legend`, `daiviet_crossbow_legend`, `siam_elephant_legend`, `portugal_halberd_legend`, `banten_pikeman_legend`, `luzon_kris_legend`, `jurchen_rider_legend`, `joseon_strategist_legend`, `ming_strategist_legend`, `japan_shield_legend`, `japan_yamabushi_legend`, `jurchen_ironclad_legend`, `ryukyu_noro_legend`, `luzon_babaylan_legend`, `joseon_archer_legend`, `ming_shield_legend`, `joseon_militia_legend`
 
 <details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
 
 | 상태 | 파일 이름 | 전설 | 프롬프트 (앞부분) |
 |---|---|---|---|
+| ✅ 있음 | `joseon_monk_legend` | 사명대사 | Joseon warrior monk master Samyeong, grey and brown kasaya, long beard, prayer beads and staff, calm and fearless |
+| ✅ 있음 | `ming_spearman_legend` | 이여송 | Ming dynasty general Li Rusong, ornate Ming armor with red cape, long spear, war horse in the background |
+| ✅ 있음 | `ming_taoist_legend` | 이시진 | Ming physician and herbalist Li Shizhen, scholar robes, medicine basket with herbs, holding a book, wise old man |
+| ✅ 있음 | `japan_gunner_legend` | 사이카 마고이치 | Saika Magoichi, legendary Japanese arquebus mercenary captain, crow crest, black armor, matchlock with smoke |
+| ✅ 있음 | `japan_samurai_legend` | 미야모토 무사시 | Miyamoto Musashi, wandering swordsman with two swords, simple dark kimono, wild hair, piercing gaze |
+| ✅ 있음 | `jurchen_axe_legend` | 에이두 | Jurchen warlord Eidu, heavy banner armor with fur, enormous battle axe, fierce bearded face |
+| ✅ 있음 | `ryukyu_staff_legend` | 자나 우에카타 | Ryukyu kingdom noble minister Jana Ueekata, red court robes and hachimaki, holding a staff, loyal and resolute, sea and castle behind |
+| ✅ 있음 | `namman_gunner_legend` | 라자 술레이만 | Rajah Sulayman, 16th century ruler of Maynila, gold ornaments, red and gold garments, kris dagger and musket, bay of Manila behind |
+| ✅ 있음 | `joseon_infantry_legend` | 권율 | Joseon dynasty commander-in-chief Gwon Yul, general's armor and helmet, commanding from a mountain fortress wall |
+| ✅ 있음 | `ming_marine_legend` | 등자룡 | elderly Ming naval general Deng Zilong, white beard, battle-worn armor, boarding spear, burning warships behind |
+| ✅ 있음 | `joseon_cavalry_legend` | 정기룡 | Joseon cavalry general Jeong Gi-ryong, heroic armor, charging on horseback with a spear |
+| ✅ 있음 | `joseon_cannon_legend` | 김시민 | Joseon magistrate general Kim Si-min, armor over official robes, defending a fortress wall with cannons |
+| ✅ 있음 | `ming_cavalry_legend` | 유정 | Ming general Liu Ting, massive great sword, heavy ornate armor, powerful build |
+| ✅ 있음 | `ming_navy_legend` | 진린 | Ming admiral Chen Lin, admiral's armor, on a flagship deck at night battle, cannons flashing |
+| ✅ 있음 | `japan_spear_legend` | 혼다 다다카쓰 | Honda Tadakatsu, black armor with antler helmet, legendary long spear |
+| ✅ 있음 | `japan_ninja_legend` | 핫토리 한조 | Hattori Hanzo, samurai leader of Iga warriors, dark armor, spear and shadows |
+| ✅ 있음 | `japan_cavalry_legend` | 사나다 유키무라 | Sanada Yukimura, crimson armor with antler helmet, six coins crest, cavalry charge |
+| ✅ 있음 | `daiviet_crossbow_legend` | 응우옌 호앙 | Nguyen Hoang, 16th century Vietnamese lord of the south, mandarin robes with armor, Hoi An port behind |
+| ✅ 있음 | `siam_elephant_legend` | 나레쑤언 | King Naresuan of Ayutthaya, golden royal armor, riding a war elephant, raised glaive in an elephant duel |
+| ✅ 있음 | `portugal_halberd_legend` | 페르낭 멘데스 핀투 | Fernao Mendes Pinto, weathered Portuguese adventurer, travel-worn doublet and sword, journal in hand, Asian seas behind |
+| ✅ 있음 | `banten_pikeman_legend` | 하사누딘 | Sultan Hasanuddin, founder of Banten, royal Javanese garments, kris, mosque and pepper port behind |
+| ✅ 있음 | `luzon_kris_legend` | 라푸라푸 | Lapulapu, chieftain of Mactan, tattoos, gold ornaments, kampilan sword, shoreline battle |
+| ✅ 있음 | `jurchen_rider_legend` | 누르하치 | Nurhaci, founder of the Eight Banners, Jurchen khan in golden armor with fur hat, bow, banners in the wind |
+| ✅ 있음 | `joseon_strategist_legend` | 류성룡 | Ryu Seong-ryong, Joseon prime minister and war strategist, official robe, writing a war record, battle map |
+| ✅ 있음 | `ming_strategist_legend` | 서광계 | Xu Guangqi, Ming scholar official, black cap, astronomy instruments and a western cannon behind |
+| ✅ 있음 | `japan_shield_legend` | 도리이 모토타다 | Torii Mototada, old samurai commander defending Fushimi castle gate, armor, spear, burning castle behind |
+| ✅ 있음 | `japan_yamabushi_legend` | 마나세 도산 | Manase Dosan, Japanese physician, dark robe, taking a pulse, medicine shelves |
+| ✅ 있음 | `jurchen_ironclad_legend` | 피옹돈 | Fiongdon, Jurchen veteran general in heavy iron armor with fur hat, armored horse, banners |
+| ✅ 있음 | `ryukyu_noro_legend` | 기코에오오기미 | Kikoe-ogimi, Ryukyu chief priestess in white and gold, sacred Sefa-utaki grove, sea wind |
+| ✅ 있음 | `luzon_babaylan_legend` | 라칸둘라 | Lakandula, king of Tondo, gold ornaments, red headcloth, harbor of boats behind |
 | 🔁 대체 | `joseon_archer_legend` | 이순신 | (없으면 `yi_sunsin.webp` 사용) Joseon admiral Yi Sun-sin, general's armor and helmet, on the deck of a panokseon |
 | 🔁 대체 | `ming_shield_legend` | 척계광 | (없으면 `qi_jiguang.webp` 사용) Ming general Qi Jiguang, ornate armor, rattan-shield soldiers in formation behind |
 | 🔁 대체 | `joseon_militia_legend` | 곽재우 | (없으면 `gwak_jaeu.webp` 사용) Joseon righteous army leader Gwak Jae-u, red robe over armor, on horseback |
@@ -400,92 +410,116 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 **도적**
 
 <!-- art:table 적 -->
-**⬜ 그려야 할 그림 14장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 적 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (14장):** `bandit`, `bandit_bow`, `bandit_horse`, `hwajeok`, `greenwood`, `greenwood_bow`, `nobushi`, `nobushi_gun`, `mazeok_archer`, `ronin`, `bandit_chief`, `den_yalu`, `den_jiri`, `den_mazeok`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 적 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `bandit` | 산적 | mountain bandit, ragged clothes, rusty sword |
-| ⬜ 그리기 | `bandit_bow` | 산적 궁수 | mountain bandit archer, short bow, rocky slope |
-| ⬜ 그리기 | `bandit_horse` | 마적 | horse bandit, fur cloak, saber, galloping |
-| ⬜ 그리기 | `hwajeok` | 화적 | Joseon bandit with a torch, ragged clothes, burning village behind |
-| ⬜ 그리기 | `greenwood` | 녹림 도적 | Ming forest outlaw with a spear, headband, bamboo forest |
-| ⬜ 그리기 | `greenwood_bow` | 녹림 노수 | Ming outlaw crossbowman, poison bolts, hiding in tall grass |
-| ⬜ 그리기 | `nobushi` | 노부시 | Japanese masterless bandit warrior, scavenged mismatched armor, nodachi |
-| ⬜ 그리기 | `nobushi_gun` | 노부시 철포 | Japanese bandit with a matchlock, straw hat, ruined temple |
-| ⬜ 그리기 | `mazeok_archer` | 마적 궁기병 | Manchurian horse bandit archer, fur hat, galloping horse |
-| ⬜ 그리기 | `ronin` | 낭인 | Japanese ronin, worn kimono, katana, rain |
-| ⬜ 그리기 | `bandit_chief` | 산적 두목 | burly bandit chief, scarred face, big saber, fur vest |
-| ⬜ 그리기 | `den_yalu` | 압록 철기 두령 | armored horse bandit lord by a frozen river, lamellar armor, lance |
-| ⬜ 그리기 | `den_jiri` | 흑호 두령 | bandit king wearing a black tiger pelt, mountain fortress, torches |
-| ⬜ 그리기 | `den_mazeok` | 장백 마적왕 | horse bandit king, wolf-fur hat, recurve bow, snowy pine forest |
+| ✅ 있음 | `bandit` | 산적 | mountain bandit, ragged clothes, rusty sword |
+| ✅ 있음 | `bandit_bow` | 산적 궁수 | mountain bandit archer, short bow, rocky slope |
+| ✅ 있음 | `bandit_horse` | 마적 | horse bandit, fur cloak, saber, galloping |
+| ✅ 있음 | `hwajeok` | 화적 | Joseon bandit with a torch, ragged clothes, burning village behind |
+| ✅ 있음 | `greenwood` | 녹림 도적 | Ming forest outlaw with a spear, headband, bamboo forest |
+| ✅ 있음 | `greenwood_bow` | 녹림 노수 | Ming outlaw crossbowman, poison bolts, hiding in tall grass |
+| ✅ 있음 | `nobushi` | 노부시 | Japanese masterless bandit warrior, scavenged mismatched armor, nodachi |
+| ✅ 있음 | `nobushi_gun` | 노부시 철포 | Japanese bandit with a matchlock, straw hat, ruined temple |
+| ✅ 있음 | `mazeok_archer` | 마적 궁기병 | Manchurian horse bandit archer, fur hat, galloping horse |
+| ✅ 있음 | `ronin` | 낭인 | Japanese ronin, worn kimono, katana, rain |
+| ✅ 있음 | `bandit_chief` | 산적 두목 | burly bandit chief, scarred face, big saber, fur vest |
+| ✅ 있음 | `den_yalu` | 압록 철기 두령 | armored horse bandit lord by a frozen river, lamellar armor, lance |
+| ✅ 있음 | `den_jiri` | 흑호 두령 | bandit king wearing a black tiger pelt, mountain fortress, torches |
+| ✅ 있음 | `den_mazeok` | 장백 마적왕 | horse bandit king, wolf-fur hat, recurve bow, snowy pine forest |
+
+</details>
 <!-- /art:table -->
 
 **해적**
 
 <!-- art:table 적 -->
-**⬜ 그려야 할 그림 8장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 적 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (8장):** `wako`, `wako_gun`, `water_bandit`, `renegade`, `pirate_chief`, `den_nanhai`, `den_macau`, `den_taihu`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 적 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `wako` | 왜구 | wokou pirate raider, mixed armor, curved sword, burning coastal village |
-| ⬜ 그리기 | `wako_gun` | 왜구 철포수 | wokou pirate with a matchlock on a ship deck |
-| ⬜ 그리기 | `water_bandit` | 수적 | river pirate with a boat hook, small sampan, misty river |
-| ⬜ 그리기 | `renegade` | 탈영 용병 | deserter mercenary musketeer, torn European clothes, tropical port |
-| ⬜ 그리기 | `pirate_chief` | 해적 선장 | pirate captain, long coat, cutlass, flag of skulls |
-| ⬜ 그리기 | `den_nanhai` | 남해 해적왕 | South China Sea pirate king, red sash, cutlass, junk with battened sails |
-| ⬜ 그리기 | `den_macau` | 흑선 밀수왕 | smuggler lord in a dark cloak, pistols, black-hulled ship, moonlit harbor |
-| ⬜ 그리기 | `den_taihu` | 태호 수적왕 | lake pirate king among reeds, harpoon, flat-bottom boats |
+| ✅ 있음 | `wako` | 왜구 | wokou pirate raider, mixed armor, curved sword, burning coastal village |
+| ✅ 있음 | `wako_gun` | 왜구 철포수 | wokou pirate with a matchlock on a ship deck |
+| ✅ 있음 | `water_bandit` | 수적 | river pirate with a boat hook, small sampan, misty river |
+| ✅ 있음 | `renegade` | 탈영 용병 | deserter mercenary musketeer, torn European clothes, tropical port |
+| ✅ 있음 | `pirate_chief` | 해적 선장 | pirate captain, long coat, cutlass, flag of skulls |
+| ✅ 있음 | `den_nanhai` | 남해 해적왕 | South China Sea pirate king, red sash, cutlass, junk with battened sails |
+| ✅ 있음 | `den_macau` | 흑선 밀수왕 | smuggler lord in a dark cloak, pistols, black-hulled ship, moonlit harbor |
+| ✅ 있음 | `den_taihu` | 태호 수적왕 | lake pirate king among reeds, harpoon, flat-bottom boats |
+
+</details>
 <!-- /art:table -->
 
 **짐승**
 
 <!-- art:table 적 -->
-**⬜ 그려야 할 그림 11장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 적 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (11장):** `wolf`, `tiger`, `bear`, `boar`, `python`, `habu`, `croc`, `wild_elephant`, `cobra`, `leopard`, `monkey`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 적 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `wolf` | 늑대 | grey wolf baring teeth, snowy forest |
-| ⬜ 그리기 | `tiger` | 호랑이 | Korean tiger crouching, pine forest |
-| ⬜ 그리기 | `bear` | 곰 | huge black bear standing on hind legs, mountain cave |
-| ⬜ 그리기 | `boar` | 멧돼지 | wild boar charging, tusks, autumn forest |
-| ⬜ 그리기 | `python` | 구렁이 | giant python coiled around a tree |
-| ⬜ 그리기 | `habu` | 하부 독사 | Okinawan habu viper striking, tropical leaves |
-| ⬜ 그리기 | `croc` | 악어 | saltwater crocodile emerging from a swamp |
-| ⬜ 그리기 | `wild_elephant` | 들코끼리 | wild Asian elephant trumpeting, jungle |
-| ⬜ 그리기 | `cobra` | 코브라 | king cobra raised with hood spread |
-| ⬜ 그리기 | `leopard` | 표범 | leopard leaping from a branch, jungle night |
-| ⬜ 그리기 | `monkey` | 원숭이 떼 | troop of macaques screaming in trees |
+| ✅ 있음 | `wolf` | 늑대 | grey wolf baring teeth, snowy forest |
+| ✅ 있음 | `tiger` | 호랑이 | Korean tiger crouching, pine forest |
+| ✅ 있음 | `bear` | 곰 | huge black bear standing on hind legs, mountain cave |
+| ✅ 있음 | `boar` | 멧돼지 | wild boar charging, tusks, autumn forest |
+| ✅ 있음 | `python` | 구렁이 | giant python coiled around a tree |
+| ✅ 있음 | `habu` | 하부 독사 | Okinawan habu viper striking, tropical leaves |
+| ✅ 있음 | `croc` | 악어 | saltwater crocodile emerging from a swamp |
+| ✅ 있음 | `wild_elephant` | 들코끼리 | wild Asian elephant trumpeting, jungle |
+| ✅ 있음 | `cobra` | 코브라 | king cobra raised with hood spread |
+| ✅ 있음 | `leopard` | 표범 | leopard leaping from a branch, jungle night |
+| ✅ 있음 | `monkey` | 원숭이 떼 | troop of macaques screaming in trees |
+
+</details>
 <!-- /art:table -->
 
 **요괴**
 
 <!-- art:table 적 -->
-**⬜ 그려야 할 그림 22장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 적 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (22장):** `ghost`, `imp`, `maiden`, `jiangshi`, `fox_spirit`, `kappa`, `oni`, `crow_tengu`, `funayurei`, `mazimun`, `tikbalang`, `manananggal`, `ma_da`, `phi_pop`, `kuntilanak`, `wisp`, `spiderling`, `mana_upper`, `heukryong`, `eungryong`, `daidara`, `garuda`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 적 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `ghost` | 잡귀 | wispy Korean ghost spirit, pale glow |
-| ⬜ 그리기 | `imp` | 꼬마 도깨비 | small Korean dokkaebi goblin with a club, mischievous |
-| ⬜ 그리기 | `maiden` | 처녀귀신 | Korean maiden ghost in white hanbok, long black hair covering the face |
-| ⬜ 그리기 | `jiangshi` | 강시 | Chinese hopping vampire jiangshi, Qing official hat, talisman on forehead |
-| ⬜ 그리기 | `fox_spirit` | 여우 요괴 | fox spirit with three tails, foxfire |
-| ⬜ 그리기 | `kappa` | 갓파 | Japanese kappa river imp, water dish on head |
-| ⬜ 그리기 | `oni` | 오니 | red Japanese oni ogre with an iron club |
-| ⬜ 그리기 | `crow_tengu` | 까마귀 텐구 | karasu tengu, crow-headed warrior with wings and sword |
-| ⬜ 그리기 | `funayurei` | 후나유레이 | drowned ship ghosts rising from dark sea with ladles |
-| ⬜ 그리기 | `mazimun` | 마지문 | Ryukyuan evil spirit, shadowy shape with glowing eyes |
-| ⬜ 그리기 | `tikbalang` | 틱발랑 | Philippine tikbalang, tall horse-headed creature, bamboo grove |
-| ⬜ 그리기 | `manananggal` | 마나낭갈 | Philippine manananggal, winged upper body flying at night |
-| ⬜ 그리기 | `ma_da` | 마다(물귀신) | Vietnamese drowned water ghost reaching from a river |
-| ⬜ 그리기 | `phi_pop` | 피 폽 | Thai phi pop ghost possessing a villager, eerie glow |
-| ⬜ 그리기 | `kuntilanak` | 쿤틸라낙 | Javanese kuntilanak ghost woman in white, long hair, banana trees |
-| ⬜ 그리기 | `wisp` | 도깨비 불덩이 | floating ball of ghost fire |
-| ⬜ 그리기 | `spiderling` | 새끼 거미 | giant spiderling yokai, hairy legs |
-| ⬜ 그리기 | `mana_upper` | 마나낭갈 상체 | severed winged upper half of a manananggal, bat wings, night sky |
-| ⬜ 그리기 | `heukryong` | 천지 흑룡 (신화) | colossal black dragon rising from a volcanic crater lake on a snowy mountain, lightning storm |
-| ⬜ 그리기 | `eungryong` | 응룡 (신화) | ancient winged Chinese dragon descending through storm clouds over mountains, rain and wind |
-| ⬜ 그리기 | `daidara` | 다이다라봇치 (신화) | towering mountain-sized giant striding beside Mount Fuji, tiny villages at its feet |
-| ⬜ 그리기 | `garuda` | 가루다 (신화) | enormous golden divine bird with spread wings over a volcanic island and stormy sea |
+| ✅ 있음 | `ghost` | 잡귀 | wispy Korean ghost spirit, pale glow |
+| ✅ 있음 | `imp` | 꼬마 도깨비 | small Korean dokkaebi goblin with a club, mischievous |
+| ✅ 있음 | `maiden` | 처녀귀신 | Korean maiden ghost in white hanbok, long black hair covering the face |
+| ✅ 있음 | `jiangshi` | 강시 | Chinese hopping vampire jiangshi, Qing official hat, talisman on forehead |
+| ✅ 있음 | `fox_spirit` | 여우 요괴 | fox spirit with three tails, foxfire |
+| ✅ 있음 | `kappa` | 갓파 | Japanese kappa river imp, water dish on head |
+| ✅ 있음 | `oni` | 오니 | red Japanese oni ogre with an iron club |
+| ✅ 있음 | `crow_tengu` | 까마귀 텐구 | karasu tengu, crow-headed warrior with wings and sword |
+| ✅ 있음 | `funayurei` | 후나유레이 | drowned ship ghosts rising from dark sea with ladles |
+| ✅ 있음 | `mazimun` | 마지문 | Ryukyuan evil spirit, shadowy shape with glowing eyes |
+| ✅ 있음 | `tikbalang` | 틱발랑 | Philippine tikbalang, tall horse-headed creature, bamboo grove |
+| ✅ 있음 | `manananggal` | 마나낭갈 | Philippine manananggal, winged upper body flying at night |
+| ✅ 있음 | `ma_da` | 마다(물귀신) | Vietnamese drowned water ghost reaching from a river |
+| ✅ 있음 | `phi_pop` | 피 폽 | Thai phi pop ghost possessing a villager, eerie glow |
+| ✅ 있음 | `kuntilanak` | 쿤틸라낙 | Javanese kuntilanak ghost woman in white, long hair, banana trees |
+| ✅ 있음 | `wisp` | 도깨비 불덩이 | floating ball of ghost fire |
+| ✅ 있음 | `spiderling` | 새끼 거미 | giant spiderling yokai, hairy legs |
+| ✅ 있음 | `mana_upper` | 마나낭갈 상체 | severed winged upper half of a manananggal, bat wings, night sky |
+| ✅ 있음 | `heukryong` | 천지 흑룡 (신화) | colossal black dragon rising from a volcanic crater lake on a snowy mountain, lightning storm |
+| ✅ 있음 | `eungryong` | 응룡 (신화) | ancient winged Chinese dragon descending through storm clouds over mountains, rain and wind |
+| ✅ 있음 | `daidara` | 다이다라봇치 (신화) | towering mountain-sized giant striding beside Mount Fuji, tiny villages at its feet |
+| ✅ 있음 | `garuda` | 가루다 (신화) | enormous golden divine bird with spread wings over a volcanic island and stormy sea |
+
+</details>
 <!-- /art:table -->
 
 ## 4. 완성 프롬프트 예시
