@@ -590,7 +590,7 @@ ul.rep li::before { content: "◆"; position: absolute; left: 0; color: var(--go
 /* ---------- 손맛 ---------- */
 .btn { transition: transform .08s, filter .15s, box-shadow .2s; }
 .btn:active { transform: scale(.96); filter: brightness(1.15); }
-.map-tools { position: absolute; right: 10px; bottom: calc(var(--safe-b) + 74px); z-index: 5; display: grid; gap: 8px; }
+.map-tools { position: absolute; right: 10px; bottom: calc(var(--safe-b) + 92px); z-index: 5; display: grid; gap: 8px; }
 .map-tools button { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer;
   background: rgba(24,15,8,.82); border: 1px solid var(--gold3); box-shadow: 0 3px 10px rgba(0,0,0,.5); }
 .map-tools button:active { transform: scale(.92); }
@@ -810,3 +810,20 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .land { mix-blend-mode: normal; opacity: .85; }
 .idle-grp .btn.idle { min-width: 0; padding-left: 6px; padding-right: 6px; }
 .hud.bottom .btn.gold.end { padding: 9px 14px; }
+/* 아래 막대 (아이콘+글자) */
+.hud.bottom { gap: 4px; padding: 6px; align-items: stretch; }
+.hud.bottom .hb { appearance: none; flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 0 5px; border-radius: 8px; border: 1px solid rgba(201,162,39,.35); background: linear-gradient(180deg, rgba(60,42,24,.9), rgba(28,19,11,.9));
+  color: var(--ink); font: 600 12px/1.1 var(--serif); cursor: pointer; min-height: 54px; }
+.hud.bottom .hb:active { transform: scale(.94); }
+.hud.bottom .hb .hb-l { white-space: nowrap; }
+.hud.bottom .hb.idle.has { border-color: var(--gold2); color: var(--gold2); box-shadow: 0 0 10px rgba(240,210,122,.3); }
+.hud.bottom .hb.rec { color: var(--gold2); }
+.hud.bottom .hb.rec:disabled { opacity: .35; }
+.hb-n { position: absolute; top: -6px; right: 2px; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; background: #d64a2a; color: #fff;
+  font: 700 12px/20px sans-serif; font-style: normal; box-shadow: 0 0 0 2px rgba(20,12,6,.95); }
+.hud.bottom .btn.end { flex: 1.35 1 0; min-width: 0; margin-left: 2px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; font-size: 16px; }
+.sheet { bottom: calc(var(--safe-b) + 84px); }
+.hud.bottom .btn.end { white-space: normal; word-break: keep-all; text-align: center; }
+.hud-name b, .hud-name { white-space: nowrap; }
+.hud-name { flex-shrink: 1; overflow: hidden; } .hud-name small { overflow: hidden; text-overflow: ellipsis; }

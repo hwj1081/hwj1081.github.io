@@ -231,7 +231,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     const nowRes = [me.gold, me.food, factionTroops(st, st.player)];
     fill(top, 
       h('img', { class: 'hud-emb', src: emblem(st.player), alt: '' }),
-      h('div', { class: 'hud-name' }, h('b', {}, player.name), h('small', {}, `${dateText(st.date)} · ${season(st.date.m)}`)),
+      h('div', { class: 'hud-name' }, h('b', {}, player.name), h('small', {}, `${dateText(st.date).replace(/^제3시대 /, '')} · ${season(st.date.m)}`)),
       h('div', { class: 'hud-res' },
         h('span', {}, icon('gold', 15), fmt(me.gold)),
         h('span', {}, icon('food', 15), fmt(me.food)),
@@ -243,21 +243,25 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     });
     prevRes = nowRes;
   }
-  const idleBtn = h('button', { class: 'btn small idle', onclick: nextIdle });
-  const recBtn = h('button', { class: 'btn small rec', 'aria-label': '모든 성 추천 명령', onclick: recAll }, '추천');
+  // 아래 막대: 아이콘 위, 글자 아래. 손가락으로 누르기 쉬운 크기
+  const hb = (cls, ic, label, onclick, aria) => h('button', { class: 'hb ' + cls, onclick, 'aria-label': aria || label }, icon(ic, 22), h('span', { class: 'hb-l' }, label));
+  const idleBtn = hb('idle', 'orders', '명령', nextIdle);
+  const recBtn = hb('rec', 'spark', '추천', recAll, '모든 성 추천 명령');
   function recAll() { recommendAll(st, idleOfficers(st), () => api.refresh(), { onGo: id => openCity(id, 'orders') }); }
   const endBtn = h('button', { class: 'btn gold end', onclick: () => onEndTurn() }, '턴 종료');
   const bottom = h('footer', { class: 'hud bottom' },
-    h('button', { class: 'btn small', onclick: () => onMenu() }, '메뉴'),
-    h('button', { class: 'btn small', onclick: () => diplomacyScreen(st, { onChange: () => api.refresh() }) }, '외교'),
-    h('button', { class: 'btn small', onclick: () => rosterScreen(st, { onChange: () => api.refresh(), onGo: id => openCity(id, 'officers') }) }, '장수'),
-    h('div', { class: 'idle-grp' }, idleBtn, recBtn),
+    hb('', 'menu', '메뉴', () => onMenu()),
+    hb('', 'diplo', '외교', () => diplomacyScreen(st, { onChange: () => api.refresh() })),
+    hb('', 'people', '장수', () => rosterScreen(st, { onChange: () => api.refresh(), onGo: id => openCity(id, 'officers') })),
+    idleBtn, recBtn,
     endBtn);
   function paintIdle() {
     const n = idleOfficers(st).length;
-    idleBtn.replaceChildren(n ? `명령 ${n}` : '명령 완료');
+    idleBtn.querySelector('.hb-n')?.remove();
+    if (n) idleBtn.append(h('em', { class: 'hb-n' }, n));
+    idleBtn.querySelector('.hb-l').textContent = n ? '명령' : '완료';
     idleBtn.classList.toggle('has', n > 0);
-    recBtn.hidden = !n;
+    recBtn.disabled = !n;
     endBtn.classList.toggle('ready', n === 0);
   }
   // 명령이 남은 장수가 있는 다음 도시를 연다
