@@ -111,12 +111,12 @@ const sections = [];   // {id, title, html}
     const names = [HERO_BASE_NAME[id], PROMOTE_NAME[id], A?.name, L?.name].filter(Boolean);
     h += `<div class="card" data-s="${search(JOBS[j].name, '주인공', roleOf(T) && ROLES[roleOf(T)].name, names.join(' '))}" data-f="hero">
       <div class="head"><b>${JOBS[j].name}</b><span class="tag">주인공</span>${roleTag(T)}</div>
-      <div class="tiers two">${tile(`hero_m_${j}`, '남자 주인공', '', '')}${tile(`hero_f_${j}`, '여자 주인공', '', '')}</div>
+      ${['m', 'f'].map(g => `<div class="dim2" style="margin:6px 0 3px">${g === 'm' ? '남자' : '여자'} 주인공</div><div class="tiers">${[['', '★ 일반', HERO_BASE_NAME[id], 'Lv1'], ['_elite', '★★ 정예', PROMOTE_NAME[id], `Lv${PROMOTE.level}`], ['_hero', '★★★ 영웅', A?.name, ''], ['_legend', '★★★★ 전설', L?.name, '']].map(([sf, st, nm, lv]) => tile(`hero_${g}_${j}${sf}`, (g === 'm' ? '남 ' : '여 ') + (nm || ''), st, lv)).join('')}</div>`).join('')}
       <div class="info"><div>전직: <b>${names.join(' → ')}</b></div>${statLine(T)}
       <div>필살기 <b>${esc(SKILLS[T.skill]?.name)}</b>: ${skillText(T.skill)}${A ? ` · 영웅 <b>${esc(SKILLS[A.skill]?.name)}</b>` : ''}${L ? ` · 전설 <b>${esc(SKILLS[L.skill]?.name)}</b>` : ''}</div>
       ${L?.tale ? `<div class="tale">${esc(L.tale)}</div>` : ''}</div></div>`;
   }
-  sections.push({ id: 'hero', title: '주인공', sub: '검객·궁사·도사, 남녀 그림', html: h });
+  sections.push({ id: 'hero', title: '주인공', sub: '검객·궁사·도사, 남녀·전직 단계별 그림', html: h });
 }
 
 // 2. 용병: 나라별. 일반 병종은 4단계 줄, 그 밖(떠돌이·요괴 등)은 한 장

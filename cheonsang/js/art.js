@@ -33,14 +33,18 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
 
 // tier: 전직 단계(0 일반, 1 정예, 2 영웅). <이름>_elite, <이름>_hero 그림이 있으면 그것을 쓰고, 없으면 한 단계 아래 그림
 export function unitArtKey(s, tid, tier = 0) {
-  if (tid.startsWith('hero_')) return `hero_${s.player.gender}_${tid.slice(5)}`;
+  if (tid.startsWith('hero_')) {   // 주인공: 성별×직업. 단계 그림(_elite/_hero/_legend)이 있으면 전직할 때 모습이 바뀐다
+    const b = `hero_${s.player.gender}_${tid.slice(5)}`;
+    for (let t = Math.min(tier, 3); t >= 1; t--) { const k = b + ['', '_elite', '_hero', '_legend'][t]; if (HAS_PT.has(k)) return k; }
+    return b;
+  }
   if (tier >= 3 && HAS_PT.has(tid + '_legend')) return tid + '_legend';
   if (tier >= 3 && HAS_PT.has(LEGEND_FORM[tid]?.art)) return LEGEND_FORM[tid].art;   // 이순신 등 이미 있는 인물 그림
   if (tier >= 2 && HAS_PT.has(tid + '_hero')) return tid + '_hero';
   if (tier >= 1 && HAS_PT.has(tid + '_elite')) return tid + '_elite';
   return tid;
 }
-export const hasTierArt = (tid, tier) => HAS_PT.has(tid + ['', '_elite', '_hero', '_legend'][tier]) || (tier === 3 && HAS_PT.has(LEGEND_FORM[tid]?.art));
+export const hasTierArt = (tid, tier, gender) => HAS_PT.has((tid.startsWith('hero_') ? `hero_${gender || 'm'}_${tid.slice(5)}` : tid) + ['', '_elite', '_hero', '_legend'][tier]) || (tier === 3 && !tid.startsWith('hero_') && HAS_PT.has(LEGEND_FORM[tid]?.art));
 
 export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : null;
 

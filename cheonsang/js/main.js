@@ -815,7 +815,7 @@ document.addEventListener('click', async ev => {
     case 'pre-load': { const msg = E.loadPreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(msg || `${E.PRESETS[el.dataset.k]} 편성을 불러왔다.`); break; }
     case 'artpv': {   // 전직 단계 그림 미리보기
       const u = E.unitById(S, +el.dataset.u), t = +el.dataset.t; if (!u) break;
-      const ready = E.isHero(u) || t === 0 || hasTierArt(u.tid, t);
+      const ready = E.isHero(u) || t === 0 || hasTierArt(u.tid, t, S.player.gender);
       await modal(`<div class="artpv">${portrait(unitArtKey(S, u.tid, t), UNITS[u.tid])}</div><h3 style="text-align:center;margin:8px 0 2px">${esc(el.dataset.n)}</h3>
         <p class="dim2" style="text-align:center">${t === E.unitTier(u) ? '지금 모습' : t < E.unitTier(u) ? '지나온 모습' : '전직하면 이 모습이 된다'}${ready ? '' : ' · 이 단계 그림은 아직 없어 앞 단계 그림으로 보인다'}</p>`, [{ label: '닫기', value: true }]);
       break;
@@ -853,11 +853,11 @@ document.addEventListener('click', async ev => {
       const tier = E.unitTier(u), title = ['', '전직!', '영웅 탄생!', '전설 탄생!'][tier];
       const msg = tier >= 2 ? `필살기가 「${SKILLS[E.unitSkill(u)].name}」으로 강해졌다.` : '능력치가 크게 올랐다.';
       if (tier === 3) coinShower();
-      if (hasTierArt(u.tid, tier)) {   // 새 단계 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
+      if (hasTierArt(u.tid, tier, S.player.gender)) {   // 새 단계 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
         await modal(`<div class="flip ${tier === 2 ? 'gold' : ''}"><div class="inner"><div class="face back pt-old">${portrait(unitArtKey(S, u.tid, before), UNITS[u.tid])}</div><div class="face front">${portrait(unitArtKey(S, u.tid, tier), UNITS[u.tid])}</div></div></div>
           <h3 style="text-align:center">${title}</h3><p style="text-align:center">${esc(E.unitName(S, u))}<br><span class="dim2">${msg} 새 모습이 되었다.</span></p>`);
       } else bigText(title, `${E.unitName(S, u)}`);
-      if (tier >= 2 && !hasTierArt(u.tid, tier)) toast(msg);
+      if (tier >= 2 && !hasTierArt(u.tid, tier, S.player.gender)) toast(msg);
       if (tier === 3) await modal(`<h3>${esc(E.unitName(S, u))}</h3><p class="serif">${esc(LEGEND_FORM[u.tid].tale)}</p>`);
       break;
     }
