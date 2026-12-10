@@ -16,7 +16,7 @@ try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') |
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
 function card(s, f) {
-  const key = f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid;
+  const key = f.art || (f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid);
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
@@ -45,12 +45,12 @@ export function rankHtml(rec) {
     <small class="drsub">받음 ${n(a.taken)}${a.healed ? ` · 치료 ${n(a.healed)}` : ''}</small></div>`).join('')}</div>`;
 }
 
-export function runBattle(s, { title, enemies, ctx }) {
+export function runBattle(s, { title, enemies, ctx, build, custom }) {
   const k = ctx?.kind;
   music(k === 'tower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
     : (k === 'weekly' || ctx?.boss || enemies.some(e => ENEMIES[e.eid]?.boss || UNITS[e.tid || e.eid]?.rarity === 4)) ? 'battle_boss' : 'battle');
   return new Promise(resolve => {
-    const b = createBattle(s, partyUnits(s), enemies);
+    const b = build ? build() : createBattle(s, partyUnits(s), enemies);
     b.autoSkill = pref.auto;
     const root = $('#battle');
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
@@ -159,7 +159,14 @@ export function runBattle(s, { title, enemies, ctx }) {
       root.classList.remove('danger'); XV.stamp(root, win);
       win ? sfx.win() : sfx.lose();
       await new Promise(r => setTimeout(r, 1100));
-      const survivors = b.allies.map(f => ({ uid: f.uid, hp: f.hp }));
+      if (custom) {   // 온라인 대전·레이드: 보통 보상·부상 정산 없이 결과만
+        const rec = recordBattle(s, title, win, b);
+        root.hidden = true; root.innerHTML = ''; root.className = '';
+        const out = await custom(win, b);
+        await modal((out?.html || `<h3>${win ? '승리' : '패배'}</h3>`) + rankHtml(rec));
+        resolve(out); return;
+      }
+      const survivors = b.allies.filter(f => f.uid != null).map(f => ({ uid: f.uid, hp: f.hp }));
       if (ctx) ctx.foeHp = b.enemies.map(f => ({ max: f.maxHp, hp: f.hp, boss: f.boss }));   // 주간 강적: 깎은 체력
       const rec = recordBattle(s, title, win, b);
       const out = resolveBattle(s, ctx, win, enemies.concat(b.extra), survivors);

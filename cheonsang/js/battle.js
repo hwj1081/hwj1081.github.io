@@ -26,6 +26,9 @@ export function createBattle(s, partyUnits, enemyList) {
       eva: st.eva, cdmg: st.cdmg, block: st.block, pierce: st.pierce, weak: st.weak, heal: st.heal });
   });
   // 줄은 넷까지: 넘치면 다른 줄로
+  // 동료에게 빌린 지원군(온라인): 빌릴 때 찍어 둔 능력치로 함께 싸운다. 경험치·부상 없음
+  const G = s.guest;
+  if (G && G.snap && (G.until ?? 0) >= s.day && !G.off) allies.push(fromSnap([G.snap], 'a', 'g')[0]);
   for (const r of ['f', 'b']) allies.filter(f => f.row === r).slice(4).forEach(f => { f.row = r === 'f' ? 'b' : 'f'; });
   const enemies = enemyList.map((e, i) => mkEnemy(e, 'e' + i));
   // 파티가 5명보다 많으면 적도 한 명당 체력 +15%, 공격 +5% (큰 공격은 아군 모두를 치므로 공격은 조금만)
@@ -53,6 +56,19 @@ export function createBattle(s, partyUnits, enemyList) {
     if (on('cure')) f.cure = 1.3;
   }
   return { allies, enemies, t: 0, over: null, autoSkill: false, bond, extra: [], big, forms };
+}
+
+// 온라인: 싸울 준비가 끝난 아군(인연·편성 효과까지 넣은 값)을 동료에게 보낼 수 있게 줄인다
+const SNAP_KEYS = ['tid', 'name', 'cls', 'role', 'maxHp', 'atk', 'def', 'spd', 'skill', 'rarity', 'tier', 'nation', 'mark', 'row', 'trait', 'lv',
+  'crit', 'spm', 'drain', 'ward', 'eva', 'cdmg', 'block', 'pierce', 'weak', 'heal', 'plot', 'cure'];
+export function snapTeam(s, units, artKey) {
+  const b = createBattle({ ...s, guest: null }, units, []);
+  return b.allies.map(f => { const o = {}; for (const k of SNAP_KEYS) if (f[k] !== undefined && f[k] !== null) o[k] = typeof f[k] === 'number' ? Math.round(f[k] * 1000) / 1000 : f[k];
+    o.art = artKey(f.tid, f.tier || 0); return o; });
+}
+// 찍어 둔 능력치 → 전투원. side 'e'면 상대편(대전), 'a'면 지원군
+export function fromSnap(list, side, pre = side) {
+  return list.map((x, i) => mk({ ...x, name: side === 'a' ? `${x.name}(지원)` : x.name, id: pre + i, side, hp: x.maxHp, uid: null, isUnit: true, guest: side === 'a', art: x.art }));
 }
 
 function mkEnemy(e, id) {

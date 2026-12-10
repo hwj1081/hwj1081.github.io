@@ -491,6 +491,7 @@ function renderCompany() {
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
   return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
     <div class="row" style="margin:0 12px 6px;gap:6px"><span class="dim2 sp">센 용병을 방패·의원·책사부터 고르게 채운다</span><button class="sm" data-act="autoparty">자동 편성</button></div>
+    ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (상단 › 동료)</div>` : ''}
     <div class="presets">${Object.entries(E.PRESETS).map(([k, nm]) => { const p = S.presets?.[k];
       return `<div class="pre"><b>${nm} <span class="dim2">${p ? `${p.length}명` : '빈 칸'}</span></b><div class="prb"><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>적용</button><button class="sm" data-act="pre-save" data-k="${k}">저장</button></div></div>`; }).join('')}</div>${unitGrid(party)}
     ${bondSection(party)}
@@ -944,7 +945,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 // 시작
 renderTitle();
 watchLeave(() => S);
-ON.init({ getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
+ON.init({ runBattle, getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

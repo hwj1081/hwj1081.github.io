@@ -37,6 +37,11 @@ service cloud.firestore {
         allow delete: if signedIn() && me() == uid;
       }
 
+      // 레이드 보스: 모임 사람끼리 함께 깎는다 (한 주에 한 문서)
+      match /raid/{rid} {
+        allow read, create, update: if isMember(code);
+      }
+
       // 선물: 보낸 사람이 만들고, 받는 사람이 받으면서 지운다
       match /gifts/{id} {
         allow create: if isMember(code)

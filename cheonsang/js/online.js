@@ -3,7 +3,8 @@
 import { $, esc, won, toast, modal } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES } from './data.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier } from './data.js';
+import { snapTeam, fromSnap, createBattle } from './battle.js';
 import { setSaveHook } from './storage.js';
 
 const CFG = {
@@ -163,7 +164,206 @@ function profileOf(s) {
     top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
     city: P.city, at: Date.now(),
+    ...battleInfo(s),
   };
+}
+
+// ---------- 2단계: 지원군·대전·레이드 ----------
+export const EVEN_LV = 60;          // 레벨 맞춤 대전: 모두 이 레벨, 장비 없이
+export const GUEST_DAYS = 10;       // 빌린 지원군은 게임 날짜로 10일
+export const RAID_TRIES = 3;        // 레이드 도전: 하루(실제 날짜) 3번
+const RAID_BOSSES = ['heukryong', 'daidara', 'den_nanhai', 'garuda', 'den_macau', 'eungryong'];
+const artOf = s => (tid, tier) => unitArtKey(s, tid, tier);
+const evenUnits = units => units.map(u => ({ ...u, lv: EVEN_LV, eq: { w: null, a: null, r: null } }));
+const lendUnit = s => {
+  const want = s.online?.lend, ok = u => u && !E.isHero(u);
+  const u = s.units.find(x => x.uid === want);
+  return ok(u) ? u : [...s.units].filter(ok).sort((a, b) => E.unitTier(b) - E.unitTier(a) || b.lv - a.lv)[0] || null;
+};
+function battleInfo(s) {
+  const party = E.partyUnits(s), lu = lendUnit(s);
+  const o = s.online || {};
+  return {
+    team: snapTeam(s, party, artOf(s)),
+    teamEven: snapTeam(s, evenUnits(party), artOf(s)),
+    lend: lu ? { ...snapTeam(s, [lu], artOf(s))[0], name: E.unitName(s, lu) } : null,
+    pvp: { w: o.pvp?.w || 0, l: o.pvp?.l || 0 },
+  };
+}
+const myTop = s => Math.max(...s.units.map(u => u.lv));
+
+// 지원군 빌리기: 내 최고 레벨 +5까지로 맞춰서 온다 (너무 센 지원군 방지)
+export async function borrow(uid) {
+  const S = ctx.getS(), m = members.find(x => x.uid === uid);
+  if (!S || !m?.lend) { toast('빌려줄 용병이 없다.'); return; }
+  const cap = myTop(S) + 5;
+  const snap = { ...m.lend };
+  if (snap.lv > cap) {
+    const r = growth(cap, 0.08) / growth(snap.lv, 0.08);
+    snap.maxHp = Math.round(snap.maxHp * r); snap.atk = Math.round(snap.atk * r); snap.def = Math.round(snap.def * r); snap.lv = cap;
+  }
+  if (S.guest && S.guest.until >= S.day) {
+    const ok = await modal(`<h3>지원군 바꾸기</h3><p>지금 함께하는 ${esc(S.guest.snap.name)}(${esc(S.guest.fromName)})을(를) 돌려보내고 ${esc(m.name)}의 ${esc(snap.name)}을(를) 데려온다.</p>`, [{ label: '취소', value: false }, { label: '바꾸기', cls: 'pri', value: true }]);
+    if (!ok) return;
+  }
+  S.guest = { from: uid, fromName: m.name, snap, until: S.day + GUEST_DAYS - 1 };
+  E.save(S);
+  toast(`${m.name}의 ${snap.name} Lv${Math.round(snap.lv)}이(가) ${GUEST_DAYS}일 동안 지원군으로 함께 싸운다.`, 4000);
+  ctx.render();
+}
+export function guestLine(S) {
+  const G = S?.guest;
+  if (!G || G.until < S.day) return '';
+  return `${G.snap.name} Lv${Math.round(G.snap.lv)} (${G.fromName}) · ${G.until - S.day + 1}일 남음${G.off ? ' · 쉬는 중' : ''}`;
+}
+
+// 대전: 동료 파티(찍어 둔 능력치)와 자동 전투. even이면 양쪽 모두 Lv60·장비 없이
+export async function pvp(uid, even) {
+  const S = ctx.getS(), m = members.find(x => x.uid === uid);
+  const theirs = even ? m?.teamEven : m?.team;
+  if (!S || !theirs?.length) { toast('상대 파티 정보가 없다. 상대가 게임을 한 번 저장하면 생긴다.'); return; }
+  const mine = even ? evenUnits(E.partyUnits(S)) : E.partyUnits(S);
+  await ctx.runBattle(S, {
+    title: `대전 · ${m.name} 상단${even ? ' (레벨 맞춤)' : ''}`, enemies: [], ctx: { kind: 'pvp' },
+    build: () => { const b = createBattle({ ...S, guest: null }, mine, []); b.enemies = fromSnap(theirs, 'e'); return b; },
+    custom: async win => {
+      const o = (S.online ??= {}); o.pvp ??= { w: 0, l: 0 }; o.vs ??= {};
+      const v = (o.vs[uid] ??= { w: 0, l: 0 });
+      win ? (o.pvp.w++, v.w++) : (o.pvp.l++, v.l++);
+      E.save(S);
+      return { html: `<h3>${win ? '승리' : '패배'}</h3><p>${esc(m.name)} 상단과의 ${even ? '레벨 맞춤 ' : ''}대전. 상대 전적 ${v.w}승 ${v.l}패 · 내 전체 ${o.pvp.w}승 ${o.pvp.l}패</p><p class="dim2">대전은 부상·경험치·돈 변화가 없다.</p>` };
+    },
+  });
+  ctx.render();
+}
+
+// ---------- 레이드 보스 (모임 공동, 한 주에 한 마리) ----------
+let raid = null;
+const weekKey = () => 'w' + Math.floor((Date.now() / 86400000 + 3) / 7);   // 월요일에 바뀜
+const today = () => new Date().toLocaleDateString('sv');
+const raidRef = id => fb.doc(db, 'guilds', guild.code, 'raid', id);
+// 5인 파티(그 레벨·그 단계)가 한 번 도전에 주는 피해 ÷ 보스 기본 체력 (모의 전투로 잰 값, Lv 10·30·60·90·120)
+const RAID_DMG = { heukryong: [0.05, 0.38, 1.34, 2, 0.77], daidara: [0.83, 2.71, 2.98, 3, 1.48], den_nanhai: [1.9, 5.41, 6.33, 6.64, 3.33],
+  garuda: [0.72, 2.95, 4.03, 4.02, 2.06], den_macau: [2.93, 6.95, 8.62, 9.35, 4.94], eungryong: [0.43, 2.08, 2.73, 2.56, 1.26] };
+const RAID_TRIES_PER = 6;   // 한 사람이 평균 6번쯤 도전하면 잡히게
+function raidDmg(eid, lv) {
+  const L = [10, 30, 60, 90, 120], v = RAID_DMG[eid];
+  for (let i = 1; i < L.length; i++) if (lv <= L[i]) { const t = Math.max(0, (lv - L[i - 1]) / (L[i] - L[i - 1])); return v[i - 1] + (v[i] - v[i - 1]) * t; }
+  return v[v.length - 1];
+}
+function raidBase(eid, lv) { const D = ENEMIES[eid]; return Math.round(D.hp * growth(lv, 0.07) * foeTier(lv)); }
+async function loadRaid() {
+  if (!guild) { raid = null; return; }
+  const id = weekKey();
+  const snap = await fb.getDoc(raidRef(id));
+  if (snap.exists()) { raid = { id, ...snap.data() }; return; }
+  // 이번 주 보스가 아직 없으면 만든다: 동료들의 최고 레벨 평균, 체력은 사람 수만큼
+  const n = Math.max(1, guild.members.length);
+  const tops = members.map(m => m.top || 1);
+  const lv = Math.max(10, Math.min(120, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length))));
+  const eid = RAID_BOSSES[Math.floor(Date.now() / 86400000 / 7) % RAID_BOSSES.length];
+  const maxHp = Math.max(100, Math.round(raidBase(eid, lv) * raidDmg(eid, lv) * RAID_TRIES_PER * n));
+  const data = { eid, lv, maxHp, hp: maxHp, dmg: {}, names: {}, tries: {}, claimed: {}, killedAt: null, at: Date.now() };
+  try { await fb.setDoc(raidRef(id), data); } catch (e) { /* 동시에 만들어졌으면 다시 읽기 */ }
+  const again = await fb.getDoc(raidRef(id));
+  raid = again.exists() ? { id, ...again.data() } : null;
+}
+// 레이드 보스는 체력이 매우 크므로 재생(최대 체력 비율)·도주·분열은 뺀다
+export function raidBattle(S, foe) {
+  const b = createBattle(S, E.partyUnits(S), [foe]);
+  for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['regen', 'flee', 'split'].includes(a));
+  return b;
+}
+const triesLeft = () => { const t = raid?.tries?.[user.uid]; return t && t.d === today() ? Math.max(0, RAID_TRIES - t.n) : RAID_TRIES; };
+
+export async function raidFight() {
+  const S = ctx.getS();
+  if (!S || !raid || raid.hp <= 0) return;
+  if (triesLeft() <= 0) { toast('오늘 도전을 다 썼다. 내일 다시.'); return; }
+  const base = raidBase(raid.eid, raid.lv);
+  const foe = { eid: raid.eid, lv: raid.lv, hpm: raid.hp / base };
+  let dealt = 0;
+  await ctx.runBattle(S, {
+    title: `상단 레이드 · ${ENEMIES[raid.eid].name}`, enemies: [foe], ctx: { kind: 'raid', boss: true },
+    build: () => raidBattle(S, foe),
+    custom: async (win, b) => {
+      const boss = b.enemies[0];
+      dealt = Math.max(0, Math.round((boss.maxHp - Math.max(0, boss.hp)) / boss.maxHp * raid.hp));   // 파티가 크면 보스 체력도 커지므로 비율로
+      try {
+        await fb.runTransaction(db, async tx => {
+          const r = await tx.get(raidRef(raid.id));
+          const d = r.data(), t = d.tries?.[user.uid];
+          const n = t && t.d === today() ? t.n + 1 : 1;
+          const hp = Math.max(0, d.hp - dealt);
+          tx.update(raidRef(raid.id), { hp, [`dmg.${user.uid}`]: (d.dmg?.[user.uid] || 0) + dealt, [`names.${user.uid}`]: S.player.name,
+            [`tries.${user.uid}`]: { d: today(), n }, ...(hp <= 0 && !d.killedAt ? { killedAt: Date.now() } : {}) });
+        });
+        await loadRaid();
+      } catch (e) { return { html: `<h3>기록 실패</h3><p>${esc(errText(e))}</p>` }; }
+      const pct = (dealt / raid.maxHp * 100).toFixed(1);
+      return { html: `<h3>${raid.hp <= 0 ? '레이드 보스 처치!' : '레이드 도전 끝'}</h3><p>${ENEMIES[raid.eid].name}에게 <b>${dealt.toLocaleString()}</b> 피해 (전체의 ${pct}%).</p>
+        <p class="dim2">레이드는 부상·경험치 변화가 없다. 남은 도전 ${triesLeft()}번 (오늘).</p>${raid.hp <= 0 ? '<p class="gold">상단 → 동료에서 보상을 받자.</p>' : ''}` };
+    },
+  });
+  ctx.render();
+}
+// 보상: 처치한 주에 피해를 준 사람마다 한 번. 몫이 클수록 많이
+export function raidReward(r = raid, uid = user?.uid) {
+  const d = r?.dmg?.[uid] || 0;
+  if (!d) return null;
+  const n = Math.max(1, Object.keys(r.dmg).length), share = d / r.maxHp;
+  const k = Math.max(0.3, Math.min(1.5, share * n));
+  return { gold: Math.round(150 * r.lv * r.lv * k / 10) * 10, star: share * n >= 0.6 ? 2 : 1, spirit: 3 };
+}
+export async function raidClaim() {
+  const S = ctx.getS();
+  if (!S || !raid || raid.hp > 0 || raid.claimed?.[user.uid]) return;
+  const rw = raidReward();
+  if (!rw) return;
+  await run(async () => {
+    await fb.updateDoc(raidRef(raid.id), { [`claimed.${user.uid}`]: true });
+    raid.claimed = { ...(raid.claimed || {}), [user.uid]: true };
+    S.player.gold += rw.gold; S.player.mats.star = (S.player.mats.star || 0) + rw.star; S.player.mats.spirit = (S.player.mats.spirit || 0) + rw.spirit;
+    E.save(S);
+    toast(`레이드 보상: ${won(rw.gold)}, ${MATS.star.name} ${rw.star}, ${MATS.spirit.name} ${rw.spirit}`, 4200);
+  });
+}
+function raidHtml() {
+  if (!raid) return '';
+  const D = ENEMIES[raid.eid], pct = Math.max(0, raid.hp) / raid.maxHp;
+  const rows = Object.entries(raid.dmg || {}).sort((a, b) => b[1] - a[1]);
+  const dead = raid.hp <= 0, rw = raidReward(), got = raid.claimed?.[user.uid];
+  const left = triesLeft();
+  return `<div class="sec">상단 레이드 (이번 주)</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div class="row" style="gap:10px;align-items:center"><div class="cx on" style="width:64px;flex:none">${portrait(raid.eid, { nation: 'enemy', cls: D.cls, mark: D.mark })}</div>
+        <div class="sp"><b class="serif" style="font-size:16px">${esc(D.name)}</b> <span class="dim2">Lv${raid.lv}</span>
+          <div class="hp" style="height:8px;background:#2a2018;border-radius:4px;overflow:hidden;margin:6px 0"><i style="display:block;height:100%;width:${(pct * 100).toFixed(1)}%;background:#b8432f"></i></div>
+          <span class="dim2">${dead ? '처치했다! 다음 주 월요일에 새 보스가 온다.' : `남은 체력 ${Math.round(raid.hp).toLocaleString()} / ${raid.maxHp.toLocaleString()}`}</span></div></div>
+      ${dead ? (rw ? (got ? '<div class="dim2">보상을 받았다.</div>' : `<button class="pri" data-act="on-raid-claim">보상 받기 (${won(rw.gold)} · 천외운철 ${rw.star} · 영석 ${rw.spirit})</button>`) : '<div class="dim2">이번 주에는 피해를 주지 못해 보상이 없다.</div>')
+        : `<button class="pri" data-act="on-raid" ${left ? '' : 'disabled'}>도전하기 (오늘 ${left}/${RAID_TRIES})</button>`}
+      ${rows.length ? `<div style="display:grid;gap:2px">${rows.map(([u, d], i) => `<div class="row"><span class="sp">${i + 1}. ${esc(raid.names?.[u] || '?')}</span><span class="num">${d.toLocaleString()} (${(d / raid.maxHp * 100).toFixed(1)}%)</span></div>`).join('')}</div>` : ''}
+      <div class="dim2">모두의 피해가 쌓여 보스 체력을 깎는다. 지금 출전 파티로 싸우며, 부상·경험치 변화는 없다. 처치하면 피해 몫에 따라 돈·천외운철·영석.</div>
+    </div>`;
+}
+
+// 내가 빌려줄 용병 고르기
+export async function pickLend() {
+  const S = ctx.getS();
+  if (!S) return;
+  const list = S.units.filter(u => !E.isHero(u)).sort((a, b) => E.unitTier(b) - E.unitTier(a) || b.lv - a.lv);
+  const cur = lendUnit(S);
+  let chosen = null;
+  const pick = e => { const b = e.target.closest('[data-lend]'); if (b) { chosen = +b.dataset.lend; $('#modal .btns button')?.click(); } };
+  document.addEventListener('click', pick, true);
+  await modal(`<h3>빌려줄 용병</h3><p class="dim2">동료가 지원군으로 데려갈 수 있다. 내 용병은 그대로 남고, 지금 능력치를 찍어 보낸다.</p>
+    <div style="display:grid;gap:4px;max-height:50vh;overflow:auto">${list.map(u => `<button class="sm ${cur?.uid === u.uid ? 'pri' : ''}" data-lend="${u.uid}">${esc(E.unitName(S, u))} Lv${Math.round(u.lv)}</button>`).join('') || '<span class="dim2">용병이 없다</span>'}</div>`, [{ label: '닫기', value: false }]);
+  document.removeEventListener('click', pick, true);
+  if (chosen == null) return;
+  (S.online ??= {}).lend = chosen;
+  E.save(S); await flush();
+  toast('빌려줄 용병을 정했다.');
+  ctx.render();
 }
 
 // ---------- 동료 상단 ----------
@@ -272,6 +472,7 @@ export async function refresh(render = true) {
         members = ms.docs.map(d => d.data()).filter(m => guild.members.includes(m.uid));
         const gs = await fb.getDocs(fb.query(fb.collection(db, 'guilds', guild.code, 'gifts'), fb.where('to', '==', user.uid)));
         gifts = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
+        await loadRaid();
       }
     }
     lastErr = '';
@@ -380,9 +581,20 @@ export function render() {
       ${pj && pj !== guild.code ? `<button class="sm" data-act="on-join" data-code="${esc(pj)}">받은 초대(${esc(pj)})로 모임 옮기기</button>` : ''}
     </div>
     ${gifts.length ? `<div class="sec">받은 선물 ${gifts.length}</div><div class="card" style="display:grid;gap:6px">${gifts.map(g => `<div class="row" style="align-items:center;gap:6px"><span class="sp"><b>${esc(g.fromName)}</b> → ${esc(giftText(g))}</span><button class="sm pri" data-act="on-claim" data-id="${esc(g.id)}">받기</button></div>`).join('')}</div>` : ''}
+    ${raidHtml()}
+    <div class="sec">지원군</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div class="row" style="gap:6px;align-items:center"><span class="sp">함께하는 지원군: ${guestLine(S) ? `<b>${esc(guestLine(S))}</b>` : '<span class="dim2">없음 — 동료 이름을 눌러 빌리자</span>'}</span>${guestLine(S) ? `<button class="sm" data-act="on-guest-off">${S.guest.off ? '다시 출전' : '쉬게 하기'}</button>` : ''}</div>
+      <div class="row" style="gap:6px;align-items:center"><span class="sp">내가 빌려줄 용병: <b>${esc(lendUnit(S) ? `${E.unitName(S, lendUnit(S))} Lv${Math.round(lendUnit(S).lv)}` : '없음')}</b></span><button class="sm" data-act="on-lend">바꾸기</button></div>
+      <div class="dim2">지원군은 ${GUEST_DAYS}일 동안 모든 전투에 한 자리 더 끼어 싸운다(내 최고 레벨+5까지로 맞춰짐). 경험치·부상은 없다.</div>
+    </div>
     <div class="sec">동료 순위 (재산)</div>
     <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer">
         <span style="width:24px">${i + 1}</span><span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('') || '<div class="empty">아직 정보가 없다. 새로고침을 눌러 보자.</div>'}</div>
+    <div class="sec">대전 전적</div>
+    <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
+      return `<div class="row" style="gap:6px;align-items:center;padding:3px 0"><span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
+      <div class="dim2">상대가 마지막으로 저장한 출전 파티와 자동으로 싸운다. 맞춤 대전은 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로 겨룬다.</div></div>
     <div class="dim2" style="margin:6px 12px">이름을 누르면 그 상단의 파티와 본거지를 구경하고 선물을 보낼 수 있다. 내 정보는 저장할 때마다 동료에게 올라간다.</div>
     <div style="margin:10px 12px"><button class="sm warn" data-act="on-leave">모임에서 나가기</button></div>`;
 }
@@ -400,8 +612,9 @@ export function view(uid) {
       <div>본거지 ${m.base ? `${esc(CITIES[m.base.city]?.name || '')} (시설 합계 Lv${m.base.lv})` : '없음'}</div>
     </div>
     <div class="sec">출전 파티</div><div class="cxrow">${party || '<span class="dim2">없음</span>'}</div>`;
-  modal(html, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
-    .then(v => { if (v === 'gift') sendGift(uid); });
+  const lend = m.lend ? `<div class="sec">빌려주는 용병</div><div class="card">${esc(m.lend.name)} Lv${Math.round(m.lend.lv)}</div>` : '';
+  modal(html + lend, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, ...(m.lend ? [{ label: '지원군으로 빌리기', value: 'borrow' }] : []), { label: '대전', value: 'pvp' }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
+    .then(v => { if (v === 'gift') sendGift(uid); else if (v === 'borrow') borrow(uid); else if (v === 'pvp') pvp(uid, false); });
 }
 
 // main.js의 버튼 처리에서 부른다. 처리했으면 true.
@@ -416,6 +629,11 @@ export async function handle(a, el) {
     case 'on-share': await share(); return true;
     case 'on-claim': await claimGift(el.dataset.id); return true;
     case 'on-view': view(el.dataset.uid); return true;
+    case 'on-pvp': await pvp(el.dataset.uid, !!el.dataset.even); return true;
+    case 'on-raid': await raidFight(); return true;
+    case 'on-raid-claim': await raidClaim(); return true;
+    case 'on-lend': await pickLend(); return true;
+    case 'on-guest-off': { const S = ctx.getS(); if (S?.guest) { S.guest.off = !S.guest.off; E.save(S); ctx.render(); } return true; }
   }
   return false;
 }
