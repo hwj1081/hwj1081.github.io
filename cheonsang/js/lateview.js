@@ -95,7 +95,7 @@ function investSection(s, here) {
 function trainSection(s) {
   const cap = L.trainCap(s), list = s.units.filter(u => u.lv < cap).sort((a, b) => a.lv - b.lv).slice(0, 8);
   const tl = L.bLv(s, 'train');
-  return `<div class="sec">용병 특훈</div><div class="card"><div class="dim2">뒤처진 용병을 돈으로 한 레벨씩 끌어올린다. 가장 높은 용병보다 3 낮은 Lv${cap}까지.${tl ? ` 본거지 훈련장에서는 ${tl * 10}% 싸다.` : ''}</div>
+  return `<div class="sec">용병 특훈</div><div class="card"><div class="dim2">뒤처진 용병을 돈으로 한 레벨씩 끌어올린다. 가장 높은 용병보다 6 낮은 Lv${cap}까지.${tl ? ` 본거지 훈련장에서는 ${tl * 10}% 싸다.` : ''}</div>
     ${list.length ? list.map(u => `<div class="bld"><div><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}</span></div><button class="sm" data-act="train" data-u="${u.uid}">Lv${u.lv + 1} ${won(L.trainCost(s, u))}</button></div>`).join('') : '<div class="empty">뒤처진 용병이 없다.</div>'}</div>`;
 }
 
