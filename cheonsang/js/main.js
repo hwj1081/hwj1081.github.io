@@ -147,7 +147,7 @@ function subBar() {
 }
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|도감|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
+const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
