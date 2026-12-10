@@ -1,8 +1,8 @@
 // 엔딩, 연대기, 도감, 갤러리·업적
 import { h, fill, modal } from './dom.js';
 import { artUrl, titleArt, portrait, itemArt, emblem } from '../art.js';
-import { OFFICERS, officerById, RANKS, RACES } from '../data/officers.js';
-import { fac } from '../data/factions.js';
+import { OFFICERS, officerById, RANKS, RACES, UNITS, STAT_NAMES } from '../data/officers.js';
+import { fac, FACTIONS } from '../data/factions.js';
 import { TREASURES, AWAKEN, FALL } from '../data/items.js';
 import { EVENTS } from '../engine/events.js';
 import { storyProgress } from '../engine/stories.js';
@@ -55,18 +55,33 @@ export function chronicleScreen(st) {
 export function codexScreen() {
   const m = meta();
   const box = h('div', { class: 'codex' });
-  let tab = 'officers';
+  let tab = 'officers', facSel = 'all', q = '';
   const draw = () => {
     const tabs = h('div', { class: 'seg' }, [['officers', '장수'], ['items', '보물']].map(([k, n]) => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; draw(); } }, n)));
     if (tab === 'officers') {
       const all = OFFICERS.filter(o => !o.custom);
+      const got = o => m.officers.includes(o.id);
+      const groups = [...FACTIONS.map(f => ({ id: f.id, name: f.name, color: f.color })), { id: null, name: '재야', color: '#4a4338' }];
+      const grid = h('div', { class: 'cx-groups' });
+      const drawGrid = () => {
+        const shown = all.filter(o => (facSel === 'all' || o.faction === facSel) && (!q || (got(o) && (o.name + o.title).includes(q))));
+        fill(grid, shown.length ? groups.map(g => {
+          const list = shown.filter(o => o.faction === g.id);
+          if (!list.length) return null;
+          return [h('h3', { class: 'cx-h' }, h('i', { style: `background:${g.color}` }), g.name, h('small', {}, `${list.filter(got).length} / ${list.length}`)),
+            h('div', { class: 'codex-grid' }, list.map(o => h('button', { class: 'cx r-' + o.rank + (got(o) ? '' : ' locked'), onclick: got(o) ? () => officerView(o, m) : null },
+              h('img', { src: artUrl('o-' + o.id, true) || portrait(o, true), alt: '', loading: 'lazy' }),
+              got(o) && (AWAKEN[o.id] || FALL[o.id]) ? h('em', { class: 'cx-v' }, '✦') : null,
+              h('small', {}, got(o) ? o.name : '???'))))];
+        }) : h('p', { class: 'note' }, '찾는 장수가 없다.'));
+      };
+      const chips = h('div', { class: 'cx-chips' }, [{ id: 'all', name: '전체' }, ...groups.map(g => ({ id: g.id, name: g.name }))].map(g =>
+        h('button', { class: 'chip' + (g.id === facSel ? ' on' : ''), onclick: e => { facSel = g.id; chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === e.currentTarget)); drawGrid(); } }, g.name)));
+      const search = h('input', { class: 'cx-q', type: 'search', placeholder: '만난 장수 이름·칭호 검색', value: q, oninput: e => { q = e.target.value.trim(); drawGrid(); } });
       fill(box, h('h2', {}, '장수 도감'), tabs,
-        h('p', { class: 'note' }, `만난 장수 ${all.filter(o => m.officers.includes(o.id)).length} / ${all.length} · 섬기거나, 사로잡거나, 재야에서 찾은 장수가 기록된다.`),
-        h('div', { class: 'codex-grid' }, all.map(o => {
-          const got = m.officers.includes(o.id);
-          return h('button', { class: 'cx r-' + o.rank + (got ? '' : ' locked'), onclick: got ? () => showCard(null, o.id) : null },
-            h('img', { src: portrait(o, true), alt: '' }), h('small', {}, got ? o.name : '???'));
-        })));
+        h('p', { class: 'note' }, `만난 장수 ${all.filter(got).length} / ${all.length} · 섬기거나, 사로잡거나, 재야에서 찾은 장수가 기록된다.`),
+        search, chips, grid);
+      drawGrid();
     } else {
       const all = Object.entries(TREASURES);
       fill(box, h('h2', {}, '보물 도감'), tabs,
@@ -80,6 +95,23 @@ export function codexScreen() {
   };
   draw();
   return modal(box, { cls: 'tall' });
+}
+
+// 장수 크게 보기: 기본 초상화와, 본 적 있는 각성·타락 그림
+function officerView(o, m) {
+  const f = o.faction ? fac(o.faction) : { name: '재야', color: '#4a4338' };
+  const pics = [{ art: 'o-' + o.id, label: '기본 초상화', seen: true },
+    ...(AWAKEN[o.id] ? [{ art: 'aw-' + AWAKEN[o.id].key, label: '각성 · ' + AWAKEN[o.id].name, seen: m.events.includes('aw:' + AWAKEN[o.id].key), hint: '각성 조건: ' + AWAKEN[o.id].cond }] : []),
+    ...(FALL[o.id] ? [{ art: 'fall-' + FALL[o.id].key, label: '타락 · ' + FALL[o.id].name, seen: m.events.includes('fall:' + FALL[o.id].key), hint: '반지의 유혹에 무너지면 볼 수 있다.' }] : [])];
+  let close;
+  close = modal(h('div', { class: 'ov-view' },
+    h('div', { class: 'ov-head' }, h('b', {}, o.name), h('small', {}, o.title)),
+    h('div', { class: 'ov-tags' }, h('span', { style: `border-color:${f.color}` }, f.name), h('span', {}, RANKS[o.rank].name), h('span', {}, RACES[o.race]), h('span', {}, UNITS[o.unit])),
+    h('div', { class: 'ov-stats' }, o.s.map((v, i) => [h('span', {}, STAT_NAMES[i]), h('div', { class: 'bar' }, h('div', { style: `width:${v}%` })), h('b', {}, v)])),
+    pics.map(p => h('figure', { class: 'ov-pic' + (p.seen ? '' : ' locked') },
+      h('img', { src: (p.seen && artUrl(p.art)) || (p.seen ? portrait(o) : titleArt()), alt: '' }),
+      h('figcaption', {}, p.seen ? p.label : '??? — ' + p.hint))),
+    h('button', { class: 'btn wide', onclick: () => { close?.(); showCard(null, o.id); } }, '장수 카드 보기')), { cls: 'tall' });
 }
 
 // 갤러리·업적 ------------------------------------------------------------

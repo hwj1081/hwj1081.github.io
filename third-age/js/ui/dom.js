@@ -10,7 +10,7 @@ export function h(tag, attrs = {}, ...kids) {
     else if (k === 'html') el.innerHTML = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
   return el;
 }
 
@@ -110,7 +110,7 @@ export function toast(text, ms = 1800) {
 }
 
 // replaceChildren인데 null·false는 건너뛴다
-export const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false));
 
 // 단추를 누를 때 아주 짧은 진동 (안드로이드)
 if (typeof document !== 'undefined') document.addEventListener('pointerdown', e => { if (e.target.closest?.('.btn,.chip,.tabs button,.map-tools button')) buzz(6); }, { capture: true, passive: true });
