@@ -9,7 +9,7 @@ import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.j
 import { runBattle } from './battleview.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
-import { watchLeave, connectCloud } from './storage.js';
+import { watchLeave, connectCloud, wipeSeason } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
 import * as QU from './quest.js';
@@ -56,7 +56,8 @@ function renderTitle() {
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
     <p>조선·명·일본이 맞서는 난세. 장사로 큰돈을 벌고, 영웅과 요괴를 거느려라.</p>
     <div class="btns">
-      ${S ? `<button class="pri" data-act="continue">이어하기 <span class="dim2">(${esc(S.player.name)}, ${E.dateText(S.day)})</span></button>` : ''}
+      ${S ? `<button class="pri" data-act="continue">이어하기${S.season ? ` · ${esc(ON.seasonBadge(S))}` : ''} <span class="dim2">(${esc(S.player.name)}, ${E.dateText(S.day)})</span></button>` : ''}
+      ${(() => { const o = S?.season ? E.load() : E.loadSeason(); return o ? `<button data-act="title-swap">${o.season ? `시즌 ${o.season.n} 이어하기` : '혼자 하기 이어하기'} <span class="dim2">(${esc(o.player.name)}, ${E.dateText(o.day)})</span></button>` : ''; })()}
       <button class="${S ? '' : 'pri'}" data-act="new">새 게임</button>
       <button data-act="import">백업 코드로 불러오기</button>
       ${ON.signedIn() ? '<span class="dim2">클라우드 저장 켜짐</span>' : '<button data-act="on-login">구글 로그인 (다른 기기 기록 불러오기)</button>'}
@@ -70,7 +71,8 @@ function renderCreate() {
   const opt = (key, val, title, sub = '') => `<button class="opt ${d[key] === val ? 'on' : ''}" data-act="draft" data-k="${key}" data-v="${val}"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
   const startCity = { joseon: '한양', ming: '북경', japan: '교토' };
   app.innerHTML = `<section class="create">
-    <h2>상단주 만들기</h2>
+    <h2>${d.season ? `시즌 ${d.season.n} 상단 만들기` : '상단주 만들기'}</h2>
+    ${d.season ? '<p class="dim2">혼자 하던 기록은 그대로 남는다. 모임 모두가 같은 날 시작해 1년 동안 겨룬다.</p>' : ''}
     <h3>이름</h3>
     <input id="nm" maxlength="8" value="${esc(d.name)}" placeholder="이름 (8자까지)" autocomplete="off">
     <h3>출신 나라</h3>
@@ -108,7 +110,7 @@ function render() {
     <header class="hero">${cityArt(c)}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${payChip()}${LV.todoButton()}</div></div>
+        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${S.season ? `<span class="tag" data-act="tab" data-t="company" style="cursor:pointer">${esc(ON.seasonBadge(S))}</span>` : ''}${payChip()}${LV.todoButton()}</div></div>
     </header>
     ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
     <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
@@ -118,7 +120,7 @@ function render() {
   if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
-  XT.checkEnding();
+  if (S.season) ON.seasonTick(S); else XT.checkEnding();
 }
 
 const TABS = {
@@ -705,12 +707,14 @@ document.addEventListener('click', async ev => {
   if (await ON.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
+    case 'title-swap': { if (S) E.save(S); S = S?.season ? E.load() : E.loadSeason(); tab = 'market'; render(); break; }
     case 'title': renderTitle(); break;
     case 'new': draft = { name: '', nation: 'joseon', gender: 'm', job: 'sword', perk: 'haggle' }; renderCreate(); break;
     case 'draft': draft[el.dataset.k] = el.dataset.v; renderCreate(); break;
     case 'start':
       if (!draft.name) { toast('이름을 지어 주세요'); $('#nm').focus(); break; }
-      S = E.newGame(draft); tab = 'market'; sfx.gong(); render();
+      if (S) E.save(S);   // 시즌 상단을 만들 때도 지금 기록은 저장해 둔다
+      S = E.newGame(draft); if (draft.season) { S.season = draft.season; E.save(S); ON.flush(); } tab = 'market'; sfx.gong(); render();
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
     case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;
@@ -897,6 +901,7 @@ document.addEventListener('click', async ev => {
     case 'reset': {
       const ok = await modal('<h3>처음부터</h3><p>지금 게임이 지워진다. 백업 코드를 먼저 만들어 두는 것이 좋다.</p>', [{ label: '지우고 새로 하기', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
       if (!ok) break;
+      if (S?.season) { wipeSeason(); S = E.load(); toast('시즌 기록을 지웠다. 혼자 하기 기록으로 돌아왔다.'); if (S) render(); else renderTitle(); break; }
       E.wipe(); S = null; renderTitle(); break;
     }
   }
@@ -945,7 +950,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 // 시작
 renderTitle();
 watchLeave(() => S);
-ON.init({ runBattle, getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
+ON.init({ runBattle, newSeasonChar: season => { if (S) E.save(S); draft = { name: S?.player.name || '', nation: 'joseon', gender: S?.player.gender || 'm', job: 'sword', perk: 'haggle', season }; renderCreate(); }, getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

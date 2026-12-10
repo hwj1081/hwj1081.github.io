@@ -42,6 +42,15 @@ service cloud.firestore {
         allow read, create, update: if isMember(code);
       }
 
+      // 시즌(공유 세상): 시즌 문서는 모임 사람 누구나, 거래 흐름·점수는 각자 자기 것만 쓴다
+      match /season/{sid} {
+        allow read, create, update: if isMember(code);
+        match /flow/{uid} {
+          allow read: if isMember(code);
+          allow write: if isMember(code) && me() == uid;
+        }
+      }
+
       // 선물: 보낸 사람이 만들고, 받는 사람이 받으면서 지운다
       match /gifts/{id} {
         allow create: if isMember(code)
