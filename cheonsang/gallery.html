@@ -12,6 +12,7 @@
 :root { --bg: #120e0a; --bg2: #1c1610; --line: #3a2e20; --ink: #eadfc8; --ink2: #a99a80; --gold: #e0b866; --gold2: #b48a3f; --serif: 'Nanum Myeongjo', serif; }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 14px/1.5 'Noto Sans KR', system-ui, sans-serif; padding-bottom: 60px; }
+#fs { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #2b241dcc; color: #f3ead6; font-size: 18px; cursor: pointer; }
 header { position: sticky; top: 0; z-index: 5; background: linear-gradient(#120e0a, #120e0aee); padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
 h1 { font: 800 22px var(--serif); color: var(--gold); letter-spacing: 1px; }
 h1 small { font: 400 12px 'Noto Sans KR'; color: var(--ink2); margin-left: 8px; letter-spacing: 0; }
@@ -65,6 +66,7 @@ h3 { font: 700 14px var(--serif); color: var(--ink2); margin: 14px 0 6px; }
 </head>
 <body>
 <header>
+  <button id="fs" type="button" aria-label="전체화면">⛶</button>
   <h1>天商 장수 도감<small id="sum"></small></h1>
   <div class="bar"><input id="q" type="search" placeholder="이름·나라·역할 검색 (예: 방패, 조선, 구미호)"></div>
   <div class="chips" id="chips"></div>
@@ -184,6 +186,13 @@ function apply() {
 chips.onclick = e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.k; chips.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); apply(); scrollTo(0, 0); };
 document.getElementById('q').oninput = apply;
 
+// 전체화면: 처음 화면을 누르면(브라우저 규칙상 손길이 필요) 자동으로 전체화면, ⛶로 껐다 켬
+const fsEl = document.documentElement, fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsReq = () => { try { const r = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen)?.call(fsEl); r?.catch?.(() => {}); } catch (e) { /* */ } };
+const fsOff = () => { try { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); } catch (e) { /* */ } };
+document.getElementById('fs').onclick = e => { e.stopPropagation(); fsOn() ? fsOff() : fsReq(); };
+let fsDone = false;
+document.addEventListener('pointerdown', e => { if (!fsDone && !fsOn() && !e.target.closest('#fs')) { fsDone = true; fsReq(); } });
 // 크게 보기: 화면에 맞춤, 이전/다음(버튼·좌우 밀기·방향키), 바깥을 누르거나 ✕로 닫기
 const lb = document.getElementById('lb'); let lbList = [], lbAt = 0;
 const lbSrc = el => (el.style.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/) || [])[1];
