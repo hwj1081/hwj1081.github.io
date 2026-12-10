@@ -264,7 +264,7 @@ function renderOffice() {
       <div class="stat">공적 ${merit}${next ? ` / 다음 관직까지 ${next}` : ' (최고 관직)'} · 이곳 세금 ${Math.round(E.taxRate(S, c) * 100)}%</div>
       ${next ? `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, 100 * merit / next)}%"></i></div>` : ''}
       ${E.rankBlock(S, owner) ? `<div class="gold" style="margin-top:6px">다음 관직 조건: ${esc(E.rankBlock(S, owner))}${merit >= next ? ' (공적은 채움)' : ''}</div>` : ''}
-      <div class="dim2" style="margin-top:6px">관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)가 늘며, 영웅이 주점에 나타난다.</div>
+      <div class="dim2" style="margin-top:6px">관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)·교역대 자리가 늘며, 높은 관직이면 특산품 독점과 장수 지휘가 열린다.</div>
       ${E.hostile(S, owner) ? '<div class="up" style="margin-top:6px">이 나라는 당신을 적으로 여긴다. 세금 15%.</div>' : ''}</div>`;
   const wars = S.wars.filter(w => w.att === owner || w.def === owner || w.side);
   for (const w of wars) {
@@ -354,7 +354,7 @@ function renderMap() {
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${H.den ? '두령' : '보스'} 도전</button></div></div>
       ${LV.huntExtras(h)}
-      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령' : '보스'}이 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
+      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령이' : '보스가'} 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;

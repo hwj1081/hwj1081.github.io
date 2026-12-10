@@ -67,7 +67,7 @@ export function renderSmith() {
       <div class="stat ${u.eq?.r ? 'gold' : ''}">${esc(M.eqName(u, 'r'))}</div></div><span class="gold">›</span></button>`).join('');
   const bag = P.bag.map((it, i) => bagRow(it, i, `<button class="sm" data-act="salvage" data-i="${i}">분해</button>`)).join('');
   return `<div class="sec">재료</div><div class="card">${mats}</div>
-    <div class="dim2" style="margin:0 12px 6px">철·가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴(잡귀, 보스)에게서만.</div>
+    <div class="dim2" style="margin:0 12px 6px">철·가죽은 사냥과 전투에서도 떨어진다. 싸워서 영석이 떨어지는 것은 요괴뿐(잡귀는 가끔, 요괴 보스는 3개). 그 밖엔 시련의 탑 첫 돌파·주간 강적 보상과 장비 분해로 얻는다.</div>
     <div class="sec">장비 · 실패 없는 강화</div>${rows}
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
     ${bag ? `<div class="card">${bag}</div>` : '<div class="empty">비어 있다. 장비를 빼거나 용병을 내보내면 여기로 온다. 보스를 이기면 전설 장신구가 나오기도 한다.</div>'}
