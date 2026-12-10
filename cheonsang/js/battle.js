@@ -15,7 +15,7 @@ export function traitOf(tid, lv, rarity) {
 }
 
 export const PARTY_SCALE = 0.15;
-const bigUp = (f, big) => { f.maxHp = f.hp = Math.round(f.maxHp * big); f.atk = Math.round(f.atk * (1 + (big - 1) / 3)); };
+export const bigUp = (f, big) => { f.maxHp = f.hp = Math.round(f.maxHp * big); f.atk = Math.round(f.atk * (1 + (big - 1) / 3)); };
 export function createBattle(s, partyUnits, enemyList) {
   const allies = partyUnits.map((u, i) => {
     const st = unitStats(s, u), T = UNITS[u.tid];
@@ -288,7 +288,7 @@ export function step(b, dt) {
       f.gauge -= 100;
       if (has(f, 'regen') && f.hp < f.maxHp) { const h = Math.round(f.maxHp * 0.05 / fatigue(b) ** 2); f.hp = Math.min(f.maxHp, f.hp + h); ev.push({ type: 'heal', id: f.id, amt: h }); }
       if (f.boss && bossTurn(b, f, ev)) { checkOver(b, ev); continue; }
-      if (canSkill(f) && (f.side === 'e' || b.autoSkill)) ev.push(...useSkill(b, f.id));
+      if (canSkill(f) && (f.side === 'e' || b.autoSkill || f.auto)) ev.push(...useSkill(b, f.id));
       else if (!(f.role === 'med' && mend(b, f, ev))) attack(b, f, ev);
       checkOver(b, ev);
     }

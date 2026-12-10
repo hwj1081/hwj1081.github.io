@@ -45,13 +45,16 @@ export function rankHtml(rec) {
     <small class="drsub">받음 ${n(a.taken)}${a.healed ? ` · 치료 ${n(a.healed)}` : ''}</small></div>`).join('')}</div>`;
 }
 
-export function runBattle(s, { title, enemies, ctx, build, custom }) {
+// 실시간 협동: host = 방장(계산하고 사건을 보냄), mirror = 다른 사람(받은 사건을 재생). me = 내 uid (내 용병만 누를 수 있다)
+export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me }) {
   const k = ctx?.kind;
   music(k === 'tower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
     : (k === 'weekly' || ctx?.boss || enemies.some(e => ENEMIES[e.eid]?.boss || UNITS[e.tid || e.eid]?.rarity === 4)) ? 'battle_boss' : 'battle');
   return new Promise(resolve => {
-    const b = build ? build() : createBattle(s, partyUnits(s), enemies);
-    b.autoSkill = pref.auto;
+    const b = mirror ? mirror.b : build ? build() : createBattle(s, partyUnits(s), enemies);
+    const mine = f => f.owner == null || f.owner === me;
+    b.autoSkill = host || mirror ? false : pref.auto;
+    if (host) for (const f of b.allies) if (f.owner === me) f.auto = pref.auto;
     const root = $('#battle');
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
     const bgUrl = cityArtUrl(bgCity);
@@ -64,9 +67,9 @@ export function runBattle(s, { title, enemies, ctx, build, custom }) {
           : `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
       <div class="hint">금빛으로 빛나는 아군 카드를 누르면 필살기!</div>
       <div class="bt-ctl">
-        <button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>
+        ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
         <button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>
-        <button data-c="skip">건너뛰기</button>
+        ${host || mirror ? '' : '<button data-c="skip">건너뛰기</button>'}
       </div>`;
     root.hidden = false;
     const els = {};
@@ -124,7 +127,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom }) {
           const F = els[e.id].f, SK = SKILLS[F.skill];
           theme = skillTheme(F.skill, SK); themeUntil = b.t + 0.05;
           sfx.theme(theme);
-          XV.cutin(root, portrait(F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid, { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
+          XV.cutin(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
           XV.skillFx(root, theme, F.side === 'e');
           blink(els[e.id].el, 'atk', 700);
           fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
@@ -136,20 +139,43 @@ export function runBattle(s, { title, enemies, ctx, build, custom }) {
       for (const id in els) {
         const o = els[id], { f, hp, sp, el } = o;
         if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
-        if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', f.side === 'a' && canSkill(f) && !b.over); }
+        if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', f.side === 'a' && mine(f) && canSkill(f) && !b.over); }
       }
     };
     const loop = now => {
       if (done) return;
       let dt = Math.min(0.1, (now - last) / 1000) * pref.speed; last = now;
-      while (dt > 0 && !b.over) { const d = Math.min(0.05, dt); handle(step(b, d)); dt -= d; }
+      if (mirror) {   // 방장이 보낸 사건을 그대로 재생하고 체력·기력을 맞춘다
+        for (const fr of mirror.take()) {
+          for (const e of fr.ev || []) if (e.type === 'spawn' && e.f && !b.enemies.some(x => x.id === e.id)) b.enemies.push(e.f);
+          for (const [id, hp, sp] of fr.st || []) { const f = b.allies.find(x => x.id === id) || b.enemies.find(x => x.id === id); if (f) { f.hp = hp; f.sp = sp; } }
+          b.t = fr.t || b.t;
+          const fid = id => b.allies.find(x => x.id === id) || b.enemies.find(x => x.id === id);
+          for (const e of fr.ev || []) {   // 전투 기록(준 피해·받은 피해·치료)도 따라 쌓는다
+            if (e.type === 'hit') { const a = fid(e.from), t = fid(e.to); if (a) a.dealt = (a.dealt || 0) + e.dmg; if (t) t.taken = (t.taken || 0) + e.dmg; }
+            if (e.type === 'heal' && e.from) { const a = fid(e.from); if (a) a.healed = (a.healed || 0) + e.amt; }
+          }
+          handle(fr.ev || []);
+          if (done) return;
+        }
+        if (mirror.gone()) { finish('lose'); return; }
+      } else {
+        if (host) for (const fid of host.poll()) { const ev = useSkill(b, fid); handle(ev); host.push(ev); }
+        while (dt > 0 && !b.over) { const d = Math.min(0.05, dt); const ev = step(b, d); handle(ev); host?.push(ev); dt -= d; }
+        host?.flush(b);
+      }
       paint();
       if (!done) requestAnimationFrame(loop);
     };
-    root.querySelectorAll('.ft.a').forEach(el => el.onclick = () => handle(useSkill(b, el.dataset.id)));
-    root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed % 3 + 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed > 1); savePref(); };
-    root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
-    root.querySelector('[data-c="skip"]').onclick = () => { if (!done) finish(runToEnd(b)); };
+    root.querySelectorAll('.ft.a').forEach(el => el.onclick = () => {
+      const f = b.allies.find(x => x.id === el.dataset.id);
+      if (!f || !mine(f)) return;
+      if (mirror) { if (canSkill(f)) mirror.skill(f.id); return; }
+      const ev = useSkill(b, el.dataset.id); handle(ev); host?.push(ev);
+    });
+    if (!mirror) root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed % 3 + 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed > 1); savePref(); };
+    root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; if (host || mirror) { for (const f of b.allies) if (f.owner === me) f.auto = pref.auto; mirror?.auto(pref.auto); } else b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
+    root.querySelector('[data-c="skip"]')?.addEventListener('click', () => { if (!done) finish(runToEnd(b)); });
 
     async function finish(result) {
       if (done) return;

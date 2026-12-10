@@ -1,6 +1,10 @@
 {
   "rules": {
-    ".read": false,
-    ".write": false
+    "rooms": {
+      "$code": { ".read": "auth != null", ".write": "auth != null" }
+    },
+    "coop": {
+      "$code": { ".read": "auth != null", ".write": "auth != null" }
+    }
   }
 }

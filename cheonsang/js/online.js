@@ -1,10 +1,10 @@
 // 온라인(멀티 1단계): 구글 로그인, 클라우드 저장, 동료 상단(초대 코드), 순위표, 본거지 구경, 선물.
 // Firebase는 이 폴더 안의 js/vendor/firebase.js에서 필요할 때만 불러온다(혼자 하기·오프라인에는 영향 없음).
-import { $, esc, won, toast, modal } from './kit.js';
+import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier } from './data.js';
-import { snapTeam, fromSnap, createBattle } from './battle.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier, toOldLv } from './data.js';
+import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE } from './battle.js';
 import { setSaveHook, saveSeasonJson, wipeSeason } from './storage.js';
 
 const CFG = {
@@ -21,7 +21,7 @@ const K_JOIN = 'cheonsang.joinCode';  // 초대 링크로 들어왔을 때 받�
 export const MAX_MEMBERS = 8;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-let fb = null, auth = null, db = null, user = null, booting = null;
+let fb = null, auth = null, db = null, rtdb = null, fbApp = null, user = null, booting = null;
 let ctx = { getS: () => null, setS: () => {}, render: () => {} };
 let guild = null;          // { code, name, owner, members: [uid] }
 let members = [];          // 동료들의 공개 정보
@@ -59,7 +59,7 @@ async function boot() {
   if (booting) return booting;
   booting = (async () => {
     fb = await import('./vendor/firebase.js');
-    const app = fb.initializeApp(CFG);
+    const app = fb.initializeApp(CFG); fbApp = app;
     auth = fb.getAuth(app);
     db = fb.getFirestore(app);
     try { await fb.setPersistence(auth, fb.browserLocalPersistence); } catch (e) { /* */ }
@@ -485,6 +485,7 @@ export async function refresh(render = true) {
         gifts = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
         await loadRaid();
         await loadSeason();
+        try { watchRooms(); } catch (e) { /* */ }
       }
     }
     lastErr = '';
@@ -723,6 +724,207 @@ function seasonHtml(S) {
     </div>`;
 }
 
+// ---------- 4단계: 실시간 협동 전투 (Realtime Database) ----------
+// 방장 폰이 전투를 계산하고, 사건과 체력을 rooms/{모임}/{방}/frames로 보낸다. 다른 사람은 같은 화면을 재생하고 자기 용병 필살기만 누른다.
+const DIFF = { 1: { name: '보통', mult: 1 }, 2: { name: '어려움', mult: 1.4 }, 3: { name: '지옥', mult: 2 } };
+let room = null, roomId = null, roomOff = null, roomOpen = false, coopLive = null;
+let openRooms = {}, roomsOff = null;
+const R = (...p) => fb.dbRef(rtdb, ['rooms', guild.code, ...p].join('/'));
+const C = (...p) => fb.dbRef(rtdb, ['coop', guild.code, ...p].join('/'));   // 전투 프레임·입력은 방 목록과 따로 (목록이 가벼워지게)
+const clean = o => JSON.parse(JSON.stringify(o));
+const getRtdb = () => (rtdb ??= fb.getDatabase(fbApp));
+const perHead = n => Math.max(1, Math.min(4, Math.floor(8 / Math.max(1, n))));
+// 모임의 열린 방 목록을 지켜본다
+function watchRooms() {
+  if (!guild || roomsOff) return;
+  getRtdb();
+  roomsOff = fb.onValue(fb.dbRef(rtdb, 'rooms/' + guild.code), snap => {
+    openRooms = snap.val() || {};
+    for (const [id, r] of Object.entries(openRooms)) if (!r?.host || Date.now() - (r.at || 0) > 3 * 3600000) delete openRooms[id];
+    if (roomId && !openRooms[roomId]) leftRoom('방이 닫혔다.');
+    else if (roomId) { room = openRooms[roomId]; if (roomOpen) drawRoom(); maybeStart(); }
+    ctx.render();
+  }, () => {});
+}
+function myUnitsSnap(S, n) {
+  const ids = (S.online?.coop || []).filter(id => S.party.includes(id) || S.units.some(u => u.uid === id));
+  let units = ids.map(id => S.units.find(u => u.uid === id)).filter(Boolean);
+  if (!units.length) units = E.partyUnits(S);
+  return snapTeam(S, units.slice(0, n), artOf(S)).map(x => ({ ...x, owner: user.uid }));
+}
+export async function openRoom() {
+  const S = ctx.getS();
+  if (!S || !guild) return;
+  await run(async () => {
+    getRtdb();
+    const ref = fb.dbPush(R());
+    roomId = ref.key;
+    await fb.dbSet(ref, { host: user.uid, hostName: S.player.name, state: 'lobby', at: Date.now(), foe: { eid: RAID_BOSSES[0], diff: 1 },
+      members: { [user.uid]: { name: S.player.name, units: myUnitsSnap(S, 4), at: Date.now() } } });
+    fb.onDisconnect(ref).remove();
+    watchRooms();
+  });
+  showRoom();
+}
+export async function joinRoom(id) {
+  const S = ctx.getS(), r = openRooms[id];
+  if (!S || !r) return;
+  if (r.state !== 'lobby') { toast('이미 싸우는 중인 방이다.'); return; }
+  const n = Object.keys(r.members || {}).length;
+  if (n >= 8) { toast('방이 가득 찼다.'); return; }
+  roomId = id;
+  await run(async () => {
+    const mref = R(id, 'members', user.uid);
+    await fb.dbSet(mref, { name: S.player.name, units: myUnitsSnap(S, 4), at: Date.now() });
+    fb.onDisconnect(mref).remove();
+  });
+  showRoom();
+}
+function leftRoom(msg) {
+  if (msg && roomId) toast(msg);
+  room = null; roomId = null; roomOpen = false; coopLive = null;
+  if ($('#sheet .coop')) closeSheet();
+}
+export async function leaveRoom() {
+  if (!roomId) return;
+  const id = roomId, host = room?.host === user.uid;
+  leftRoom();
+  try { if (host) { await fb.dbRemove(R(id)); await fb.dbRemove(C(id)); } else await fb.dbRemove(R(id, 'members', user.uid)); } catch (e) { /* */ }
+  ctx.render();
+}
+function showRoom() { roomOpen = true; room = openRooms[roomId] || room; drawRoom(true); }
+function drawRoom(first) {
+  const S = ctx.getS();
+  if (!room) return;
+  const ms = Object.entries(room.members || {}), n = ms.length, per = perHead(n);
+  const isHost = room.host === user.uid, D = ENEMIES[room.foe?.eid];
+  const lv = coopLevel(room);
+  const html = `<div class="coop"><h3>함께 싸우기</h3><p class="dim2">방장 ${esc(room.hostName)} · ${n}/8명 · 한 사람당 ${per}명까지 출전 (모두 합쳐 8명)</p>
+    <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div><b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
+      <div class="dim2">${(m.units || []).slice(0, per).map(x => `${esc(x.name)} Lv${Math.round(x.lv)}`).join(', ') || '용병 없음'}</div></div>`).join('')}</div>
+    <div class="row" style="gap:6px;margin:8px 0"><button class="sm" data-act="on-coop-units">내 출전 용병 고르기</button></div>
+    <div class="sec">상대</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div><b>${esc(D?.name || '?')}</b> Lv${lv} · ${DIFF[room.foe?.diff || 1].name}</div>
+      ${isHost ? `<div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm ${room.foe?.eid === e ? 'pri' : ''}" data-act="on-coop-foe" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>
+        <div class="row" style="gap:4px">${Object.entries(DIFF).map(([k, d]) => `<button class="sm ${+room.foe?.diff === +k ? 'pri' : ''}" data-act="on-coop-diff" data-d="${k}">${d.name}</button>`).join('')}</div>` : '<div class="dim2">상대는 방장이 고른다.</div>'}
+      <div class="dim2">레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다. 지거나 끊겨도 잃는 것은 없다.</div>
+    </div>
+    <div class="two" style="margin-top:10px"><button data-act="on-coop-leave">${isHost ? '방 닫기' : '나가기'}</button>${isHost ? `<button class="pri" data-act="on-coop-start" ${n < 1 ? 'disabled' : ''}>싸움 시작</button>` : '<button disabled>방장이 시작하길 기다리는 중…</button>'}</div></div>`;
+  if (first || !$('#sheet .coop')) openSheet(html); else $('#sheet').innerHTML = html;
+}
+const coopAllies = r => { const ms = Object.entries(r.members || {}), per = perHead(ms.length); return ms.flatMap(([, m]) => (m.units || []).slice(0, per)).slice(0, 8); };
+const coopLevel = r => { const a = coopAllies(r); return Math.max(1, Math.round(a.reduce((t, x) => t + x.lv, 0) / Math.max(1, a.length))); };
+export async function coopUnits() {
+  const S = ctx.getS();
+  if (!S || !room) return;
+  const per = perHead(Object.keys(room.members || {}).length);
+  const cur = new Set(S.online?.coop || E.partyUnits(S).map(u => u.uid));
+  let pickSet = new Set([...cur].slice(0, per));
+  const list = [...S.units].sort((a, b) => E.unitTier(b) - E.unitTier(a) || b.lv - a.lv);
+  const draw = () => `<h3>출전 용병 (${per}명까지)</h3><div style="display:grid;gap:4px;max-height:55vh;overflow:auto">${list.map(u => `<button class="sm ${pickSet.has(u.uid) ? 'pri' : ''}" data-cu="${u.uid}">${esc(E.unitName(S, u))} Lv${Math.round(u.lv)}</button>`).join('')}</div>`;
+  const tap = e => { const b = e.target.closest('[data-cu]'); if (!b) return; e.stopPropagation(); const id = +b.dataset.cu;
+    if (pickSet.has(id)) pickSet.delete(id); else if (pickSet.size < per) pickSet.add(id); else toast(`${per}명까지`);
+    $('#modal').querySelector('div[style*="max-height"]').outerHTML = draw().replace(/^<h3>.*?<\/h3>/, ''); };
+  document.addEventListener('click', tap, true);
+  const ok = await modal(draw(), [{ label: '취소', value: false }, { label: '정하기', cls: 'pri', value: true }]);
+  document.removeEventListener('click', tap, true);
+  if (!ok || !pickSet.size) return;
+  (S.online ??= {}).coop = [...pickSet];
+  E.save(S);
+  await fb.dbUpdate(R(roomId, 'members', user.uid), { units: myUnitsSnap(S, per), at: Date.now() });
+}
+export async function coopFoe(eid, diff) {
+  if (!room || room.host !== user.uid) return;
+  await fb.dbUpdate(R(roomId, 'foe'), { ...(eid ? { eid } : {}), ...(diff ? { diff: +diff } : {}) });
+}
+// 방장: 전투 준비 → setup을 올리고 시작
+export async function coopStart() {
+  const S = ctx.getS();
+  if (!room || room.host !== user.uid || room.state !== 'lobby') return;
+  const allies = coopAllies(room).map((x, i) => ({ ...x }));
+  const lv = coopLevel(room), d = DIFF[room.foe.diff || 1];
+  const foe = { eid: room.foe.eid, lv, mult: d.mult };
+  const b = createBattle({ ...S, guest: null }, [], [foe]);
+  b.allies = fromSnap(allies, 'a', 'c').map((f, i) => ({ ...f, owner: allies[i].owner, name: allies[i].name }));
+  b.big = 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
+  if (b.big > 1) for (const f of b.enemies) bigUp(f, b.big);
+  for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['flee'].includes(a));
+  const plain = f => JSON.parse(JSON.stringify(f));
+  await fb.dbRemove(C(roomId)).catch(() => {});
+  fb.onDisconnect(C(roomId)).remove();
+  await fb.dbUpdate(R(roomId), { state: 'battle', setup: { allies: b.allies.map(plain), enemies: b.enemies.map(plain), lv, diff: room.foe.diff || 1, eid: foe.eid } });
+  coopLive = { b, foe };
+  runCoop(true);
+}
+// 다른 사람: 방 상태가 battle이 되면 재생 시작
+function maybeStart() {
+  if (!room || room.state !== 'battle' || coopLive || room.host === user.uid || !room.setup) return;
+  const st = room.setup;
+  const b = { allies: st.allies.map(f => ({ ...f })), enemies: st.enemies.map(f => ({ ...f })), t: 0, over: null, autoSkill: false, extra: [], big: 1, forms: [], bond: null };
+  coopLive = { b, mirror: true };
+  runCoop(false);
+}
+async function runCoop(isHost) {
+  const S = ctx.getS(), id = roomId, live = coopLive;
+  roomOpen = false; closeSheet();
+  const setup = isHost ? null : room.setup;
+  const lv = isHost ? coopLevel(room) : setup.lv, diff = isHost ? (room.foe.diff || 1) : setup.diff, eid = isHost ? room.foe.eid : setup.eid;
+  const title = `함께 싸우기 · ${ENEMIES[eid].name} (${DIFF[diff].name})`;
+  const queue = [], offs = [];
+  let seq = 0, buf = [], lastSend = 0, gone = false;
+  const inputs = [];
+  // 접속 상태: 방 멤버 목록에서 빠지면 그 사람 용병은 자동으로
+  if (isHost) offs.push(fb.onChildAdded(C(id, 'inputs'), snap => { const v = snap.val(); if (v) { inputs.push(v); fb.dbRemove(snap.ref).catch(() => {}); } }));
+  if (!isHost) offs.push(fb.onChildAdded(C(id, 'frames'), snap => { const v = snap.val(); if (v) queue.push(v); }));
+  offs.push(fb.onValue(R(id), snap => { if (!snap.exists()) gone = true; else if (isHost) { const m = snap.val().members || {}; for (const f of live.b.allies) if (f.owner && f.owner !== user.uid) f.auto = f.auto || !m[f.owner]; } }));
+  const host = isHost ? {
+    poll: () => { const out = []; for (const v of inputs.splice(0)) { const f = live.b.allies.find(x => x.id === v.fid); if (!f || f.owner !== v.uid) continue; if (v.auto != null) { for (const g of live.b.allies) if (g.owner === v.uid) g.auto = !!v.auto; } else out.push(v.fid); } return out; },
+    push: ev => { for (const e of ev) { if (e.type === 'spawn') { const f = live.b.enemies.find(x => x.id === e.id); buf.push({ ...e, f: f ? JSON.parse(JSON.stringify(f)) : null }); } else buf.push(e); } if (ev.some(e => e.type === 'end')) host.flush(live.b, true); },
+    flush: (b, force) => {
+      const now = performance.now();
+      if (!force && now - lastSend < 150) return;
+      lastSend = now;
+      const st = [...b.allies, ...b.enemies].map(f => [f.id, Math.round(f.hp), Math.round(f.sp)]);
+      fb.dbSet(fb.dbPush(C(id, 'frames')), clean({ n: seq++, t: Math.round(b.t * 100) / 100, ev: buf, st })).catch(() => {});
+      buf = [];
+    },
+  } : null;
+  const mirror = isHost ? null : {
+    b: live.b,
+    take: () => queue.splice(0).sort((a, b) => a.n - b.n),
+    skill: fid => fb.dbSet(fb.dbPush(C(id, 'inputs')), { uid: user.uid, fid }).catch(() => {}),
+    auto: v => { const f = live.b.allies.find(x => x.owner === user.uid); if (f) fb.dbSet(fb.dbPush(C(id, 'inputs')), { uid: user.uid, fid: f.id, auto: v }).catch(() => {}); },
+    gone: () => gone,
+  };
+  await ctx.runBattle(S, {
+    title, enemies: [{ eid, lv }], ctx: { kind: 'coop', boss: true }, me: user.uid,
+    build: isHost ? () => live.b : undefined, host, mirror,
+    custom: async win => {
+      for (const o of offs) try { o(); } catch (e) { /* */ }
+      if (isHost) { try { await fb.dbUpdate(R(id), { state: 'done', result: win ? 'win' : 'lose' }); } catch (e) { /* */ } setTimeout(() => { fb.dbRemove(R(id)).catch(() => {}); fb.dbRemove(C(id)).catch(() => {}); }, 4000); }
+      coopLive = null; room = null; roomId = null;
+      if (!win) return { html: `<h3>패배</h3><p>${gone && !isHost ? '방장과 연결이 끊겼다. ' : ''}함께 싸운 용병들이 물러났다. 잃은 것은 없다.</p>` };
+      const o = toOldLv(lv), k = DIFF[diff].mult;
+      const gold = Math.round(o * 12 * 4 * 3 * k / 10) * 10, spirit = 1 + diff, star = diff >= 2 ? diff - 1 : 0;
+      S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
+      E.save(S);
+      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p>` };
+    },
+  });
+  ctx.render();
+}
+function coopHtml() {
+  if (!guild) return '';
+  const list = Object.entries(openRooms);
+  return `<div class="sec">함께 싸우기 (실시간)</div>
+    <div class="card" style="display:grid;gap:6px">
+      ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
+      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp"><b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
+      <div class="dim2">모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
+    </div>`;
+}
+
 // ---------- 화면 ----------
 export function render() {
   const S = ctx.getS();
@@ -760,6 +962,7 @@ export function render() {
       ${pj && pj !== guild.code ? `<button class="sm" data-act="on-join" data-code="${esc(pj)}">받은 초대(${esc(pj)})로 모임 옮기기</button>` : ''}
     </div>
     ${gifts.length ? `<div class="sec">받은 선물 ${gifts.length}</div><div class="card" style="display:grid;gap:6px">${gifts.map(g => `<div class="row" style="align-items:center;gap:6px"><span class="sp"><b>${esc(g.fromName)}</b> → ${esc(giftText(g))}</span><button class="sm pri" data-act="on-claim" data-id="${esc(g.id)}">받기</button></div>`).join('')}</div>` : ''}
+    ${coopHtml()}
     ${seasonHtml(S)}
     ${raidHtml()}
     <div class="sec">지원군</div>
@@ -809,6 +1012,14 @@ export async function handle(a, el) {
     case 'on-share': await share(); return true;
     case 'on-claim': await claimGift(el.dataset.id); return true;
     case 'on-view': view(el.dataset.uid); return true;
+    case 'on-coop-open': await openRoom(); return true;
+    case 'on-coop-join': await joinRoom(el.dataset.id); return true;
+    case 'on-coop-show': showRoom(); return true;
+    case 'on-coop-leave': await leaveRoom(); return true;
+    case 'on-coop-units': await coopUnits(); return true;
+    case 'on-coop-foe': await coopFoe(el.dataset.e, null); return true;
+    case 'on-coop-diff': await coopFoe(null, el.dataset.d); return true;
+    case 'on-coop-start': await coopStart(); return true;
     case 'on-season-start': await startSeason(); return true;
     case 'on-season-join': joinSeason(); return true;
     case 'on-season-go': switchTo('season'); return true;
