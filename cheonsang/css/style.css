@@ -867,3 +867,4 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 .stl { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
 .stl .pay { cursor: pointer; }
 .btnlink { display: block; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); text-decoration: none; }
+.setinfo { font-size: 12px; line-height: 1.5; margin: 0 0 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }

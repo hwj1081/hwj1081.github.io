@@ -3,7 +3,7 @@ import { CITIES, GOODS, UNITS, MATS, SHOP, CARAVAN, MONOPOLY, RANKS, PRICE_MULT,
 import * as E from './engine.js';
 import * as X from './economy.js';
 import * as M from './smith.js';
-import { SETS, SET_ORDER, defaultSet, weaponName, ROLE_STAT, STAT_FMT, SUB_NAME } from './gear.js';
+import { SETS, SET_ORDER, defaultSet, itemSet, charmSet, weaponName, ROLE_STAT, STAT_FMT, SUB_NAME } from './gear.js';
 import * as G from './gamble.js';
 import * as Q_ from './quest.js';
 import { FACTIONS } from './data.js';
@@ -99,6 +99,10 @@ export function openEquip(uid) {
     if (k !== 'r') {
       craftBtn = `<button data-act="craft" data-u="${uid}" data-k="${k}" data-s="${cs}" ${cr ? '' : 'disabled'}>${cr ? `${SETS[cs].icon} ${cr.name}${k === 'w' ? ' ' + weaponName(T) : ' 갑옷'} 제작<small>${won(cr.cost)} · ${matTxt(cr.mats)}</small>` : '최고 등급'}</button>`;
       if (cr) setPick = `<div class="setpick"><span class="dim2">만들 계열</span>${SET_ORDER.map(x => `<button class="sm ${x === cs ? 'pri' : ''}" data-act="cset" data-u="${uid}" data-k="${k}" data-s="${x}">${SETS[x].icon} ${SETS[x].name}</button>`).join('')}</div>`;
+      if (cr) {   // 고른 계열이 무엇을 올리는지, 만들면 몇 벌이 되는지
+        const after = ['w', 'a', 'r'].filter(sl => sl === k || itemSet(u.eq?.[sl], sl) === cs).length, S2 = SETS[cs];
+        setPick += `<div class="setinfo"><b>${S2.icon} ${S2.name}</b> <span class="${after >= 2 ? 'gold' : ''}">2개: ${S2.desc2}</span> · <span class="${after >= 3 ? 'gold' : ''}">3개: ${S2.desc3}</span><br><span class="dim2">이걸로 만들면 ${S2.name} ${after}/3${after >= 2 ? ' — 효과가 켜진다' : ''}</span></div>`;
+      }
     }
     const enhBtn = `<button class="pri" data-act="enh" data-u="${uid}" data-k="${k}" ${en ? '' : 'disabled'}>${en ? `+${en.next} 강화<small>${won(en.cost)} · ${MATS[en.mat].name} 1</small>` : (it ? '최대 강화' : '장비 없음')}</button>`;
     const pv = (cr ? `<div class="pv">제작하면 ${previewText(s, u, k, { tier: cr.tier, plus: Math.floor((it?.plus || 0) / 2), set: cs, ax: it?.ax })} <span class="dim2">(부가 옵션은 새로 1~2개)</span></div>` : '')
@@ -134,7 +138,7 @@ function charmMaker(s, u) {
   const ok = s.player.gold >= CHARM_CRAFT.cost && Object.entries(CHARM_CRAFT.mats).every(([m, n]) => (s.player.mats[m] || 0) >= n);
   return `<div class="dim2" style="margin:6px 0 4px">장신구 만들기 · ${won(CHARM_CRAFT.cost)} · ${matTxt(CHARM_CRAFT.mats)}${u.eq.r ? ' (지금 것은 가방으로)' : ''}</div>
     <div class="charms">${M.CRAFTABLE_CHARMS.map(k => `<button class="charm" data-act="charm-make" data-u="${u.uid}" data-c="${k}" ${ok ? '' : 'disabled'}>
-      <b>${CHARMS[k].icon}</b>${esc(CHARMS[k].name)}<small>${M.itemBonus({ slot: 'r', kind: k, plus: 0 })}</small></button>`).join('')}</div>`;
+      <b>${CHARMS[k].icon}</b>${esc(CHARMS[k].name)}<small>${M.itemBonus({ slot: 'r', kind: k, plus: 0 })}</small><small class="dim2">${SETS[charmSet(k)].icon} ${SETS[charmSet(k)].name} 계열</small></button>`).join('')}</div>`;
 }
 
 export function equipLines(u) {
