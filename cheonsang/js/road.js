@@ -1,14 +1,14 @@
 // 길 위의 사건: 이동 중 드물게 일어나는 선택형 사건 (DOM 없음)
 // rollRoad(s)가 사건을 고르고, 화면이 선택지를 보여 준 뒤 choose(s, ev, i)로 결과를 얻는다.
 // 결과: { text, fight?: 적 목록, title?, after?(s, win) → 글 }
-import { GOODS, CITIES } from './data.js';
+import { GOODS, CITIES, toOldLv } from './data.js';
 import { partyUnits, unitStats, avgLevel, cargoCount, cartCap, log, regionFoes } from './engine.js';
 
 export const ROAD_CHANCE = 0.15;   // 사건이 없던 날 하루마다 이 확률, 한 번 길에 한 번까지
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const lvl = s => Math.max(1, avgLevel(s));
+const lvl = s => Math.max(1, toOldLv(avgLevel(s)));   // 보상은 옛 눈금 기준
 const big = s => Math.min(5, s.party.length + 1);
 const room = s => Math.max(0, cartCap(s) - cargoCount(s));
 const addCargo = (s, g, q, cost) => {

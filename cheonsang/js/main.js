@@ -19,7 +19,7 @@ import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
-import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
+import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
@@ -348,7 +348,7 @@ function renderMap() {
   const huntCards = nearHunt.map(([h, H]) => {
     const st = S.hunts[h], bossOk = E.bossAvailable(S, h);
     return `<div class="card"><div class="hunt"><div class="sp"><h4>${esc(H.name)}</h4>
-      <div class="stat">적 레벨 ${H.lv + st.stage * 2} 안팎 · ${H.den ? '두령' : '보스'} ${esc(E.foeName(H.boss))} Lv${H.bossLv}</div>
+      <div class="stat">적 레벨 ${Math.round(shiftLv(H.lv, st.stage * 2))} 안팎 · ${H.den ? '두령' : '보스'} ${esc(E.foeName(H.boss))} Lv${H.bossLv}</div>
       <div class="dim2">${H.foes.map(f => esc(ENEMIES[f].name)).join(' · ')}${H.chief ? ` · 두목 ${esc(ENEMIES[H.chief].name)}` : ''}</div>
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>

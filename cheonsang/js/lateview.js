@@ -157,7 +157,7 @@ async function climb() {
     const n = s.tower.cur + 1;
     if (n > L.TOWER.max) { await modal('<h3>탑 꼭대기</h3><p>더 오를 층이 없다. 천하에 이 탑을 다 오른 이는 당신뿐이다.</p>'); break; }
     const foes = L.towerFoes(n), hp = E.partyUnits(s).reduce((t, u) => t + u.hp, 0), max = E.partyUnits(s).reduce((t, u) => t + E.unitStats(s, u).hp, 0);
-    const go = await modal(`<h3>시련의 탑 ${n}층</h3><p>${foes.map(f => esc(E.foeName(f.eid))).join(' · ')} <span class="dim2">Lv${foes[0].lv}</span></p>
+    const go = await modal(`<h3>시련의 탑 ${n}층</h3><p>${foes.map(f => esc(E.foeName(f.eid))).join(' · ')} <span class="dim2">Lv${Math.round(foes[0].lv)}</span></p>
       <p class="dim2">일행 체력 ${Math.round(100 * hp / max)}% · ${n % L.TOWER.rest === 0 ? '이 층을 넘으면 쉼터' : `${L.TOWER.rest - (n % L.TOWER.rest)}층 위에 쉼터`} · 최고 ${s.tower.best}층</p>`,
       [{ label: n === 1 ? '오른다' : '계속 오른다', cls: 'pri', value: true }, { label: '내려간다', value: false }]);
     if (!go) break;
