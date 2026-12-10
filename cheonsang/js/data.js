@@ -556,10 +556,10 @@ export const ASCEND_FORM = {
 };
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
-export const MAX_LEVEL = 100;
+export const MAX_LEVEL = 120;
 // 레벨 눈금(v0.15): 전직 기준이 15·35·60 → 30·60·90으로 올랐다. 힘의 크기는 예전 눈금(옛 레벨)으로 재서
 // 능력치·적 세기·돈·경험치 공식은 그대로 두고, 화면에 보이는 레벨만 새 눈금이다. [옛, 새]
-export const LV_KNOTS = [[1, 1], [15, 30], [35, 60], [60, 90], [100, 100]];
+export const LV_KNOTS = [[1, 1], [15, 30], [35, 60], [60, 90], [100, 120]];
 export function toNewLv(o, raw = false) {
   const K = LV_KNOTS;
   for (let i = 1; i < K.length; i++) if (o <= K[i][0]) { const v = K[i - 1][1] + (o - K[i - 1][0]) * (K[i][1] - K[i - 1][1]) / (K[i][0] - K[i - 1][0]); return raw ? v : Math.round(v); }
@@ -576,7 +576,7 @@ export const shiftLv = (lv, d) => Math.max(1, Math.round(toNewLv(Math.max(1, toO
 // 레벨에 따른 능력치 배율: 옛 눈금 30까지는 k씩, 그 뒤로는 3/4씩 (후반 완만)
 export const growth = (lv, k) => { const o = toOldLv(lv); return 1 + k * (Math.min(o, 30) - 1) + k * 0.75 * Math.max(0, o - 30); };
 // 적의 전직 따라잡기: 아군이 전직(15·35·60)할 때마다 세지는 만큼, 적도 레벨에 따라 서서히 세진다.
-// 전직 직후엔 아군이 크게 앞서고(약 1.4배), 다음 전직 직전엔 거의 따라잡힌다(약 1.1배). Lv100에서 약 1.1배
+// 전직 직후엔 아군이 크게 앞서고(약 1.4배), 다음 전직 직전엔 거의 따라잡힌다(약 1.1배). 최고 레벨(옛 눈금 100)에서 약 1.1배
 export const FOE_TIER = [[14, 1], [34, 1.3], [59, 1.75], [100, 2.2]];
 export function foeTier(lv) {
   const T = FOE_TIER; lv = toOldLv(lv);

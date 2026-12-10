@@ -83,7 +83,7 @@ export function weeklyOf(s) {
   if (!s.weekly || s.weekly.week !== wk) {
     const cities = Object.keys(s.player.visited || {}).filter(c => CITIES[c]);
     const boss = pick(yokaiBosses());
-    s.weekly = { week: wk, boss, city: pick(cities.length ? cities : Object.keys(CITIES)), lv: Math.max(toNewLv(30), Math.min(105, Math.round(shiftLv(Math.round(E.avgLevel(s)), 5)))), tries: WEEKLY.tries, best: 0, got: 0 };
+    s.weekly = { week: wk, boss, city: pick(cities.length ? cities : Object.keys(CITIES)), lv: Math.max(toNewLv(30), Math.min(MAX_LEVEL + 5, Math.round(shiftLv(Math.round(E.avgLevel(s)), 5)))), tries: WEEKLY.tries, best: 0, got: 0 };
   }
   return s.weekly;
 }
@@ -120,12 +120,12 @@ function weeklyAfter(s, win, ctx, out) {
 }
 
 // ======================= 신화 보스 =======================
-// 전설 요괴 보스를 열둘 이상 쓰러뜨리면 사방에 하나씩 나타난다. m: 세기 (Lv100 전설 일행이 장비 없이 반쯤 이기게)
+// 전설 요괴 보스를 열둘 이상 쓰러뜨리면 사방에 하나씩 나타난다. m: 세기 (최고 레벨 전설 일행이 장비 없이 반쯤 이기게)
 export const MYTHIC = {
-  heukryong: { hunt: 'baekdu',  lv: 100, m: 0.9, tale: '백두산 천지 깊은 물속에서 검은 용이 눈을 떴다. 하늘이 흐려지고 우레가 산을 울린다.' },
-  eungryong: { hunt: 'zhongshan', lv: 100, m: 0.98, tale: '날개 달린 옛 용이 종산 위 구름을 가르고 내려왔다. 비바람이 그 뒤를 따른다.' },
-  daidara:   { hunt: 'fuji',    lv: 100, m: 0.88, tale: '산을 옮겼다는 거인이 후지산 기슭에 발자국을 남겼다. 한 걸음에 마을 하나가 흔들린다.' },
-  garuda:    { hunt: 'krakatau', lv: 100, m: 0.86, tale: '불의 섬 하늘에 금빛 큰 새가 맴돈다. 날갯짓 한 번에 바다가 뒤집힌다.' },
+  heukryong: { hunt: 'baekdu',  lv: toNewLv(100), m: 0.9, tale: '백두산 천지 깊은 물속에서 검은 용이 눈을 떴다. 하늘이 흐려지고 우레가 산을 울린다.' },
+  eungryong: { hunt: 'zhongshan', lv: toNewLv(100), m: 0.98, tale: '날개 달린 옛 용이 종산 위 구름을 가르고 내려왔다. 비바람이 그 뒤를 따른다.' },
+  daidara:   { hunt: 'fuji',    lv: toNewLv(100), m: 0.88, tale: '산을 옮겼다는 거인이 후지산 기슭에 발자국을 남겼다. 한 걸음에 마을 하나가 흔들린다.' },
+  garuda:    { hunt: 'krakatau', lv: toNewLv(100), m: 0.86, tale: '불의 섬 하늘에 금빛 큰 새가 맴돈다. 날갯짓 한 번에 바다가 뒤집힌다.' },
 };
 export const MYTHIC_NEED = 12;
 export const bossesBeaten = s => Object.keys(HUNTS).filter(h => !HUNTS[h].den && s.hunts[h]?.beaten).length;

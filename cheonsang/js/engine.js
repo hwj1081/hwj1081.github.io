@@ -38,7 +38,7 @@ function targetStock(c, g) {
 
 export function newGame({ name, nation, gender, job, perk }) {
   const s = {
-    v: 1, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true,
+    v: 1, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
     player: {
       name, nation, gender, job, perk, gold: 3000, city: START_CITY[nation], cargo: {}, cartLv: 0, travel: null,
       merit: { joseon: 0, ming: 0, japan: 0 }, standing: { joseon: 0, ming: 0, japan: 0 },
@@ -118,7 +118,14 @@ export function migrate(s) {
   if (!s.lvScale) {
     for (const u of s.units) { u.lv = toNewLv(u.lv); u.exp = 0; }
     for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = toNewLv(o.lv);
-    s.lvScale = true;
+    s.lvScale = true; s.lvScale2 = true;
+  }
+  // 최고 레벨 100 → 120(v0.15b): Lv90 위는 옛 눈금 4칸이던 것을 다시 펼친다 (힘은 그대로)
+  if (!s.lvScale2) {
+    const up = lv => lv > 90 ? toNewLv(60 + (lv - 90) * 4) : lv;
+    for (const u of s.units) if (u.lv > 90) { u.lv = up(u.lv); u.exp = 0; }
+    for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = up(o.lv);
+    s.lvScale2 = true;
   }
   for (const u of s.units) u.eq ??= { w: null, a: null };
   return s;
