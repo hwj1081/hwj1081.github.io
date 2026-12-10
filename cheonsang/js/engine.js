@@ -1030,7 +1030,7 @@ export const TUTORIAL = [
   { ev: 'arrive', text: '이제 지도 탭에서 이웃 도시로 떠나 보게. 가는 길엔 도적이 나올 수도 있네.' },
   { ev: 'profit', text: '도착했으면 시장에서 산 물건을 팔아 이문을 남겨 보게.' },
   { ev: 'hire',   text: '이문이 남았으면 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
-  { ev: 'win',    text: '마지막으로 사냥터에서 한 번 싸워 보게. 한양·부산포·교토의 지도 탭 아래에 사냥터가 있다네.' },
+  { ev: 'win',    text: '마지막으로 사냥터에서 한 번 싸워 보게. 어느 도시든 지도 탭 아래에 그 고장 사냥터가 있다네. 처음엔 한양 북한산처럼 적 레벨이 낮은 곳부터 가 보게.' },
 ];
 // 안내는 30일이 지나면 저절로 끝난다 (한 단계를 건너뛰어도 계속 남지 않게)
 export function tutorialTick(s) { if (s.player.tutorial < TUTORIAL.length && s.day >= 30) s.player.tutorial = TUTORIAL.length; }
