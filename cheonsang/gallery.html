@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120e0a">
+<meta name="color-scheme" content="dark">
+<title>천상 — 장수 도감</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root { --bg: #120e0a; --bg2: #1c1610; --line: #3a2e20; --ink: #eadfc8; --ink2: #a99a80; --gold: #e0b866; --gold2: #b48a3f; --serif: 'Nanum Myeongjo', serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 'Noto Sans KR', system-ui, sans-serif; padding-bottom: 60px; }
+header { position: sticky; top: 0; z-index: 5; background: linear-gradient(#120e0a, #120e0aee); padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
+h1 { font: 800 22px var(--serif); color: var(--gold); letter-spacing: 1px; }
+h1 small { font: 400 12px 'Noto Sans KR'; color: var(--ink2); margin-left: 8px; letter-spacing: 0; }
+.bar { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.bar input { flex: 1; min-width: 140px; background: var(--bg2); border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 7px 10px; font: inherit; }
+.chips { display: flex; gap: 5px; overflow-x: auto; margin-top: 6px; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; background: var(--bg2); color: var(--ink2); border: 1px solid var(--line); border-radius: 99px; padding: 4px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.chips button.on { background: #3a2c14; color: var(--gold); border-color: var(--gold2); }
+main { padding: 0 12px; max-width: 1100px; margin: 0 auto; }
+h2 { font: 800 18px var(--serif); color: var(--gold); margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+h2 small { font: 400 12px 'Noto Sans KR'; color: var(--ink2); margin-left: 6px; }
+h3 { font: 700 14px var(--serif); color: var(--ink2); margin: 14px 0 6px; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
+.head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.head b { font: 800 16px var(--serif); }
+.tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: #2a2218; border: 1px solid var(--line); color: var(--ink2); }
+.rl-grd { color: #8fb4e8; } .rl-asl { color: #e88f7f; } .rl-sht { color: #e8cf7f; } .rl-tac { color: #b99be8; } .rl-med { color: #8fe0a8; }
+.tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tiers.one { grid-template-columns: minmax(0, 150px); }
+.tiers.two { grid-template-columns: repeat(2, minmax(0, 150px)); }
+.tiers.six { grid-template-columns: repeat(3, 1fr); }
+.t { text-align: center; min-width: 0; }
+.t .im { aspect-ratio: 2 / 3; border-radius: 8px; border: 1px solid var(--line); background: #0008 center top / cover no-repeat; cursor: zoom-in; position: relative; overflow: hidden; }
+.t .im.none { cursor: default; display: grid; place-items: center; color: var(--ink2); font-size: 12px; background: repeating-linear-gradient(45deg, #1a140d, #1a140d 8px, #211a11 8px, #211a11 16px); }
+.t .st { font-size: 11px; color: var(--gold2); margin-top: 3px; }
+.t .nm { font-weight: 700; font-size: 12.5px; line-height: 1.3; word-break: keep-all; }
+.t .lv { font-size: 10.5px; color: var(--ink2); }
+.t.leg .im { border-color: var(--gold); box-shadow: 0 0 10px #e0b86655; }
+.info { margin-top: 8px; font-size: 12.5px; color: var(--ink2); display: grid; gap: 3px; }
+.info b { color: var(--ink); font-weight: 500; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.stats span b { color: var(--gold); }
+.tale { font-family: var(--serif); font-size: 13px; color: #cdbf9f; border-left: 2px solid var(--gold2); padding-left: 8px; margin-top: 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.grid .card { margin: 0; }
+.grid .t .im { margin-bottom: 4px; }
+.hide { display: none !important; }
+.empty { color: var(--ink2); padding: 20px; text-align: center; }
+#lb { position: fixed; inset: 0; background: #000d; z-index: 20; display: none; place-items: center; padding: 16px; cursor: zoom-out; }
+#lb.on { display: grid; }
+#lb div { max-height: 92vh; aspect-ratio: 2 / 3; height: 92vh; max-width: 100%; background: center / contain no-repeat; border-radius: 10px; position: relative; }
+#lb p { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 10px 10px; text-align: center; background: linear-gradient(transparent, #000c); font: 700 16px var(--serif); border-radius: 0 0 10px 10px; }
+.sum { color: var(--ink2); font-size: 12px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>天商 장수 도감<small id="sum"></small></h1>
+  <div class="bar"><input id="q" type="search" placeholder="이름·나라·역할 검색 (예: 방패, 조선, 구미호)"></div>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="main"></main>
+<div id="lb"><div id="lbi"><p id="lbt"></p></div></div>
+<script type="module">
+import { UNITS, ENEMIES, FACTIONS, SKILLS, ROLES, ROLE_ORDER, JOBS, roleOf, ASCEND_FORM, LEGEND_FORM, PROMOTE, ASCEND, LEGEND, PROMOTE_NAME, HERO_BASE_NAME, TRAITS, ROLE_TRAIT } from './js/data.js';
+import { baseSub, ROLE_STAT, STAT_FMT } from './js/gear.js';
+import { PORTRAITS } from './js/art-list.js';
+import { taleFor } from './js/quest.js';
+
+const HAS = new Set(PORTRAITS), used = new Set();
+const NATION = { ...Object.fromEntries(Object.entries(FACTIONS).map(([k, v]) => [k, v.name])), yokai: '요괴', hero: '주인공' };
+const FAM = { thief: '도적', pirate: '해적', beast: '짐승', yokai: '요괴' };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const skillText = k => {
+  const S = SKILLS[k]; if (!S) return '';
+  const t = { all: '적 전체 공격', multi: `무작위 ${S.n}회 공격`, single: '적 하나에 강타', heal: '아군 전체 회복', guard: '아군이 받는 피해 감소' }[S.kind] || '';
+  return `${t}${S.power && !['heal', 'guard'].includes(S.kind) ? ` (${S.power}배)` : ''}${S.rally ? ', 아군 공격 상승' : ''}${S.guard ? ', 아군 방어 상승' : ''}${S.heal ? ', 소량 회복' : ''}`;
+};
+const roleTag = D => { const r = roleOf(D); return `<span class="tag rl-${r}">${ROLES[r].name}</span>`; };
+const tile = (key, name, st, lv, cls = '') => {
+  if (key) used.add(key);
+  const ok = key && HAS.has(key);
+  return `<div class="t ${cls}">${ok ? `<div class="im" data-k="${key}" data-n="${esc(name)}" style="background-image:url(assets/portraits/${key}.webp)"></div>` : `<div class="im none">그림 없음</div>`}
+    ${st ? `<div class="st">${st}</div>` : ''}<div class="nm">${esc(name)}</div>${lv ? `<div class="lv">${lv}</div>` : ''}</div>`;
+};
+const statLine = (T, extra = '') => {
+  const sub = baseSub(T), rs = ROLE_STAT[roleOf(T)];
+  return `<div class="stats"><span>체력 <b>${T.hp}</b></span><span>공격 <b>${T.atk}</b></span><span>방어 <b>${T.def}</b></span><span>속도 <b>${T.spd}</b></span><span>${rs.name} <b>${STAT_FMT[rs.k](sub[rs.k])}</b></span><span>치명 <b>${STAT_FMT.crit(sub.crit)}</b></span><span>회피 <b>${STAT_FMT.eva(sub.eva)}</b></span>${extra}</div>`;
+};
+const search = (...a) => esc(a.join(' ').toLowerCase());
+
+const sections = [];   // {id, title, html}
+
+// 1. 주인공
+{
+  let h = '';
+  for (const j of Object.keys(JOBS)) {
+    const id = 'hero_' + j, T = UNITS[id], A = ASCEND_FORM[id], L = LEGEND_FORM[id];
+    const names = [HERO_BASE_NAME[id], PROMOTE_NAME[id], A?.name, L?.name].filter(Boolean);
+    h += `<div class="card" data-s="${search(JOBS[j].name, '주인공', roleOf(T) && ROLES[roleOf(T)].name, names.join(' '))}" data-f="hero">
+      <div class="head"><b>${JOBS[j].name}</b><span class="tag">주인공</span>${roleTag(T)}</div>
+      <div class="tiers two">${tile(`hero_m_${j}`, '남자 주인공', '', '')}${tile(`hero_f_${j}`, '여자 주인공', '', '')}</div>
+      <div class="info"><div>전직: <b>${names.join(' → ')}</b></div>${statLine(T)}
+      <div>필살기 <b>${esc(SKILLS[T.skill]?.name)}</b>: ${skillText(T.skill)}${A ? ` · 영웅 <b>${esc(SKILLS[A.skill]?.name)}</b>` : ''}${L ? ` · 전설 <b>${esc(SKILLS[L.skill]?.name)}</b>` : ''}</div>
+      ${L?.tale ? `<div class="tale">${esc(L.tale)}</div>` : ''}</div></div>`;
+  }
+  sections.push({ id: 'hero', title: '주인공', sub: '검객·궁사·도사, 남녀 그림', html: h });
+}
+
+// 2. 용병: 나라별. 일반 병종은 4단계 줄, 그 밖(떠돌이·요괴 등)은 한 장
+const mercs = Object.entries(UNITS).filter(([id]) => !id.startsWith('hero_'));
+const byNation = {};
+for (const [id, T] of mercs) (byNation[T.nation] ??= []).push([id, T]);
+for (const nat of Object.keys(byNation)) {
+  let h = '';
+  for (const [id, T] of byNation[nat]) {
+    const tiered = T.rarity === 1 && ASCEND_FORM[id] && LEGEND_FORM[id];
+    const A = ASCEND_FORM[id], L = LEGEND_FORM[id], tale = taleFor(id) || L?.tale;
+    const legKey = HAS.has(id + '_legend') ? id + '_legend' : L?.art;
+    let tiles;
+    if (tiered) tiles = `<div class="tiers">${tile(id, T.name, '★ 일반', `Lv1`)}${tile(id + '_elite', '정예 ' + T.name, '★★ 정예', `Lv${PROMOTE.level}`)}${tile(id + '_hero', A.name, '★★★ 영웅', `Lv${ASCEND.level}`)}${tile(legKey, L.name, '★★★★ 전설', `Lv${LEGEND.level}`, 'leg')}</div>`;
+    else tiles = `<div class="tiers one">${tile(id, T.name, `★`.repeat(Math.max(1, T.rarity || 1)) + ' ' + ['', '일반', '정예', '영웅', '전설'][T.rarity] , '')}</div>`;
+    const tr = TRAITS[ROLE_TRAIT[roleOf(T)]];
+    h += `<div class="card" data-s="${search(T.name, A?.name, L?.name, NATION[nat], ROLES[roleOf(T)].name, T.cls)}" data-f="${nat}" data-r="${roleOf(T)}">
+      <div class="head"><b>${esc(T.name)}</b><span class="tag">${NATION[nat] || nat}</span>${roleTag(T)}</div>${tiles}
+      <div class="info">${statLine(T)}
+      <div>필살기 <b>${esc(SKILLS[T.skill]?.name)}</b>: ${skillText(T.skill)}${A ? ` · 영웅 <b>${esc(SKILLS[A.skill]?.name)}</b>` : ''}${L ? ` · 전설 <b>${esc(SKILLS[L.skill]?.name)}</b>` : ''}</div>
+      <div>특성 <b>${tr.name}</b>: ${tr.desc}</div>
+      ${tale ? `<div class="tale">${esc(tale)}</div>` : ''}</div></div>`;
+  }
+  sections.push({ id: 'u_' + nat, title: `용병 · ${NATION[nat] || nat}`, sub: `${byNation[nat].length}종`, html: h, nat });
+}
+
+// 3. 적: 도적·해적·짐승·요괴
+const foes = Object.entries(ENEMIES);
+for (const fam of Object.keys(FAM)) {
+  const list = foes.filter(([, E]) => E.fam === fam); if (!list.length) continue;
+  const h = `<div class="grid">${list.map(([id, E]) => `<div class="card" data-s="${search(E.name, FAM[fam], ROLES[roleOf(E)].name)}" data-f="e_${fam}" data-r="${roleOf(E)}">
+    ${tile(id, E.name, `${FAM[fam]}${E.boss ? ' · 두목' : E.chief ? ' · 우두머리' : ''}`, '')}
+    <div class="info" style="margin-top:4px">${roleTag(E)}<div>체력 <b>${E.hp}</b> · 공격 <b>${E.atk}</b> · 방어 <b>${E.def}</b> · 속도 <b>${E.spd}</b></div>
+    ${E.skill && SKILLS[E.skill] ? `<div>필살기 <b>${esc(SKILLS[E.skill].name)}</b></div>` : ''}${E.ab?.length ? `<div>능력: ${E.ab.join(', ')}</div>` : ''}</div></div>`).join('')}</div>`;
+  sections.push({ id: 'e_' + fam, title: `적 · ${FAM[fam]}`, sub: `${list.length}종`, html: h, fam });
+}
+
+// 그림은 있는데 어디에도 안 붙은 것 (원인 찾기용)
+const orphan = PORTRAITS.filter(k => !used.has(k));
+if (orphan.length) sections.push({ id: 'orphan', title: '짝이 없는 그림', sub: `${orphan.length}장`, html: `<div class="grid">${orphan.map(k => `<div class="card" data-s="${search(k)}">${tile(k, k, '', '')}</div>`).join('')}</div>` });
+
+
+document.getElementById('main').innerHTML = sections.map(s => `<section id="${s.id}"><h2>${s.title}<small>${s.sub}</small></h2>${s.html}</section>`).join('');
+const nTotal = document.querySelectorAll('.t .im').length, nNone = document.querySelectorAll('.t .im.none').length;
+document.getElementById('sum').textContent = `그림 ${nTotal - nNone}장 연결${nNone ? ` · 없음 ${nNone}` : ''}${orphan.length ? ` · 짝 없는 그림 ${orphan.length}` : ''}`;
+window.__gallery = { nTotal, nNone, orphan, sections: sections.map(s => s.id) };
+
+// 필터
+const chipsDef = [['all', '전체'], ['hero', '주인공'], ...Object.keys(byNation).map(n => [n, NATION[n] || n]), ...ROLE_ORDER.map(r => ['r:' + r, ROLES[r].name]), ['foes', '적 전체']];
+let cur = 'all';
+const chips = document.getElementById('chips');
+chips.innerHTML = chipsDef.map(([k, n]) => `<button data-k="${k}" class="${k === cur ? 'on' : ''}">${n}</button>`).join('');
+function apply() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  document.querySelectorAll('main .card').forEach(c => {
+    let ok = !q || c.dataset.s.includes(q);
+    const f = c.dataset.f || '';
+    if (cur === 'hero') ok &&= f === 'hero';
+    else if (cur === 'foes') ok &&= f.startsWith('e_');
+    else if (cur.startsWith('r:')) ok &&= c.dataset.r === cur.slice(2);
+    else if (cur !== 'all') ok &&= f === cur;
+    c.classList.toggle('hide', !ok);
+  });
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', !s.querySelector('.card:not(.hide)')));
+  if (!document.querySelector('main section:not(.hide)')) document.getElementById('main').insertAdjacentHTML('beforeend', '<div class="empty" id="none">찾는 장수가 없다.</div>'); else document.getElementById('none')?.remove();
+}
+chips.onclick = e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.k; chips.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); apply(); scrollTo(0, 0); };
+document.getElementById('q').oninput = apply;
+
+// 크게 보기
+const lb = document.getElementById('lb');
+document.addEventListener('click', e => {
+  const im = e.target.closest('.im[data-k]');
+  if (im) { document.getElementById('lbi').style.backgroundImage = `url(assets/portraits/${im.dataset.k}.webp)`; document.getElementById('lbt').textContent = im.dataset.n; lb.classList.add('on'); }
+  else if (e.target.closest('#lb')) lb.classList.remove('on');
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('on'); });
+</script>
+</body>
+</html>

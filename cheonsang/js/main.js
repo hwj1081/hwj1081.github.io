@@ -509,6 +509,7 @@ function renderRecord() {
       <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
       <button data-act="fullscreen">전체 화면 ${fsWanted() ? '항상 켜짐' : '꺼짐'}</button>
       ${fsSupported() ? '' : '<div class="dim2">이 브라우저는 전체 화면을 지원하지 않는다. 아이폰은 공유 → 홈 화면에 추가로 설치해 열면 주소창 없이 실행된다.</div>'}
+      <a class="btnlink" href="gallery.html" target="_blank" rel="noopener">장수 도감 열기 (그림·능력치 모아 보기)</a>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
