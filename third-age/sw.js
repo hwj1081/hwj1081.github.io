@@ -3,7 +3,7 @@
 // 그림·글꼴: 한 번 받으면 캐시에서 꺼내 쓴다.
 // CORE 목록은 tools/build_sw.py가 채운다.
 const PREFIX = 'ta-';
-const VERSION = PREFIX + 'rec-3';
+const VERSION = PREFIX + 'ui-5';
 const ART = PREFIX + 'art';
 const FONT = PREFIX + 'font';
 const CORE = [
@@ -46,6 +46,7 @@ const CORE = [
   'js/engine/ring.js',
   'js/engine/state.js',
   'js/engine/stories.js',
+  'js/engine/troops.js',
   'js/engine/turn.js',
   'js/fx.js',
   'js/josa.js',
@@ -65,6 +66,7 @@ const CORE = [
   'js/ui/mapbg.js',
   'js/ui/roster.js',
   'js/ui/screens.js',
+  'js/ui/troops.js',
 ];
 
 self.addEventListener('install', e => {

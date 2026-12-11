@@ -162,7 +162,7 @@ export function cancelOrder(st, id) {
   if (ord?.cmd === 'attack') {
     const city = st.officers[id].city;
     for (const [k, x] of Object.entries(st.orders)) if (x.cmd === 'attack' && x.target === ord.target && st.officers[k].city === city) delete st.orders[k];
-  } else delete st.orders[id];
+  } else { delete st.orders[id]; delete st.officers[id].march; }
 }
 
 function chooseTarget(st, oid, foes, refresh) {

@@ -16,6 +16,7 @@ import { checkEnding } from './endings.js';
 import { chron } from './chronicle.js';
 import { AWAKEN } from '../data/items.js';
 import { delegatePlans, resetThreat } from './delegate.js';
+import { deliverConvoys, continueMarches } from './troops.js';
 import { tradeIncome, monthlyOrder, monthlyRevival, hasGood } from './realm.js';
 
 // 이번 달 명령이 남은 아군 장수 (위임 도시는 빼고)
@@ -75,6 +76,7 @@ export function endTurn(st, rnd = Math.random) {
     if (r?.found) { rep.found.push(r.found); if (st.officers[oid].faction === st.player) (st.pending ||= []).push({ id: 'meet', who: r.found, by: oid, city: st.officers[oid].city }); }
     if (r?.joined) rep.joined.push(r.joined);
   }
+  for (const line of deliverConvoys(st)) say(st.player, line);
   for (const oid of ids) {
     const live = st.officers[oid];
     if (st.orders[oid] || fought.has(oid) || !canOrder(st, oid, live.faction)) continue;
@@ -173,6 +175,7 @@ export function endTurn(st, rnd = Math.random) {
   if (st.date.m === 9) rep.world.push('들판이 누렇게 익어 간다. 이달에 수확이 있다.');
   if (st.date.m === 12) rep.world.push('겨울이 다가온다.');
 
+  continueMarches(st); // 행군 중인 장수는 다음 걸음을 미리 정해 둔다
   st.reports.unshift(rep);
   st.reports.length = Math.min(st.reports.length, 12);
   return rep;
