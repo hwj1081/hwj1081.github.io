@@ -13,7 +13,7 @@
 
 | 종류 | 전체 | ✅ 있음 | ⬜ 그려야 함 | 우선순위 |
 |---|---|---|---|---|
-| 지도 | 1 | 0 | 1 | 1 |
+| 지도 | 1 | 1 | 0 | 1 |
 | 도시 배경 | 19 | 19 | 0 | 1 |
 | 일반 병종 | 33 | 33 | 0 | 1 |
 | 주인공 | 6 | 6 | 0 | 3 |
@@ -23,8 +23,8 @@
 | 영웅 전직 | 33 | 33 | 0 | 3 |
 | 전설 전직(역사 인물) | 33 | 33 | 0 | 3 |
 | 적 | 55 | 55 | 0 | 4 (선택) |
-| 장면 그림 | 23 | 0 | 23 | 5 |
-| **합계** | **258** | **234** | **24** | |
+| 장면 그림 | 23 | 23 | 0 | 5 |
+| **합계** | **258** | **258** | **0** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -63,7 +63,7 @@ PNG나 JPG로 받아도 괜찮다. 변환과 크기 조정은 Claude가 한다. 
 
 ### 3.0 지도 1장 — 우선순위 1
 
-> 지도 상태: **⬜ 그려야 함** (지금은 임시 지도)
+> 지도 상태: **✅ 이미 있음 (assets/map.webp) — 다시 그리지 말 것**
 
 지금 지도는 `tools/make_map.cjs`로 그린 **임시 지도**다 (v0.27: 조선·명·일본을 크게, 남방을 아래에 줄여 붙인 게임 지도). 이 배치 그대로 더 아름답게 그린 그림으로 바꾼다. 그림 위에 도시 점·이름·나라 이름·교역로는 게임이 그린다.
 
@@ -531,33 +531,39 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 ```
 
 <!-- art:table 장면 -->
-**⬜ 그려야 할 그림 23장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 장면 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (23장):** `scene_sea_storm`, `scene_sea_calm`, `scene_dg_yokai`, `scene_dg_thief`, `scene_dg_pirate`, `scene_dg_beast`, `scene_sea_pirate`, `scene_sea_ghost`, `scene_road_yokai`, `scene_road_wounded`, `scene_road_trouble`, `scene_road_trade`, `scene_road_shrine`, `scene_road_beast`, `scene_road_bandit`, `scene_ch8`, `scene_ch7`, `scene_ch6`, `scene_ch5`, `scene_ch4`, `scene_ch3`, `scene_ch2`, `scene_ch1`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 장면 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `scene_ch1` | 1장 봇짐 하나 — 새벽 한양 성문 앞, 봇짐을 멘 젊은 상인과 늙은 행수 | dawn at the gate of a walled Joseon city, a young peddler with a large back bundle and an old merchant mentor with a pipe, mist, first light |
-| ⬜ 그리기 | `scene_ch2` | 2장 길 위의 칼 — 산길에서 칼을 뽑는 상단 호위, 수레와 짐말 | mountain road, merchant caravan with ox carts, guards drawing swords as bandits appear among pine trees |
-| ⬜ 그리기 | `scene_ch3` | 3장 산의 주인 — 노을 진 바위산 꼭대기, 거대한 요괴 그림자와 사냥꾼 | sunset over a rocky mountain peak, a hunter with a bow looking up at the huge shadow of a mountain spirit beast |
-| ⬜ 그리기 | `scene_ch4` | 4장 객주의 깃발 — 붐비는 포구 객주 앞, 상단 깃발이 오르는 장면 | busy riverside inn and warehouse of a merchant guild, banners being raised, porters carrying goods, officials watching |
-| ⬜ 그리기 | `scene_ch5` | 5장 내 땅, 내 집 — 새로 지은 상단 본거지, 창고와 마당, 일꾼들 | newly built merchant compound with tiled roofs, courtyard full of crates, workers and guards, morning light |
-| ⬜ 그리기 | `scene_ch6` | 6장 칼바람 — 불타는 성벽 앞, 깃발 든 장수와 용병들 | burning fortress walls at night, a general with a war banner leading mercenaries, smoke and arrows in the sky |
-| ⬜ 그리기 | `scene_ch7` | 7장 바다 너머 — 큰 무역선이 남쪽 바다로 나아가는 장면, 멀리 섬과 탑 | a large trading junk ship sailing into a southern sea, distant tropical islands and a stone pagoda, seabirds |
-| ⬜ 그리기 | `scene_ch8` | 8장 천상 — 높은 누각에서 노을 진 천하를 내려다보는 상단주 | a merchant lord standing on a high pavilion overlooking a vast land of rivers and cities at golden sunset, grand and quiet |
-| ⬜ 그리기 | `scene_road_bandit` | 길 위 — 길을 막아선 산적들 | bandits blocking a narrow mountain pass, one demanding a toll, a merchant cart stopped |
-| ⬜ 그리기 | `scene_road_beast` | 길 위 — 수풀에서 뛰쳐나오는 범과 멧돼지 | a tiger and wild boars bursting out of tall grass beside a forest road |
-| ⬜ 그리기 | `scene_road_yokai` | 길 위 — 밤 숲의 도깨비불 | night forest with floating blue will-o-wisps and the faint shapes of goblins between trees |
-| ⬜ 그리기 | `scene_road_shrine` | 길 위 — 고갯마루 산신각과 탁발승 | small mountain shrine at a pass with incense smoke, a wandering monk resting beside it |
-| ⬜ 그리기 | `scene_road_trade` | 길 위 — 장날의 고을 장터, 행상과 손님 | lively village market day, peddlers with stalls, travelers bargaining, ox carts |
-| ⬜ 그리기 | `scene_road_trouble` | 길 위 — 불어난 강과 진흙에 빠진 수레 | a swollen river after rain, a cart wheel stuck in mud, travelers pushing in the drizzle |
-| ⬜ 그리기 | `scene_road_wounded` | 길 위 — 길가에 쓰러진 나그네 | a wounded traveler lying by the roadside under a lone tree, a merchant kneeling to help |
-| ⬜ 그리기 | `scene_sea_pirate` | 바다 — 해적선이 다가오는 장면 | pirate ships with ragged sails closing in on a merchant junk, grappling hooks, choppy sea |
-| ⬜ 그리기 | `scene_sea_ghost` | 바다 — 안개 속 유령선 | a ghostly wrecked ship drifting in moonlit fog, pale spirits on its deck |
-| ⬜ 그리기 | `scene_sea_calm` | 바다 — 고래 떼와 떠다니는 상자 | calm open sea with a pod of whales surfacing near a trading ship, a floating crate in the waves |
-| ⬜ 그리기 | `scene_sea_storm` | 바다 — 계절풍과 암초 | a monsoon storm at sea, huge waves and dark rocks, a ship struggling with torn sails |
-| ⬜ 그리기 | `scene_dg_thief` | 갈림길 굴 — 산적 소굴(버려진 광산 속 산채) | inside an abandoned mine turned bandit hideout, torches, stolen goods, branching tunnels |
-| ⬜ 그리기 | `scene_dg_pirate` | 갈림길 굴 — 해적 동굴(바닷물 드나드는 동굴) | a sea cave with tide water, a hidden pirate dock and treasure chests, branching passages |
-| ⬜ 그리기 | `scene_dg_beast` | 갈림길 굴 — 맹수 굴(뼈가 흩어진 짐승 굴) | a dark beast den in a mountain cave, scattered bones, glowing eyes of a great tiger deep inside |
-| ⬜ 그리기 | `scene_dg_yokai` | 갈림길 굴 — 요괴 굴(도깨비불이 새어 나오는 굴) | a cave mouth leaking blue spirit fires, fox spirits and goblins in the shadows, eerie lanterns |
+| ✅ 있음 | `scene_sea_storm` | 바다 — 계절풍과 암초 | a monsoon storm at sea, huge waves and dark rocks, a ship struggling with torn sails |
+| ✅ 있음 | `scene_sea_calm` | 바다 — 고래 떼와 떠다니는 상자 | calm open sea with a pod of whales surfacing near a trading ship, a floating crate in the waves |
+| ✅ 있음 | `scene_dg_yokai` | 갈림길 굴 — 요괴 굴(도깨비불이 새어 나오는 굴) | a cave mouth leaking blue spirit fires, fox spirits and goblins in the shadows, eerie lanterns |
+| ✅ 있음 | `scene_dg_thief` | 갈림길 굴 — 산적 소굴(버려진 광산 속 산채) | inside an abandoned mine turned bandit hideout, torches, stolen goods, branching tunnels |
+| ✅ 있음 | `scene_dg_pirate` | 갈림길 굴 — 해적 동굴(바닷물 드나드는 동굴) | a sea cave with tide water, a hidden pirate dock and treasure chests, branching passages |
+| ✅ 있음 | `scene_dg_beast` | 갈림길 굴 — 맹수 굴(뼈가 흩어진 짐승 굴) | a dark beast den in a mountain cave, scattered bones, glowing eyes of a great tiger deep inside |
+| ✅ 있음 | `scene_sea_pirate` | 바다 — 해적선이 다가오는 장면 | pirate ships with ragged sails closing in on a merchant junk, grappling hooks, choppy sea |
+| ✅ 있음 | `scene_sea_ghost` | 바다 — 안개 속 유령선 | a ghostly wrecked ship drifting in moonlit fog, pale spirits on its deck |
+| ✅ 있음 | `scene_road_yokai` | 길 위 — 밤 숲의 도깨비불 | night forest with floating blue will-o-wisps and the faint shapes of goblins between trees |
+| ✅ 있음 | `scene_road_wounded` | 길 위 — 길가에 쓰러진 나그네 | a wounded traveler lying by the roadside under a lone tree, a merchant kneeling to help |
+| ✅ 있음 | `scene_road_trouble` | 길 위 — 불어난 강과 진흙에 빠진 수레 | a swollen river after rain, a cart wheel stuck in mud, travelers pushing in the drizzle |
+| ✅ 있음 | `scene_road_trade` | 길 위 — 장날의 고을 장터, 행상과 손님 | lively village market day, peddlers with stalls, travelers bargaining, ox carts |
+| ✅ 있음 | `scene_road_shrine` | 길 위 — 고갯마루 산신각과 탁발승 | small mountain shrine at a pass with incense smoke, a wandering monk resting beside it |
+| ✅ 있음 | `scene_road_beast` | 길 위 — 수풀에서 뛰쳐나오는 범과 멧돼지 | a tiger and wild boars bursting out of tall grass beside a forest road |
+| ✅ 있음 | `scene_road_bandit` | 길 위 — 길을 막아선 산적들 | bandits blocking a narrow mountain pass, one demanding a toll, a merchant cart stopped |
+| ✅ 있음 | `scene_ch8` | 8장 천상 — 높은 누각에서 노을 진 천하를 내려다보는 상단주 | a merchant lord standing on a high pavilion overlooking a vast land of rivers and cities at golden sunset, grand and quiet |
+| ✅ 있음 | `scene_ch7` | 7장 바다 너머 — 큰 무역선이 남쪽 바다로 나아가는 장면, 멀리 섬과 탑 | a large trading junk ship sailing into a southern sea, distant tropical islands and a stone pagoda, seabirds |
+| ✅ 있음 | `scene_ch6` | 6장 칼바람 — 불타는 성벽 앞, 깃발 든 장수와 용병들 | burning fortress walls at night, a general with a war banner leading mercenaries, smoke and arrows in the sky |
+| ✅ 있음 | `scene_ch5` | 5장 내 땅, 내 집 — 새로 지은 상단 본거지, 창고와 마당, 일꾼들 | newly built merchant compound with tiled roofs, courtyard full of crates, workers and guards, morning light |
+| ✅ 있음 | `scene_ch4` | 4장 객주의 깃발 — 붐비는 포구 객주 앞, 상단 깃발이 오르는 장면 | busy riverside inn and warehouse of a merchant guild, banners being raised, porters carrying goods, officials watching |
+| ✅ 있음 | `scene_ch3` | 3장 산의 주인 — 노을 진 바위산 꼭대기, 거대한 요괴 그림자와 사냥꾼 | sunset over a rocky mountain peak, a hunter with a bow looking up at the huge shadow of a mountain spirit beast |
+| ✅ 있음 | `scene_ch2` | 2장 길 위의 칼 — 산길에서 칼을 뽑는 상단 호위, 수레와 짐말 | mountain road, merchant caravan with ox carts, guards drawing swords as bandits appear among pine trees |
+| ✅ 있음 | `scene_ch1` | 1장 봇짐 하나 — 새벽 한양 성문 앞, 봇짐을 멘 젊은 상인과 늙은 행수 | dawn at the gate of a walled Joseon city, a young peddler with a large back bundle and an old merchant mentor with a pipe, mist, first light |
+
+</details>
 <!-- /art:table -->
 
 ## 4. 완성 프롬프트 예시
