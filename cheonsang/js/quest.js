@@ -19,12 +19,38 @@ export function ensureQuests(s) {
 }
 
 // ---------- 의뢰판 ----------
+// 주인공 레벨 (없으면 일행 최고 레벨)
+export function heroLv(s) {
+  const h = s.units.find(u => u.tid?.startsWith('hero_'));
+  return h ? h.lv : Math.max(1, ...s.units.map(u => u.lv));
+}
+// 레벨에 맞는 사냥터: 적 레벨이 주인공 −12 ~ +3 사이, 가까운 곳을 더 자주. 없으면 감당할 수 있는 가장 센 곳
+function pickHunt(s, from, lv) {
+  const all = Object.keys(HUNTS);
+  const ok = all.filter(h => HUNTS[h].lv0 <= lv + 3 && HUNTS[h].lv0 >= lv - 12 && (HUNTS[h].city === from || path(from, HUNTS[h].city)));
+  if (ok.length) {
+    const w = ok.map(h => 1 / (1 + (HUNTS[h].city === from ? 0 : path(from, HUNTS[h].city).days) / 4));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < ok.length; i++) { r -= w[i]; if (r <= 0) return ok[i]; }
+    return ok[ok.length - 1];
+  }
+  const low = all.filter(h => HUNTS[h].lv0 <= lv + 3).sort((a, b) => HUNTS[b].lv0 - HUNTS[a].lv0);
+  return low[0] || all.sort((a, b) => HUNTS[a].lv0 - HUNTS[b].lv0)[0];
+}
+// 의뢰를 끝내러 가야 할 도시
+export function questTarget(q) {
+  return q.kind === 'hunt' ? HUNTS[q.hunt]?.city : q.kind === 'supply' ? q.from : q.to;
+}
 function makeOffer(s, from) {
   const Q = s.quests, id = Q.nextId++;
   const kinds = ['deliver', 'deliver', 'letter', 'supply'];
   if (Object.values(HUNTS).length) kinds.push('hunt', 'hunt');
   const kind = pick(kinds);
-  const others = Object.keys(CITIES).filter(c => c !== from && path(from, c));
+  // v0.32.1: 주인공 레벨에 맞춘 의뢰 — 낮을수록 가까운 곳, 토벌은 감당할 만한 사냥터
+  const lv = heroLv(s), far = lv < 10 ? 6 : lv < 20 ? 10 : lv < 35 ? 16 : 99;
+  const reach = Object.keys(CITIES).filter(c => c !== from && path(from, c));
+  let others = reach.filter(c => path(from, c).days <= far);
+  if (others.length < 2) others = [...reach].sort((a, b) => path(from, a).days - path(from, b).days).slice(0, 3);
   const client = pick(CLIENTS);
   if (kind === 'deliver') {
     const to = pick(others), p = path(from, to);
@@ -44,7 +70,7 @@ function makeOffer(s, from) {
     return { id, kind, from, to: from, m, n, client, days: 40, reward: Math.round(MATS[m].price * n * 2.2), merit: ri(3, 5),
       title: `${MATS[m].name} ${n}개 납품`, desc: `${client}에게 ${MATS[m].name} ${n}개를 가져다준다. 대장간에서 사거나 사냥에서 모은다. 이 도시 주점에서 건넨다.` };
   }
-  const h = pick(Object.keys(HUNTS)), H = HUNTS[h], n = ri(2, 3);
+  const h = pickHunt(s, from, lv), H = HUNTS[h], n = lv < 10 ? 2 : ri(2, 3);
   return { id, kind: 'hunt', from, to: H.city, hunt: h, n, prog: 0, client, days: 45, reward: 300 + H.lv0 * 90 * n, merit: ri(4, 8), mats: { iron: H.lv0 >= 10 ? 3 : 2 },
     title: `${H.name} ${H.den ? '도적' : '요괴·짐승'} ${n}번 토벌`, desc: `${H.name}(${CITIES[H.city].name} 근처)에서 사냥을 ${n}번 이기면 된다. 끝내면 바로 보상을 받는다.` };
 }
@@ -55,6 +81,9 @@ export function board(s, c) {
     Q.board[c] = Array.from({ length: 3 }, () => { const q = makeOffer(s, c); q.reward = Math.round(q.reward * DIFF.gold / 10) * 10; return q; });
     Q.boardDay[c] = s.day;
   }
+  // 예전 의뢰판에 남은, 지금 레벨로는 너무 센 토벌은 새 의뢰로 바꾼다
+  const lv = heroLv(s);
+  Q.board[c] = Q.board[c].map(o => o.kind === 'hunt' && HUNTS[o.hunt] && HUNTS[o.hunt].lv0 > lv + 8 ? (() => { const q = makeOffer(s, c); q.reward = Math.round(q.reward * DIFF.gold / 10) * 10; return q; })() : o);
   return Q.board[c];
 }
 
@@ -66,6 +95,8 @@ export function accept(s, id) {
   const o = Q.board[c].splice(i, 1)[0];
   o.deadline = s.day + o.days; o.faction = s.cities[c].owner;
   Q.active.push(o);
+  const t = questTarget(o);
+  if (t && t !== c) s.player.dest = t;   // 맡자마자 목적지까지 길 안내
   return null;
 }
 

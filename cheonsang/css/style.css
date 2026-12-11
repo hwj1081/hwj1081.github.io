@@ -574,6 +574,8 @@ button.warn { background: linear-gradient(#6a2a1c, #4a1d13); border-color: #b04a
 .side.foes.many .ft { width: calc((100% - 25px) / 6); }
 .ft { display: flex; flex-direction: column; aspect-ratio: auto; overflow: visible; border-width: 2px; border-radius: 9px; background: #15100b; transition: border-color .15s, box-shadow .15s, opacity .4s, filter .4s; transform: none !important; animation: none; }
 .ft .ftp { position: relative; aspect-ratio: 5/6; overflow: hidden; border-radius: 7px 7px 0 0; }
+.ft.a .ftp { aspect-ratio: 2/3; }
+.ft.e .ftp .pt { background-position: center 18%; }
 .ft .ftp .pt { position: absolute; inset: 0; border-radius: 0; }
 .ft .ftp::after { content: ""; position: absolute; inset: 0; background: rgba(255,40,20,.0); pointer-events: none; transition: background .25s; }
 .ft .fti { padding: 3px 4px 4px; background: linear-gradient(#1d1610, #120d09); border-radius: 0 0 7px 7px; }
@@ -1359,3 +1361,8 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
   .lootrow, .achband, .rankseal, .arrive, .bossdown, .main.enter > *, .scene .veh .dust, .scene .veh .wake, .scene .sunlight { animation: none !important; }
   .achband, .rankseal, .arrive, .bossdown { display: none; }
 }
+/* v0.32.1 의뢰 길 안내 */
+.qguide { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.qguide .sp { font-size: 12px; line-height: 1.35; }
+.map .qmk { fill: #7fd6ff; stroke: #0b0806; stroke-width: 2.5; paint-order: stroke; font-family: var(--serif); font-weight: 800; }
+.map .destring { animation: ring 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }

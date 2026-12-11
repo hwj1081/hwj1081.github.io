@@ -25,7 +25,7 @@ export function start(k) {
   // 접속 표시: 2분마다 살아 있음을 알리고, 끊기면 지운다
   const me = P('on', K.uid);
   const ping = () => { const m = K.me(); if (m) fb.dbSet(me, { n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv }).catch(() => {}); };
-  ping(); try { fb.onDisconnect(me).remove(); } catch (e) { /* */ }
+  ping(); setTimeout(ping, 5000); try { fb.onDisconnect(me).remove(); } catch (e) { /* */ }
   beat = setInterval(ping, 120000);
   offs.push(fb.onValue(P('on'), snap => { online = snap.val() || {}; refreshBits(); }, () => {}));
   // 세상 대화
@@ -117,7 +117,13 @@ export function thank(uid) {
 
 // ---------- 보기 ----------
 export const isOnline = uid => { const o = online[uid]; return !!o && Date.now() - (o.at || 0) < ON_FRESH; };
-export const onlineList = () => Object.entries(online).filter(([u]) => isOnline(u)).map(([uid, o]) => ({ uid, ...o }));
+export const onlineList = () => {
+  const list = Object.entries(online).filter(([u]) => isOnline(u)).map(([uid, o]) => ({ uid, ...o }));
+  // 나 자신은 서버 기록이 늦거나 기기 시계가 어긋나도 늘 센다 (맨 앞)
+  const m = K?.me?.();
+  if (K && m && !list.some(o => o.uid === K.uid)) list.unshift({ uid: K.uid, n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv });
+  return list.sort((a, b) => (b.uid === K?.uid) - (a.uid === K?.uid));
+};
 export const badge = () => unread + dmUnread;
 export const dot = uid => isOnline(uid) ? '<b class="ondot" title="접속 중">●</b>' : '';
 

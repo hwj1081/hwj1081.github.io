@@ -14,6 +14,7 @@ import { play as music } from './music.js';
 import { esc, won, toast, openSheet, closeSheet, modal } from './kit.js';
 import { GRADES, UNIQUE, SLOTS, LV_GAP, gradeOf } from './items.js';
 import { itemIcon, gradeName } from './itemart.js';
+const ro = w => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00, f = c >= 0 ? c % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
 const jo = (w, a, b) => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 
 let H = null;   // main.js가 넘겨주는 { getS, render }
@@ -393,7 +394,16 @@ export async function handle(a, el) {
       Object.assign(draft, { a: r.a, b: r.b, ga: r.ga, gb: r.gb }); sfx.tap(); openCaravanForm(); break;
     }
     case 'sell-all': sellAll(); break;
-    case 'q-take': if (fail(Q_.accept(s, +el.dataset.id))) break; sfx.tap(); toast('의뢰를 맡았다.'); H.render(); break;
+    case 'q-take': {
+      if (fail(Q_.accept(s, +el.dataset.id))) break; sfx.tap();
+      const d = s.player.dest; toast(d && d !== s.player.city ? `의뢰를 맡았다. ${CITIES[d].name}까지 길을 안내한다.` : '의뢰를 맡았다.'); H.render(); break;
+    }
+    case 'q-guide': {
+      const c = el.dataset.c;
+      if (s.player.dest !== c) { s.player.dest = c; sfx.tap(); toast(`${CITIES[c].name}까지 길을 안내한다. 장터 위쪽 안내 카드를 따라가면 된다.`); H.render(); break; }
+      if (fail(E.startTravel(s, el.dataset.next))) break; closeSheet(); H.render(); break;
+    }
+    case 'q-hunt': H.goTab?.('map'); break;
     case 'q-hand': if (fail(Q_.handIn(s, +el.dataset.id))) break; sfx.bigcoin(); toast('의뢰를 마쳤다!'); H.render(); break;
     case 'q-drop': {
       const ok = await modal('<h3>의뢰 포기</h3><p>포기하면 보상은 없다. 공적이 깎이지는 않는다.</p>', [{ label: '포기', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
@@ -486,7 +496,7 @@ export function destCard() {
   if (!r) return `<div class="card dest"><div class="row"><span class="sp">${esc(CITIES[d].name)}까지 갈 길이 막혔다.</span><button class="sm" data-act="dest-off">안내 끄기</button></div></div>`;
   return `<div class="card dest"><div class="row"><div class="sp"><b>길 안내 · ${esc(CITIES[d].name)}</b> <span class="dim2">약 ${r.days}일</span>
     <div class="stat">${r.hops.map(c => esc(CITIES[c].name)).join(' → ')}</div></div><button class="sm" data-act="dest-off">끄기</button></div>
-    <button class="pri" style="width:100%;margin-top:6px" data-act="go" data-c="${r.next}">${esc(CITIES[r.next].name)}(으)로 출발</button></div>`;
+    <button class="pri" style="width:100%;margin-top:6px" data-act="go" data-c="${r.next}">${esc(ro(CITIES[r.next].name))} 출발</button></div>`;
 }
 
 export function openPriceTable() {
@@ -558,13 +568,24 @@ function recommendHtml() {
 }
 
 // ---------------- 의뢰 (주점) ----------------
+// 의뢰 길 안내: 목적지가 다른 도시면 안내 켜기/출발, 이 도시의 사냥터면 지도로
+function questGuide(s, q) {
+  const t = Q_.questTarget(q), here = s.player.city;
+  if (!t || !CITIES[t]) return '';
+  if (t === here) return q.kind === 'hunt' ? `<button class="sm" style="margin-top:6px" data-act="q-hunt">사냥터로 가기 (지도)</button>` : '';
+  const r = routeTo(t);
+  if (!r) return `<div class="dim2" style="margin-top:4px">${esc(CITIES[t].name)}까지 지금은 길이 막혀 있다.</div>`;
+  const on = s.player.dest === t;
+  return `<div class="qguide"><span class="sp dim2">${esc(CITIES[t].name)}까지 약 ${r.days}일 · ${r.hops.map(c => esc(CITIES[c].name)).join(' → ')}</span>
+    <button class="sm ${on ? '' : 'pri'}" data-act="q-guide" data-c="${t}" data-next="${r.next}">${on ? `${esc(ro(CITIES[r.next].name))} 출발` : '길 안내'}</button></div>`;
+}
 export function questSection() {
   const s = S(), c = s.player.city, Q = Q_.ensureQuests(s);
   const offers = Q_.board(s, c);
   const kindTag = { deliver: '배달', letter: '서찰', supply: '납품', hunt: '토벌' };
   const active = Q.active.map(q => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[q.kind]}</span><b class="sp">${esc(q.title)}</b>
       ${Q_.canHandIn(s, q) ? `<button class="sm pri" data-act="q-hand" data-id="${q.id}">건네기</button>` : `<button class="sm" data-act="q-drop" data-id="${q.id}">포기</button>`}</div>
-      <div class="stat">${esc(Q_.progressText(s, q))} · 보상 ${won(q.reward)}, ${esc(FACTIONS_NAME(q.faction))} 공적 +${q.merit}</div></div>`).join('');
+      <div class="stat">${esc(Q_.progressText(s, q))} · 보상 ${won(q.reward)}, ${esc(FACTIONS_NAME(q.faction))} 공적 +${q.merit}</div>${questGuide(s, q)}</div>`).join('');
   const list = offers.map(o => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[o.kind]}</span><b class="sp">${esc(o.title)}</b>
       <button class="sm ${Q.active.length < Q_.QUEST_MAX ? 'pri' : ''}" data-act="q-take" data-id="${o.id}" ${Q.active.length < Q_.QUEST_MAX ? '' : 'disabled'}>맡기</button></div>
       <div class="stat">${esc(o.desc)}</div><div class="dim2">기한 ${o.days}일 · 보상 ${won(o.reward)}, 공적 +${o.merit}${o.mats ? ` · ${Object.entries(o.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}` : ''}</div></div>`).join('');

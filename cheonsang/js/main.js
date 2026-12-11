@@ -29,6 +29,7 @@ import * as ST from './story.js';
 import { sceneArt, ROAD_SCENE } from './scenes.js';
 import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
+const ro = w => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00, f = c >= 0 ? c % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
 
 let S = E.load();
 let tab = 'market';
@@ -38,7 +39,7 @@ let lastTab = null, lastTabK = null;
 let traveling = false;
 let titleTaps = 0, titleTapAt = 0, nameTaps = 0, nameTapAt = 0;
 const app = $('#app');
-XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
+XT.init({ getS: () => S, render: () => render(), goTab: t => goTab(t), giftItem: id => ON.giftItem(id) });
 LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit(), openUnit: uid => openUnit(uid) });
 XP.init({ getS: () => S, render: () => render(), runBattle, commit: () => commit(), showNews: l => showNews(l), setTab: (t, sb) => setTab(t, sb) });
 
@@ -209,6 +210,8 @@ const CHANGES = { v: '0.32', html: `<h3>바뀐 곳 (v0.32)</h3>
   <p><b>조금 더 어렵게</b> — 적이 18% 단단해지고, 전투·의뢰·견문에서 받는 돈이 15% 줄었다. 기본 세금 5%→6% (적국 16%).</p>
   <p><b>상단 등급</b> — 「객주」부터 필요한 명성이 2~3배로 늘었다 (천상 9,500). <b>이미 오른 등급은 그대로</b>다.</p>
   <p><b>관직</b> — 필요한 공적이 두 배 (200·600·1,400·3,000). 두 번째 관직부터는 <b>그 나라 도시의 견문 사건 하나</b>를 해결해야 오른다. 이미 오른 관직은 내려가지 않는다.</p>
+  <p><b>의뢰</b> — 주인공 레벨에 맞는 사냥터와 거리로 의뢰가 나온다. 맡으면 목적지까지 길 안내가 켜지고, 지도에 「依」로 표시된다.</p>
+  <p><b>전투 화면</b> — 아래 버튼이 잘리지 않게, 아군 그림은 잘리지 않게(2:3), 적 카드는 아군보다 작게.</p>
   <p><b>연출</b> — 체력 잔상 막대, 치명타 순간 멈춤과 번쩍임, 큰 피해일수록 큰 숫자, 쓰러질 때 먹물, 보스 「擊破」, 뜨거워지는 연계, 승진 관인, 업적 금빛 띠, 상자에서 하나씩 나오는 장비, 탭 방향 전환, 창 닫힘, 수레 흙먼지·배 물살, 도착 붓글씨.</p>
   <h3>v0.31</h3>
   <p><b>숨겨진 것들 더</b> — 비밀이 열 가지 더 늘었다. 시장 바닥, 보름달, 성문, 빈 주머니, 내 이름, 낯선 상인, 오랜만의 귀환, 윷판, 주모의 기억, 흔들리는 수레… 직접 찾아보자.</p>
@@ -505,6 +508,7 @@ function renderMap() {
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
   const sgCity = ON.siegeCity();   // 연합전 요새(城)
+  const qCities = new Set(QU.ensureQuests(S).active.map(q => QU.questTarget(q)));   // 맡은 의뢰 목적지(依)
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city ${adj.includes(id) ? 'adj' : ''}" data-act="city" data-c="${id}">
@@ -517,6 +521,8 @@ function renderMap() {
       ${(() => { const nm = C.name + (adj.includes(id) ? dayOf(id) : ''), w = nm.replace(/ /g, '').length * 11.5 + (nm.includes('일') ? 2 : 6), west = C.lab === 'w', tx = west ? C.x - 13 : C.x, ty = west ? C.y + 4 : C.y + 23;
         return `<rect x="${west ? tx - w + 3 : tx - w / 2}" y="${ty - 11}" width="${w}" height="15" rx="4" fill="#0b0806" opacity=".55"/><text x="${tx}" y="${ty}" text-anchor="${west ? 'end' : 'middle'}" font-size="11.5" fill="#f3e7cf" stroke="#0b0806" stroke-width="2.5">${esc(C.name)}${nm !== C.name ? `<tspan fill="#f1cf7a" font-size="10">${esc(nm.slice(C.name.length))}</tspan>` : ''}</text>`; })()}
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
+      ${qCities.has(id) ? `<text class="qmk" x="${C.x - 24}" y="${C.y + 6}" font-size="13">依</text>` : ''}
+      ${S.player.dest === id ? `<circle class="destring" cx="${C.x}" cy="${C.y}" r="17" fill="none" stroke="#7fd6ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
       ${sgCity === id ? `<text class="sgm" x="${C.x + 12}" y="${C.y - 8}" font-size="13">城</text>` : ''}
       ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;
@@ -557,7 +563,7 @@ function openCity(id) {
   else {
     const rt = XT.routeTo(id);
     body = rt ? `<p>이웃 도시를 거쳐 약 ${rt.days}일<br><span class="dim2">${rt.hops.map(c => esc(CITIES[c].name)).join(' → ')}</span></p>
-      <div class="two"><button data-act="dest" data-c="${id}">${S.player.dest === id ? '안내 중' : '길 안내 켜기'}</button><button class="pri" data-act="go" data-c="${rt.next}">${esc(CITIES[rt.next].name)}(으)로 출발</button></div>`
+      <div class="two"><button data-act="dest" data-c="${id}">${S.player.dest === id ? '안내 중' : '길 안내 켜기'}</button><button class="pri" data-act="go" data-c="${rt.next}">${esc(ro(CITIES[rt.next].name))} 출발</button></div>`
       : '<p class="muted">지금은 갈 길이 막혀 있다.</p>';
   }
   const spec = Object.keys(GOODS).filter(g => PRICE_MULT[id][g] < 0.9);
