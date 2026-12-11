@@ -46,6 +46,7 @@ export const sfx = {
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.12, at: i * 0.12 })); },
   lose() { [392, 330, 262].forEach((f, i) => tone(f, 0.4, { type: 'triangle', vol: 0.1, at: i * 0.18 })); },
   tap() { tone(880, 0.04, { vol: 0.04 }); },
+  levelup() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.11, at: i * 0.09 })); tone(1568, 0.9, { type: 'sine', vol: 0.08, at: 0.5 }); },
   // 필살기 갈래마다 다른 소리
   theme(t) {
     const T = {
@@ -97,4 +98,12 @@ export function bigText(text, sub = '') {
 
 export function jackpot(profit) {
   sfx.bigcoin(); coinShower(); bigText('대박!', `+${profit.toLocaleString()}냥`);
+}
+
+// v0.20 레벨 업: 금빛 빛줄기 + 큰 글씨
+export function levelUpFx(text, sub) {
+  const el = fxEl();
+  const r = document.createElement('div'); r.className = 'lvrays'; el.appendChild(r);
+  sfx.levelup(); bigText(text, sub);
+  setTimeout(() => r.remove(), 2000);
 }

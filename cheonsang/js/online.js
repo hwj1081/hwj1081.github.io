@@ -8,6 +8,7 @@ import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE } from './battle.j
 import { setSaveHook, wipeSeason, localLoadSeason } from './storage.js';
 import { BOX, itemName } from './items.js';
 import { itemsHtml } from './battleview.js';
+import { gradeOf } from './grade.js';
 
 const CFG = {
   apiKey: 'AIzaSyCauaVgX4eUhSQjXCPDj495IAr3PQy8jvk',
@@ -23,6 +24,7 @@ const K_NOTICE = 'cheonsang.noticeSeen';   // 마지막으로 본 공지 시각
 const WORLD = 'world';   // 방 없이 모두가 함께하는 하나의 세상 (Firestore guilds/world)
 
 let fb = null, auth = null, db = null, rtdb = null, fbApp = null, user = null, booting = null;
+let SO = null;            // 실시간 소통 (js/social.js, 로그인 뒤에 불러옴)
 let ctx = { getS: () => null, setS: () => {}, render: () => {} };
 let guild = null;          // 세상 문서 { code: 'world', admin, adminName, banned: [uid], notice: {text, at} }
 let members = [];          // 동료들의 공개 정보
@@ -94,6 +96,7 @@ export async function logout() {
   if (!ok) return;
   await flush();
   await fb.signOut(auth);
+  SO?.stop();
   user = null; guild = null; members = []; gifts = []; loaded = false;
   ls.set(K_ON, null);
   ctx.render();
@@ -199,7 +202,7 @@ function profileOf(s) {
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
     top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
-    city: P.city, at: Date.now(),
+    city: P.city, at: Date.now(), grade: gradeOf(s).name,
     ...battleInfo(s),
   };
 }
@@ -244,6 +247,7 @@ export async function borrow(uid) {
   }
   S.guest = { from: uid, fromName: m.name, snap, until: S.day + GUEST_DAYS - 1 };
   E.save(S);
+  SO?.thank(uid);   // 빌려준 사람에게 감사 → 그쪽이 인장을 받는다
   toast(`${m.name}의 ${snap.name} Lv${Math.round(snap.lv)}이(가) ${GUEST_DAYS}일 동안 지원군으로 함께 싸운다.`, 4000);
   ctx.render();
 }
@@ -374,8 +378,9 @@ export async function raidClaim() {
     S.player.gold += rw.gold; S.player.mats.star = (S.player.mats.star || 0) + rw.star; S.player.mats.spirit = (S.player.mats.spirit || 0) + rw.spirit;
     seasonAdd(S, 'raid', SEASON_PTS.raid * Math.min(1.5, rw.gold / Math.max(1, raid.lv * 1200)));
     const out = {}; E.openBox(S, rw.star >= 2 ? 3 : 2, out, { ilv: raid.lv, uqFrom: raid.eid, src: '레이드 상자' });
+    const tk = 4 + rw.star; addTokens(S, tk);
     E.save(S);
-    modal(`<h3>레이드 보상</h3><p>${won(rw.gold)} · ${MATS.star.name} ${rw.star} · ${MATS.spirit.name} ${rw.spirit}</p>${itemsHtml(out.items)}`);
+    modal(`<h3>레이드 보상</h3><p>${won(rw.gold)} · ${MATS.star.name} ${rw.star} · ${MATS.spirit.name} ${rw.spirit} · 인장 ${tk}</p>${itemsHtml(out.items)}`);
   });
 }
 function raidHtml() {
@@ -445,6 +450,7 @@ const UNLOCK = {
   raid:    { text: '레이드 보상 받기', need: s => !!s?.player?.crestUnlock?.raid },
   season:  { text: '시즌 참가 상금 받기', need: s => MEDALS(s).length > 0 },
   top3:    { text: '시즌 3위 안', need: s => MEDALS(s).some(m => m.rank <= 3) },
+  tok:     { text: '인장 상점에서 사기', need: s => !!s?.player?.crestUnlock?.tok },
   admin:   { text: '관리자 전용', need: () => isAdmin(), admin: true },
 };
 export const CREST_SHAPES = { sq: { name: '네모' }, ci: { name: '원' }, sh: { name: '방패' }, oc: { name: '팔각' }, di: { name: '마름모' }, fa: { name: '부채' },
@@ -452,7 +458,7 @@ export const CREST_SHAPES = { sq: { name: '네모' }, ci: { name: '원' }, sh: {
 export const CREST_PATTERNS = { no: { name: '민무늬' }, ri: { name: '겹테' }, sl: { name: '빗살' }, wa: { name: '물결' }, ch: { name: '바둑' },
   sc: { name: '용비늘', lock: 'raid' }, gl: { name: '금박', lock: 'top3' }, ad: { name: '서기(瑞氣)', lock: 'admin' } };
 export const CREST_TEXT = { w: { name: '흰 글자' }, k: { name: '먹 글자' }, g: { name: '금 글자', lock: 'ach10' } };
-export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, ro: { name: '어보 테', lock: 'admin' } };
+export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, al: { name: '동맹 테', lock: 'tok' }, ro: { name: '어보 테', lock: 'admin' } };
 const SPECIAL_COLORS = [{ c: 'linear-gradient(135deg,#f1d27a,#b8862f)', lock: 'top3', name: '황금' }, { c: 'linear-gradient(135deg,#5a2a7a,#c9a23a)', lock: 'admin', name: '자금(紫金)' }];
 
 const hashOf = t => [...String(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -534,7 +540,7 @@ export async function pickCrest() {
 
 // ---------- 관리자 ----------
 // 관리자 한 명(이 세상을 연 사람). 처음 한 번 「관리자 등록」을 누른 계정이 관리자가 된다.
-let ftab = 'rank';   // 동료 탭 안의 작은 탭: rank · together · gift · admin
+let ftab = 'talk';   // 동료 탭 안의 작은 탭: talk · rank · together · gift · admin
 const form = {};
 const grab = e => { const f = e.target?.dataset?.f; if (f) form[f] = e.target.value; };
 document.addEventListener('input', grab, true);
@@ -689,10 +695,65 @@ export async function refresh(render = true) {
       await loadRaid();
       await loadSeason();
       try { watchRooms(); } catch (e) { /* */ }
-    } else { members = []; gifts = []; }
+      startSocial();
+    } else { members = []; gifts = []; SO?.stop(); }
     lastErr = '';
   } catch (e) { lastErr = '동료 정보 읽기 실패: ' + errText(e); }
   if (render) ctx.render();
+}
+
+// ---------- 실시간 소통·인장 ----------
+async function startSocial() {
+  try {
+    SO ??= await import('./social.js');
+    if (SO.started()) return;
+    SO.start({
+      fb, rtdb: getRtdb(), uid: user.uid, ctx: { ...ctx, badge: navBadge }, crestHtml,
+      me: () => { const S = ctx.getS(); return S ? { name: S.player.name, crest: crestOf(S), city: S.player.city, lv: Math.round(Math.max(...S.units.map(u => u.lv))) } : null; },
+      joinRoom: id => joinRoom(id), roomId: () => roomId,
+      onTokens: (n, why, kind) => { const S = ctx.getS(); if (S && addTokens(S, n, kind)) { E.save(S); toast(`인장 +${n} · ${why}`, 3500); } },
+    });
+    ctx.render();
+  } catch (e) { /* 대화 없이도 나머지는 된다 */ }
+}
+function navBadge() {
+  const b = document.querySelector('.nav [data-t=friends]'); if (!b) return;
+  if (chatBadge() && !b.querySelector('.dot')) b.insertAdjacentHTML('beforeend', '<em class="dot"></em>');
+}
+export const chatBadge = () => SO?.badge?.() || 0;
+export const news = t => SO?.news(t);
+export const leaveTalk = () => SO?.leaveView?.();
+const today_ = () => new Date().toISOString().slice(0, 10);
+// 인장(印): 함께할 때만 얻는 표. 하루 상한이 있는 것(지원군 감사 5, 선물 1)
+const TOKEN_CAP = { lend: 6, gift: 1 };
+export function addTokens(S, n, kind) {
+  const P = S.player, d = (S.online ??= {}).tokDay ??= { d: '', n: {} };
+  if (d.d !== today_()) { d.d = today_(); d.n = {}; }
+  if (kind && TOKEN_CAP[kind] != null) { if ((d.n[kind] || 0) >= TOKEN_CAP[kind]) return false; d.n[kind] = (d.n[kind] || 0) + n; }
+  P.tokens = (P.tokens || 0) + n;
+  return true;
+}
+export const TOKEN_SHOP = [
+  { k: 'spirit', name: '영석 3개', cost: 3, give: S => { S.player.mats.spirit = (S.player.mats.spirit || 0) + 3; } },
+  { k: 'star', name: '천외운철 1개', cost: 8, give: S => { S.player.mats.star = (S.player.mats.star || 0) + 1; } },
+  { k: 'box2', name: '쇠 상자', cost: 12, box: 2 },
+  { k: 'box3', name: '금 상자', cost: 40, box: 3 },
+  { k: 'crest', name: '문장 「동맹 테」', cost: 25, once: S => !!S.player.crestUnlock?.tok, give: S => { (S.player.crestUnlock ??= {}).tok = true; } },
+];
+function tokenShopHtml(S) {
+  const t = S.player.tokens || 0;
+  return `<div class="sec">인장 상점 · 印 ${t}</div><div class="card" style="display:grid;gap:6px">
+    ${TOKEN_SHOP.map(x => { const done = x.once?.(S); return `<div class="row" style="gap:6px;align-items:center"><span class="sp">${esc(x.name)}</span>${done ? '<span class="dim2">가짐</span>' : `<button class="sm ${t >= x.cost ? 'pri' : ''}" data-act="on-tok" data-k="${x.k}" ${t >= x.cost ? '' : 'disabled'}>印 ${x.cost}</button>`}</div>`; }).join('')}
+    <div class="dim2">인장은 함께할 때만 얻는다: 협동 승리(둘 이상, 사람이 많을수록 더), 레이드 보상, 내 지원군을 빌려 간 동료의 감사(하루 3번), 하루 첫 선물.</div></div>`;
+}
+async function buyToken(k) {
+  const S = ctx.getS(), x = TOKEN_SHOP.find(y => y.k === k);
+  if (!S || !x || x.once?.(S) || (S.player.tokens || 0) < x.cost) return;
+  S.player.tokens -= x.cost;
+  const out = {};
+  if (x.box) E.openBox(S, x.box, out, { ilv: Math.max(...S.units.map(u => u.lv)), src: '인장 상점' }); else x.give(S);
+  E.save(S); ctx.render();
+  if (out.items?.length) modal(`<h3>${esc(x.name)}</h3>${itemsHtml(out.items)}`); else toast(`${x.name}을(를) 받았다.`);
 }
 
 async function run(fn) {
@@ -735,6 +796,7 @@ export async function sendGift(to) {
     try {
       await fb.addDoc(fb.collection(db, 'guilds', WORLD, 'gifts'), { from: user.uid, fromName: S.player.name, to, kind, key, n, cost, at: Date.now() });
       toast(`${m.name}에게 ${giftText({ kind, key, n })}을(를) 보냈다.`);
+      if (addTokens(S, 1, 'gift')) { E.save(S); toast('하루 첫 선물 · 인장 +1', 2500); }
     } catch (e) { take(-1); E.save(S); throw e; }
   });
 }
@@ -875,6 +937,15 @@ E.BATTLE_HOOKS.push((s, ctx, win) => {
   if (k) seasonAdd(s, k);
   if (ctx.kind === 'tower' && s.tower?.cur && s.tower.cur % 10 === 0) seasonAdd(s, 'tower');
 });
+// 자동 소식판: 큰일만 (명품, 보스·신화, 탑 10층마다)
+E.BATTLE_HOOKS.push((s, ctx, win, out) => {
+  if (!win || !SO) return;
+  const uq = (out?.items || []).find(it => it.uq);
+  if (uq) return news(`명품 「${itemName(uq)}」을(를) 얻었다!`);
+  if (ctx?.kind === 'mythic') return news(`신화 보스 ${ENEMIES[ctx.mythic]?.name || ''}를 쓰러뜨렸다!`);
+  if (ctx?.kind === 'boss' && HUNTS[ctx.hunt]) return news(`${HUNTS[ctx.hunt].name}의 ${ENEMIES[HUNTS[ctx.hunt].boss]?.name || '보스'}를 쓰러뜨렸다.`);
+  if (ctx?.kind === 'tower' && s.tower?.cur && s.tower.cur % 10 === 0 && s.tower.cur >= s.tower.best) news(`시련의 탑 ${s.tower.cur}층에 올랐다.`);
+});
 async function pushFlow(s) {
   if (!guild || !seasonActive()) return;
   for (const [k, x] of Object.entries(myFlow.f)) if (Math.abs(decay(x.v, x.t)) < 1) delete myFlow.f[k];
@@ -953,7 +1024,11 @@ function seasonHtml(S) {
 // ---------- 4단계: 실시간 협동 전투 (Realtime Database) ----------
 // 방장 폰이 전투를 계산하고, 사건과 체력을 rooms/{모임}/{방}/frames로 보낸다. 다른 사람은 같은 화면을 재생하고 자기 용병 필살기만 누른다.
 const COOP_FULL = 3;   // 협동: 하루 온전한 보상 횟수
-const DIFF = { 1: { name: '보통', mult: 1 }, 2: { name: '어려움', mult: 1.4 }, 3: { name: '지옥', mult: 2 } };
+const COOP_BONUS = { 1: 1, 2: 1.5, 3: 1.75, 4: 2 };
+// mult = 보상 배수, fit = 보스 세기 (v0.20: 같은 레벨 보스는 재생 때문에 여덟이 붙어도 못 이겼다 → 보스마다 맞춤)
+const DIFF = { 1: { name: '보통', mult: 1, fit: 0.7 }, 2: { name: '어려움', mult: 1.4, fit: 0.95 }, 3: { name: '지옥', mult: 2, fit: 1.1 } };
+// 둘이 여덟 명으로 싸울 때 이길 확률이 반쯤 되는 세기 (Lv22·60 모의전 평균)
+const COOP_FIT = { heukryong: 0.36, daidara: 0.4, den_nanhai: 0.7, garuda: 0.57, den_macau: 0.8, eungryong: 0.5 };
 let room = null, roomId = null, roomOff = null, roomOpen = false, coopLive = null;
 let openRooms = {}, roomsOff = null;
 const R = (...p) => fb.dbRef(rtdb, ['rooms', WORLD, ...p].join('/'));
@@ -1030,6 +1105,7 @@ function drawRoom(first) {
     <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div>${crestHtml(m.crest)} <b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
       <div class="dim2">${(m.units || []).slice(0, per).map(x => `${esc(x.name)} Lv${Math.round(x.lv)}`).join(', ') || '용병 없음'}</div></div>`).join('')}</div>
     <div class="row" style="gap:6px;margin:8px 0"><button class="sm" data-act="on-coop-units">내 출전 용병 고르기</button></div>
+    ${inviteRow(room)}
     <div class="sec">상대</div>
     <div class="card" style="display:grid;gap:6px">
       <div><b>${esc(D?.name || '?')}</b> Lv${lv} · ${DIFF[room.foe?.diff || 1].name}</div>
@@ -1039,6 +1115,10 @@ function drawRoom(first) {
     </div>
     <div class="two" style="margin-top:10px"><button data-act="on-coop-leave">${isHost ? '방 닫기' : '나가기'}</button>${isHost ? `<button class="pri" data-act="on-coop-start" ${n < 1 ? 'disabled' : ''}>싸움 시작</button>` : '<button disabled>방장이 시작하길 기다리는 중…</button>'}</div></div>`;
   if (first || !$('#sheet .coop')) openSheet(html); else $('#sheet').innerHTML = html;
+}
+function inviteRow(r) {
+  const list = (SO?.onlineList() || []).filter(o => o.uid !== user.uid && !r.members?.[o.uid]);
+  return `<div class="dim2">접속 중인 동료 부르기 · 둘이면 보상 1.5배, 넷이면 2배</div><div class="onrow">${list.map(o => `<button class="onp" data-act="so-inv" data-uid="${esc(o.uid)}">${crestHtml(o.c)}<b>${esc(o.n)}</b><small>초대</small></button>`).join('') || '<span class="dim2">지금 접속한 다른 동료가 없다</span>'}</div>`;
 }
 const coopAllies = r => { const ms = Object.entries(r.members || {}), per = perHead(ms.length); return ms.flatMap(([, m]) => (m.units || []).slice(0, per)).slice(0, 8); };
 const coopLevel = r => { const a = coopAllies(r); return Math.max(1, Math.round(a.reduce((t, x) => t + x.lv, 0) / Math.max(1, a.length))); };
@@ -1071,7 +1151,8 @@ export async function coopStart() {
   if (!room || room.host !== user.uid || room.state !== 'lobby') return;
   const allies = coopAllies(room).map((x, i) => ({ ...x }));
   const lv = coopLevel(room), d = DIFF[room.foe.diff || 1];
-  const foe = { eid: room.foe.eid, lv, mult: d.mult };
+  const lvAdj = Math.max(0.6, Math.min(1.05, 1 - 0.0053 * (lv - 22)));   // 높은 레벨일수록 보스가 더 세게 커서 조금 덜어 준다
+  const foe = { eid: room.foe.eid, lv, mult: (COOP_FIT[room.foe.eid] || 0.5) * d.fit * lvAdj };
   const b = createBattle({ ...S, guest: null }, [], [foe]);
   b.allies = fromSnap(allies, 'a', 'c').map((f, i) => ({ ...f, owner: allies[i].owner, name: allies[i].name }));
   b.big = 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
@@ -1134,16 +1215,21 @@ async function runCoop(isHost) {
       coopLive = null; room = null; roomId = null;
       if (!win) return { html: `<h3>패배</h3><p>${gone && !isHost ? '방장과 연결이 끊겼다. ' : ''}함께 싸운 용병들이 물러났다. 잃은 것은 없다.</p>` };
       const o = toOldLv(lv), k = DIFF[diff].mult;
+      // 함께한 사람 수만큼 더: 둘 1.5배 · 셋 1.75배 · 넷 이상 2배 (v0.20)
+      const people = new Set((isHost ? live.b.allies : setup.allies).map(f => f.owner).filter(Boolean)).size;
+      const bonus = COOP_BONUS[Math.min(4, people)] || 1;
       // 하루(실제 날짜) 첫 3승은 온전히, 그 뒤로는 돈 30%·영석 1 (친구와 오래 놀아도 너무 많이 쌓이지 않게)
       const cd = ((S.online ??= {}).coopDay ??= { d: '', n: 0 }); if (cd.d !== today()) { cd.d = today(); cd.n = 0; } cd.n++;
       const full = cd.n <= COOP_FULL;
-      const gold = Math.round(o * 12 * 4 * 6 * k * (full ? 1 : 0.3) / 10) * 10, spirit = full ? 1 + diff : 1, star = full && diff >= 2 ? diff - 1 : 0;
+      const gold = Math.round(o * 12 * 4 * 6 * k * bonus * (full ? 1 : 0.3) / 10) * 10, spirit = Math.round((full ? 1 + diff : 1) * bonus), star = full && diff >= 2 ? Math.round((diff - 1) * bonus) : 0;
+      const tok = people >= 2 ? (full ? 1 + diff + people : 1) : 0; if (tok) addTokens(S, tok);
       S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
       const out = {};
       seasonAdd(S, 'coop', SEASON_PTS.coop * (full ? 1 : 0.3) * k);
       if (full && (diff >= 2 || (diff >= 1 && Math.random() < 0.5))) E.openBox(S, diff >= 2 ? 2 : 1, out, { ilv: lv, src: '협동 전리품' });
       E.save(S);
-      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p>${itemsHtml(out.items)}<p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
+      if (people >= 2 && isHost) news(`${people}명이 함께 ${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다!`);
+      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p>${bonus > 1 ? `<p class="gold">${people}명이 함께 · 보상 ${bonus}배</p>` : '<p class="dim2">둘 이상 함께 이기면 보상 1.5~2배와 인장을 받는다.</p>'}<p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}${tok ? ` · 인장 ${tok}` : ''}</p>${itemsHtml(out.items)}<p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
     },
   });
   ctx.render();
@@ -1155,7 +1241,7 @@ function coopHtml() {
     <div class="card" style="display:grid;gap:6px">
       ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
       ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
-      <div class="dim2">모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
+      <div class="dim2">둘이 함께 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배에 인장까지. 모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
     </div>`;
 }
 
@@ -1185,10 +1271,12 @@ export function render() {
   const list = [...members].sort((a, b) => b.worth - a.worth);
   if (ftab === 'admin' && !isAdmin()) ftab = 'rank';
   const nRooms = Object.keys(openRooms || {}).length, raidReady = raid && raid.hp <= 0 && raidReward() && !raid.claimed?.[user.uid];
-  const tabs = [['rank', '순위', 0], ['together', '함께', nRooms + (raidReady ? 1 : 0)], ['gift', '선물', gifts.length], ...(isAdmin() ? [['admin', '관리', 0]] : [])];
+  if (ftab !== 'talk') SO?.leaveView();
+  const tabs = [['talk', '대화', ftab === 'talk' ? 0 : chatBadge()], ['rank', '순위', 0], ['together', '함께', nRooms + (raidReady ? 1 : 0)], ['gift', '선물', gifts.length], ...(isAdmin() ? [['admin', '관리', 0]] : [])];
   const bar = `<div class="ftabs">${tabs.map(([k, t, n]) => `<button class="${k === ftab ? 'on' : ''}" data-act="on-ftab" data-k="${k}">${t}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
   let body;
   if (ftab === 'admin') body = adminHtml();
+  else if (ftab === 'talk') body = SO?.chatHtml() || '<div class="empty">대화 연결 중…</div>';
   else if (ftab === 'together') body = `
     ${coopHtml()}
     ${seasonHtml(S)}
@@ -1197,8 +1285,9 @@ export function render() {
     <div class="card" style="display:grid;gap:6px">
       <div class="row" style="gap:6px;align-items:center"><span class="sp">함께하는 지원군: ${guestLine(S) ? `<b>${esc(guestLine(S))}</b>` : '<span class="dim2">없음 — 동료 이름을 눌러 빌리자</span>'}</span>${guestLine(S) ? `<button class="sm" data-act="on-guest-off">${S.guest.off ? '다시 출전' : '쉬게 하기'}</button>` : ''}</div>
       <div class="row" style="gap:6px;align-items:center"><span class="sp">내가 빌려줄 용병: <b>${esc(lendUnit(S) ? `${E.unitName(S, lendUnit(S))} Lv${Math.round(lendUnit(S).lv)}` : '없음')}</b></span><button class="sm" data-act="on-lend">바꾸기</button></div>
-      <div class="dim2">지원군은 ${GUEST_DAYS}일 동안 모든 전투에 한 자리 더 끼어 싸운다(내 최고 레벨+5까지로 맞춰짐). 경험치·부상은 없다.</div>
+      <div class="dim2">지원군은 ${GUEST_DAYS}일 동안 모든 전투에 한 자리 더 끼어 싸운다(내 최고 레벨+5까지로 맞춰짐). 경험치·부상은 없다. 내 용병을 빌려 가면 그 동료의 감사로 인장을 받는다.</div>
     </div>
+    ${tokenShopHtml(S)}
 `;
   else if (ftab === 'gift') body = `
     ${gifts.length ? `<div class="sec">받은 선물 ${gifts.length}</div><div class="card" style="display:grid;gap:6px">${gifts.map(g => `<div class="row" style="align-items:center;gap:6px"><span class="sp"><b>${esc(g.fromName)}</b> → ${esc(giftText(g))}</span><button class="sm pri" data-act="on-claim" data-id="${esc(g.id)}">받기</button></div>`).join('')}</div>` : ''}
@@ -1209,7 +1298,7 @@ export function render() {
   else body = `
     <div class="sec">동료 순위 (재산) · ${list.length}명</div>
     <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
-        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
+        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
       return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
@@ -1224,7 +1313,7 @@ export function view(uid) {
   if (!m) return;
   const mine = uid === user?.uid;
   const party = (m.party || []).map(p => `<div class="cx on">${portrait(unitArtKey({ player: { gender: m.gender } }, p.tid, p.tier), UNITS[p.tid] || {})}<small>${esc(p.name)} Lv${p.lv}</small></div>`).join('');
-  const html = `<h3>${crestHtml(m.crest)} ${esc(m.name)} 상단</h3>
+  const html = `<h3>${crestHtml(m.crest)} ${esc(m.name)} 상단 ${SO?.isOnline(uid) ? '<span class="tag ok-t">접속 중</span>' : ''}</h3>
     <p class="dim2">${esc(FACTIONS[m.nation]?.name || '')} 출신 ${esc(JOBS[m.job]?.name || '')} · ${esc(m.rank || '')} · ${esc(E.dateText(m.day))} · 지금 ${esc(CITIES[m.city]?.name || '')}</p>
     <div class="card" style="display:grid;gap:4px">
       <div>재산 <b>${won(m.worth)}</b> (현금 ${won(m.gold)})</div>
@@ -1233,12 +1322,13 @@ export function view(uid) {
     </div>
     <div class="sec">출전 파티</div><div class="cxrow">${party || '<span class="dim2">없음</span>'}</div>`;
   const lend = m.lend ? `<div class="sec">빌려주는 용병</div><div class="card">${esc(m.lend.name)} Lv${Math.round(m.lend.lv)}</div>` : '';
-  modal(html + lend, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, ...(m.lend ? [{ label: '지원군으로 빌리기', value: 'borrow' }] : []), { label: '대전', value: 'pvp' }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
-    .then(v => { if (v === 'gift') sendGift(uid); else if (v === 'borrow') borrow(uid); else if (v === 'pvp') pvp(uid, false); });
+  modal(html + lend, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, ...(m.lend ? [{ label: '지원군으로 빌리기', value: 'borrow' }] : []), { label: '귓속말', value: 'dm' }, { label: '대전', value: 'pvp' }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
+    .then(v => { if (v === 'gift') sendGift(uid); else if (v === 'borrow') borrow(uid); else if (v === 'pvp') pvp(uid, false); else if (v === 'dm') SO?.whisper(uid, m.name); });
 }
 
 // main.js의 버튼 처리에서 부른다. 처리했으면 true.
 export async function handle(a, el) {
+  if (a.startsWith('so-')) return SO ? SO.handle(a, el) : true;
   switch (a) {
     case 'on-login': await login(); return true;
     case 'on-logout': await logout(); return true;
@@ -1274,6 +1364,7 @@ export async function handle(a, el) {
     case 'on-raid': await raidFight(); return true;
     case 'on-raid-claim': await raidClaim(); return true;
     case 'on-lend': await pickLend(); return true;
+    case 'on-tok': await buyToken(el.dataset.k); return true;
     case 'on-guest-off': { const S = ctx.getS(); if (S?.guest) { S.guest.off = !S.guest.off; E.save(S); ctx.render(); } return true; }
   }
   return false;

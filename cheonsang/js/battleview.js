@@ -7,7 +7,7 @@ import { portrait, unitArtKey, cityArtUrl } from './art.js';
 import * as XV from './visual.js';
 import { skillTheme } from './visual.js';
 import { HUNTS, ENEMIES } from './data.js';
-import { sfx } from './fx.js';
+import { sfx, levelUpFx } from './fx.js';
 import { itemIcon, gradeName } from './itemart.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
@@ -41,6 +41,15 @@ export function recordBattle(s, title, win, b) {
   const rec = { title, day: s.day, win, allies: b.allies.map(f => ({ name: f.name, role: f.role, dealt: Math.round(f.dealt || 0), taken: Math.round(f.taken || 0), healed: Math.round(f.healed || 0) })) };
   s.battleLog = [rec, ...(s.battleLog || [])].slice(0, 5);
   return rec;
+}
+// 레벨 업 결과: 출전 용병은 오른 능력치와 다음 목표까지, 대기 용병은 한 줄로
+export function upsHtml(ups) {
+  const main = ups.filter(u => !u.bench && u.gain), bench = ups.filter(u => u.bench || !u.gain);
+  const g = (k, v) => v > 0 ? `<span>${k} <b>+${v}</b></span>` : '';
+  return `<div class="lvups">${main.map(u => `<div class="lvu"><div class="row"><b class="sp">${esc(u.name)}</b><span class="gold">Lv${u.from} → <b>Lv${u.lv}</b></span></div>
+    <div class="lvg">${g('체력', u.gain.hp)}${g('공격', u.gain.atk)}${g('방어', u.gain.def)}${g('속도', u.gain.spd)}</div>
+    ${u.next ? `<div class="dim2">다음 목표: ${esc(u.next)}</div>` : ''}</div>`).join('')}
+    ${bench.length ? `<div class="dim2">대기 중 레벨 업: ${bench.map(u => `${esc(u.name)} Lv${u.lv}`).join(', ')}</div>` : ''}</div>`;
 }
 // 전투 기록: 준 피해 막대 + 받은 피해(맞아 줌)·치료량. 역할별 으뜸에 표시
 export function rankHtml(rec) {
@@ -212,7 +221,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       if (win) {
         html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
         if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
-        if (out.ups.length) html += `<p>${out.ups.map(u => `${esc(u.name)} Lv${u.lv}`).join(', ')} 레벨 업!</p>`;
+        if (out.ups.length) html += upsHtml(out.ups);
         if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
         html += itemsHtml(out.items);
@@ -223,6 +232,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
         html += rankHtml(rec);
       }
+      const big = win && out.ups.filter(u => !u.bench);
+      if (big?.length) { const h = big.find(u => u.hero) || big[0]; levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`); await new Promise(r => setTimeout(r, 1300)); }
       await modal(html);
       resolve(out);
     }

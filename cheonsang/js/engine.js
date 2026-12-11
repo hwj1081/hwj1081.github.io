@@ -1018,8 +1018,16 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12));
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) {
-    const ups = gainExp(s, u, Math.round(out.exp * (1 + unitStats(s, u).exp)));
-    if (ups.length) { out.ups.push({ name: unitName(s, u), lv: u.lv }); u.hp = Math.max(u.hp, Math.round(unitStats(s, u).hp * 0.5)); }
+    const b4 = unitStats(s, u), from = u.lv;
+    const ups = gainExp(s, u, Math.round(out.exp * (1 + b4.exp)));
+    if (ups.length) {
+      const af = unitStats(s, u), nx = nextStep(s, u);
+      // v0.20 레벨 업 연출용: 오른 능력치와 다음 목표
+      out.ups.push({ uid: u.uid, tid: u.tid, name: unitName(s, u), from, lv: u.lv, hero: isHero(u),
+        gain: { hp: af.hp - b4.hp, atk: af.atk - b4.atk, def: af.def - b4.def, spd: Math.round((af.spd - b4.spd) * 10) / 10 },
+        next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null });
+      u.hp = Math.max(u.hp, Math.round(af.hp * 0.5));
+    }
   }
   // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다
   if (out.exp) for (const u of s.units) if (!s.party.includes(u.uid)) {
@@ -1098,11 +1106,12 @@ export function enemyDef(e) {
 
 // ---------- 튜토리얼 ----------
 export const TUTORIAL = [
-  { ev: 'buy',    text: '먼저 시장에서 이 고장 특산품을 사 보게. 「특산」이라 붙은 물건이 싸다네. 다른 나라에 가져가면 값이 훨씬 뛰지.' },
-  { ev: 'arrive', text: '이제 지도 탭에서 이웃 도시로 떠나 보게. 가는 길엔 도적이 나올 수도 있네.' },
-  { ev: 'profit', text: '도착했으면 시장에서 산 물건을 팔아 이문을 남겨 보게.' },
-  { ev: 'hire',   text: '이문이 남았으면 장터 › 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
-  { ev: 'win',    text: '마지막으로 사냥터에서 한 번 싸워 보게. 어느 도시든 지도 탭 아래에 그 고장 사냥터가 있다네. 처음엔 한양 북한산처럼 적 레벨이 낮은 곳부터 가 보게.' },
+  // go: [아래 탭, 작은 탭, 빛낼 곳] — 「보여 줘」를 누르면 그 화면으로 가서 할 곳을 반짝인다 (v0.20 따라 하기)
+  { ev: 'buy',    go: ['market', 'market', '.good:has(.tag.sp)'], text: '먼저 시장에서 이 고장 특산품을 사 보게. 「특산」이라 붙은 물건이 싸다네. 다른 나라에 가져가면 값이 훨씬 뛰지.' },
+  { ev: 'arrive', go: ['map', 'map', 'g.city.adj'], text: '이제 지도 탭에서 이웃 도시로 떠나 보게. 점선 테두리 도시가 바로 갈 수 있는 곳이네. 가는 길엔 도적이 나올 수도 있지.' },
+  { ev: 'profit', go: ['market', 'market', '[data-act=sell-all]'], text: '도착했으면 시장에서 산 물건을 팔아 이문을 남겨 보게. 「이문 남는 것 모두 팔기」를 누르면 한 번에 되네.' },
+  { ev: 'hire',   go: ['market', 'tavern', '[data-act=hire]'], text: '이문이 남았으면 장터 › 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
+  { ev: 'win',    go: ['map', 'map', '[data-act=hunt]'], text: '마지막으로 사냥터에서 한 번 싸워 보게. 지도 탭 아래에 그 고장 사냥터가 있다네. 처음엔 적 레벨이 낮은 곳부터 가 보게.' },
 ];
 // 안내는 30일이 지나면 저절로 끝난다 (한 단계를 건너뛰어도 계속 남지 않게)
 export function tutorialTick(s) { if (s.player.tutorial < TUTORIAL.length && s.day >= 30) s.player.tutorial = TUTORIAL.length; }

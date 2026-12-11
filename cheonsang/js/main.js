@@ -8,7 +8,8 @@ import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
 import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
 import { claimDaily, dailyHtml } from './daily.js';
-import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
+import * as GR from './grade.js';
+import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
@@ -110,6 +111,14 @@ function idChip() {
   return `<span class="idchip ${st}" data-act="go-friends" title="${esc(tip)}">${ON.crestHtml(ON.crestOf(S))}<b>${esc(S.player.name)}</b>${ic ? `<i>${ic}</i>` : ''}</span>`;
 }
 
+// 따라 하기: 할 곳을 반짝이고(접혀 있으면 펼치고), scroll이면 그 자리로 굴려 준다
+function guideHl(sel, scroll) {
+  let el = null; try { el = document.querySelector('.main ' + sel); } catch (e) { return; }
+  if (!el) { if (scroll) toast('허 행수: "지금 이 화면엔 할 곳이 없네. 조건을 먼저 채워 보게."'); return; }
+  const fold = el.closest('details.fold'); if (fold && !fold.open) fold.open = true;
+  el.classList.add('guide-hl');
+  if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
 // 알림 종: 할 일 + 받을 선물 + 최근 소식을 한곳에
 function bellButton() {
   const n = LV.todoCount() + (ON.giftCount() ? 1 : 0);
@@ -142,11 +151,12 @@ function render() {
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
         <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}${bellButton()}</div></div>
     </header>
-    ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
+    ${tut ? `<div class="mentor"><b>허 행수<small>${S.player.tutorial + 1}/${E.TUTORIAL.length}</small></b><span>${esc(tut.text)}${tut.go ? ` <button class="sm pri tutgo" data-act="tut-show">보여 줘</button>` : ''}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
     <div class="main" data-tab="${tab}${sub}">${subBar()}${TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main'));
   $('.main').scrollTop = prevScroll;
+  if (tut?.go && tab === tut.go[0] && sub === tut.go[1]) guideHl(tut.go[2], false);
   if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
@@ -160,19 +170,23 @@ function render() {
   if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); setTimeout(() => modal(dailyHtml(S, got)), 400); } }
   if (!S.player.travel && !$('#modal-wrap:not([hidden])')) {   // 관직 승진 포상 (v0.18)
     const rr = E.rankRewards(S);
+    const gr = rr.length ? [] : GR.gradeRewards(S);   // 상단 등급이 오르면 큰 연출 (v0.20)
+    if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); setTimeout(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
+      setTimeout(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${gr.map(x => itemsHtml(x.items)).join('')}
+        ${G.next ? `<p class="dim2">다음 등급 「${esc(G.nextName)}」까지 명성 ${G.next - G.fame}. 재산·업적·용병 레벨·도감·보스·탑·관직이 모두 명성이 된다.</p>` : ''}`), 1400); }, 500); }
     if (rr.length) { E.save(S); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`), 600); }
   }
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.19', html: `<h3>바뀐 곳 (v0.19)</h3>
-  <p><b>아래 메뉴가 다섯 개로</b> — 장터(시장·주점·상관) · 지도(지도·도전) · 일행(용병·장비·치료) · 동료 · 관아(관청·명성).</p>
-  <p><b>상관</b> — 점포·창고·도시 투자·교역대·본거지·수레와 배를 장터 › 상관 한곳에서.</p>
-  <p><b>알림 종 鐘</b> — 머리줄의 종을 누르면 할 일·받을 선물·최근 소식이 한데 모여 있다.</p>
-  <p><b>재료 3종</b> — 철과 가죽이 「쇠가죽」 하나로 합쳐졌다. 가진 가죽은 쇠가죽으로 바뀌었다.</p>
-  <p><b>장비</b> — 세트 효과는 같은 계열 3개에 한 번. 옵션 다시 뽑기는 없어지고 등급마다 옵션 수가 정해졌다.</p>
-  <p><b>시즌</b> — 따로 캐릭터를 만들지 않고, 지금 상단으로 기간 동안 번 이문·사냥 점수를 겨룬다.</p>
-  <p><b>그 밖</b> — 도박은 윷놀이만, 전쟁은 「참전」 하나로(정식 참전·용병 계약 중 고르기, 결전 전 작전), 지난 전투는 최근 3판.</p>` };
+const CHANGES = { v: '0.20', html: `<h3>바뀐 곳 (v0.20)</h3>
+  <p><b>동료 › 대화</b> — 지금 접속한 동료가 보이고, 세상 대화·신호(모여라·레이드 가자·도와줘…)·귓속말(이름을 누르면)을 쓸 수 있다. 명품·보스·탑·등급 같은 큰일은 소식으로 저절로 올라온다.</p>
+  <p><b>함께 싸우기</b> — 방에서 접속 중인 동료를 바로 초대. 둘이 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배. 보스가 너무 세던 것을 고쳐 「보통」은 넉넉히 이긴다.</p>
+  <p><b>인장(印)</b> — 함께할 때만 얻는 표. 협동 승리·레이드·지원군 감사·하루 첫 선물로 모아 동료 › 함께의 인장 상점에서 상자·재료·「동맹 테」 문장과 바꾼다.</p>
+  <p><b>레벨 업</b> — 크게 알리고, 오른 능력치와 다음 목표(전직 레벨)를 보여 준다.</p>
+  <p><b>상단 등급</b> — 재산·업적·용병·도감·보스·탑·관직이 모두 「명성」이 되어 봇짐장수부터 천상까지 열 단계로 오른다. 오를 때마다 포상 상자. 관아 › 명성에서 본다.</p>
+  <p><b>따라 하기</b> — 허 행수 안내의 「보여 줘」를 누르면 그 화면으로 가서 할 곳을 반짝여 준다.</p>
+  <p class="dim2">v0.19: 메뉴 다섯 개(장터·지도·일행·동료·관아), 상관, 알림 종, 재료 3종, 세트 3개 한 단계, 윷만, 참전 하나로.</p>` };
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
@@ -192,6 +206,7 @@ const ALIAS = { tavern: ['market', 'tavern'], house: ['market', 'house'], shop: 
 function setTab(t, sb) {
   if (!TABS[t]) return;
   tab = t; sub = sb && TABS[t].subs[sb] ? sb : subs[t]; subs[t] = sub;
+  if (t !== 'friends') ON.leaveTalk();
 }
 function goTab(t) {
   const a = ALIAS[t];
@@ -203,7 +218,7 @@ function subBar() {
   const list = Object.entries(TABS[tab].subs);
   return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${nm}${subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
-const tabDot = k => (k === 'party' && LV.companyAlert()) || (k === 'friends' && ON.giftCount());
+const tabDot = k => (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge()));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
 const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
@@ -398,7 +413,7 @@ function renderMap() {
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
-    return `<g class="city" data-act="city" data-c="${id}">
+    return `<g class="city ${adj.includes(id) ? 'adj' : ''}" data-act="city" data-c="${id}">
       <circle cx="${C.x}" cy="${C.y}" r="22" fill="transparent"/>
       ${id === here ? `<circle class="here-ring" cx="${C.x}" cy="${C.y}" r="12" fill="none" stroke="#f1cf7a" stroke-width="2"/><circle cx="${C.x}" cy="${C.y}" r="15" fill="none" stroke="#f1cf7a" stroke-width="3" filter="url(#glow)"/>` : ''}
       ${adj.includes(id) ? `<circle cx="${C.x}" cy="${C.y}" r="14" fill="none" stroke="#f1cf7a" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
@@ -565,10 +580,17 @@ function renderCompany() {
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
     ${LV.renderTrain()}`;
 }
+function gradeCard() {
+  const G = GR.gradeOf(S), parts = GR.fameParts(S);
+  return `<div class="card grade"><div class="row"><span class="sp"><span class="dim2">상단 등급 ${G.g + 1}/${GR.GRADES.length}</span><br><b class="serif" style="font-size:19px">${esc(G.name)}</b></span><span class="num gold">명성 ${G.fame.toLocaleString()}</span></div>
+    <div class="bar" style="margin-top:6px"><i style="width:${Math.round(G.pct * 100)}%"></i></div>
+    <div class="dim2" style="margin-top:4px">${G.next ? `다음 「${esc(G.nextName)}」까지 ${(G.next - G.fame).toLocaleString()} · 오를 때마다 포상 상자` : '가장 높은 등급이다.'}</div>
+    <div class="gparts">${parts.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div></div>`;
+}
 function renderRecord() {
   const rank = E.ranking(S);
   const nAch = ACHIEVEMENTS.filter(a => S.player.ach[a.id] !== undefined).length;
-  return `${ON.crestBanner(S)}${XT.goalCard()}
+  return `${ON.crestBanner(S)}${gradeCard()}${XT.goalCard()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
@@ -869,6 +891,7 @@ document.addEventListener('click', async ev => {
     case 'foe': openFoe(el.dataset.e); break;
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
     case 'payinfo': { const w = E.monthlyWage(S); toast(`${E.paydayIn(S)}일 뒤 용병 급료 ${jo(won(w), "이", "가")} 나간다.${S.player.gold < w ? ` ${won(w - S.player.gold)} 모자란다. 모자라면 용병들이 투덜댄다.` : ''}`); break; }
+    case 'tut-show': { const t = E.TUTORIAL[S.player.tutorial]; if (!t?.go) break; sfx.tap(); setTab(t.go[0], t.go[1]); render(); guideHl(t.go[2], true); break; }
     case 'tut-end': S.player.tutorial = E.TUTORIAL.length; sfx.tap(); commit(); render(); toast('허 행수: "그럼 이제 혼자 해 보게."'); break;
     case 'utab': uTab = el.dataset.t; sfx.tap(); openUnit(+el.dataset.u); break;
     case 'row': {
