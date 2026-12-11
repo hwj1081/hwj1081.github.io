@@ -714,7 +714,7 @@ document.addEventListener('click', async ev => {
     case 'start':
       if (!draft.name) { toast('이름을 지어 주세요'); $('#nm').focus(); break; }
       if (S) E.save(S);   // 시즌 상단을 만들 때도 지금 기록은 저장해 둔다
-      S = E.newGame(draft); if (draft.season) { S.season = draft.season; E.save(S); ON.flush(); } tab = 'market'; sfx.gong(); render();
+      S = E.newGame(draft); if (ON.myUid()) S.owner = ON.myUid(); if (draft.season) { S.season = draft.season; E.save(S); ON.flush(); } tab = 'market'; sfx.gong(); render();
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
     case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;

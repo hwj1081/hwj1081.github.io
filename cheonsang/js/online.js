@@ -27,7 +27,7 @@ let guild = null;          // { code, name, owner, members: [uid] }
 let members = [];          // 동료들의 공개 정보
 let gifts = [];            // 나에게 온 선물
 let busy = false, loaded = false, lastErr = '';
-let pushTimer = null, pushing = false, lastPushed = 0;
+let pushTimer = null, pushing = false, lastPushed = 0, pushAgain = null;
 
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* */ } } };
 const errText = e => {
@@ -107,24 +107,42 @@ async function afterLogin(announce) {
   try {
     const snap = await fb.getDoc(userRef());
     const d = snap.exists() ? snap.data() : null;
-    const cur = ctx.getS(), S = cur && !cur.season ? cur : E.load();
-    // 시즌 기록: 더 새로운 쪽으로 (묻지 않음)
+    const cur = ctx.getS();
+    let S = cur && !cur.season ? cur : E.load();
+    const uid = user.uid;
+    const mineOrNew = x => !x?.owner || x.owner === uid;
+    // 시즌 기록: 내 것이 아니면 버리고, 클라우드가 더 새로우면 그것으로 (묻지 않음)
+    { const ls = E.loadSeason(); if (ls && !mineOrNew(ls)) { wipeSeason(); if (cur?.season) ctx.setS(E.load()); } }
     if (d?.season) {
       const ls = E.loadSeason(); let cs = null; try { cs = JSON.parse(d.season); } catch (e) { /* */ }
-      if (cs && (!ls || (cs.savedAt || 0) > (ls.savedAt || 0) + 5000)) { saveSeasonJson(d.season); if (cur?.season) ctx.setS(E.migrate(cs)); }
+      if (cs && (!ls || (cs.savedAt || 0) > (ls.savedAt || 0) + 5000)) { saveSeasonJson(d.season); if (ctx.getS()?.season) ctx.setS(E.migrate(cs)); }
     }
-    if (d?.json) {
-      let cloud = null; try { cloud = JSON.parse(d.json); } catch (e) { /* */ }
-      const newer = cloud && (!S || (cloud.savedAt || 0) > (S.savedAt || 0) + 5000);
+    let cloud = null; if (d?.json) try { cloud = JSON.parse(d.json); } catch (e) { /* */ }
+    if (S && !mineOrNew(S)) {
+      // 이 기기의 기록은 다른 구글 계정의 것: 절대 내 계정으로 올리지 않는다
+      if (cloud) { ctx.setS(E.migrate({ ...cloud, owner: uid })); toast('이 계정의 클라우드 기록을 불러왔다.'); }
+      else {
+        await modal(`<h3>다른 사람의 기록</h3><p>이 기기에 있는 기록(${esc(S.player.name)} 상단)은 다른 구글 계정의 것이다. 이 계정(${esc(user.displayName || '')})은 새 상단으로 시작한다.</p><p class="dim2">원래 주인의 기록은 그 사람 클라우드에 그대로 있다.</p>`);
+        ctx.setS(null);
+      }
+      S = null;
+    } else if (S && !S.owner && !cloud) {
+      // 처음 연결: 이 기기 기록을 내 계정에 올릴지 묻는다 (친구 기기에서 로그인한 경우를 막기 위해)
+      const pick = await modal(`<h3>이 기기 기록</h3><p>이 기기에 ${esc(S.player.name)} 상단(${esc(E.dateText(S.day))}, ${won(S.player.gold)})이 있다. 이 기록이 내 것인가?</p>`,
+        [{ label: '내 기록이다 — 내 계정에 올리기', cls: 'pri', value: 'mine' }, { label: '아니다 — 새 상단으로 시작', value: 'new' }]);
+      if (pick === 'new') { ctx.setS(null); S = null; }
+    }
+    if (S && cloud) {
+      const newer = (cloud.savedAt || 0) > (S.savedAt || 0) + 5000;
       if (newer) {
         const pick = await modal(`<h3>클라우드 기록</h3><p>다른 기기에서 저장한 더 새로운 기록이 있다.</p>
           <div class="card"><b>클라우드</b> ${esc(cloud.player.name)} · ${esc(E.dateText(cloud.day))} · ${won(cloud.player.gold)}<br><span class="dim2">${new Date(cloud.savedAt).toLocaleString()}</span></div>
-          ${S ? `<div class="card"><b>이 기기</b> ${esc(S.player.name)} · ${esc(E.dateText(S.day))} · ${won(S.player.gold)}<br><span class="dim2">${new Date(S.savedAt || 0).toLocaleString()}</span></div>` : ''}`,
-          [{ label: '클라우드 기록 불러오기', cls: 'pri', value: 'cloud' }, ...(S ? [{ label: '이 기기 기록으로 덮어쓰기', value: 'local' }] : [])]);
-        if (pick === 'cloud') { const m = E.migrate(cloud); if (cur && !cur.season || !cur) ctx.setS(m); else E.save(m); toast('클라우드 기록을 불러왔다.'); }
-        else if (S) await pushNow(JSON.stringify(S));
-      } else if (S && (S.savedAt || 0) > (cloud?.savedAt || 0)) await pushNow(JSON.stringify(S));
-    } else if (S) await pushNow(JSON.stringify(S));
+          <div class="card"><b>이 기기</b> ${esc(S.player.name)} · ${esc(E.dateText(S.day))} · ${won(S.player.gold)}<br><span class="dim2">${new Date(S.savedAt || 0).toLocaleString()}</span></div>`,
+          [{ label: '클라우드 기록 불러오기', cls: 'pri', value: 'cloud' }, { label: '이 기기 기록으로 덮어쓰기', value: 'local' }]);
+        if (pick === 'cloud') { const m = E.migrate({ ...cloud, owner: uid }); if (!cur || !cur.season) ctx.setS(m); else E.save(m); toast('클라우드 기록을 불러왔다.'); S = null; }
+      } else if ((S.savedAt || 0) <= (cloud.savedAt || 0)) S = null;   // 같으면 올릴 필요 없음
+    } else if (!S && cloud && !ctx.getS()) { ctx.setS(E.migrate({ ...cloud, owner: uid })); toast('클라우드 기록을 불러왔다.'); }
+    if (S) { S.owner = uid; if (cur === S) E.save(S); await pushNow(JSON.stringify(S)); }
     if (d?.guild) await loadGuild(d.guild, false);
     loaded = true;
     if (announce) toast(`${user.displayName || '상단주'}님, 클라우드 저장이 켜졌다.`);
@@ -147,21 +165,33 @@ export async function flush() {
   await pushNow(JSON.stringify(S));
 }
 async function pushNow(json) {
-  if (!user || !db || pushing) return;
+  if (!user || !db) return;
+  if (pushing) { pushAgain = json; return; }   // 올리는 중이면 끝난 뒤 한 번 더 (버리지 않는다)
   pushing = true;
   try {
     const s = JSON.parse(json);
-    if (s.season) {   // 시즌 기록: 따로 올리고, 시즌 거래 흐름·점수를 동료에게
-      await fb.setDoc(userRef(), { season: json, seasonAt: s.savedAt || Date.now() }, { merge: true });
-      lastPushed = Date.now();
-      await pushFlow(s);
-    } else {
-      await fb.setDoc(userRef(), { json, savedAt: s.savedAt || Date.now(), name: s.player.name, guild: guild?.code || null }, { merge: true });
-      lastPushed = Date.now();
-      if (guild) await fb.setDoc(fb.doc(db, 'guilds', guild.code, 'members', user.uid), profileOf(s));
+    // 주인이 이 계정인 기록만 올린다 (친구 기기에서 로그인해도 남의 기록이 섞이지 않게)
+    if (s.owner === user.uid) {
+      if (s.season) {   // 시즌 기록: 따로 올리고, 시즌 거래 흐름·점수를 동료에게
+        await fb.setDoc(userRef(), { season: json, seasonAt: s.savedAt || Date.now() }, { merge: true });
+        lastPushed = Date.now();
+        await pushFlow(s);
+        await pushProfile(E.load());   // 동료 순위에는 혼자 하기 상단을 보인다
+      } else {
+        await fb.setDoc(userRef(), { json, savedAt: s.savedAt || Date.now(), name: s.player.name, guild: guild?.code || null }, { merge: true });
+        lastPushed = Date.now();
+        await pushProfile(s);
+      }
+      lastErr = '';
     }
-  } catch (e) { lastErr = errText(e); }
+  } catch (e) { lastErr = '저장 올리기 실패: ' + errText(e); }
   pushing = false;
+  if (pushAgain) { const j = pushAgain; pushAgain = null; await pushNow(j); }
+}
+// 동료에게 보이는 내 요약. Firestore는 undefined 값을 받지 않으므로 JSON으로 한 번 걸러 올린다
+async function pushProfile(s) {
+  if (!guild || !s?.player || s.owner !== user.uid) return;
+  await fb.setDoc(fb.doc(db, 'guilds', guild.code, 'members', user.uid), JSON.parse(JSON.stringify(profileOf(s))));
 }
 
 // 동료에게 보이는 내 정보 (저장 전체가 아니라 요약만)
@@ -481,6 +511,11 @@ export async function refresh(render = true) {
       if (guild) {
         const ms = await fb.getDocs(fb.collection(db, 'guilds', guild.code, 'members'));
         members = ms.docs.map(d => d.data()).filter(m => guild.members.includes(m.uid));
+        // 내 정보가 아직 없으면 지금 올리고 다시 읽는다
+        if (!members.some(m => m.uid === user.uid)) {
+          const cur = ctx.getS(), main = cur && !cur.season ? cur : E.load();
+          if (main?.owner === user.uid) { await pushProfile(main); const again = await fb.getDocs(fb.collection(db, 'guilds', guild.code, 'members')); members = again.docs.map(d => d.data()).filter(m => guild.members.includes(m.uid)); }
+        }
         const gs = await fb.getDocs(fb.query(fb.collection(db, 'guilds', guild.code, 'gifts'), fb.where('to', '==', user.uid)));
         gifts = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
         await loadRaid();
@@ -489,7 +524,7 @@ export async function refresh(render = true) {
       }
     }
     lastErr = '';
-  } catch (e) { lastErr = errText(e); }
+  } catch (e) { lastErr = '동료 정보 읽기 실패: ' + errText(e); }
   if (render) ctx.render();
 }
 
@@ -954,6 +989,7 @@ export function render() {
   }
   const pj = pendingJoin();
   const list = [...members].sort((a, b) => b.worth - a.worth);
+  const missing = guild.members.filter(u => !members.some(m => m.uid === u));
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
   return head + `
     <div class="card" style="display:grid;gap:6px">
@@ -973,7 +1009,7 @@ export function render() {
     </div>
     <div class="sec">동료 순위 (재산)</div>
     <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer">
-        <span style="width:24px">${i + 1}</span><span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('') || '<div class="empty">아직 정보가 없다. 새로고침을 눌러 보자.</div>'}</div>
+        <span style="width:24px">${i + 1}</span><span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${missing.map(u => `<div class="rank-row"><span style="width:24px">·</span><span class="sp dim2">${u === user.uid ? '나 — 정보 올리는 중… 새로고침을 눌러 보자' : '참가한 동료 — 아직 정보가 없다 (그 사람이 게임을 열고 동료 탭을 한 번 보면 생긴다)'}</span></div>`).join('')}${!list.length && !missing.length ? '<div class="empty">아직 정보가 없다. 새로고침을 눌러 보자.</div>' : ''}</div>
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
       return `<div class="row" style="gap:6px;align-items:center;padding:3px 0"><span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
