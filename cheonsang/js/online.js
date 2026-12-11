@@ -1346,7 +1346,8 @@ export async function leaveRoom() {
   try { if (host) { await fb.dbRemove(R(id)); await fb.dbRemove(C(id)); } else await fb.dbRemove(R(id, 'members', user.uid)); } catch (e) { /* */ }
   ctx.render();
 }
-function showRoom() { roomOpen = true; room = openRooms[roomId] || room; drawRoom(true); }
+let roomShown = false;
+function showRoom() { roomOpen = true; roomShown = false; room = openRooms[roomId] || room; drawRoom(true); }
 function drawRoom(first) {
   const S = ctx.getS();
   if (!room) return;
@@ -1369,8 +1370,8 @@ function drawRoom(first) {
       <div class="dim2">${sgm ? '이번 주 연합전 요새의 지금 단계와 싸운다(레벨은 요새 레벨). 이기든 지든 깎은 만큼 각자 연합전에 보태고, 함께한 인원 보너스(1.5~2배)가 붙는다. 오늘 공성 도전이 남았으면 하나씩 쓰고, 다 썼으면 30%로 보탠다.' : hunt ? `레벨은 출전 용병 평균. 이기면 각자 <b>출전한 내 용병이 경험치를 ${HUNT_EXP}배</b>로 받고, 돈·재료·장비를 나눠 받는다. 적의 「약」 표시 역할을 데려가면 1.3배로 친다.` : '레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다.'} 지거나 끊겨도 잃는 것은 없다.</div>
     </div>
     <div class="two" style="margin-top:10px"><button data-act="on-coop-leave">${isHost ? '방 닫기' : '나가기'}</button>${isHost ? `<button class="pri" data-act="on-coop-start" ${n < 1 ? 'disabled' : ''}>싸움 시작</button>` : '<button disabled>방장이 시작하길 기다리는 중…</button>'}</div></div>`;
-  if (!first && !$('#sheet .coop')) { roomOpen = false; return; }   // 사용자가 닫았으면 다시 띄우지 않는다 (함께 탭의 「내 방 보기」로 다시 연다)
-  if (first) openSheet(html); else $('#sheet').innerHTML = html;
+  if (roomShown && !$('#sheet .coop')) { roomOpen = false; return; }   // 사용자가 닫았으면 다시 띄우지 않는다 (함께 탭의 「내 방 보기」로 다시 연다)
+  if (!roomShown || first) { openSheet(html); roomShown = true; } else $('#sheet').innerHTML = html;
 }
 function inviteRow(r) {
   const list = (SO?.onlineList() || []).filter(o => o.uid !== user.uid && !r.members?.[o.uid]);
