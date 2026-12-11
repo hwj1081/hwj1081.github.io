@@ -868,3 +868,67 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 .stl .pay { cursor: pointer; }
 .btnlink { display: block; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); text-decoration: none; }
 .setinfo { font-size: 12px; line-height: 1.5; margin: 0 0 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+
+/* 내 상단 문장·머리줄 표시 */
+.crw { display: inline-flex; flex: none; vertical-align: middle; line-height: 0; }
+.crest { --pat: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 5px; background: var(--pat), var(--c, #b8432f); color: #fff6e6; font: 700 12.5px/1 "Noto Serif KR", serif; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); text-shadow: 0 1px 1px rgba(0,0,0,.45); overflow: hidden; }
+.crest b { font-weight: 700; display: block; }
+.crest.lg { width: 40px; height: 40px; border-radius: 9px; font-size: 24px; }
+.crest.sh-ci { border-radius: 50%; }
+.crest.sh-sh { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); }
+.crest.sh-sh b { margin-top: -12%; }
+.crest.sh-oc { border-radius: 0; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.crest.sh-di { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.crest.sh-di b { font-size: .78em; }
+.crest.sh-fa { border-radius: 50% 50% 12% 12% / 85% 85% 12% 12%; }
+.crest.sh-fa b { margin-top: 18%; font-size: .9em; }
+.crest.sh-st { border-radius: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.crest.sh-st b { font-size: .62em; margin-top: 8%; }
+.crest.sh-se { border-radius: 3px; box-shadow: inset 0 0 0 2px rgba(255,236,190,.75), inset 0 0 0 4px rgba(0,0,0,.25); }
+.crest.pt-ri { box-shadow: inset 0 0 0 2px rgba(255,255,255,.6), inset 0 0 0 3.5px rgba(0,0,0,.3); }
+.crest.pt-sl { --pat: repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 5px); }
+.crest.pt-wa { --pat: repeating-radial-gradient(circle at 50% 120%, rgba(255,255,255,.18) 0 2px, transparent 2px 5px); }
+.crest.pt-ch { --pat: conic-gradient(rgba(0,0,0,.2) 25%, transparent 0 50%, rgba(0,0,0,.2) 0 75%, transparent 0) 0 0 / 8px 8px; }
+.crest.pt-sc { --pat: radial-gradient(circle at 50% 0, transparent 2.6px, rgba(255,255,255,.28) 3px 3.6px, transparent 4px) 0 0 / 7px 5px; }
+.crest.pt-gl { --pat: linear-gradient(135deg, rgba(255,240,190,.6), transparent 38%, rgba(255,230,160,.4) 62%, transparent 85%); }
+.crest.pt-ad { --pat: linear-gradient(110deg, transparent 30%, rgba(255,250,220,.55) 50%, transparent 70%) 0 0 / 300% 100%; animation: crestglow 3.2s linear infinite; }
+@keyframes crestglow { from { background-position: 100% 0, 0 0; } to { background-position: -200% 0, 0 0; } }
+.crest.tx-k { color: #1a120a; text-shadow: 0 1px 0 rgba(255,255,255,.3); }
+.crest.tx-g { color: #f6d98a; text-shadow: 0 0 4px rgba(0,0,0,.6), 0 1px 0 #6b4c16; }
+.crw.fr-si { filter: drop-shadow(0 0 .8px #e6e6e6) drop-shadow(0 0 .8px #b8b8b8); }
+.crw.fr-go { filter: drop-shadow(0 0 1px #f1cf7a) drop-shadow(0 0 1px #c9a23a) drop-shadow(0 0 3px rgba(241,207,122,.5)); }
+.crw.fr-ja { filter: drop-shadow(0 0 1px #9fe0c0) drop-shadow(0 0 1px #3f9a7a) drop-shadow(0 0 3px rgba(120,220,170,.45)); }
+.crw.fr-ro { filter: drop-shadow(0 0 1px #f1cf7a) drop-shadow(0 0 1.2px #b8432f) drop-shadow(0 0 1px #f1cf7a) drop-shadow(0 0 5px rgba(241,120,80,.55)); }
+.crest-edit { max-height: 52vh; overflow-y: auto; }
+.cr-sec { font-size: 12px; color: var(--ink2); margin: 8px 0 4px; }
+.cr-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.cr-opt { min-width: 38px; }
+.cr-opt.locked { opacity: .45; }
+.crest-banner { display: flex; gap: 12px; align-items: center; margin: 10px 12px 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(100deg, rgba(42,32,22,.9), rgba(24,18,12,.6)); }
+.crest-banner b.serif { font-size: 17px; }
+.ftcr { position: absolute; right: 3px; top: 22px; line-height: 0; z-index: 2; }
+.ftcr .crest { width: 16px; height: 16px; font-size: 10px; }
+.stl > .idchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 2px; border-radius: 99px; background: rgba(0,0,0,.5); border: 1px solid rgba(201,163,91,.35); cursor: pointer; }
+.stl > .idchip .crest { width: 18px; height: 18px; font-size: 11.5px; }
+.idchip i { font-style: normal; font-size: 9px; line-height: 1; font-weight: 800; }
+.idchip.other i, .idchip.err i { font-size: 12px; }
+.idchip.ok i { color: #9fd3a8; }
+.idchip.other, .idchip.err { border-color: #c0503a; }
+.idchip.other i, .idchip.err i { color: #ffb4a8; }
+.reccard { width: 100%; box-sizing: border-box; margin: 0 0 6px; }
+.warn-t { color: #ffb4a8; }
+.ok-t { color: #9fd3a8; font-size: 9px; vertical-align: middle; }
+
+/* v0.17 UI 정리 */
+.stl { flex-wrap: nowrap; }
+#toast { top: calc(var(--sat, 0px) + 8px); bottom: auto; gap: 4px; }
+#toast div { padding: 7px 11px; font-size: 12.5px; line-height: 1.35; }
+.good small .besthint { display: block; font-style: normal; color: #9fd3a8; font-size: 11px; margin-top: 1px; }
+.cart > .dim2 { font-size: 11px; white-space: nowrap; }
+.nav button { font-size: 11px; position: relative; }
+.nav button.on i { text-shadow: 0 0 10px rgba(241,207,122,.45); }
+.nav button.on::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 2px; background: var(--gold); border-radius: 0 0 2px 2px; }
+.ftabs { display: flex; gap: 4px; margin: 8px 12px 2px; padding: 3px; background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 10px; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(4px); }
+.ftabs button { flex: 1; min-height: 36px; padding: 4px 2px; font-size: 13px; border: 0; background: none; border-radius: 8px; color: var(--ink2); position: relative; }
+.ftabs button.on { background: linear-gradient(#3a2c1c, #2a2016); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(201,163,91,.4); }
+.ftabs button .n { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 3px; border-radius: 99px; background: #b8432f; color: #fff; font-size: 10.5px; line-height: 16px; }

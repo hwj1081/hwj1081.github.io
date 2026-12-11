@@ -1,0 +1,1255 @@
+// 온라인: 구글 로그인, 클라우드 저장, 하나의 세상(로그인한 모두가 동료), 순위표, 본거지 구경, 선물, 관리자.
+// Firebase는 이 폴더 안의 js/vendor/firebase.js에서 필요할 때만 불러온다(혼자 하기·오프라인에는 영향 없음).
+import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
+import * as E from './engine.js';
+import { portrait, unitArtKey } from './art.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier, toOldLv } from './data.js';
+import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE } from './battle.js';
+import { setSaveHook, saveSeasonJson, wipeSeason } from './storage.js';
+
+const CFG = {
+  apiKey: 'AIzaSyCauaVgX4eUhSQjXCPDj495IAr3PQy8jvk',
+  authDomain: 'mobile-game-f5f80.firebaseapp.com',
+  databaseURL: 'https://mobile-game-f5f80-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'mobile-game-f5f80',
+  storageBucket: 'mobile-game-f5f80.firebasestorage.app',
+  messagingSenderId: '918732659386',
+  appId: '1:918732659386:web:9926cea18be5f86b7ac083',
+};
+const K_ON = 'cheonsang.online';      // 한 번이라도 로그인했으면 '1' (다음에 열 때 자동 연결)
+const K_NOTICE = 'cheonsang.noticeSeen';   // 마지막으로 본 공지 시각
+const WORLD = 'world';   // 방 없이 모두가 함께하는 하나의 세상 (Firestore guilds/world)
+
+let fb = null, auth = null, db = null, rtdb = null, fbApp = null, user = null, booting = null;
+let ctx = { getS: () => null, setS: () => {}, render: () => {} };
+let guild = null;          // 세상 문서 { code: 'world', admin, adminName, banned: [uid], notice: {text, at} }
+let members = [];          // 동료들의 공개 정보
+let gifts = [];            // 나에게 온 선물
+let busy = false, loaded = false, lastErr = '';
+let pushTimer = null, pushing = false, lastPushed = 0, pushAgain = null;
+
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* */ } } };
+const errText = e => {
+  const c = e?.code || '';
+  if (c.includes('popup-closed') || c.includes('cancelled-popup')) return '로그인 창을 닫았다.';
+  if (c.includes('network') || c.includes('unavailable')) return '인터넷에 연결되지 않았다.';
+  if (c.includes('permission')) return '권한이 없다. (접근 규칙을 확인해 주세요)';
+  if (c.includes('unauthorized-domain')) return '이 주소는 로그인 허용 도메인에 없다.';
+  return e?.message ? String(e.message).slice(0, 80) : '알 수 없는 오류';
+};
+
+export const signedIn = () => !!user;
+export const myUid = () => user?.uid || null;
+
+// ---------- 시작 ----------
+export function init(c) {
+  ctx = { ...ctx, ...c };
+  // 방 시절의 시즌 기록은 끝난 것으로 정리한다 (하나의 세상으로 새로 시작)
+  { const o = E.loadSeason(); if (o?.season && o.season.code !== WORLD) { wipeSeason(); const cur = ctx.getS(); if (cur?.season) ctx.setS(E.load()); } }
+  try { const u = new URL(location.href); if (u.searchParams.has('join')) { u.searchParams.delete('join'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { /* */ }
+  setSaveHook((json, now) => now ? (clearTimeout(pushTimer), pushNow(json)) : schedulePush(json));
+  if (ls.get(K_ON) === '1') boot().then(() => { if (user) afterLogin(false); }).catch(() => {});
+}
+
+async function boot() {
+  if (booting) return booting;
+  booting = (async () => {
+    fb = await import('./vendor/firebase.js');
+    const app = fb.initializeApp(CFG); fbApp = app;
+    auth = fb.getAuth(app);
+    db = fb.getFirestore(app);
+    try { await fb.setPersistence(auth, fb.browserLocalPersistence); } catch (e) { /* */ }
+    try { const r = await fb.getRedirectResult(auth); if (r?.user) user = r.user; } catch (e) { lastErr = errText(e); }
+    await new Promise(res => { const off = fb.onAuthStateChanged(auth, u => { user = u; off(); res(); }); });
+    fb.onAuthStateChanged(auth, u => { const was = !!user; user = u; if (was !== !!u) ctx.render(); });
+  })();
+  return booting;
+}
+
+export async function login() {
+  if (busy) return;
+  busy = true; ctx.render();
+  try {
+    await boot();
+    const p = new fb.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    try { const r = await fb.signInWithPopup(auth, p); user = r.user; }
+    catch (e) {
+      if (String(e?.code).includes('popup-blocked') || String(e?.code).includes('operation-not-supported')) { ls.set(K_ON, '1'); await fb.signInWithRedirect(auth, p); return; }
+      throw e;
+    }
+    ls.set(K_ON, '1');
+    busy = false;
+    await afterLogin(true);
+  } catch (e) { toast(errText(e)); }
+  busy = false; ctx.render();
+}
+
+export async function logout() {
+  if (!auth) return;
+  const ok = await modal('<h3>로그아웃</h3><p>이 기기에서 로그아웃한다. 지금 기록은 이 기기에 그대로 남고, 클라우드 기록도 지워지지 않는다.</p>', [{ label: '취소', value: false }, { label: '로그아웃', cls: 'warn', value: true }]);
+  if (!ok) return;
+  await flush();
+  await fb.signOut(auth);
+  user = null; guild = null; members = []; gifts = []; loaded = false;
+  ls.set(K_ON, null);
+  ctx.render();
+}
+
+// ---------- 클라우드 저장 ----------
+const userRef = () => fb.doc(db, 'users', user.uid);
+
+async function afterLogin(announce) {
+  try {
+    const snap = await fb.getDoc(userRef());
+    const d = snap.exists() ? snap.data() : null;
+    const uid = user.uid, acct = user.displayName || '';
+    // 관리자가 이 계정 기록을 초기화했으면 그 전 기록은 버린다
+    if (d?.resetAt) {
+      const L = E.load(), LS = E.loadSeason(), old = x => x && x.owner === uid && (x.bornAt || 0) < d.resetAt;
+      if (old(LS)) wipeSeason();
+      if (old(L)) { E.wipe(); ctx.setS(null); await modal('<h3>기록 초기화</h3><p>관리자가 이 계정의 기록을 초기화했다. 새 상단으로 시작한다.</p>'); }
+      else if (old(LS) && ctx.getS()?.season) ctx.setS(E.load());
+    }
+    const cur = ctx.getS();
+    let S = cur && !cur.season ? cur : E.load();
+    const mineOrNew = x => !x?.owner || x.owner === uid;
+    // 시즌 기록: 내 것이 아니면 버리고, 클라우드가 더 새로우면 그것으로 (묻지 않음)
+    { const ls = E.loadSeason(); if (ls && !mineOrNew(ls)) { wipeSeason(); if (cur?.season) ctx.setS(E.load()); } }
+    if (d?.season) {
+      const ls = E.loadSeason(); let cs = null; try { cs = JSON.parse(d.season); } catch (e) { /* */ }
+      if (cs && d.resetAt && (cs.bornAt || 0) < d.resetAt) cs = null;
+      if (cs && (!ls || (cs.savedAt || 0) > (ls.savedAt || 0) + 5000)) { saveSeasonJson(d.season); if (ctx.getS()?.season) ctx.setS(E.migrate(cs)); }
+    }
+    let cloud = null; if (d?.json) try { cloud = JSON.parse(d.json); } catch (e) { /* */ }
+    if (cloud && d.resetAt && (cloud.bornAt || 0) < d.resetAt) cloud = null;   // 초기화 전에 올라온 기록
+    if (S && !mineOrNew(S)) {
+      // 이 기기의 기록은 다른 구글 계정의 것: 절대 내 계정으로 올리지 않는다
+      if (cloud) { ctx.setS(E.migrate({ ...cloud, owner: uid, ownerName: acct })); toast('이 계정의 클라우드 기록을 불러왔다.'); }
+      else {
+        await modal(`<h3>다른 사람의 기록</h3><p>이 기기에 있는 기록(${esc(S.player.name)} 상단)은 다른 구글 계정의 것이다. 이 계정(${esc(user.displayName || '')})은 새 상단으로 시작한다.</p><p class="dim2">원래 주인의 기록은 그 사람 클라우드에 그대로 있다.</p>`);
+        ctx.setS(null);
+      }
+      S = null;
+    } else if (S && !S.owner && !cloud) {
+      // 처음 연결: 이 기기 기록을 내 계정에 올릴지 묻는다 (친구 기기에서 로그인한 경우를 막기 위해)
+      const pick = await modal(`<h3>이 기기 기록</h3><p>이 기기에 ${esc(S.player.name)} 상단(${esc(E.dateText(S.day))}, ${won(S.player.gold)})이 있다. 이 기록이 내 것인가?</p>`,
+        [{ label: '내 기록이다 — 내 계정에 올리기', cls: 'pri', value: 'mine' }, { label: '아니다 — 새 상단으로 시작', value: 'new' }]);
+      if (pick === 'new') { ctx.setS(null); S = null; }
+    }
+    if (S && cloud) {
+      const newer = (cloud.savedAt || 0) > (S.savedAt || 0) + 5000;
+      if (newer) {
+        const pick = await modal(`<h3>클라우드 기록</h3><p>다른 기기에서 저장한 더 새로운 기록이 있다.</p>
+          <div class="card"><b>클라우드</b> ${esc(cloud.player.name)} · ${esc(E.dateText(cloud.day))} · ${won(cloud.player.gold)}<br><span class="dim2">${new Date(cloud.savedAt).toLocaleString()}</span></div>
+          <div class="card"><b>이 기기</b> ${esc(S.player.name)} · ${esc(E.dateText(S.day))} · ${won(S.player.gold)}<br><span class="dim2">${new Date(S.savedAt || 0).toLocaleString()}</span></div>`,
+          [{ label: '클라우드 기록 불러오기', cls: 'pri', value: 'cloud' }, { label: '이 기기 기록으로 덮어쓰기', value: 'local' }]);
+        if (pick === 'cloud') { const m = E.migrate({ ...cloud, owner: uid, ownerName: acct }); if (!cur || !cur.season) ctx.setS(m); else E.save(m); toast('클라우드 기록을 불러왔다.'); S = null; }
+      } else if ((S.savedAt || 0) <= (cloud.savedAt || 0)) S = null;   // 같으면 올릴 필요 없음
+    } else if (!S && cloud && !ctx.getS()) { ctx.setS(E.migrate({ ...cloud, owner: uid, ownerName: acct })); toast('클라우드 기록을 불러왔다.'); }
+    if (S) { S.owner = uid; S.ownerName = acct; if (cur === S) E.save(S); await pushNow(JSON.stringify(S)); }
+    { const c2 = ctx.getS(); if (c2 && c2.owner === uid && c2.ownerName !== acct) { c2.ownerName = acct; E.save(c2); } }
+    await loadWorld();
+    loaded = true;
+    if (announce) toast(`${user.displayName || '상단주'}님, 클라우드 저장이 켜졌다.`);
+    await refresh(false);
+  } catch (e) { lastErr = errText(e); toast('클라우드 연결 실패: ' + lastErr); }
+  ctx.render();
+}
+
+function schedulePush(json) {
+  if (!user || !db) return;
+  clearTimeout(pushTimer);
+  // 너무 자주 올리지 않는다: 마지막 업로드 뒤 최소 20초
+  const wait = Math.max(3000, 20000 - (Date.now() - lastPushed));
+  pushTimer = setTimeout(() => pushNow(json), wait);
+}
+export async function flush() {
+  const S = ctx.getS();
+  if (!user || !db || !S) return;
+  clearTimeout(pushTimer);
+  await pushNow(JSON.stringify(S));
+}
+async function pushNow(json) {
+  if (!user || !db) return;
+  if (pushing) { pushAgain = json; return; }   // 올리는 중이면 끝난 뒤 한 번 더 (버리지 않는다)
+  pushing = true;
+  try {
+    const s = JSON.parse(json);
+    // 주인이 이 계정인 기록만 올린다 (친구 기기에서 로그인해도 남의 기록이 섞이지 않게)
+    if (s.owner === user.uid) {
+      if (s.season) {   // 시즌 기록: 따로 올리고, 시즌 거래 흐름·점수를 동료에게
+        await fb.setDoc(userRef(), { season: json, seasonAt: s.savedAt || Date.now() }, { merge: true });
+        lastPushed = Date.now();
+        await pushFlow(s);
+        await pushProfile(E.load());   // 동료 순위에는 혼자 하기 상단을 보인다
+      } else {
+        await fb.setDoc(userRef(), { json, savedAt: s.savedAt || Date.now(), name: s.player.name, acct: user.displayName || '' }, { merge: true });
+        lastPushed = Date.now();
+        await pushProfile(s);
+      }
+      lastErr = '';
+    }
+  } catch (e) { lastErr = '저장 올리기 실패: ' + errText(e); }
+  pushing = false;
+  if (pushAgain) { const j = pushAgain; pushAgain = null; await pushNow(j); }
+}
+// 동료에게 보이는 내 요약. Firestore는 undefined 값을 받지 않으므로 JSON으로 한 번 걸러 올린다
+async function pushProfile(s) {
+  if (!guild || isBanned() || !s?.player || s.owner !== user.uid) return;
+  await fb.setDoc(fb.doc(db, 'guilds', WORLD, 'members', user.uid), JSON.parse(JSON.stringify(profileOf(s))));
+}
+
+// 동료에게 보이는 내 정보 (저장 전체가 아니라 요약만)
+function profileOf(s) {
+  const P = s.player;
+  const party = E.partyUnits(s).map(u => ({ tid: u.tid, tier: E.unitTier(u), lv: Math.round(u.lv), name: E.unitName(s, u) }));
+  const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0) } : null;
+  return {
+    uid: user.uid, name: P.name, acct: user.displayName || '', crest: crestOf(s), nation: P.nation, gender: P.gender, job: P.job,
+    rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
+    top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
+    visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
+    city: P.city, at: Date.now(),
+    ...battleInfo(s),
+  };
+}
+
+// ---------- 2단계: 지원군·대전·레이드 ----------
+export const EVEN_LV = 60;          // 레벨 맞춤 대전: 모두 이 레벨, 장비 없이
+export const GUEST_DAYS = 10;       // 빌린 지원군은 게임 날짜로 10일
+export const RAID_TRIES = 3;        // 레이드 도전: 하루(실제 날짜) 3번
+const RAID_BOSSES = ['heukryong', 'daidara', 'den_nanhai', 'garuda', 'den_macau', 'eungryong'];
+const artOf = s => (tid, tier) => unitArtKey(s, tid, tier);
+const evenUnits = units => units.map(u => ({ ...u, lv: EVEN_LV, eq: { w: null, a: null, r: null } }));
+const lendUnit = s => {
+  const want = s.online?.lend, ok = u => u && !E.isHero(u);
+  const u = s.units.find(x => x.uid === want);
+  return ok(u) ? u : [...s.units].filter(ok).sort((a, b) => E.unitTier(b) - E.unitTier(a) || b.lv - a.lv)[0] || null;
+};
+function battleInfo(s) {
+  const party = E.partyUnits(s), lu = lendUnit(s);
+  const o = s.online || {};
+  return {
+    team: snapTeam(s, party, artOf(s)),
+    teamEven: snapTeam(s, evenUnits(party), artOf(s)),
+    lend: lu ? { ...snapTeam(s, [lu], artOf(s))[0], name: E.unitName(s, lu) } : null,
+    pvp: { w: o.pvp?.w || 0, l: o.pvp?.l || 0 },
+  };
+}
+const myTop = s => Math.max(...s.units.map(u => u.lv));
+
+// 지원군 빌리기: 내 최고 레벨 +5까지로 맞춰서 온다 (너무 센 지원군 방지)
+export async function borrow(uid) {
+  const S = ctx.getS(), m = members.find(x => x.uid === uid);
+  if (!S || !m?.lend) { toast('빌려줄 용병이 없다.'); return; }
+  const cap = myTop(S) + 5;
+  const snap = { ...m.lend };
+  if (snap.lv > cap) {
+    const r = growth(cap, 0.08) / growth(snap.lv, 0.08);
+    snap.maxHp = Math.round(snap.maxHp * r); snap.atk = Math.round(snap.atk * r); snap.def = Math.round(snap.def * r); snap.lv = cap;
+  }
+  if (S.guest && S.guest.until >= S.day) {
+    const ok = await modal(`<h3>지원군 바꾸기</h3><p>지금 함께하는 ${esc(S.guest.snap.name)}(${esc(S.guest.fromName)})을(를) 돌려보내고 ${esc(m.name)}의 ${esc(snap.name)}을(를) 데려온다.</p>`, [{ label: '취소', value: false }, { label: '바꾸기', cls: 'pri', value: true }]);
+    if (!ok) return;
+  }
+  S.guest = { from: uid, fromName: m.name, snap, until: S.day + GUEST_DAYS - 1 };
+  E.save(S);
+  toast(`${m.name}의 ${snap.name} Lv${Math.round(snap.lv)}이(가) ${GUEST_DAYS}일 동안 지원군으로 함께 싸운다.`, 4000);
+  ctx.render();
+}
+export function guestLine(S) {
+  const G = S?.guest;
+  if (!G || G.until < S.day) return '';
+  return `${G.snap.name} Lv${Math.round(G.snap.lv)} (${G.fromName}) · ${G.until - S.day + 1}일 남음${G.off ? ' · 쉬는 중' : ''}`;
+}
+
+// 대전: 동료 파티(찍어 둔 능력치)와 자동 전투. even이면 양쪽 모두 Lv60·장비 없이
+export async function pvp(uid, even) {
+  const S = ctx.getS(), m = members.find(x => x.uid === uid);
+  const theirs = even ? m?.teamEven : m?.team;
+  if (!S || !theirs?.length) { toast('상대 파티 정보가 없다. 상대가 게임을 한 번 저장하면 생긴다.'); return; }
+  const mine = even ? evenUnits(E.partyUnits(S)) : E.partyUnits(S);
+  await ctx.runBattle(S, {
+    title: `대전 · ${m.name} 상단${even ? ' (레벨 맞춤)' : ''}`, enemies: [], ctx: { kind: 'pvp' },
+    build: () => { const b = createBattle({ ...S, guest: null }, mine, []); b.enemies = fromSnap(theirs, 'e'); return b; },
+    custom: async win => {
+      const o = (S.online ??= {}); o.pvp ??= { w: 0, l: 0 }; o.vs ??= {};
+      const v = (o.vs[uid] ??= { w: 0, l: 0 });
+      win ? (o.pvp.w++, v.w++) : (o.pvp.l++, v.l++);
+      E.save(S);
+      return { html: `<h3>${win ? '승리' : '패배'}</h3><p>${esc(m.name)} 상단과의 ${even ? '레벨 맞춤 ' : ''}대전. 상대 전적 ${v.w}승 ${v.l}패 · 내 전체 ${o.pvp.w}승 ${o.pvp.l}패</p><p class="dim2">대전은 부상·경험치·돈 변화가 없다.</p>` };
+    },
+  });
+  ctx.render();
+}
+
+// ---------- 레이드 보스 (모임 공동, 한 주에 한 마리) ----------
+let raid = null;
+const weekKey = () => 'w' + Math.floor((Date.now() / 86400000 + 3) / 7);   // 월요일에 바뀜
+const today = () => new Date().toLocaleDateString('sv');
+const raidRef = id => fb.doc(db, 'guilds', WORLD, 'raid', id);
+// 5인 파티(그 레벨·그 단계)가 한 번 도전에 주는 피해 ÷ 보스 기본 체력 (모의 전투로 잰 값, Lv 10·30·60·90·120)
+const RAID_DMG = { heukryong: [0.05, 0.38, 1.34, 2, 0.77], daidara: [0.83, 2.71, 2.98, 3, 1.48], den_nanhai: [1.9, 5.41, 6.33, 6.64, 3.33],
+  garuda: [0.72, 2.95, 4.03, 4.02, 2.06], den_macau: [2.93, 6.95, 8.62, 9.35, 4.94], eungryong: [0.43, 2.08, 2.73, 2.56, 1.26] };
+const RAID_TRIES_PER = 6;   // 한 사람이 평균 6번쯤 도전하면 잡히게
+function raidDmg(eid, lv) {
+  const L = [10, 30, 60, 90, 120], v = RAID_DMG[eid];
+  for (let i = 1; i < L.length; i++) if (lv <= L[i]) { const t = Math.max(0, (lv - L[i - 1]) / (L[i] - L[i - 1])); return v[i - 1] + (v[i] - v[i - 1]) * t; }
+  return v[v.length - 1];
+}
+function raidBase(eid, lv) { const D = ENEMIES[eid]; return Math.round(D.hp * growth(lv, 0.07) * foeTier(lv)); }
+async function loadRaid() {
+  if (!guild) { raid = null; return; }
+  const id = weekKey();
+  const snap = await fb.getDoc(raidRef(id));
+  if (snap.exists()) { raid = { id, ...snap.data() }; return; }
+  const data = makeRaid(RAID_BOSSES[Math.floor(Date.now() / 86400000 / 7) % RAID_BOSSES.length]);
+  try { await fb.setDoc(raidRef(id), data); } catch (e) { /* 동시에 만들어졌으면 다시 읽기 */ }
+  const again = await fb.getDoc(raidRef(id));
+  raid = again.exists() ? { id, ...again.data() } : null;
+}
+// 새 보스: 최근 2주 안에 접속한 동료들의 최고 레벨 평균, 체력은 그 사람 수만큼
+function makeRaid(eid) {
+  const act = members.filter(m => Date.now() - (m.at || 0) < 14 * 86400000);
+  const n = Math.max(1, act.length), tops = act.map(m => m.top || 1);
+  const lv = Math.max(10, Math.min(120, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length)) || 10));
+  const maxHp = Math.max(100, Math.round(raidBase(eid, lv) * raidDmg(eid, lv) * RAID_TRIES_PER * n));
+  return { eid, lv, maxHp, hp: maxHp, dmg: {}, names: {}, tries: {}, claimed: {}, killedAt: null, at: Date.now() };
+}
+// 레이드 보스는 체력이 매우 크므로 재생(최대 체력 비율)·도주·분열은 뺀다
+export function raidBattle(S, foe) {
+  const b = createBattle(S, E.partyUnits(S), [foe]);
+  for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['regen', 'flee', 'split'].includes(a));
+  return b;
+}
+const triesLeft = () => { const t = raid?.tries?.[user.uid]; return t && t.d === today() ? Math.max(0, RAID_TRIES - t.n) : RAID_TRIES; };
+
+export async function raidFight() {
+  const S = ctx.getS();
+  if (!S || !raid || raid.hp <= 0) return;
+  if (triesLeft() <= 0) { toast('오늘 도전을 다 썼다. 내일 다시.'); return; }
+  const base = raidBase(raid.eid, raid.lv);
+  const foe = { eid: raid.eid, lv: raid.lv, hpm: raid.hp / base };
+  let dealt = 0;
+  await ctx.runBattle(S, {
+    title: `레이드 · ${ENEMIES[raid.eid].name}`, enemies: [foe], ctx: { kind: 'raid', boss: true },
+    build: () => raidBattle(S, foe),
+    custom: async (win, b) => {
+      const boss = b.enemies[0];
+      dealt = Math.max(0, Math.round((boss.maxHp - Math.max(0, boss.hp)) / boss.maxHp * raid.hp));   // 파티가 크면 보스 체력도 커지므로 비율로
+      try {
+        await fb.runTransaction(db, async tx => {
+          const r = await tx.get(raidRef(raid.id));
+          const d = r.data(), t = d.tries?.[user.uid];
+          const n = t && t.d === today() ? t.n + 1 : 1;
+          const hp = Math.max(0, d.hp - dealt);
+          tx.update(raidRef(raid.id), { hp, [`dmg.${user.uid}`]: (d.dmg?.[user.uid] || 0) + dealt, [`names.${user.uid}`]: S.player.name,
+            [`tries.${user.uid}`]: { d: today(), n }, ...(hp <= 0 && !d.killedAt ? { killedAt: Date.now() } : {}) });
+        });
+        await loadRaid();
+      } catch (e) { return { html: `<h3>기록 실패</h3><p>${esc(errText(e))}</p>` }; }
+      const pct = (dealt / raid.maxHp * 100).toFixed(1);
+      return { html: `<h3>${raid.hp <= 0 ? '레이드 보스 처치!' : '레이드 도전 끝'}</h3><p>${ENEMIES[raid.eid].name}에게 <b>${dealt.toLocaleString()}</b> 피해 (전체의 ${pct}%).</p>
+        <p class="dim2">레이드는 부상·경험치 변화가 없다. 남은 도전 ${triesLeft()}번 (오늘).</p>${raid.hp <= 0 ? '<p class="gold">상단 → 동료에서 보상을 받자.</p>' : ''}` };
+    },
+  });
+  ctx.render();
+}
+// 보상: 처치한 주에 피해를 준 사람마다 한 번. 몫이 클수록 많이
+export function raidReward(r = raid, uid = user?.uid) {
+  const d = r?.dmg?.[uid] || 0;
+  if (!d) return null;
+  const n = Math.max(1, Object.keys(r.dmg).length), share = d / r.maxHp;
+  const k = Math.max(0.3, Math.min(1.5, share * n));
+  return { gold: Math.round(150 * r.lv * r.lv * k / 10) * 10, star: share * n >= 0.6 ? 2 : 1, spirit: 3 };
+}
+export async function raidClaim() {
+  const S = ctx.getS();
+  if (!S || !raid || raid.hp > 0 || raid.claimed?.[user.uid]) return;
+  const rw = raidReward();
+  if (!rw) return;
+  await run(async () => {
+    await fb.updateDoc(raidRef(raid.id), { [`claimed.${user.uid}`]: true });
+    raid.claimed = { ...(raid.claimed || {}), [user.uid]: true };
+    (S.player.crestUnlock ??= {}).raid = true;
+    S.player.gold += rw.gold; S.player.mats.star = (S.player.mats.star || 0) + rw.star; S.player.mats.spirit = (S.player.mats.spirit || 0) + rw.spirit;
+    E.save(S);
+    toast(`레이드 보상: ${won(rw.gold)}, ${MATS.star.name} ${rw.star}, ${MATS.spirit.name} ${rw.spirit}`, 4200);
+  });
+}
+function raidHtml() {
+  if (!raid) return '';
+  const D = ENEMIES[raid.eid], pct = Math.max(0, raid.hp) / raid.maxHp;
+  const rows = Object.entries(raid.dmg || {}).sort((a, b) => b[1] - a[1]);
+  const dead = raid.hp <= 0, rw = raidReward(), got = raid.claimed?.[user.uid];
+  const left = triesLeft();
+  return `<div class="sec">레이드 (이번 주)</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div class="row" style="gap:10px;align-items:center"><div class="cx on" style="width:64px;flex:none">${portrait(raid.eid, { nation: 'enemy', cls: D.cls, mark: D.mark })}</div>
+        <div class="sp"><b class="serif" style="font-size:16px">${esc(D.name)}</b> <span class="dim2">Lv${raid.lv}</span>
+          <div class="hp" style="height:8px;background:#2a2018;border-radius:4px;overflow:hidden;margin:6px 0"><i style="display:block;height:100%;width:${(pct * 100).toFixed(1)}%;background:#b8432f"></i></div>
+          <span class="dim2">${dead ? '처치했다! 다음 주 월요일에 새 보스가 온다.' : `남은 체력 ${Math.round(raid.hp).toLocaleString()} / ${raid.maxHp.toLocaleString()}`}</span></div></div>
+      ${dead ? (rw ? (got ? '<div class="dim2">보상을 받았다.</div>' : `<button class="pri" data-act="on-raid-claim">보상 받기 (${won(rw.gold)} · 천외운철 ${rw.star} · 영석 ${rw.spirit})</button>`) : '<div class="dim2">이번 주에는 피해를 주지 못해 보상이 없다.</div>')
+        : `<button class="pri" data-act="on-raid" ${left ? '' : 'disabled'}>도전하기 (오늘 ${left}/${RAID_TRIES})</button>`}
+      ${rows.length ? `<div style="display:grid;gap:2px">${rows.map(([u, d], i) => `<div class="row" style="align-items:center;gap:6px"><span class="sp">${i + 1}. ${memberCrest(u)} ${esc(raid.names?.[u] || '?')}</span><span class="num">${d.toLocaleString()} (${(d / raid.maxHp * 100).toFixed(1)}%)</span></div>`).join('')}</div>` : ''}
+      <div class="dim2">모두의 피해가 쌓여 보스 체력을 깎는다. 지금 출전 파티로 싸우며, 부상·경험치 변화는 없다. 처치하면 피해 몫에 따라 돈·천외운철·영석.</div>
+    </div>`;
+}
+
+// 내가 빌려줄 용병 고르기
+export async function pickLend() {
+  const S = ctx.getS();
+  if (!S) return;
+  const list = S.units.filter(u => !E.isHero(u)).sort((a, b) => E.unitTier(b) - E.unitTier(a) || b.lv - a.lv);
+  const cur = lendUnit(S);
+  let chosen = null;
+  const pick = e => { const b = e.target.closest('[data-lend]'); if (b) { chosen = +b.dataset.lend; $('#modal .btns button')?.click(); } };
+  document.addEventListener('click', pick, true);
+  await modal(`<h3>빌려줄 용병</h3><p class="dim2">동료가 지원군으로 데려갈 수 있다. 내 용병은 그대로 남고, 지금 능력치를 찍어 보낸다.</p>
+    <div style="display:grid;gap:4px;max-height:50vh;overflow:auto">${list.map(u => `<button class="sm ${cur?.uid === u.uid ? 'pri' : ''}" data-lend="${u.uid}">${esc(E.unitName(S, u))} Lv${Math.round(u.lv)}</button>`).join('') || '<span class="dim2">용병이 없다</span>'}</div>`, [{ label: '닫기', value: false }]);
+  document.removeEventListener('click', pick, true);
+  if (chosen == null) return;
+  (S.online ??= {}).lend = chosen;
+  E.save(S); await flush();
+  toast('빌려줄 용병을 정했다.');
+  ctx.render();
+}
+
+// ---------- 하나의 세상 (방 없음) ----------
+// 로그인한 사람은 모두 같은 세상의 동료다. 세상 문서 guilds/world에는 관리자·내보낸 사람·공지만 있다.
+const worldRef = () => fb.doc(db, 'guilds', WORLD);
+async function loadWorld() {
+  const g = await fb.getDoc(worldRef());
+  guild = { code: WORLD, admin: null, adminName: '', banned: [], notice: null, ...(g.exists() ? g.data() : {}) };
+  const n = guild.notice;
+  if (n?.text && n.at > +(ls.get(K_NOTICE) || 0)) {
+    ls.set(K_NOTICE, String(n.at));
+    setTimeout(() => modal(`<h3>공지</h3><p style="white-space:pre-wrap">${esc(n.text)}</p><p class="dim2">${esc(guild.adminName || '관리자')} · ${new Date(n.at).toLocaleString()}</p>`), 300);
+  }
+}
+export const isAdmin = () => !!(user && guild?.admin && guild.admin === user.uid);
+const isBanned = () => !!(user && guild?.banned?.includes(user.uid));
+
+// ---------- 내 상단 문장(紋章) ----------
+// 문장 = 글자(i) + 바탕색(c) + 모양(s) + 무늬(p) + 글자색(t) + 테(f). 일부는 업적·레이드·시즌으로 열리고, 관리자 전용도 있다.
+export const CREST_ICONS = ['商', '龍', '虎', '鶴', '松', '月', '星', '舟', '金', '玉', '山', '風', '雲', '花', '劍', '福', '義', '信', '天', '海'];
+export const CREST_COLORS = ['#b8432f', '#c9a23a', '#3f7a5a', '#2f5f8a', '#6b4a8a', '#8a5a2f', '#4a4a4a', '#a33a6b', '#1f6f73', '#7a2424'];
+// 열어야 하는 것들. need(s) → 열렸으면 true. 관리자 전용은 admin: true
+const ACH = s => Object.keys(s?.player?.ach || {}).length;
+const MEDALS = s => s?.player?.seasonMedals || [];
+const UNLOCK = {
+  ach5:    { text: '업적 5개', need: s => ACH(s) >= 5 },
+  ach10:   { text: '업적 10개', need: s => ACH(s) >= 10 },
+  ach20:   { text: '업적 20개', need: s => ACH(s) >= 20 },
+  raid:    { text: '레이드 보상 받기', need: s => !!s?.player?.crestUnlock?.raid },
+  season:  { text: '시즌 참가 상금 받기', need: s => MEDALS(s).length > 0 },
+  top3:    { text: '시즌 3위 안', need: s => MEDALS(s).some(m => m.rank <= 3) },
+  admin:   { text: '관리자 전용', need: () => isAdmin(), admin: true },
+};
+export const CREST_SHAPES = { sq: { name: '네모' }, ci: { name: '원' }, sh: { name: '방패' }, oc: { name: '팔각' }, di: { name: '마름모' }, fa: { name: '부채' },
+  st: { name: '별', lock: 'season' }, se: { name: '옥새', lock: 'admin' } };
+export const CREST_PATTERNS = { no: { name: '민무늬' }, ri: { name: '겹테' }, sl: { name: '빗살' }, wa: { name: '물결' }, ch: { name: '바둑' },
+  sc: { name: '용비늘', lock: 'raid' }, gl: { name: '금박', lock: 'top3' }, ad: { name: '서기(瑞氣)', lock: 'admin' } };
+export const CREST_TEXT = { w: { name: '흰 글자' }, k: { name: '먹 글자' }, g: { name: '금 글자', lock: 'ach10' } };
+export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, ro: { name: '어보 테', lock: 'admin' } };
+const SPECIAL_COLORS = [{ c: 'linear-gradient(135deg,#f1d27a,#b8862f)', lock: 'top3', name: '황금' }, { c: 'linear-gradient(135deg,#5a2a7a,#c9a23a)', lock: 'admin', name: '자금(紫金)' }];
+
+const hashOf = t => [...String(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const firstChar = t => { const x = String(t || '').trim(); if (!x) return ''; try { return [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(x)][0].segment; } catch (e) { return [...x][0]; } };
+export function crestOf(s) {
+  const P = s?.player || {};
+  const base = { i: firstChar(P.name) || '商', c: CREST_COLORS[hashOf(P.name) % CREST_COLORS.length], s: 'sq', p: 'no', t: 'w', f: 'no' };
+  return P.crest?.i ? { ...base, ...P.crest } : base;
+}
+const cls = (map, k, d) => map[k] ? k : d;
+export const crestHtml = (c, big) => {
+  if (!c) return '';
+  const k = `crest sh-${cls(CREST_SHAPES, c.s, 'sq')} pt-${cls(CREST_PATTERNS, c.p, 'no')} tx-${cls(CREST_TEXT, c.t, 'w')}${big ? ' lg' : ''}`;
+  return `<span class="crw fr-${cls(CREST_FRAMES, c.f, 'no')}${big ? ' lg' : ''}"><span class="${k}" style="--c:${esc(c.c || '#b8432f')}"><b>${esc(c.i || '商')}</b></span></span>`;
+};
+const memberCrest = uid => { const m = members.find(x => x.uid === uid); return m?.crest ? crestHtml(m.crest) : ''; };
+export function crestBanner(s) {
+  if (!s) return '';
+  return `<div class="crest-banner">${crestHtml(crestOf(s), true)}<div class="sp"><b class="serif">${esc(s.player.name)} 상단</b><div class="dim2">${esc(FACTIONS[s.player.nation]?.name || '')} 출신 · 업적 ${ACH(s)}개${MEDALS(s).length ? ` · 시즌 메달 ${MEDALS(s).length}` : ''}</div></div><button class="sm" data-act="on-crest">문장</button></div>`;
+}
+// 클라우드 상태: off(로그인 안 함) · other(다른 계정 기록) · err(올리기 실패) · ok
+export function cloudState(s) {
+  if (!user) return 'off';
+  if (s?.owner && s.owner !== user.uid) return 'other';
+  if (lastErr) return 'err';
+  return 'ok';
+}
+export const accountName = () => user ? (user.displayName || '구글 계정') : '';
+export async function pickCrest() {
+  const S = ctx.getS();
+  if (!S) return;
+  const name = S.player.name || '';
+  const sel = { ...crestOf(S) };
+  const open = lock => !lock || UNLOCK[lock]?.need(S);
+  const lockTag = lock => open(lock) ? '' : ` 🔒`;
+  const icons = [...new Set([firstChar(name), ...CREST_ICONS].filter(Boolean))];
+  const opt = (k, v, label, lock, extra = '') => `<button class="sm cr-opt ${sel[k] === v ? 'pri' : ''} ${open(lock) ? '' : 'locked'}" data-ck="${k}" data-cv="${esc(v)}" ${open(lock) ? '' : `data-lock="${esc(UNLOCK[lock].text)}"`} ${extra}>${label}${lockTag(lock)}</button>`;
+  const row = (title, html) => `<div class="cr-sec">${title}</div><div class="cr-row">${html}</div>`;
+  const draw = () => {
+    const pv = $('#crest-pv');
+    if (pv) pv.innerHTML = `${crestHtml(sel, true)}<span class="sp"><b class="serif" style="font-size:18px">${esc(name)} 상단</b><br><span class="dim2">머리줄·순위·레이드·시즌·협동·전투·본거지에 보인다</span></span>${crestHtml(sel)}`;
+    document.querySelectorAll('#modal [data-ck]').forEach(x => x.classList.toggle('pri', sel[x.dataset.ck] === x.dataset.cv));
+  };
+  const pick = e => {
+    const b = e.target.closest('[data-ck]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.lock) { toast(`잠김 — ${b.dataset.lock}`); return; }
+    sel[b.dataset.ck] = b.dataset.cv;
+    const inp = $('#crest-ch'); if (b.dataset.ck === 'i' && inp) inp.value = '';
+    draw();
+  };
+  const typed = e => { if (e.target?.id === 'crest-ch') { const ch = firstChar(e.target.value); if (ch) { sel.i = ch; draw(); } } };
+  document.addEventListener('click', pick, true);
+  document.addEventListener('input', typed, true);
+  setTimeout(draw, 0);
+  const colorBtn = (c, lock, label) => opt('c', c, `<span class="crest" style="--c:${c}"><b>　</b></span>${label ? ` ${label}` : ''}`, lock);
+  const ok = await modal(`<h3>상단 문장</h3>
+    <div id="crest-pv" class="row" style="gap:10px;align-items:center;margin:4px 0 8px"></div>
+    <div class="crest-edit">
+    ${row('글자', icons.map(i => opt('i', i, `<span style="font-size:17px">${esc(i)}</span>`)).join('') + `<input id="crest-ch" maxlength="2" placeholder="직접" autocomplete="off" style="width:64px;text-align:center;font-size:16px">`)}
+    ${row('바탕색', CREST_COLORS.map(c => colorBtn(c)).join('') + SPECIAL_COLORS.map(x => colorBtn(x.c, x.lock, x.name)).join(''))}
+    ${row('모양', Object.entries(CREST_SHAPES).map(([k, x]) => opt('s', k, x.name, x.lock)).join(''))}
+    ${row('무늬', Object.entries(CREST_PATTERNS).map(([k, x]) => opt('p', k, x.name, x.lock)).join(''))}
+    ${row('글자색', Object.entries(CREST_TEXT).map(([k, x]) => opt('t', k, x.name, x.lock)).join(''))}
+    ${row('테', Object.entries(CREST_FRAMES).map(([k, x]) => opt('f', k, x.name, x.lock)).join(''))}
+    <div class="dim2" style="margin-top:6px">🔒 표시는 업적·레이드·시즌으로 열린다. 눌러 보면 조건이 보인다.</div>
+    </div>`,
+    [{ label: '취소', value: false }, { label: '저장', cls: 'pri', value: true }]);
+  document.removeEventListener('click', pick, true);
+  document.removeEventListener('input', typed, true);
+  if (!ok) return;
+  S.player.crest = sel;
+  E.save(S);
+  toast('문장을 바꿨다.');
+  if (user) flush().then(() => refresh(true)).catch(() => {});
+  ctx.render();
+}
+
+// ---------- 관리자 ----------
+// 관리자 한 명(이 세상을 연 사람). 처음 한 번 「관리자 등록」을 누른 계정이 관리자가 된다.
+let ftab = 'rank';   // 동료 탭 안의 작은 탭: rank · together · gift · admin
+const form = {};
+const grab = e => { const f = e.target?.dataset?.f; if (f) form[f] = e.target.value; };
+document.addEventListener('input', grab, true);
+document.addEventListener('change', grab, true);
+
+async function claimAdmin() {
+  if (!user || guild?.admin) return;
+  const ok = await modal(`<h3>관리자 등록</h3><p>이 계정(${esc(accountName())})을 천상 세상의 관리자로 등록한다. 한 번 정하면 다른 사람은 등록할 수 없다.</p><p class="dim2">게임을 만든 사람만 누르세요.</p>`, [{ label: '취소', value: false }, { label: '등록', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await run(async () => {
+    await fb.setDoc(worldRef(), { admin: user.uid, adminName: accountName(), banned: [], notice: null, createdAt: Date.now() });
+    await loadWorld();
+    ftab = 'admin';
+    toast('관리자로 등록했다. 동료 탭의 「관리」에서 쓸 수 있다.');
+  });
+}
+const ago = t => { const m = Math.round((Date.now() - (t || 0)) / 60000); return !t ? '-' : m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
+const nameOf = uid => members.find(m => m.uid === uid)?.name || (uid || '').slice(0, 6);
+
+async function adminNotice(clear) {
+  const text = (form.notice ?? guild.notice?.text ?? '').trim();
+  if (!clear && !text) { toast('공지 내용을 적어 주세요.'); return; }
+  await run(async () => {
+    await fb.updateDoc(worldRef(), { notice: clear ? null : { text: text.slice(0, 300), at: Date.now() }, adminName: accountName() });
+    if (!clear) ls.set(K_NOTICE, String(Date.now()));
+    await loadWorld();
+    toast(clear ? '공지를 내렸다.' : '공지를 올렸다. 모두 다음 접속 때 본다.');
+  });
+}
+async function adminGift() {
+  const to = form.gto || 'all', what = form.gkind || 'gold', n = Math.floor(+(form.gn || 0));
+  if (!(n > 0)) { toast('수량을 적어 주세요.'); return; }
+  const [kind, key] = what === 'gold' ? ['gold', 'gold'] : ['mat', what.slice(4)];
+  const targets = to === 'all' ? members.map(m => m.uid) : [to];
+  const g = { kind, key, n };
+  const ok = await modal(`<h3>운영 선물</h3><p>${to === 'all' ? `동료 모두(${targets.length}명)` : esc(nameOf(to))}에게 ${esc(giftText(g))}을(를) 보낸다. 관리자 돈은 줄지 않는다.</p>`, [{ label: '취소', value: false }, { label: '보내기', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await run(async () => {
+    for (const uid of targets) await fb.addDoc(fb.collection(db, 'guilds', WORLD, 'gifts'), { from: 'admin', fromName: '운영자', to: uid, kind, key, n, cost: 0, at: Date.now() });
+    await refresh(false);
+    toast(`운영 선물을 ${targets.length}명에게 보냈다.`);
+  });
+}
+async function adminSeason(kind) {
+  if (!season) return;
+  const label = { end: '지금 끝내기', week: '7일 연장' }[kind];
+  const ok = await modal(`<h3>시즌 ${season.n} ${label}</h3><p>${kind === 'end' ? '지금 재산으로 순위를 확정하고 상금을 받을 수 있게 한다.' : '실제 시간으로 7일 더 진행한다.'}</p>`, [{ label: '취소', value: false }, { label, cls: 'pri', value: true }]);
+  if (!ok) return;
+  await run(async () => {
+    await fb.updateDoc(seasonRef(season.sid), { endAt: kind === 'end' ? Date.now() - 1 : Math.max(Date.now(), season.endAt) + 7 * 86400000 });
+    await loadSeason();
+    toast(kind === 'end' ? '시즌을 끝냈다.' : '시즌을 7일 연장했다.');
+  });
+}
+async function adminRaid(eid) {
+  const boss = eid || raid?.eid || RAID_BOSSES[0];
+  const ok = await modal(`<h3>레이드 ${eid ? '보스 바꾸기' : '체력 초기화'}</h3><p>이번 주 보스를 ${esc(ENEMIES[boss].name)}(으)로 새로 세운다. 지금까지의 피해·도전 횟수·보상 기록은 사라진다.</p>`, [{ label: '취소', value: false }, { label: '새로 세우기', cls: 'warn', value: true }]);
+  if (!ok) return;
+  await run(async () => { await fb.setDoc(raidRef(weekKey()), makeRaid(boss)); await loadRaid(); toast('레이드 보스를 새로 세웠다.'); });
+}
+async function adminRooms() {
+  const ok = await modal('<h3>협동방 정리</h3><p>열려 있는 협동 전투방을 모두 닫는다. 싸우는 중인 방도 끊긴다.</p>', [{ label: '취소', value: false }, { label: '모두 닫기', cls: 'warn', value: true }]);
+  if (!ok) return;
+  await run(async () => { getRtdb(); await fb.dbRemove(fb.dbRef(rtdb, 'rooms/' + WORLD)); await fb.dbRemove(fb.dbRef(rtdb, 'coop/' + WORLD)); toast('협동방을 정리했다.'); });
+}
+async function adminView(uid) {
+  await run(async () => {
+    const d = (await fb.getDoc(fb.doc(db, 'users', uid))).data() || {};
+    let m = null, sea = null; try { m = d.json ? JSON.parse(d.json) : null; } catch (e) { /* */ } try { sea = d.season ? JSON.parse(d.season) : null; } catch (e) { /* */ }
+    const line = (t, x) => x ? `<div class="card"><b>${t}</b> ${crestHtml(crestOf(x))} ${esc(x.player.name)} 상단 · ${esc(E.dateText(x.day))} · ${won(x.player.gold)} · 용병 ${x.units.length}명<br><span class="dim2">주인 ${x.owner === uid ? '이 계정 ✓' : x.owner ? '다른 계정 ✗' : '표시 없음'} · 저장 ${new Date(x.savedAt || 0).toLocaleString()}</span></div>` : `<div class="card dim2">${t} 기록 없음</div>`;
+    await modal(`<h3>${esc(d.acct || nameOf(uid))} 계정 기록</h3><p class="dim2">uid ${esc(uid)}${d.resetAt ? ` · 마지막 초기화 ${new Date(d.resetAt).toLocaleString()}` : ''}</p>${line('혼자 하기', m)}${line('시즌', sea)}`);
+  });
+}
+async function adminReset(uid) {
+  const ok = await modal(`<h3>${esc(nameOf(uid))} 기록 초기화</h3><p>이 계정의 클라우드 기록(혼자 하기·시즌)과 순위 정보를 지운다. 그 사람이 다음에 접속하면 기기에 남은 기록도 지워지고 새 상단으로 시작한다.</p><p class="dim2">되돌릴 수 없다.</p>`, [{ label: '취소', value: false }, { label: '초기화', cls: 'warn', value: true }]);
+  if (!ok) return;
+  await run(async () => {
+    await fb.setDoc(fb.doc(db, 'users', uid), { json: null, savedAt: 0, season: null, seasonAt: 0, resetAt: Date.now() }, { merge: true });
+    try { await fb.deleteDoc(fb.doc(db, 'guilds', WORLD, 'members', uid)); } catch (e) { /* */ }
+    if (season) try { await fb.deleteDoc(flowRef(season.sid, uid)); } catch (e) { /* */ }
+    await refresh(false);
+    toast('초기화했다.');
+  });
+}
+async function adminDrop(uid) {
+  await run(async () => { await fb.deleteDoc(fb.doc(db, 'guilds', WORLD, 'members', uid)); await refresh(false); toast('순위 정보를 지웠다. 그 사람이 다시 저장하면 새로 올라온다.'); });
+}
+async function adminBan(uid, on) {
+  if (on) {
+    const ok = await modal(`<h3>${esc(nameOf(uid))} 내보내기</h3><p>이 계정은 순위·선물·레이드·시즌·협동에 참여할 수 없게 된다 (혼자 하기와 클라우드 저장은 그대로). 나중에 다시 허용할 수 있다.</p>`, [{ label: '취소', value: false }, { label: '내보내기', cls: 'warn', value: true }]);
+    if (!ok) return;
+  }
+  await run(async () => {
+    await fb.updateDoc(worldRef(), { banned: on ? fb.arrayUnion(uid) : fb.arrayRemove(uid), [`bannedName.${uid}`]: on ? nameOf(uid) : null });
+    if (on) try { await fb.deleteDoc(fb.doc(db, 'guilds', WORLD, 'members', uid)); } catch (e) { /* */ }
+    await refresh(false);
+    toast(on ? '내보냈다.' : '다시 허용했다.');
+  });
+}
+function adminHtml() {
+  const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
+  const list = [...members].sort((a, b) => (b.at || 0) - (a.at || 0));
+  return `<div class="sec">관리 (관리자 전용)</div>
+    <div class="card" style="display:grid;gap:6px">
+      <b>공지</b>
+      <textarea data-f="notice" rows="3" maxlength="300" placeholder="모두에게 보일 공지 (접속하면 한 번 뜨고, 동료 탭 위에 계속 보인다)" style="width:100%;box-sizing:border-box">${esc(form.notice ?? guild.notice?.text ?? '')}</textarea>
+      <div class="row" style="gap:6px"><button class="sm pri" data-act="on-adm-notice">공지 올리기</button>${guild.notice ? '<button class="sm" data-act="on-adm-notice" data-clear="1">공지 내리기</button>' : ''}</div>
+    </div>
+    <div class="card" style="display:grid;gap:6px">
+      <b>운영 선물</b>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <select data-f="gto">${opt('all', '모두', form.gto)}${members.map(m => opt(m.uid, m.name, form.gto)).join('')}</select>
+        <select data-f="gkind">${opt('gold', '돈', form.gkind)}${Object.entries(MATS).map(([k, x]) => opt('mat:' + k, `${x.icon} ${x.name}`, form.gkind)).join('')}</select>
+        <input data-f="gn" type="number" min="1" value="${esc(form.gn || '')}" placeholder="수량" style="width:90px">
+        <button class="sm pri" data-act="on-adm-gift">보내기</button>
+      </div>
+      <div class="dim2">받는 사람은 동료 탭의 「받은 선물」에서 받는다. 보낸 사람은 '운영자'로 보인다.</div>
+    </div>
+    <div class="card" style="display:grid;gap:6px">
+      <b>시즌</b>
+      ${seasonActive() ? `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">시즌 ${season.n} · ${new Date(season.endAt).toLocaleString()} 끝남</span><button class="sm" data-act="on-adm-season" data-k="week">7일 연장</button><button class="sm warn" data-act="on-adm-season" data-k="end">지금 끝내기</button></div>`
+        : '<div class="row" style="gap:6px"><span class="sp dim2">진행 중인 시즌 없음</span><button class="sm pri" data-act="on-season-start">새 시즌 시작</button></div>'}
+      <b>레이드</b>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">${raid ? `${esc(ENEMIES[raid.eid].name)} Lv${raid.lv} · 체력 ${Math.round(Math.max(0, raid.hp)).toLocaleString()}/${raid.maxHp.toLocaleString()}` : '없음'}</span><button class="sm" data-act="on-adm-raid">체력 초기화</button></div>
+      <div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm" data-act="on-adm-raid" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>
+      <b>협동방</b>
+      <div class="row" style="gap:6px"><span class="sp dim2">열린 방 ${Object.keys(openRooms || {}).length}개</span><button class="sm" data-act="on-adm-rooms">모두 닫기</button></div>
+    </div>
+    <div class="card" style="display:grid;gap:4px">
+      <b>동료 ${members.length}명</b>
+      ${list.map(m => `<div style="border-top:1px solid var(--line);padding:5px 0;display:grid;gap:4px">
+        <div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${esc(m.acct || '')} · ${ago(m.at)} · ${esc((m.uid || '').slice(0, 6))}</span></span></div>
+        <div class="row" style="gap:4px;flex-wrap:wrap"><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="on-adm-drop" data-uid="${esc(m.uid)}">순위 정보 지우기</button><button class="sm warn" data-act="on-adm-reset" data-uid="${esc(m.uid)}">기록 초기화</button>${m.uid === user.uid ? '' : `<button class="sm warn" data-act="on-adm-ban" data-uid="${esc(m.uid)}">내보내기</button>`}</div></div>`).join('')}
+      ${(guild.banned || []).length ? `<b style="margin-top:6px">내보낸 계정</b>${guild.banned.map(u => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${esc(guild.bannedName?.[u] || u.slice(0, 6))}</span><button class="sm" data-act="on-adm-view" data-uid="${esc(u)}">기록 보기</button><button class="sm" data-act="on-adm-unban" data-uid="${esc(u)}">다시 허용</button></div>`).join('')}` : ''}
+    </div>`;
+}
+
+export async function refresh(render = true) {
+  if (!user || !db) return;
+  try {
+    await loadWorld();
+    if (!isBanned()) {
+      const read = async () => (await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'members'))).docs.map(d => d.data()).filter(m => m?.uid);
+      members = await read();
+      // 내 정보가 아직 없으면 지금 올리고 다시 읽는다
+      if (!members.some(m => m.uid === user.uid)) {
+        const cur = ctx.getS(), main = cur && !cur.season ? cur : E.load();
+        if (main?.owner === user.uid) { await pushProfile(main); members = await read(); }
+      }
+      const gs = await fb.getDocs(fb.query(fb.collection(db, 'guilds', WORLD, 'gifts'), fb.where('to', '==', user.uid)));
+      gifts = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
+      await loadRaid();
+      await loadSeason();
+      try { watchRooms(); } catch (e) { /* */ }
+    } else { members = []; gifts = []; }
+    lastErr = '';
+  } catch (e) { lastErr = '동료 정보 읽기 실패: ' + errText(e); }
+  if (render) ctx.render();
+}
+
+async function run(fn) {
+  if (busy) return;
+  busy = true; ctx.render();
+  try { await fn(); } catch (e) { toast(e?.code ? errText(e) : (e?.message || '실패')); }
+  busy = false; ctx.render();
+}
+
+// ---------- 선물 ----------
+const GIFT_GOLD = [1000, 10000, 100000];
+export async function sendGift(to) {
+  const S = ctx.getS(), m = members.find(x => x.uid === to);
+  if (!S || !m || !guild) return;
+  const goods = Object.entries(S.player.cargo).filter(([, x]) => x.q > 0);
+  const mats = Object.entries(S.player.mats || {}).filter(([, n]) => n > 0);
+  const btn = (kind, key, n, label) => `<button class="sm" data-gift="${kind}|${key}|${n}">${label}</button>`;
+  const html = `<h3>${esc(m.name)}에게 선물</h3>
+    <div class="sec">돈</div><div class="row" style="gap:6px;flex-wrap:wrap">${GIFT_GOLD.map(n => S.player.gold >= n ? btn('gold', 'gold', n, won(n)) : '').join('') || '<span class="dim2">돈이 모자란다</span>'}</div>
+    <div class="sec">재료</div><div class="row" style="gap:6px;flex-wrap:wrap">${mats.map(([k, n]) => btn('mat', k, Math.min(n, k === 'spirit' || k === 'star' ? 1 : 10), `${MATS[k].icon} ${MATS[k].name} ${Math.min(n, k === 'spirit' || k === 'star' ? 1 : 10)}`)).join('') || '<span class="dim2">없음</span>'}</div>
+    <div class="sec">수레의 물건</div><div class="row" style="gap:6px;flex-wrap:wrap">${goods.map(([g, x]) => btn('good', g, Math.min(x.q, 10), `${esc(GOODS[g].name)} ${Math.min(x.q, 10)}`)).join('') || '<span class="dim2">없음</span>'}</div>`;
+  let chosen = null;
+  const pick = e => { const b = e.target.closest('[data-gift]'); if (b) { chosen = b.dataset.gift; $('#modal .btns button')?.click(); } };
+  document.addEventListener('click', pick, true);
+  await modal(html, [{ label: '닫기', value: false }]);
+  document.removeEventListener('click', pick, true);
+  if (!chosen) return;
+  const [kind, key, nStr] = chosen.split('|'), n = +nStr;
+  // 먼저 내 것에서 빼고, 못 보내면 되돌린다
+  const take = sign => {
+    if (kind === 'gold') S.player.gold -= sign * n;
+    else if (kind === 'mat') S.player.mats[key] = (S.player.mats[key] || 0) - sign * n;
+    else { const it = S.player.cargo[key] || (S.player.cargo[key] = { q: 0, cost: 0 }); it.q -= sign * n; if (it.here) it.here.q = Math.max(0, Math.min(it.here.q, it.q)); if (it.q <= 0) delete S.player.cargo[key]; }
+  };
+  const have = kind === 'gold' ? S.player.gold : kind === 'mat' ? (S.player.mats[key] || 0) : (S.player.cargo[key]?.q || 0);
+  if (have < n) { toast('가진 것이 모자란다.'); return; }
+  const cost = kind === 'good' ? (S.player.cargo[key]?.cost || GOODS[key].base) : 0;
+  take(1); E.save(S);
+  await run(async () => {
+    try {
+      await fb.addDoc(fb.collection(db, 'guilds', WORLD, 'gifts'), { from: user.uid, fromName: S.player.name, to, kind, key, n, cost, at: Date.now() });
+      toast(`${m.name}에게 ${giftText({ kind, key, n })}을(를) 보냈다.`);
+    } catch (e) { take(-1); E.save(S); throw e; }
+  });
+}
+export const giftText = g => g.kind === 'gold' ? won(g.n) : g.kind === 'mat' ? `${MATS[g.key]?.name || g.key} ${g.n}개` : `${GOODS[g.key]?.name || g.key} ${g.n}개`;
+
+export async function claimGift(id) {
+  const S = ctx.getS(), g = gifts.find(x => x.id === id);
+  if (!S || !g) return;
+  if (g.kind === 'good') {
+    if (!GOODS[g.key]) { toast('알 수 없는 물건이다.'); return; }
+    if (E.cargoCount(S) + g.n > E.cartCap(S)) { toast('수레에 자리가 없다. 물건을 팔고 다시 받자.'); return; }
+  }
+  await run(async () => {
+    await fb.deleteDoc(fb.doc(db, 'guilds', WORLD, 'gifts', id));   // 먼저 지워서 두 번 받지 않게
+    if (g.kind === 'gold') S.player.gold += g.n;
+    else if (g.kind === 'mat') S.player.mats[g.key] = (S.player.mats[g.key] || 0) + g.n;
+    else { const it = S.player.cargo[g.key] || (S.player.cargo[g.key] = { q: 0, cost: 0 }); it.cost = Math.round((it.cost * it.q + (g.cost || GOODS[g.key].base) * g.n) / (it.q + g.n)); it.q += g.n; }
+    gifts = gifts.filter(x => x.id !== id);
+    E.save(S);
+    toast(`${g.fromName}의 선물 ${giftText(g)}을(를) 받았다.`);
+  });
+}
+export const giftCount = () => gifts.length;
+
+// ---------- 3단계: 시즌제 공유 세상 ----------
+// 세상에 한 번에 시즌 하나 (관리자가 연다). 시즌 기록은 혼자 하던 기록과 따로이며, 게임 날짜 SEASON_DAYS일째의 재산으로 순위를 매긴다.
+// 동료들이 어느 도시에서 무엇을 팔고 샀는지(흐름)가 내 세상의 시세에 반영된다: 팔면 그 도시 재고가 늘어난 것처럼(값↓), 사면 줄어든 것처럼(값↑).
+export const SEASON_DAYS = 360;
+const FLOW_HALF = 6 * 3600 * 1000;      // 동료 거래의 영향은 실제 시간 6시간마다 절반으로
+const SEASON_REAL = { 7: '1주', 14: '2주', 28: '4주' };
+const SEASON_PRIZE = [100000, 50000, 30000], SEASON_JOIN = 10000;   // 혼자 하기 기록으로 받는 상금
+let season = null;       // { sid, n, startAt, endAt, results, claimed }
+let flows = [];          // 동료들의 흐름 문서
+let myFlow = { f: {}, feed: [] };
+let flowTimer = null;
+const seasonRef = sid => fb.doc(db, 'guilds', WORLD, 'season', sid);
+const flowRef = (sid, uid) => fb.doc(db, 'guilds', WORLD, 'season', sid, 'flow', uid);
+const decay = (v, t) => v * Math.pow(0.5, (Date.now() - t) / FLOW_HALF);
+const seasonActive = () => season && !season.results && Date.now() < season.endAt;
+
+async function loadSeason() {
+  if (!guild) { season = null; flows = []; return; }
+  const all = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season'));
+  const list = all.docs.map(d => ({ sid: d.id, ...d.data() })).sort((a, b) => b.startAt - a.startAt);
+  season = list[0] || null;
+  if (!season) { flows = []; return; }
+  const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
+  flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
+  const mine = flows.find(x => x.uid === user.uid);
+  if (mine) myFlow = { f: { ...(mine.f || {}), ...pendingFlow(myFlow.f, mine.f) }, feed: mine.feed || [] };
+  // 시즌 시간이 끝났으면 결과를 적어 둔다 (누가 먼저 보든 한 번)
+  if (!season.results && Date.now() >= season.endAt) {
+    const results = standings().map(x => ({ uid: x.uid, name: x.name, worth: x.worth, final: !!x.final }));
+    try { await fb.updateDoc(seasonRef(season.sid), { results }); season.results = results; } catch (e) { /* */ }
+  }
+  startFlowTimer();
+}
+// 아직 못 올린 내 흐름은 서버 값보다 앞선다
+function pendingFlow(local, server = {}) { const o = {}; for (const [k, x] of Object.entries(local)) if (!server[k] || x.t > server[k].t) o[k] = x; return o; }
+function startFlowTimer() {
+  clearInterval(flowTimer);
+  flowTimer = setInterval(async () => {
+    const S = ctx.getS();
+    if (!user || !guild || !season || !S?.season || S.season.sid !== season.sid || document.hidden) return;
+    try {
+      const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
+      flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
+    } catch (e) { /* */ }
+  }, 120000);
+}
+// 시세에 더할 동료들의 흐름 (나는 빼고)
+E.HOOK.flow = (s, c, g) => {
+  if (!s.season || !season || s.season.sid !== season.sid) return 0;
+  let v = 0; const k = c + '|' + g;
+  for (const F of flows) if (F.uid !== user?.uid && F.f?.[k]) v += decay(F.f[k].v, F.f[k].t);
+  return Math.round(v);
+};
+// 내가 시즌 기록에서 사고팔면 흐름에 쌓는다 (저장할 때 함께 올라감)
+E.HOOK.trade = (s, c, g, q) => {
+  if (!s.season) return;
+  const k = c + '|' + g, x = myFlow.f[k];
+  myFlow.f[k] = { v: Math.round((x ? decay(x.v, x.t) : 0) + q), t: Date.now() };
+  if (Math.abs(q) >= 30) {
+    myFlow.feed = [{ t: Date.now(), text: `${s.player.name}: ${CITIES[c].name}에서 ${GOODS[g].name} ${Math.abs(q)}개 ${q > 0 ? '팔았다' : '샀다'}` }, ...(myFlow.feed || [])].slice(0, 8);
+  }
+};
+async function pushFlow(s) {
+  if (!guild || !season || s.season.sid !== season.sid) return;
+  // 거의 사라진 흐름은 지운다
+  for (const [k, x] of Object.entries(myFlow.f)) if (Math.abs(decay(x.v, x.t)) < 1) delete myFlow.f[k];
+  const worth = Math.round(E.assets(s));
+  await fb.setDoc(flowRef(season.sid, user.uid), { name: s.player.name, worth, day: s.day, final: s.season.final || null, f: myFlow.f, feed: myFlow.feed || [], at: Date.now() });
+}
+// 순위: 결산을 마친 사람은 그때 재산, 아직이면 지금 재산
+function standings() {
+  return flows.map(F => ({ uid: F.uid, name: F.name, worth: F.final?.worth ?? F.worth, day: F.final ? SEASON_DAYS : F.day, final: !!F.final, at: F.at }))
+    .sort((a, b) => b.worth - a.worth);
+}
+// 게임 날짜가 끝에 닿으면 결산 (main.js render에서 부름)
+export function seasonTick(S) {
+  if (!S?.season || S.season.final || S.day < SEASON_DAYS) return;
+  S.season.final = { worth: Math.round(E.assets(S)), at: Date.now() };
+  E.save(S);
+  modal(`<h3>시즌 결산</h3><p>${E.dateText(S.day)}, 시즌의 1년이 끝났다. 최종 재산 <b>${won(S.season.final.worth)}</b>으로 순위에 오른다.</p><p class="dim2">계속 놀 수는 있지만 순위 점수는 더 바뀌지 않는다.</p>`);
+  flush();
+}
+export async function startSeason() {
+  if (!guild || !isAdmin()) return;
+  if (seasonActive()) { toast('이미 진행 중인 시즌이 있다.'); return; }
+  let chosen = null;
+  const pick = e => { const b = e.target.closest('[data-weeks]'); if (b) { chosen = +b.dataset.weeks; $('#modal .btns button')?.click(); } };
+  document.addEventListener('click', pick, true);
+  await modal(`<h3>새 시즌 시작</h3><p>모두가 새 상단으로 같은 날(1588년 3월 1일)부터 시작한다. 서로의 거래가 시세에 영향을 주고, 게임 날짜로 1년째 재산으로 순위를 겨룬다. 혼자 하던 기록은 그대로 남는다.</p>
+    <p class="dim2">시즌 기간(실제 시간): 끝나면 순위가 확정되고 혼자 하기 기록으로 상금을 받는다.</p>
+    <div class="row" style="gap:6px">${Object.entries(SEASON_REAL).map(([d, n]) => `<button class="sm" data-weeks="${d}">${n}</button>`).join('')}</div>`, [{ label: '취소', value: false }]);
+  document.removeEventListener('click', pick, true);
+  if (!chosen) return;
+  await run(async () => {
+    const n = (season?.n || 0) + 1, sid = 's' + Date.now().toString(36);
+    await fb.setDoc(seasonRef(sid), { n, startAt: Date.now(), endAt: Date.now() + chosen * 86400000, by: user.uid, byName: ctx.getS()?.player.name || '', results: null, claimed: {} });
+    await loadSeason();
+    toast(`시즌 ${n}이 시작됐다. 모두 「시즌 참가」로 새 상단을 만들 수 있다.`, 4000);
+  });
+}
+// 시즌 참가: 새 주인공 만들기 화면으로 (main.js가 처리)
+export function joinSeason() {
+  if (!seasonActive()) return;
+  const ex = E.loadSeason();
+  if (ex?.season?.sid === season.sid) { switchTo('season'); return; }
+  myFlow = { f: {}, feed: [] };
+  ctx.newSeasonChar({ sid: season.sid, code: WORLD, n: season.n, days: SEASON_DAYS, endAt: season.endAt });
+}
+// 혼자 하기 ↔ 시즌 기록 바꾸기
+export function switchTo(which) {
+  const cur = ctx.getS();
+  if (cur) E.save(cur);
+  const next = which === 'season' ? E.loadSeason() : E.load();
+  if (!next) { toast(which === 'season' ? '시즌 기록이 없다.' : '혼자 하기 기록이 없다.'); return; }
+  ctx.setS(next);
+  toast(which === 'season' ? `시즌 ${next.season.n} 기록으로 바꿨다.` : '혼자 하기 기록으로 돌아왔다.');
+}
+export async function claimSeason() {
+  const S = ctx.getS();
+  if (!season?.results || season.claimed?.[user.uid]) return;
+  const i = season.results.findIndex(r => r.uid === user.uid);
+  if (i < 0) return;
+  const prize = SEASON_PRIZE[i] ?? SEASON_JOIN;
+  const main = S && !S.season ? S : E.load();
+  if (!main) { toast('상금을 받을 혼자 하기 기록이 없다.'); return; }
+  await run(async () => {
+    await fb.updateDoc(seasonRef(season.sid), { [`claimed.${user.uid}`]: true });
+    season.claimed = { ...(season.claimed || {}), [user.uid]: true };
+    main.player.gold += prize;
+    (main.player.seasonMedals ??= []).push({ n: season.n, rank: i + 1, of: season.results.length });
+    E.save(main);
+    if (S && S.season) { /* 지금 화면은 시즌 기록: 혼자 하기 저장에만 넣었다 */ }
+    toast(`시즌 ${season.n} ${i + 1}위 상금 ${won(prize)}을 혼자 하기 기록으로 받았다.`, 4200);
+  });
+}
+export const seasonBadge = S => S?.season ? `시즌 ${S.season.n}${S.season.final ? ' · 결산 끝' : ` · ${Math.max(0, SEASON_DAYS - S.day)}일 남음`}` : '';
+function seasonHtml(S) {
+  const inSeason = !!S?.season;
+  const ex = E.loadSeason(), mine = ex?.season?.sid && season && ex.season.sid === season.sid;
+  const left = season ? season.endAt - Date.now() : 0;
+  const dleft = left > 0 ? (left > 86400000 ? `${Math.ceil(left / 86400000)}일` : `${Math.ceil(left / 3600000)}시간`) : '';
+  const st = season ? (season.results || standings()) : [];
+  const feed = flows.flatMap(F => F.uid === user.uid ? [] : (F.feed || [])).sort((a, b) => b.t - a.t).slice(0, 6);
+  let body;
+  if (!season || (season.results && season.claimed?.[user.uid]) || (season.results && !season.results.some(r => r.uid === user.uid))) {
+    body = `${season?.results ? `<div class="dim2">지난 시즌 ${season.n}: ${season.results.slice(0, 3).map((r, i) => `${i + 1}위 ${esc(r.name)}`).join(' · ')}</div>` : ''}
+      <p style="margin:0">모두가 새 상단으로 같은 날 시작해 1년 동안 누가 더 버는지 겨룬다. 서로의 거래가 시세를 움직인다.</p>
+      ${inSeason ? `<button data-act="on-season-main">혼자 하기 기록으로 돌아가기</button>` : ''}
+      ${isAdmin() ? '<button class="pri" data-act="on-season-start">새 시즌 시작 (관리자)</button>' : '<div class="dim2">관리자가 새 시즌을 열면 참가할 수 있다.</div>'}`;
+  } else if (season.results) {
+    const i = season.results.findIndex(r => r.uid === user.uid);
+    body = `<div><b>시즌 ${season.n} 끝!</b> 내 순위 ${i + 1}위 / ${season.results.length}명</div>
+      <button class="pri" data-act="on-season-claim">상금 ${won(SEASON_PRIZE[i] ?? SEASON_JOIN)} 받기 (혼자 하기 기록으로)</button>
+      ${inSeason ? `<button data-act="on-season-main">혼자 하기 기록으로 돌아가기</button>` : ''}`;
+  } else {
+    body = `<div class="row" style="align-items:center"><b class="sp">시즌 ${season.n} 진행 중</b><span class="dim2">${dleft} 남음</span></div>
+      ${inSeason ? `<div>지금 <b>시즌 기록</b>으로 하는 중 · 게임 날짜 ${Math.min(S.day, SEASON_DAYS)}/${SEASON_DAYS}일${S.season.final ? ' · 결산 끝' : ''}</div><button data-act="on-season-main">혼자 하기 기록으로 돌아가기</button>`
+        : mine ? `<button class="pri" data-act="on-season-go">시즌 기록으로 하기</button>` : `<button class="pri" data-act="on-season-join">시즌 참가 (새 상단 만들기)</button>`}`;
+  }
+  return `<div class="sec">시즌 (공유 세상)</div>
+    <div class="card" style="display:grid;gap:6px">${body}
+      ${st.length ? `<div style="display:grid;gap:2px">${st.map((r, i) => `<div class="row" style="align-items:center"><span class="sp">${i + 1}. ${memberCrest(r.uid)} ${esc(r.name)}${r.final ? ' <span class="tag">결산</span>' : r.day != null ? ` <span class="dim2">${r.day}일째</span>` : ''}</span><span class="num">${won(r.worth)}</span></div>`).join('')}</div>` : ''}
+      ${feed.length ? `<div class="dim2">동료 거래 소식</div>${feed.map(x => `<div class="dim2">· ${esc(x.text)}</div>`).join('')}` : ''}
+      <div class="dim2">순위는 게임 날짜 ${SEASON_DAYS}일째 재산(아직이면 지금 재산). 시즌이 끝나면 1·2·3위 ${SEASON_PRIZE.map(won).join('·')}, 참가 ${won(SEASON_JOIN)}을 혼자 하기 기록으로 받는다.</div>
+    </div>`;
+}
+
+// ---------- 4단계: 실시간 협동 전투 (Realtime Database) ----------
+// 방장 폰이 전투를 계산하고, 사건과 체력을 rooms/{모임}/{방}/frames로 보낸다. 다른 사람은 같은 화면을 재생하고 자기 용병 필살기만 누른다.
+const DIFF = { 1: { name: '보통', mult: 1 }, 2: { name: '어려움', mult: 1.4 }, 3: { name: '지옥', mult: 2 } };
+let room = null, roomId = null, roomOff = null, roomOpen = false, coopLive = null;
+let openRooms = {}, roomsOff = null;
+const R = (...p) => fb.dbRef(rtdb, ['rooms', WORLD, ...p].join('/'));
+const C = (...p) => fb.dbRef(rtdb, ['coop', WORLD, ...p].join('/'));   // 전투 프레임·입력은 방 목록과 따로 (목록이 가벼워지게)
+const clean = o => JSON.parse(JSON.stringify(o));
+const getRtdb = () => (rtdb ??= fb.getDatabase(fbApp));
+const perHead = n => Math.max(1, Math.min(4, Math.floor(8 / Math.max(1, n))));
+// 모임의 열린 방 목록을 지켜본다
+function watchRooms() {
+  if (!guild || roomsOff) return;
+  getRtdb();
+  roomsOff = fb.onValue(fb.dbRef(rtdb, 'rooms/' + WORLD), snap => {
+    openRooms = snap.val() || {};
+    for (const [id, r] of Object.entries(openRooms)) if (!r?.host || Date.now() - (r.at || 0) > 3 * 3600000) delete openRooms[id];
+    if (roomId && !openRooms[roomId]) leftRoom('방이 닫혔다.');
+    else if (roomId) { room = openRooms[roomId]; if (roomOpen) drawRoom(); maybeStart(); }
+    ctx.render();
+  }, () => {});
+}
+function myUnitsSnap(S, n) {
+  const ids = (S.online?.coop || []).filter(id => S.party.includes(id) || S.units.some(u => u.uid === id));
+  let units = ids.map(id => S.units.find(u => u.uid === id)).filter(Boolean);
+  if (!units.length) units = E.partyUnits(S);
+  return snapTeam(S, units.slice(0, n), artOf(S)).map(x => ({ ...x, owner: user.uid }));
+}
+export async function openRoom() {
+  const S = ctx.getS();
+  if (!S || !guild) return;
+  await run(async () => {
+    getRtdb();
+    const ref = fb.dbPush(R());
+    roomId = ref.key;
+    await fb.dbSet(ref, { host: user.uid, hostName: S.player.name, state: 'lobby', at: Date.now(), foe: { eid: RAID_BOSSES[0], diff: 1 },
+      hostCrest: crestOf(S), members: { [user.uid]: { name: S.player.name, crest: crestOf(S), units: myUnitsSnap(S, 4), at: Date.now() } } });
+    fb.onDisconnect(ref).remove();
+    watchRooms();
+  });
+  showRoom();
+}
+export async function joinRoom(id) {
+  const S = ctx.getS(), r = openRooms[id];
+  if (!S || !r) return;
+  if (r.state !== 'lobby') { toast('이미 싸우는 중인 방이다.'); return; }
+  const n = Object.keys(r.members || {}).length;
+  if (n >= 8) { toast('방이 가득 찼다.'); return; }
+  roomId = id;
+  await run(async () => {
+    const mref = R(id, 'members', user.uid);
+    await fb.dbSet(mref, { name: S.player.name, crest: crestOf(S), units: myUnitsSnap(S, 4), at: Date.now() });
+    fb.onDisconnect(mref).remove();
+  });
+  showRoom();
+}
+function leftRoom(msg) {
+  if (msg && roomId) toast(msg);
+  room = null; roomId = null; roomOpen = false; coopLive = null;
+  if ($('#sheet .coop')) closeSheet();
+}
+export async function leaveRoom() {
+  if (!roomId) return;
+  const id = roomId, host = room?.host === user.uid;
+  leftRoom();
+  try { if (host) { await fb.dbRemove(R(id)); await fb.dbRemove(C(id)); } else await fb.dbRemove(R(id, 'members', user.uid)); } catch (e) { /* */ }
+  ctx.render();
+}
+function showRoom() { roomOpen = true; room = openRooms[roomId] || room; drawRoom(true); }
+function drawRoom(first) {
+  const S = ctx.getS();
+  if (!room) return;
+  const ms = Object.entries(room.members || {}), n = ms.length, per = perHead(n);
+  const isHost = room.host === user.uid, D = ENEMIES[room.foe?.eid];
+  const lv = coopLevel(room);
+  const html = `<div class="coop"><h3>함께 싸우기</h3><p class="dim2">방장 ${esc(room.hostName)} · ${n}/8명 · 한 사람당 ${per}명까지 출전 (모두 합쳐 8명)</p>
+    <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div>${crestHtml(m.crest)} <b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
+      <div class="dim2">${(m.units || []).slice(0, per).map(x => `${esc(x.name)} Lv${Math.round(x.lv)}`).join(', ') || '용병 없음'}</div></div>`).join('')}</div>
+    <div class="row" style="gap:6px;margin:8px 0"><button class="sm" data-act="on-coop-units">내 출전 용병 고르기</button></div>
+    <div class="sec">상대</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div><b>${esc(D?.name || '?')}</b> Lv${lv} · ${DIFF[room.foe?.diff || 1].name}</div>
+      ${isHost ? `<div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm ${room.foe?.eid === e ? 'pri' : ''}" data-act="on-coop-foe" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>
+        <div class="row" style="gap:4px">${Object.entries(DIFF).map(([k, d]) => `<button class="sm ${+room.foe?.diff === +k ? 'pri' : ''}" data-act="on-coop-diff" data-d="${k}">${d.name}</button>`).join('')}</div>` : '<div class="dim2">상대는 방장이 고른다.</div>'}
+      <div class="dim2">레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다. 지거나 끊겨도 잃는 것은 없다.</div>
+    </div>
+    <div class="two" style="margin-top:10px"><button data-act="on-coop-leave">${isHost ? '방 닫기' : '나가기'}</button>${isHost ? `<button class="pri" data-act="on-coop-start" ${n < 1 ? 'disabled' : ''}>싸움 시작</button>` : '<button disabled>방장이 시작하길 기다리는 중…</button>'}</div></div>`;
+  if (first || !$('#sheet .coop')) openSheet(html); else $('#sheet').innerHTML = html;
+}
+const coopAllies = r => { const ms = Object.entries(r.members || {}), per = perHead(ms.length); return ms.flatMap(([, m]) => (m.units || []).slice(0, per)).slice(0, 8); };
+const coopLevel = r => { const a = coopAllies(r); return Math.max(1, Math.round(a.reduce((t, x) => t + x.lv, 0) / Math.max(1, a.length))); };
+export async function coopUnits() {
+  const S = ctx.getS();
+  if (!S || !room) return;
+  const per = perHead(Object.keys(room.members || {}).length);
+  const cur = new Set(S.online?.coop || E.partyUnits(S).map(u => u.uid));
+  let pickSet = new Set([...cur].slice(0, per));
+  const list = [...S.units].sort((a, b) => E.unitTier(b) - E.unitTier(a) || b.lv - a.lv);
+  const draw = () => `<h3>출전 용병 (${per}명까지)</h3><div style="display:grid;gap:4px;max-height:55vh;overflow:auto">${list.map(u => `<button class="sm ${pickSet.has(u.uid) ? 'pri' : ''}" data-cu="${u.uid}">${esc(E.unitName(S, u))} Lv${Math.round(u.lv)}</button>`).join('')}</div>`;
+  const tap = e => { const b = e.target.closest('[data-cu]'); if (!b) return; e.stopPropagation(); const id = +b.dataset.cu;
+    if (pickSet.has(id)) pickSet.delete(id); else if (pickSet.size < per) pickSet.add(id); else toast(`${per}명까지`);
+    $('#modal').querySelector('div[style*="max-height"]').outerHTML = draw().replace(/^<h3>.*?<\/h3>/, ''); };
+  document.addEventListener('click', tap, true);
+  const ok = await modal(draw(), [{ label: '취소', value: false }, { label: '정하기', cls: 'pri', value: true }]);
+  document.removeEventListener('click', tap, true);
+  if (!ok || !pickSet.size) return;
+  (S.online ??= {}).coop = [...pickSet];
+  E.save(S);
+  await fb.dbUpdate(R(roomId, 'members', user.uid), { units: myUnitsSnap(S, per), at: Date.now() });
+}
+export async function coopFoe(eid, diff) {
+  if (!room || room.host !== user.uid) return;
+  await fb.dbUpdate(R(roomId, 'foe'), { ...(eid ? { eid } : {}), ...(diff ? { diff: +diff } : {}) });
+}
+// 방장: 전투 준비 → setup을 올리고 시작
+export async function coopStart() {
+  const S = ctx.getS();
+  if (!room || room.host !== user.uid || room.state !== 'lobby') return;
+  const allies = coopAllies(room).map((x, i) => ({ ...x }));
+  const lv = coopLevel(room), d = DIFF[room.foe.diff || 1];
+  const foe = { eid: room.foe.eid, lv, mult: d.mult };
+  const b = createBattle({ ...S, guest: null }, [], [foe]);
+  b.allies = fromSnap(allies, 'a', 'c').map((f, i) => ({ ...f, owner: allies[i].owner, name: allies[i].name }));
+  b.big = 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
+  if (b.big > 1) for (const f of b.enemies) bigUp(f, b.big);
+  for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['flee'].includes(a));
+  const plain = f => JSON.parse(JSON.stringify(f));
+  await fb.dbRemove(C(roomId)).catch(() => {});
+  fb.onDisconnect(C(roomId)).remove();
+  await fb.dbUpdate(R(roomId), { state: 'battle', setup: { allies: b.allies.map(plain), enemies: b.enemies.map(plain), lv, diff: room.foe.diff || 1, eid: foe.eid } });
+  coopLive = { b, foe };
+  runCoop(true);
+}
+// 다른 사람: 방 상태가 battle이 되면 재생 시작
+function maybeStart() {
+  if (!room || room.state !== 'battle' || coopLive || room.host === user.uid || !room.setup) return;
+  const st = room.setup;
+  const b = { allies: st.allies.map(f => ({ ...f })), enemies: st.enemies.map(f => ({ ...f })), t: 0, over: null, autoSkill: false, extra: [], big: 1, forms: [], bond: null };
+  coopLive = { b, mirror: true };
+  runCoop(false);
+}
+async function runCoop(isHost) {
+  const S = ctx.getS(), id = roomId, live = coopLive;
+  roomOpen = false; closeSheet();
+  const setup = isHost ? null : room.setup;
+  const lv = isHost ? coopLevel(room) : setup.lv, diff = isHost ? (room.foe.diff || 1) : setup.diff, eid = isHost ? room.foe.eid : setup.eid;
+  const title = `함께 싸우기 · ${ENEMIES[eid].name} (${DIFF[diff].name})`;
+  const queue = [], offs = [];
+  let seq = 0, buf = [], lastSend = 0, gone = false;
+  const inputs = [];
+  // 접속 상태: 방 멤버 목록에서 빠지면 그 사람 용병은 자동으로
+  if (isHost) offs.push(fb.onChildAdded(C(id, 'inputs'), snap => { const v = snap.val(); if (v) { inputs.push(v); fb.dbRemove(snap.ref).catch(() => {}); } }));
+  if (!isHost) offs.push(fb.onChildAdded(C(id, 'frames'), snap => { const v = snap.val(); if (v) queue.push(v); }));
+  offs.push(fb.onValue(R(id), snap => { if (!snap.exists()) gone = true; else if (isHost) { const m = snap.val().members || {}; for (const f of live.b.allies) if (f.owner && f.owner !== user.uid) f.auto = f.auto || !m[f.owner]; } }));
+  const host = isHost ? {
+    poll: () => { const out = []; for (const v of inputs.splice(0)) { const f = live.b.allies.find(x => x.id === v.fid); if (!f || f.owner !== v.uid) continue; if (v.auto != null) { for (const g of live.b.allies) if (g.owner === v.uid) g.auto = !!v.auto; } else out.push(v.fid); } return out; },
+    push: ev => { for (const e of ev) { if (e.type === 'spawn') { const f = live.b.enemies.find(x => x.id === e.id); buf.push({ ...e, f: f ? JSON.parse(JSON.stringify(f)) : null }); } else buf.push(e); } if (ev.some(e => e.type === 'end')) host.flush(live.b, true); },
+    flush: (b, force) => {
+      const now = performance.now();
+      if (!force && now - lastSend < 150) return;
+      lastSend = now;
+      const st = [...b.allies, ...b.enemies].map(f => [f.id, Math.round(f.hp), Math.round(f.sp)]);
+      fb.dbSet(fb.dbPush(C(id, 'frames')), clean({ n: seq++, t: Math.round(b.t * 100) / 100, ev: buf, st })).catch(() => {});
+      buf = [];
+    },
+  } : null;
+  const mirror = isHost ? null : {
+    b: live.b,
+    take: () => queue.splice(0).sort((a, b) => a.n - b.n),
+    skill: fid => fb.dbSet(fb.dbPush(C(id, 'inputs')), { uid: user.uid, fid }).catch(() => {}),
+    auto: v => { const f = live.b.allies.find(x => x.owner === user.uid); if (f) fb.dbSet(fb.dbPush(C(id, 'inputs')), { uid: user.uid, fid: f.id, auto: v }).catch(() => {}); },
+    gone: () => gone,
+  };
+  await ctx.runBattle(S, {
+    title, enemies: [{ eid, lv }], ctx: { kind: 'coop', boss: true }, me: user.uid,
+    crests: Object.fromEntries(Object.entries(room?.members || {}).map(([u, m]) => [u, crestHtml(m.crest)])),
+    build: isHost ? () => live.b : undefined, host, mirror,
+    custom: async win => {
+      for (const o of offs) try { o(); } catch (e) { /* */ }
+      if (isHost) { try { await fb.dbUpdate(R(id), { state: 'done', result: win ? 'win' : 'lose' }); } catch (e) { /* */ } setTimeout(() => { fb.dbRemove(R(id)).catch(() => {}); fb.dbRemove(C(id)).catch(() => {}); }, 4000); }
+      coopLive = null; room = null; roomId = null;
+      if (!win) return { html: `<h3>패배</h3><p>${gone && !isHost ? '방장과 연결이 끊겼다. ' : ''}함께 싸운 용병들이 물러났다. 잃은 것은 없다.</p>` };
+      const o = toOldLv(lv), k = DIFF[diff].mult;
+      const gold = Math.round(o * 12 * 4 * 3 * k / 10) * 10, spirit = 1 + diff, star = diff >= 2 ? diff - 1 : 0;
+      S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
+      E.save(S);
+      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p>` };
+    },
+  });
+  ctx.render();
+}
+function coopHtml() {
+  if (!guild) return '';
+  const list = Object.entries(openRooms);
+  return `<div class="sec">함께 싸우기 (실시간)</div>
+    <div class="card" style="display:grid;gap:6px">
+      ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
+      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
+      <div class="dim2">모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
+    </div>`;
+}
+
+// ---------- 화면 ----------
+export function render() {
+  const S = ctx.getS();
+  if (!user) {
+    return `<div class="sec">동료 (온라인)</div>
+      <div class="card" style="display:grid;gap:8px">
+        <p style="margin:0">구글 계정으로 로그인하면 기록이 클라우드에 저장되어 폰과 PC를 오갈 수 있고, 로그인한 모두와 한 세상에서 순위를 겨루고 선물·레이드·시즌·협동 전투를 함께 할 수 있다.</p>
+        <p class="dim2" style="margin:0">혼자 하기는 로그인하지 않아도 지금처럼 된다.</p>
+        <button class="pri" data-act="on-login" ${busy ? 'disabled' : ''}>${busy ? '연결 중…' : '구글로 로그인'}</button>
+        ${lastErr ? `<div class="dim2">${esc(lastErr)}</div>` : ''}
+      </div>`;
+  }
+  const st = cloudState(S);
+  const head = `<div class="sec">동료 (온라인)</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div class="row" style="gap:10px;align-items:center">${S ? crestHtml(crestOf(S), true) : ''}<span class="sp"><b class="serif" style="font-size:17px">${esc(S?.player.name || '')} 상단</b>${S?.season ? ` <span class="tag">${esc(seasonBadge(S))}</span>` : ''}<br>
+        <span class="dim2">계정 <b>${esc(accountName())}</b>${isAdmin() ? ' <span class="tag">관리자</span>' : ''} · ${st === 'ok' ? `<b class="ok-t">●</b> 클라우드 저장 중${lastPushed ? ` (${new Date(lastPushed).toLocaleTimeString()})` : ''}` : st === 'other' ? '⚠ 이 기록은 다른 계정의 것 — 올라가지 않음' : '⚠ 올리기 실패'}</span></span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="sm" data-act="on-crest">문장 바꾸기</button><button class="sm" data-act="on-refresh" ${busy ? 'disabled' : ''}>새로고침</button><button class="sm" data-act="on-logout">로그아웃</button></div>
+    </div>
+    ${lastErr ? `<div class="card dim2">${esc(lastErr)}</div>` : ''}
+    ${guild?.notice?.text ? `<div class="card" style="border-left:3px solid var(--gold)"><b>공지</b> <span style="white-space:pre-wrap">${esc(guild.notice.text)}</span></div>` : ''}`;
+  if (!loaded) return head + '<div class="empty">불러오는 중…</div>';
+  if (isBanned()) return head + '<div class="card">관리자가 이 계정을 동료 활동에서 내보냈다. 혼자 하기와 클라우드 저장은 그대로 쓸 수 있다.</div>';
+  const list = [...members].sort((a, b) => b.worth - a.worth);
+  if (ftab === 'admin' && !isAdmin()) ftab = 'rank';
+  const nRooms = Object.keys(openRooms || {}).length, raidReady = raid && raid.hp <= 0 && raidReward() && !raid.claimed?.[user.uid];
+  const tabs = [['rank', '순위', 0], ['together', '함께', nRooms + (raidReady ? 1 : 0)], ['gift', '선물', gifts.length], ...(isAdmin() ? [['admin', '관리', 0]] : [])];
+  const bar = `<div class="ftabs">${tabs.map(([k, t, n]) => `<button class="${k === ftab ? 'on' : ''}" data-act="on-ftab" data-k="${k}">${t}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
+  let body;
+  if (ftab === 'admin') body = adminHtml();
+  else if (ftab === 'together') body = `
+    ${coopHtml()}
+    ${seasonHtml(S)}
+    ${raidHtml()}
+    <div class="sec">지원군</div>
+    <div class="card" style="display:grid;gap:6px">
+      <div class="row" style="gap:6px;align-items:center"><span class="sp">함께하는 지원군: ${guestLine(S) ? `<b>${esc(guestLine(S))}</b>` : '<span class="dim2">없음 — 동료 이름을 눌러 빌리자</span>'}</span>${guestLine(S) ? `<button class="sm" data-act="on-guest-off">${S.guest.off ? '다시 출전' : '쉬게 하기'}</button>` : ''}</div>
+      <div class="row" style="gap:6px;align-items:center"><span class="sp">내가 빌려줄 용병: <b>${esc(lendUnit(S) ? `${E.unitName(S, lendUnit(S))} Lv${Math.round(lendUnit(S).lv)}` : '없음')}</b></span><button class="sm" data-act="on-lend">바꾸기</button></div>
+      <div class="dim2">지원군은 ${GUEST_DAYS}일 동안 모든 전투에 한 자리 더 끼어 싸운다(내 최고 레벨+5까지로 맞춰짐). 경험치·부상은 없다.</div>
+    </div>
+`;
+  else if (ftab === 'gift') body = `
+    ${gifts.length ? `<div class="sec">받은 선물 ${gifts.length}</div><div class="card" style="display:grid;gap:6px">${gifts.map(g => `<div class="row" style="align-items:center;gap:6px"><span class="sp"><b>${esc(g.fromName)}</b> → ${esc(giftText(g))}</span><button class="sm pri" data-act="on-claim" data-id="${esc(g.id)}">받기</button></div>`).join('')}</div>` : ''}
+    ${!gifts.length ? '<div class="empty">받은 선물이 없다.</div>' : ''}
+    <div class="sec">선물 보내기</div>
+    <div class="card" style="display:grid;gap:4px">${list.filter(m => m.uid !== user.uid).map(m => `<div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${ago(m.at)}</span></span><button class="sm" data-act="on-gift" data-uid="${esc(m.uid)}">선물</button></div>`).join('') || '<div class="dim2">아직 다른 동료가 없다.</div>'}
+      <div class="dim2">돈(1천·1만·10만냥), 재료, 수레의 물건을 보낼 수 있다. 받는 사람은 이 탭에서 받는다.</div></div>`;
+  else body = `
+    <div class="sec">동료 순위 (재산) · ${list.length}명</div>
+    <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
+        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
+    <div class="sec">대전 전적</div>
+    <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
+      return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
+      <div class="dim2">상대가 마지막으로 저장한 출전 파티와 자동으로 싸운다. 맞춤 대전은 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로 겨룬다.</div></div>
+    <div class="dim2" style="margin:6px 12px">이름을 누르면 그 상단의 파티와 본거지를 구경하고 선물을 보낼 수 있다. 내 정보는 저장할 때마다 동료에게 올라간다.</div>
+    ${!guild?.admin ? '<div style="margin:10px 12px"><span class="dim2">아직 관리자가 없다. 게임을 만든 사람이 한 번 눌러 등록하세요.</span> <button class="sm" data-act="on-adm-claim">관리자 등록</button></div>' : ''}`;
+  return head + bar + body;
+}
+
+export function view(uid) {
+  const m = members.find(x => x.uid === uid);
+  if (!m) return;
+  const mine = uid === user?.uid;
+  const party = (m.party || []).map(p => `<div class="cx on">${portrait(unitArtKey({ player: { gender: m.gender } }, p.tid, p.tier), UNITS[p.tid] || {})}<small>${esc(p.name)} Lv${p.lv}</small></div>`).join('');
+  const html = `<h3>${crestHtml(m.crest)} ${esc(m.name)} 상단</h3>
+    <p class="dim2">${esc(FACTIONS[m.nation]?.name || '')} 출신 ${esc(JOBS[m.job]?.name || '')} · ${esc(m.rank || '')} · ${esc(E.dateText(m.day))} · 지금 ${esc(CITIES[m.city]?.name || '')}</p>
+    <div class="card" style="display:grid;gap:4px">
+      <div>재산 <b>${won(m.worth)}</b> (현금 ${won(m.gold)})</div>
+      <div>용병 ${m.units}명 · 최고 Lv${m.top} · 다녀간 도시 ${m.visited}곳 · 업적 ${m.ach}개</div>
+      <div>본거지 ${m.base ? `${esc(CITIES[m.base.city]?.name || '')} (시설 합계 Lv${m.base.lv})` : '없음'}</div>
+    </div>
+    <div class="sec">출전 파티</div><div class="cxrow">${party || '<span class="dim2">없음</span>'}</div>`;
+  const lend = m.lend ? `<div class="sec">빌려주는 용병</div><div class="card">${esc(m.lend.name)} Lv${Math.round(m.lend.lv)}</div>` : '';
+  modal(html + lend, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, ...(m.lend ? [{ label: '지원군으로 빌리기', value: 'borrow' }] : []), { label: '대전', value: 'pvp' }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
+    .then(v => { if (v === 'gift') sendGift(uid); else if (v === 'borrow') borrow(uid); else if (v === 'pvp') pvp(uid, false); });
+}
+
+// main.js의 버튼 처리에서 부른다. 처리했으면 true.
+export async function handle(a, el) {
+  switch (a) {
+    case 'on-login': await login(); return true;
+    case 'on-logout': await logout(); return true;
+    case 'on-refresh': await run(() => refresh(false)); return true;
+    case 'on-crest': await pickCrest(); return true;
+    case 'on-admin': ftab = 'admin'; ctx.render(); return true;
+    case 'on-ftab': ftab = el.dataset.k; ctx.render(); return true;
+    case 'on-gift': await sendGift(el.dataset.uid); return true;
+    case 'on-adm-claim': await claimAdmin(); return true;
+    case 'on-adm-notice': if (isAdmin()) await adminNotice(!!el.dataset.clear); return true;
+    case 'on-adm-gift': if (isAdmin()) await adminGift(); return true;
+    case 'on-adm-season': if (isAdmin()) await adminSeason(el.dataset.k); return true;
+    case 'on-adm-raid': if (isAdmin()) await adminRaid(el.dataset.e || null); return true;
+    case 'on-adm-rooms': if (isAdmin()) await adminRooms(); return true;
+    case 'on-adm-view': if (isAdmin()) await adminView(el.dataset.uid); return true;
+    case 'on-adm-reset': if (isAdmin()) await adminReset(el.dataset.uid); return true;
+    case 'on-adm-drop': if (isAdmin()) await adminDrop(el.dataset.uid); return true;
+    case 'on-adm-ban': if (isAdmin()) await adminBan(el.dataset.uid, true); return true;
+    case 'on-adm-unban': if (isAdmin()) await adminBan(el.dataset.uid, false); return true;
+    case 'on-claim': await claimGift(el.dataset.id); return true;
+    case 'on-view': view(el.dataset.uid); return true;
+    case 'on-coop-open': await openRoom(); return true;
+    case 'on-coop-join': await joinRoom(el.dataset.id); return true;
+    case 'on-coop-show': showRoom(); return true;
+    case 'on-coop-leave': await leaveRoom(); return true;
+    case 'on-coop-units': await coopUnits(); return true;
+    case 'on-coop-foe': await coopFoe(el.dataset.e, null); return true;
+    case 'on-coop-diff': await coopFoe(null, el.dataset.d); return true;
+    case 'on-coop-start': await coopStart(); return true;
+    case 'on-season-start': await startSeason(); return true;
+    case 'on-season-join': joinSeason(); return true;
+    case 'on-season-go': switchTo('season'); return true;
+    case 'on-season-main': switchTo('main'); return true;
+    case 'on-season-claim': await claimSeason(); return true;
+    case 'on-pvp': await pvp(el.dataset.uid, !!el.dataset.even); return true;
+    case 'on-raid': await raidFight(); return true;
+    case 'on-raid-claim': await raidClaim(); return true;
+    case 'on-lend': await pickLend(); return true;
+    case 'on-guest-off': { const S = ctx.getS(); if (S?.guest) { S.guest.off = !S.guest.off; E.save(S); ctx.render(); } return true; }
+  }
+  return false;
+}
+// 동료 탭을 열 때 최신 정보로
+let lastRefresh = 0;
+export function onOpen() { if (user && loaded && Date.now() - lastRefresh > 30000) { lastRefresh = Date.now(); refresh(true); } }
