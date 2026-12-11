@@ -18,6 +18,8 @@ import { idleOfficers } from '../engine/turn.js';
 import { rosterScreen } from './roster.js';
 import { planBattle, attackSources } from './battle.js';
 import { attackers } from '../engine/battle.js';
+import { marchTargets, marchOrder } from '../engine/troops.js';
+import { troopPanel, pickMarchers } from './troops.js';
 import { diplomacyScreen } from './diplomacy.js';
 import { level, levelName, link, playerCanAttack } from '../engine/diplomacy.js';
 
@@ -71,7 +73,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       h('span', { class: 'flag' }, h('img', { alt: '' })),
       h('span', { class: 'lbl' }, c.name),
       h('span', { class: 'badge' }));
-    m.addEventListener('click', () => { if (!dragged) openCity(c.id); });
+    m.addEventListener('click', () => { if (!dragged) tapCity(c.id); });
     markers[c.id] = m; marks.append(m);
   }
   const prevOwner = {};
@@ -109,6 +111,11 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       if (!from || !to || seen.has(o.cmd + from + to)) continue;
       seen.add(o.cmd + from + to); segs.push([o.cmd, cityById[from], cityById[to]]);
     }
+    for (const c of st.convoys || []) {
+      const from = c.from.levy ?? st.officers[c.from.oid]?.city, to = c.to.levy ?? st.officers[c.to.oid]?.city;
+      if (!from || !to || from === to || seen.has('move' + from + to)) continue;
+      seen.add('move' + from + to); segs.push(['move', cityById[from], cityById[to]]);
+    }
     arrows.innerHTML = '<defs><marker id="ah-a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a4a"/></marker>'
       + '<marker id="ah-m" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9fd0ff"/></marker></defs>'
       + segs.map(([k, A, B]) => {
@@ -124,8 +131,8 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
   let sheet = null, sheetCity = null, sheetTab = null, sheetShow = null, sheetRelease = null;
   const minScale = () => Math.max(vp.clientWidth / MW, vp.clientHeight / MH);
   // 가장자리 도시도 위·아래 막대에 가리지 않게, 지도를 조금 더 밀 수 있게 둔다. 시트가 열리면 시트 위 빈 곳까지 끌어올릴 수 있다
-  const sheetTop = () => vp.clientHeight * 0.24;
-  const pads = () => ({ x: 48, t: 70, b: sheet ? vp.clientHeight - sheetTop() + 40 : 84 });
+  const sheetTop = () => sheet && !sheet.classList.contains('away') ? (sheet.classList.contains('peek') ? vp.clientHeight - 84 - (sheet.offsetHeight || 300) : vp.clientHeight * 0.24) : vp.clientHeight;
+  const pads = () => ({ x: 48, t: 70, b: sheet && !sheet.classList.contains('away') ? vp.clientHeight - sheetTop() + 40 : 84 });
   function clamp() {
     scale = Math.min(2.2, Math.max(minScale(), scale));
     const p = pads();
@@ -141,7 +148,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
   }
   function centerOn(id, s = scale, smooth = false) {
     const c = cityById[id];
-    const ntx = vp.clientWidth / 2 - c.x * s, nty = (sheet ? (84 + sheetTop()) / 2 + 20 : vp.clientHeight * 0.42) - c.y * s;
+    const ntx = vp.clientWidth / 2 - c.x * s, nty = (sheet && !sheet.classList.contains('away') ? (84 + sheetTop()) / 2 + 20 : vp.clientHeight * 0.42) - c.y * s;
     if (smooth && typeof glide === 'function') return glide(s, ntx, nty);
     scale = s; tx = ntx; ty = nty; apply();
   }
@@ -212,7 +219,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       const d = Math.hypot(tx + c.x * scale - (e.clientX - r0.left), ty + c.y * scale - 10 - (e.clientY - r0.top));
       if (d < bd) { bd = d; best = c.id; }
     }
-    if (best) { lastTap = 0; openCity(best, sheet && st.cities[best].owner === st.player ? sheetTab : 'info'); return; }
+    if (best) { lastTap = 0; tapCity(best); return; }
     const now = Date.now();
     if (now - lastTap < 320) {
       const r = vp.getBoundingClientRect();
@@ -292,7 +299,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     if (!list.length) return;
     const i = list.indexOf(sheetCity);
     const next = list[i < 0 ? 0 : (i + d + list.length) % list.length];
-    openCity(next, sheetTab || 'info', d);
+    openCity(next, sheetTab === 'peek' ? null : sheetTab, d);
   }
   // 도시 고르기: 내 도시(명령 남은 수·위협)와 다른 세력의 도시
   function cityPicker() {
@@ -300,7 +307,7 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
     for (const id of idleOfficers(st)) idleBy[st.officers[id].city] = (idleBy[st.officers[id].city] || 0) + 1;
     const nIdle = Object.values(idleBy).reduce((a, b) => a + b, 0);
     let close;
-    const go = id => { close(); openCity(id, st.cities[id].owner === st.player && sheetTab ? sheetTab : 'info'); };
+    const go = id => { close(); openCity(id, st.cities[id].owner === st.player && sheetTab && sheetTab !== 'peek' ? sheetTab : null); };
     const row = id => {
       const cs = st.cities[id], t = threatMap[id] || 0, mine = cs.owner === st.player;
       const troops = cityOfficers(st, id).reduce((n, oid) => n + (st.officers[oid].faction === cs.owner && !st.officers[oid].hidden ? st.officers[oid].troops : 0), 0);
@@ -322,22 +329,87 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       others.map(([f, l]) => h('details', { class: 'pk-fac' }, h('summary', {}, h('i', { style: { background: f.color } }), f.name, h('small', {}, `${l.length}성`)), h('div', { class: 'pk-list' }, l.map(row)))),
       neutral.length ? h('details', { class: 'pk-fac' }, h('summary', {}, h('i', { style: { background: '#555' } }), '주인 없는 땅', h('small', {}, `${neutral.length}성`)), h('div', { class: 'pk-list' }, neutral.map(row))) : null), { cls: 'tall' });
   }
+  // 지도에서 성 누르기: 목적지 고르는 중이면 고르고, 아니면 작은 도시 창(peek)을 연다
+  let pick = null;
+  function tapCity(id) {
+    if (pick) {
+      if (!(id in pick.cands)) { toast('그 성은 고를 수 없습니다.'); return; }
+      const p = pick; endPick(); p.onPick(id); return;
+    }
+    const full = sheet && !sheet.classList.contains('peek') && sheetCity && st.cities[id].owner === st.player;
+    openCity(id, full ? sheetTab : null);
+  }
+  function startPick(title, cands, onPick) {
+    endPick(true);
+    const banner = h('div', { class: 'pick-banner' }, h('b', {}, title), h('button', { class: 'btn small', onclick: () => endPick() }, '취소'));
+    pick = { cands, onPick, banner, release: onBack(() => endPick()) };
+    root.querySelector('.map-screen').append(banner);
+    sheet?.classList.add('away');
+    for (const [k, label] of Object.entries(cands)) { markers[k].classList.add('cand'); markers[k].append(h('span', { class: 'cand-l' }, label)); }
+    vp.classList.add('picking');
+    // 후보 성(과 지금 성)이 모두 보이게 맞춘다
+    const ks = [...Object.keys(cands), ...(sheetCity ? [sheetCity] : [])];
+    if (ks.length) {
+      const xs = ks.map(k => cityById[k].x), ys = ks.map(k => cityById[k].y);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const W = vp.clientWidth - 90, H = vp.clientHeight - 150 - 120 - 60; // 위 막대·알림, 아래 막대
+      const ns = Math.max(minScale(), Math.min(1.4, W / Math.max(1, x1 - x0), H / Math.max(1, y1 - y0)));
+      glide(ns, vp.clientWidth / 2 - (x0 + x1) / 2 * ns, 150 + 30 + H / 2 - (y0 + y1) / 2 * ns);
+    }
+  }
+  function endPick(silent) {
+    if (!pick) return;
+    pick.banner.remove(); pick.release?.();
+    for (const m of Object.values(markers)) { m.classList.remove('cand'); m.querySelector('.cand-l')?.remove(); }
+    vp.classList.remove('picking');
+    pick = null;
+    if (!silent) { sheet?.classList.remove('away'); if (sheetCity) centerOn(sheetCity, scale, true); }
+  }
+  // 행동: 이동(행군)·공격
+  function doMarch(city) {
+    pickMarchers(st, city, ids => {
+      const t = marchTargets(st, ids[0]);
+      const cands = Object.fromEntries(Object.entries(t).map(([k, m]) => [k, m === 1 ? '1달' : `${m}달`]));
+      if (!Object.keys(cands).length) return toast('갈 수 있는 우리 성이 없습니다.');
+      startPick(`${ids.length === 1 ? officerById[ids[0]].name : ids.length + '명'} — 갈 성을 누르세요`, cands, to => {
+        for (const id of ids) { const o = marchOrder(st, id, to); if (o) { st.orders[id] = o; delete st.officers[id].march; } }
+        sfx('click'); toast(`${ids.length}명이 ${cityById[to].name}${t[to] > 1 ? `까지 ${t[to]}달에 걸쳐 행군합니다` : '로 옮깁니다'}.`);
+        api.refresh(); openCity(city, null);
+      });
+    });
+  }
+  function attackTargets(city) {
+    return neighbors(city).filter(n => st.cities[n].owner !== st.player && playerCanAttack(st, st.cities[n].owner) && attackSources(st, n).includes(city));
+  }
+  function doAttack(city) {
+    const ts = attackTargets(city);
+    if (!ts.length) return toast('칠 수 있는 이웃 성이 없습니다.');
+    const go = t => planBattle(st, city, t, { onDone: () => api.refresh() });
+    if (ts.length === 1) return go(ts[0]);
+    startPick('칠 성을 누르세요', Object.fromEntries(ts.map(t => [t, fac(st.cities[t].owner).name || '주인 없음'])), go);
+  }
   function highlight(id) {
     roads.querySelectorAll('line').forEach(l => l.classList.toggle('hl', !!id && (l.dataset.a === id || l.dataset.b === id)));
     for (const k in markers) markers[k].classList.toggle('sel', k === id);
   }
-  function openCity(id, tab = 'info', dir = 0) {
+  // tab이 없으면 작은 창(peek): 요약과 행동 단추. '자세히'로 펼친다
+  function openCity(id, tab = null, dir = 0) {
     const was = sheet;
     const c = cityById[id], cs = st.cities[id], F = fac(cs.owner);
     highlight(id);
-    const tabs = [['info', '정보'], ['orders', '명령'], ['officers', '장수'], ['build', '건물'], ['office', '관직']];
+    if (tab === 'officers') tab = 'info';
+    const peek = !tab;
+    const tabs = [['info', '개요'], ['orders', '명령'], ['build', '건물'], ['office', '관직']];
     sheetCity = id; sheetTab = null;
     const body = h('div', { class: 'sheet-body' });
     const idleHere = cs.owner === st.player ? idleOfficers(st).filter(oid => st.officers[oid].city === id).length : 0;
     const tabBar = h('nav', { class: 'tabs' }, tabs.map(([k, n]) => h('button', { 'data-k': k, onclick: () => show(k) }, n, k === 'orders' && idleHere ? h('em', { class: 'tab-n' }, idleHere) : null)));
     function show(k) {
+      if (k === 'peek' || !k) { sheetTab = 'peek'; body.replaceChildren(peekView()); return; }
+      sheet?.classList.remove('peek');
       tabBar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
       const y = sheetTab === k ? body.scrollTop : 0;
+      if (sheetTab === 'peek') requestAnimationFrame(() => centerOn(id, scale, true));
       sheetTab = k;
       body.replaceChildren(TAB[k]());
       body.scrollTop = y;
@@ -378,7 +450,9 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
             planBattle(st, attackSources(st, id)[0], id, { onDone: refresh });
           } }, '이 성을 공격') : null,
           h('div', { class: 'nb' }, h('span', {}, '이어진 곳'),
-            neighbors(id).map(n => h('button', { class: 'chip', style: { '--fc': fac(st.cities[n].owner).color }, onclick: () => openCity(n) }, cityById[n].name))));
+            neighbors(id).map(n => h('button', { class: 'chip', style: { '--fc': fac(st.cities[n].owner).color }, onclick: () => openCity(n) }, cityById[n].name))),
+          h('h4', { class: 'sec-h' }, '장수', cs.owner === st.player ? h('button', { class: 'btn small', style: { marginLeft: 'auto' }, onclick: () => troopPanel(st, id, refresh) }, '병력 옮기기') : null),
+          TAB.officers());
       },
       officers: () => {
         const list = offs();
@@ -397,6 +471,36 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       orders: () => ordersTab(st, id, refresh),
       office: () => officeTab(st, id, refresh),
     };
+    function peekView() {
+      const own = cs.owner === st.player;
+      const list = offs().filter(oid => st.officers[oid].faction === cs.owner && cs.owner);
+      const troops = list.reduce((n, oid) => n + st.officers[oid].troops, 0);
+      const idleN = own ? idleOfficers(st).filter(oid => st.officers[oid].city === id).length : 0;
+      let thr = null;
+      if (own) { resetThreat(); const t = threatOf(st, id); thr = t >= 0.6 ? ['위험', 'bad'] : t >= 0.35 ? ['주의', 'warn'] : null; }
+      const chip = (k, v, cls = '') => h('span', { class: 'pk-chip ' + cls }, h('small', {}, k), h('b', {}, v));
+      const goings = own ? Object.entries(st.orders).filter(([oid, o]) => st.officers[oid].city === id && (o.cmd === 'move' || o.cmd === 'attack'))
+        .map(([oid, o]) => `${officerById[oid].name} → ${cityById[o.dest || o.to || o.target].name}${o.cmd === 'attack' ? ' 공격' : o.dest ? ' 행군' : ''}`) : [];
+      const conv = (st.convoys || []).filter(x => (x.from.levy ?? st.officers[x.from.oid]?.city) === id).length;
+      const act = (ic, label, onclick, extra = {}) => h('button', { class: 'pk-act' + (extra.cls ? ' ' + extra.cls : ''), disabled: extra.disabled, onclick }, h('span', { class: 'pk-ic' }, ic), h('span', {}, label), extra.n ? h('em', { class: 'hb-n' }, extra.n) : null);
+      const ats = attackTargets(id);
+      return h('div', { class: 'peek-v' },
+        h('div', { class: 'pk-chips' },
+          chip('병력', fmt(troops)), cs.owner ? chip('수비대', fmt(cs.levy || 0)) : null, chip('장수', list.length + '명'), chip('민심', cs.morale),
+          thr ? h('span', { class: 'thr ' + thr[1] }, thr[0]) : null,
+          !own && cs.owner ? h('span', { class: 'rel ' + level(st, st.player, cs.owner) }, levelName(level(st, st.player, cs.owner))) : null),
+        goings.length || conv ? h('p', { class: 'pk-going' }, [...goings, conv ? `병력 보냄 ${conv}건` : null].filter(Boolean).join(' · ')) : null,
+        own ? h('div', { class: 'pk-acts' },
+          act('📋', '명령', () => show('orders'), { n: idleN, cls: idleN ? 'hot' : '' }),
+          act('🚶', '이동·행군', () => doMarch(id)),
+          act('⇄', '병력 옮기기', () => troopPanel(st, id, refresh)),
+          act('⚔', '공격', () => doAttack(id), { disabled: !ats.length }),
+          act('✦', '추천', () => recommendAll(st, idleOfficers(st).filter(oid => st.officers[oid].city === id), refresh), { disabled: !idleN }),
+          act('▲', '자세히', () => show('info')))
+        : h('div', { class: 'pk-acts' },
+          act('⚔', '이 성 공격', () => { const src = attackSources(st, id); if (src.length) planBattle(st, src[0], id, { onDone: refresh }); }, { disabled: !attackSources(st, id).length || (cs.owner && !playerCanAttack(st, cs.owner)), cls: 'war' }),
+          act('▲', '자세히', () => show('info'))));
+    }
     const mine = myCities(), mi = mine.indexOf(id);
     const art = h('div', { class: 'sheet-art' + (dir ? (dir > 0 ? ' from-r' : ' from-l') : '') },
       h('img', { src: cityArt(c), alt: '' }),
@@ -408,8 +512,10 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
         h('img', { class: 'emb', src: emblem(cs.owner), alt: '' }),
         h('div', {}, h('h2', {}, c.name), h('small', {}, F.name + (capitals.has(id) && cs.owner && fac(cs.owner).capital === id ? ' · 수도' : '')))),
       h('button', { class: 'x', 'aria-label': '닫기', onclick: closeSheet }, icon('close', 22)));
-    sheet = h('div', { class: 'sheet panel' + (was ? ' in' : '') }, art, tabBar, body);
-    swipeClose(art, closeSheet); swipeClose(tabBar, closeSheet);
+    sheet = h('div', { class: 'sheet panel' + (was ? ' in' : '') + (peek ? ' peek' : '') }, art, tabBar, body);
+    const collapse = () => { if (!sheet || sheet.classList.contains('peek')) return closeSheet(); sheet.classList.add('peek'); show('peek'); requestAnimationFrame(() => centerOn(id, scale, true)); };
+    swipeClose(art, collapse); swipeClose(tabBar, collapse);
+    art.prepend(h('button', { class: 'sheet-grip', 'aria-label': '창 크기', onclick: () => sheet.classList.contains('peek') ? show('info') : collapse() }));
     // 그림을 옆으로 밀면 이전·다음 내 도시
     let sx = null, sy = 0;
     art.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
@@ -417,13 +523,14 @@ export function mapScreen(root, st, { onEndTurn, onMenu }) {
       if (sx == null) return;
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1);
+      else if (dy < -50 && Math.abs(dx) < 50 && sheet?.classList.contains('peek')) show('info');
     });
     sheetRelease ||= onBack(closeSheet);
     root.querySelector('.map-screen').append(sheet);
     was?.remove();
     if (!was) requestAnimationFrame(() => sheet.classList.add('in'));
-    show(tab);
-    centerOn(id, Math.max(scale, minScale()), true);
+    show(tab || 'peek');
+    requestAnimationFrame(() => centerOn(id, Math.max(scale, minScale()), true));
   }
   function closeSheet() {
     sheetRelease?.(); sheetRelease = null;

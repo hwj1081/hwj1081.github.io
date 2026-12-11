@@ -247,7 +247,8 @@ export function execute(st, oid, order, rnd = Math.random) {
       if (!moveTargets(st, oid).includes(order.to)) return null;
       live.city = order.to;
       for (const k of ['governor', 'general', 'advisor']) if (cs[k] === oid) cs[k] = null;
-      return `${j(o.name, '이/가')} 병사 ${live.troops}명을 이끌고 ${j(cityById[order.to].name, '으로/로')} 옮겼다.`;
+      if (order.dest && order.dest !== order.to) live.march = order.dest; else delete live.march;
+      return `${j(o.name, '이/가')} 병사 ${live.troops}명을 이끌고 ${j(cityById[order.to].name, '으로/로')} 옮겼다.` + (live.march ? ` (${cityById[live.march].name}까지 행군 중)` : '');
     }
   }
   return null;
