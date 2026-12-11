@@ -10,7 +10,7 @@ import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
 import { claimDaily, dailyHtml } from './daily.js';
 import * as GR from './grade.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx } from './fx.js';
-import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
+import { $, esc, won, toast, modal, openSheet, closeSheet, backPress } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
@@ -125,12 +125,13 @@ function guideHl(sel, scroll) {
 }
 // 알림 종: 할 일 + 받을 선물 + 최근 소식을 한곳에
 function bellButton() {
-  const n = LV.todoCount() + (ON.giftCount() ? 1 : 0);
+  const n = LV.todoCount() + (ON.giftCount() ? 1 : 0) + ON.claimables().length;
   return `<button class="todo-btn bell ${n ? 'on' : ''}" data-act="bell" aria-label="알림">鐘${n ? ` <b>${n}</b>` : ''}</button>`;
 }
 function openBell() {
   const g = ON.giftCount();
   openSheet(`<h3>알림</h3>${g ? `<button class="ti gift" data-act="go-friends"><b>선물</b><span>받을 선물 ${g}개 — 동료 탭</span></button>` : ''}
+    ${ON.onlineTodos().map(x => `<button class="ti ${x.hot ? 'gift' : 'ot'}" data-act="go-together"><b>${esc(x.k)}</b><span>${esc(x.t)}</span></button>`).join('')}
     ${LV.todoHtml()}
     <div class="sec" style="margin:14px 0 4px">최근 소식</div><div class="news">${S.news.slice(0, 12).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('') || '<div class="dim2">아직 없다.</div>'}</div>`);
 }
@@ -183,14 +184,12 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.21', html: `<h3>바뀐 곳 (v0.21)</h3>
-  <p><b>대박 기회</b> — 열흘 남짓마다 「어느 도시에서 며칠 뒤 무엇이 세 배로 뛴다 / 헐값으로 쏟아진다」는 소식이 미리 온다. 지도에 大·廉, 장터에 대박·헐값 표시. 미리 싣고 가면 한몫 크게 잡는다.</p>
-  <p><b>길 위 사건</b> — 상단 행렬 따라가기(하루 단축), 역마(이틀 단축), 장날(길에서 팔기), 소식꾼, 불어난 강, 탈영병, 계절풍, 바다 장터, 암초 등 고르는 사건이 늘었다. 긴 길에선 두 번까지.</p>
-  <p><b>약점</b> — 도적·마적은 돌격, 해적·짐승은 사격, 요괴는 책사에 약하다. 적 카드의 「약」 표시 역할로 치면 1.3배.</p>
-  <p><b>필살기 연계</b> — 다른 용병의 필살기 뒤 2초 안에 이어 쓰면 연계! 단계마다 +20% (넷이면 +60%). 연계할 수 있을 때 카드가 주황으로 빛난다. 함께 싸우기에서 동료와도 이어진다.</p>
-  <p><b>함께 사냥</b> — 함께 싸우기 방에서 「함께 사냥」을 고르면 사냥터 무리와 싸우고, 내 용병이 경험치를 1.5배(인원 보너스까지)로 받는다.</p>
-  <p><b>공동 납품</b> — 한 주에 한 도시·한 상품을 모두 함께 채운다. 납품하면 세금 없이 1.15배로 사 주고, 다 채우면 보탠 사람 모두 돈·인장·장비 상자. 동료 › 함께와 그 도시 장터에 보인다.</p>
-  <p class="dim2">v0.20: 대화·신호·귓속말, 협동 보상 1.5~2배, 인장 상점, 레벨 업 연출, 상단 등급, 따라 하기.</p>` };
+const CHANGES = { v: '0.22', html: `<h3>바뀐 곳 (v0.22)</h3>
+  <p><b>상단 연합전</b> — 한 주에 요새 하나(왜구 본성·마적 산성·흑선 밀수항·요괴 산성)를 모두 함께 친다. 성문 → 성벽 → 본진. 이기든 지든 깎은 만큼 보태고, 단계가 깨질 때마다 보탠 사람 모두 보상. 본진을 깨면 금 상자와 「성곽 테」 문장. 동료 › 함께에서.</p>
+  <p><b>보급</b> — 요새 도시(지도의 城)에 화약을 대면 모두의 공성 피해가 최대 1.5배로 오른다. 장사와 싸움이 이어진다.</p>
+  <p><b>함께 공성</b> — 함께 싸우기 방에서 「연합전 공성」을 고르면 인원 보너스(1.5~2배)를 얹어 함께 깎는다.</p>
+  <p><b>편의</b> — 아래 탭을 한 번 더 누르면 안의 작은 탭으로 넘어간다. 휴대폰 뒤로 버튼으로 창을 닫는다(장터에서 두 번이면 나감). 설정은 관아 › 설정으로. 알림 종에 받을 보상·연합전·공동 납품이 뜬다. 작은 글자를 조금 키웠다.</p>
+  <p class="dim2">v0.21: 대박 기회, 길 위 사건, 약점·필살기 연계, 함께 사냥, 공동 납품.</p>` };
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
@@ -198,7 +197,7 @@ const TABS = {
   map:    { icon: '圖', name: '지도', subs: { map: ['지도', renderMap], challenge: ['도전', () => LV.renderChallenges()] } },
   party:  { icon: '團', name: '일행', subs: { units: ['용병', renderCompany], smith: ['장비', () => XT.renderSmith()], heal: ['치료', renderTemple] } },
   friends:{ icon: '友', name: '동료', subs: { friends: ['동료', () => ON.render()] } },
-  office: { icon: '官', name: '관아', subs: { office: ['관청', renderOffice], fame: ['명성', renderRecord] } },
+  office: { icon: '官', name: '관아', subs: { office: ['관청', renderOffice], fame: ['명성', renderRecord], settings: ['설정', renderSettings] } },
 };
 const subs = {};   // 탭마다 마지막으로 본 작은 탭
 for (const [k, t] of Object.entries(TABS)) subs[k] = Object.keys(t.subs)[0];
@@ -222,7 +221,7 @@ function subBar() {
   const list = Object.entries(TABS[tab].subs);
   return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${nm}${subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
-const tabDot = k => (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge()));
+const tabDot = k => (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
 const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
@@ -274,7 +273,7 @@ function renderMarket() {
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${XT.destCard()}${ON.goalCard(S, true)}
+    ${XT.destCard()}${ON.goalCard(S, true)}${ON.siegeHtml(S, true)}
     <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div>${rows}`;
 }
 
@@ -416,6 +415,7 @@ function renderMap() {
   // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
+  const sgCity = ON.siegeCity();   // 연합전 요새(城)
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city ${adj.includes(id) ? 'adj' : ''}" data-act="city" data-c="${id}">
@@ -428,6 +428,7 @@ function renderMap() {
       ${(() => { const nm = C.name + (adj.includes(id) ? dayOf(id) : ''), w = nm.replace(/ /g, '').length * 11.5 + (nm.includes('일') ? 2 : 6), west = C.lab === 'w', tx = west ? C.x - 13 : C.x, ty = west ? C.y + 4 : C.y + 23;
         return `<rect x="${west ? tx - w + 3 : tx - w / 2}" y="${ty - 11}" width="${w}" height="15" rx="4" fill="#0b0806" opacity=".55"/><text x="${tx}" y="${ty}" text-anchor="${west ? 'end' : 'middle'}" font-size="11.5" fill="#f3e7cf" stroke="#0b0806" stroke-width="2.5">${esc(C.name)}${nm !== C.name ? `<tspan fill="#f1cf7a" font-size="10">${esc(nm.slice(C.name.length))}</tspan>` : ''}</text>`; })()}
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
+      ${sgCity === id ? `<text class="sgm" x="${C.x + 12}" y="${C.y - 8}" font-size="13">城</text>` : ''}
       ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;
   }).join('');
@@ -600,15 +601,28 @@ function renderRecord() {
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
-    ${codexSection()}${LV.renderLog()}
-    <div class="sec">설정</div>
+    ${codexSection()}${LV.renderLog()}`;
+}
+// v0.22: 설정은 명성 맨 아래에 묻혀 있어 찾기 어려웠다 → 관아 › 설정
+function renderSettings() {
+  return `<div class="sec">소리·화면</div>
     <div class="card" style="display:grid;gap:8px">
       <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
       <button data-act="fullscreen">전체 화면 ${fsWanted() ? '항상 켜짐' : '꺼짐'}</button>
       ${fsSupported() ? '' : '<div class="dim2">이 브라우저는 전체 화면을 지원하지 않는다. 아이폰은 공유 → 홈 화면에 추가로 설치해 열면 주소창 없이 실행된다.</div>'}
+    </div>
+    <div class="sec">기록</div>
+    <div class="card" style="display:grid;gap:8px">
+      <div class="dim2">다른 기기로 옮길 때: 동료 탭에서 구글 로그인하면 저절로 이어진다. 로그인 없이 옮기려면 백업 코드를 쓴다.</div>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
+    </div>
+    <div class="sec">조작 도움말</div>
+    <div class="card dim2" style="display:grid;gap:4px">
+      <div>· 아래 탭을 한 번 더 누르면 그 안의 작은 탭(시장 → 주점 → 상관…)으로 넘어간다.</div>
+      <div>· 휴대폰 뒤로 버튼: 열린 창을 닫고, 창이 없으면 장터로. 장터에서 두 번 누르면 나간다.</div>
+      <div>· 오른쪽 위 종(鐘): 할 일·받을 보상·소식을 한곳에서 본다.</div>
     </div>`;
 }
 
@@ -787,6 +801,21 @@ async function roadEvent(ev) {
 }
 
 // ---------------- 조작 ----------------
+// 휴대폰 뒤로 버튼·Esc (v0.22): 창 닫기 → 장터로 → 한 번 더 누르면 나감
+let backArmed = 0;
+function onBack() {
+  if (!$('#battle')?.hidden) return true;          // 싸우는 중에는 무시
+  if (backPress()) return true;
+  if (S && !$('.title') && tab !== 'market') { setTab('market'); render(); return true; }
+  if (Date.now() - backArmed < 2000) return false;
+  backArmed = Date.now(); toast('한 번 더 누르면 나갑니다'); return true;
+}
+try {
+  history.pushState({ cs: 1 }, '');
+  addEventListener('popstate', () => { if (onBack()) history.pushState({ cs: 1 }, ''); else history.back(); });
+} catch (e) { /* */ }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) onBack(); });
+
 document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
@@ -806,9 +835,13 @@ document.addEventListener('click', async ev => {
       S = E.newGame(draft); S.bornAt = Date.now(); if (ON.myUid()) { S.owner = ON.myUid(); S.ownerName = ON.accountName(); } setTab('market', 'market'); sfx.gong(); render();
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
-    case 'tab': setTab(el.dataset.t); sfx.tap(); render(); if (tab === 'friends') ON.onOpen(); break;
+    case 'tab': {   // 같은 탭을 다시 누르면 안의 작은 탭을 차례로 넘긴다 (v0.22)
+      const t = el.dataset.t, ks = Object.keys(TABS[t]?.subs || {});
+      if (t === tab && ks.length > 1) setTab(t, ks[(ks.indexOf(sub) + 1) % ks.length]); else if (t === tab && t === 'friends') ON.nextFtab(); else setTab(t);
+      sfx.tap(); render(); window.scrollTo?.(0, 0); if (tab === 'friends') ON.onOpen(); break; }
     case 'bell': sfx.tap(); openBell(); break;
     case 'go-friends': closeSheet(); setTab('friends'); sfx.tap(); render(); ON.onOpen(); break;
+    case 'go-together': closeSheet(); ON.setFtab('together'); setTab('friends'); sfx.tap(); render(); ON.onOpen(); break;
     case 'sub': setTab(tab, el.dataset.k); sfx.tap(); render(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;

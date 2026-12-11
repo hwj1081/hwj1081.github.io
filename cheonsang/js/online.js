@@ -9,6 +9,7 @@ import { setSaveHook, wipeSeason, localLoadSeason } from './storage.js';
 import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
+import * as SG from './siege.js';
 
 const CFG = {
   apiKey: 'AIzaSyCauaVgX4eUhSQjXCPDj495IAr3PQy8jvk',
@@ -401,6 +402,161 @@ export function goalCard(S, here) {
       : S.player.city === goal.city ? `<button class="pri" data-act="on-goal-give" ${have ? '' : 'disabled'}>${have ? `납품하기 (${Math.min(have, goal.need - goal.got)}개)` : `${esc(G.name)}을(를) 사 와야 한다`}</button>`
       : `<div class="dim2">${esc(CITIES[goal.city].name)}에 가서 납품할 수 있다.${have ? ` (지금 ${have}개 실음)` : ''}</div>`}</div>`;
 }
+// ---------- 상단 연합전 (v0.22, 3차): 레이드 모음에 's주차' 문서 ----------
+let siege = null;
+const siegeRef = () => raidRef('s' + weekKey());
+function activeLv() {
+  const act = members.filter(m => Date.now() - (m.at || 0) < 14 * 86400000), tops = act.map(m => m.top || 1);
+  return { n: Math.max(1, act.length), lv: Math.max(10, Math.min(120, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length)) || 10)) };
+}
+async function loadSiege() {
+  if (!guild) { siege = null; return; }
+  let snap = await fb.getDoc(siegeRef());
+  if (!snap.exists()) { const a = activeLv(); try { await fb.setDoc(siegeRef(), SG.makeSiege(+weekKey().slice(1), a.n, a.lv)); } catch (e) { /* 동시에 만들어졌으면 다시 읽기 */ } snap = await fb.getDoc(siegeRef()); }
+  siege = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+export const siegeInfo = () => siege;
+// 알림 종·동료 탭 점: 받을 보상과 남은 공성 도전 (v0.22)
+export function claimables() {
+  if (!user || !guild) return [];
+  const out = [];
+  if (siege) for (let i = 0; i < 3; i++) if (SG.stageReward(siege, i, user.uid) && !siege.claimed?.[`${user.uid}_${i}`]) out.push(`연합전 ${SG.fortOf(siege.fort).stages[i].name} 보상 받기`);
+  if (goal && goal.got >= goal.need && goal.by?.[user.uid] && !goal.claimed?.[user.uid]) out.push('공동 납품 보상 받기');
+  if (raid && raid.hp <= 0 && raidReward() && !raid.claimed?.[user.uid]) out.push('레이드 보상 받기');
+  return out;
+}
+export function onlineTodos() {
+  const out = claimables().map(t => ({ k: '보상', t, hot: true }));
+  if (siege && siege.stage < 3 && siegeTries() > 0) out.push({ k: '연합전', t: `${SG.fortOf(siege.fort).name} ${SG.fortOf(siege.fort).stages[siege.stage].name} 공격 — 오늘 ${siegeTries()}번 남음` });
+  if (goal && goal.got < goal.need) out.push({ k: '공동 납품', t: `${CITIES[goal.city].name}에 ${GOODS[goal.good].name} ${goal.got}/${goal.need}` });
+  return out;
+}
+export const siegeCity = () => siege && siege.stage < 3 ? SG.fortCity(SG.fortOf(siege.fort)) : null;
+const siegeTries = () => { const t = siege?.tries?.[user?.uid]; return t && t.d === today() ? Math.max(0, SG.SIEGE_TRIES - t.n) : SG.SIEGE_TRIES; };
+const fallen = () => siege && siege.stage >= 3;
+export const siegeFoes = () => siege && !fallen() ? SG.stageFoes(siege) : null;
+// 게이지를 깎아 기록한다 (거래로 한 번에). 지금 단계에 넣고, 0이 되면 다음 단계로. useTry: 하루 도전 하나를 쓴다
+async function siegeRecord(dealt, useTry) {
+  const S = ctx.getS(); let res = null;
+  await fb.runTransaction(db, async tx => {
+    const r = await tx.get(siegeRef()), d = r.data();
+    if (d.stage >= 3) { res = { stage: 3, put: 0 }; return; }
+    const st = d.stage, hp = [...d.hp], by = d.by.map(o => ({ ...o })), put = Math.min(dealt, hp[st]);
+    hp[st] = Math.max(0, Math.round((hp[st] - put) * 100) / 100);
+    by[st][user.uid] = Math.round(((by[st][user.uid] || 0) + put) * 100) / 100;
+    const t = d.tries?.[user.uid], n = t && t.d === today() ? t.n + 1 : 1;
+    const stage = hp[st] <= 0 ? st + 1 : st;
+    tx.update(siegeRef(), { hp, by, stage, [`names.${user.uid}`]: S.player.name, ...(useTry ? { [`tries.${user.uid}`]: { d: today(), n } } : {}) });
+    res = { stage: st, put, broke: stage > st };
+  });
+  await loadSiege();
+  return res;
+}
+function siegeBattle(S, foes) {
+  const b = createBattle(S, E.partyUnits(S), foes);
+  for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['regen', 'flee', 'split'].includes(a));
+  return b;
+}
+const siegeResultHtml = (res, dealt, note = '') => {
+  const F = SG.fortOf(siege.fort), st = F.stages[Math.min(2, res.stage)];
+  return `<h3>${res.broke ? `${st.name} 함락!` : '공성 끝'}</h3><p>${esc(F.name)} ${st.name}에 공성 게이지 <b>${dealt.toFixed(2)}</b>를 깎았다.${note}</p>
+    ${res.broke ? `<p class="gold">${res.stage >= 2 ? `${esc(F.name)}이(가) 무너졌다!` : `다음은 ${F.stages[res.stage + 1].name}.`} 동료 › 함께에서 이 단계 보상을 받자.</p>` : ''}
+    <p class="dim2">공성은 부상·경험치 변화가 없다. 남은 도전 ${siegeTries()}번 (오늘).</p>`;
+};
+export async function siegeFight() {
+  const S = ctx.getS();
+  if (!S || !siege || fallen()) return;
+  if (siegeTries() <= 0) { toast('오늘 공성 도전을 다 썼다. 내일 다시. (함께 싸우기 방의 「공성」은 줄어든 몫으로 더 보탤 수 있다)'); return; }
+  const F = SG.fortOf(siege.fort), foes = SG.stageFoes(siege);
+  await ctx.runBattle(S, {
+    title: `연합전 · ${F.name} ${F.stages[siege.stage].name}`, enemies: foes, ctx: { kind: 'siege_u', boss: !!F.stages[siege.stage].boss },
+    build: () => siegeBattle(S, foes),
+    custom: async (win, b) => {
+      const dealt = SG.siegeDealt(b.enemies, win, siege);
+      try {
+        const res = await siegeRecord(dealt, true);
+        if (res.broke) news(`연합전: ${F.name} ${F.stages[res.stage].name}${res.stage >= 2 ? '이 무너졌다! 요새 함락!' : '을(를) 깨뜨렸다!'}`);
+        return { html: siegeResultHtml(res, res.put) };
+      } catch (e) { return { html: `<h3>기록 실패</h3><p>${esc(errText(e))}</p>` }; }
+    },
+  });
+  ctx.full?.();
+}
+// 화약 보급: 요새 도시에서 대면(세금 없이 1.15배) 모두의 공성 피해가 오른다 (한 사람 몫 60개면 +50%까지)
+export async function siegeSupply() {
+  const S = ctx.getS();
+  if (!S || !siege || fallen()) return;
+  const F = SG.fortOf(siege.fort), city = SG.fortCity(F), g = SG.SUPPLY_GOOD;
+  if (S.player.city !== city) return;
+  const cap = siege.act * SG.SUPPLY_PER, q = Math.min(S.player.cargo[g]?.q || 0, Math.max(0, cap - (siege.supply || 0)));
+  if (q <= 0) { toast(siege.supply >= cap ? '보급이 이미 넉넉하다.' : `${GOODS[g].name}이(가) 없다.`); return; }
+  let put = 0;
+  await run(async () => {
+    await fb.runTransaction(db, async tx => {
+      const d = (await tx.get(siegeRef())).data();
+      put = Math.min(q, Math.max(0, d.act * SG.SUPPLY_PER - (d.supply || 0)));
+      if (put) tx.update(siegeRef(), { supply: (d.supply || 0) + put, [`sup.${user.uid}`]: (d.sup?.[user.uid] || 0) + put, [`names.${user.uid}`]: S.player.name });
+    });
+    await loadSiege();
+  });
+  if (put) { const r = E.sell(S, g, put, { supply: true }); addTokens(S, Math.max(1, Math.floor(put / 20)), 'gift'); E.save(S); toast(`${GOODS[g].name} ${put}개 보급 · ${won(r.rev)} · 공성 피해 ×${SG.supplyMult(siege).toFixed(2)}`); }
+  ctx.full?.();
+}
+export async function siegeClaim(stage) {
+  const S = ctx.getS(), rw = siege && SG.stageReward(siege, stage, user.uid), key = `${user.uid}_${stage}`;
+  if (!S || !rw || siege.claimed?.[key]) return;
+  await run(async () => {
+    await fb.updateDoc(siegeRef(), { [`claimed.${key}`]: true });
+    siege.claimed = { ...(siege.claimed || {}), [key]: true };
+    S.player.gold += rw.gold; addTokens(S, rw.tok);
+    if (stage === 2) (S.player.crestUnlock ??= {}).siege = true;
+    seasonAdd(S, 'raid', SEASON_PTS.raid * [0.3, 0.4, 0.6][stage] * Math.min(1.5, Math.max(0.3, rw.share)));
+    const out = {}; E.openBox(S, rw.box, out, { ilv: siege.lv, src: '연합전 전리품' });
+    E.save(S);
+    const F = SG.fortOf(siege.fort);
+    modal(`<h3>연합전 보상 · ${F.stages[stage].name}</h3><p>${won(rw.gold)} · 인장 ${rw.tok}</p>${stage === 2 ? '<p class="gold">문장 「성곽 테」가 열렸다.</p>' : ''}${itemsHtml(out.items)}`);
+  });
+}
+// 함께 싸우기 방의 공성: 함께한 보너스를 얹어 각자 기록. 오늘 도전이 남았으면 하나 쓰고, 없으면 30%만
+export async function siegeCoopRecord(win, enemies, bonus) {
+  if (!siege) return '';
+  await loadSiege().catch(() => {});
+  if (fallen()) return '<p class="dim2">요새는 이미 무너졌다.</p>';
+  const left = siegeTries() > 0, dealt = SG.siegeDealt(enemies, win, siege, bonus) * (left ? 1 : 0.3);
+  try {
+    const res = await siegeRecord(Math.round(dealt * 100) / 100, left);
+    const F = SG.fortOf(siege.fort);
+    if (res.broke) news(`연합전: ${F.name} ${F.stages[res.stage].name}${res.stage >= 2 ? '이 무너졌다! 요새 함락!' : '을(를) 깨뜨렸다!'}`);
+    return siegeResultHtml(res, res.put, left ? ` (함께 ×${bonus})` : ' (오늘 도전을 다 써서 30%)');
+  } catch (e) { return `<p>기록 실패: ${esc(errText(e))}</p>`; }
+}
+// 동료 › 함께 카드 (here: 장터 — 요새 도시일 때 보급 카드만)
+export function siegeHtml(S, here) {
+  if (!siege || !S) return '';
+  const F = SG.fortOf(siege.fort), city = SG.fortCity(F), g = SG.SUPPLY_GOOD, cap = siege.act * SG.SUPPLY_PER;
+  const supply = siege.supply || 0, have = S.player.cargo[g]?.q || 0, done = fallen();
+  const supplyRow = done ? '' : `<div class="row" style="gap:6px;align-items:center"><span class="sp dim2">화약 보급 ${supply}/${cap} · 공성 피해 ×${SG.supplyMult(siege).toFixed(2)}</span>${supply >= cap ? '<small class="ok-t">보급 완료</small>' : S.player.city === city ? `<button class="sm" data-act="on-siege-sup" ${have ? '' : 'disabled'}>${have ? `화약 ${Math.min(have, cap - supply)}개 보급` : '화약 없음'}</button>` : `<small class="dim2">${esc(CITIES[city].name)}에서</small>`}</div>`;
+  if (here) return S.player.city === city && !done ? `<div class="card goalc"><b>${F.mark} 연합전 보급 — ${esc(F.name)}</b><div class="dim2">화약을 대면 세금 없이 1.15배로 사 주고, 모두의 공성 피해가 오른다. 20개마다 인장 1.</div>${supplyRow}</div>` : '';
+  const stages = F.stages.map((st, i) => {
+    const pct = siege.max[i] ? 1 - siege.hp[i] / siege.max[i] : 0, rw = SG.stageReward(siege, i, user.uid), key = `${user.uid}_${i}`;
+    const state = i < siege.stage ? '함락' : i === siege.stage ? '공격 중' : '대기';
+    return `<div class="sgst ${i < siege.stage ? 'done' : i === siege.stage ? 'cur' : ''}"><div class="row" style="gap:6px;align-items:center"><b>${st.name}</b><span class="dim2 sp">${state} · ${Math.round(pct * 100)}%${siege.by[i]?.[user.uid] ? ` · 내 몫 ${siege.by[i][user.uid].toFixed(1)}` : ''}</span>
+      ${rw && !siege.claimed?.[key] ? `<button class="sm pri" data-act="on-siege-claim" data-s="${i}">보상 (${won(rw.gold)} · 인장 ${rw.tok})</button>` : rw ? '<small class="dim2">받음</small>' : ''}</div>
+      <div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div></div>`;
+  }).join('');
+  const tot = {}; siege.by.forEach(o => { for (const [u, v] of Object.entries(o || {})) tot[u] = (tot[u] || 0) + v; });
+  const top = Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const foes = done ? [] : SG.stageFoes(siege), left = siegeTries();
+  return `<div class="sec">상단 연합전 (이번 주)</div>
+    <div class="card sgc" style="display:grid;gap:8px">
+      <div class="row" style="gap:10px;align-items:center"><div class="sgmark">${F.mark}</div><div class="sp"><b class="serif" style="font-size:16px">${esc(F.name)}</b> <span class="dim2">Lv${siege.lv} · ${esc(CITIES[city].name)} · ${siege.act}명 몫</span>
+        <div class="dim2">${done ? '요새를 무너뜨렸다! 다음 주 월요일에 새 요새.' : `모두 함께 성문 → 성벽 → 본진. 지금 상대: ${foes.map(f => esc(ENEMIES[f.eid].name)).join(', ')}`}</div></div></div>
+      ${stages}${supplyRow}
+      ${done ? '' : `<div class="two"><button class="pri" data-act="on-siege" ${left ? '' : 'disabled'}>공격하기 (오늘 ${left}/${SG.SIEGE_TRIES})</button><button data-act="on-siege-room">함께 공성 방 열기</button></div>`}
+      ${top.length ? `<div class="dim2">${top.map(([u, v], i) => `${i + 1}. ${memberCrest(u)} ${esc(siege.names?.[u] || '?')} ${v.toFixed(1)}`).join(' · ')}</div>` : ''}
+      <div class="dim2">이기든 지든 깎은 만큼 보탠다(이기면 ×1.25). 함께 공성하면 인원 보너스(1.5~2배)가 붙는다. 단계가 깨지면 보탠 사람마다 돈·인장·장비 상자, 본진을 깨면 금 상자와 「성곽 테」.</div>
+    </div>`;
+}
 const triesLeft = () => { const t = raid?.tries?.[user.uid]; return t && t.d === today() ? Math.max(0, RAID_TRIES - t.n) : RAID_TRIES; };
 
 export async function raidFight() {
@@ -525,6 +681,7 @@ const UNLOCK = {
   ach10:   { text: '업적 10개', need: s => ACH(s) >= 10 },
   ach20:   { text: '업적 20개', need: s => ACH(s) >= 20 },
   raid:    { text: '레이드 보상 받기', need: s => !!s?.player?.crestUnlock?.raid },
+  siege:   { text: '연합전 본진 함락 보상', need: s => !!s?.player?.crestUnlock?.siege },
   season:  { text: '시즌 참가 상금 받기', need: s => MEDALS(s).length > 0 },
   top3:    { text: '시즌 3위 안', need: s => MEDALS(s).some(m => m.rank <= 3) },
   tok:     { text: '인장 상점에서 사기', need: s => !!s?.player?.crestUnlock?.tok },
@@ -535,7 +692,7 @@ export const CREST_SHAPES = { sq: { name: '네모' }, ci: { name: '원' }, sh: {
 export const CREST_PATTERNS = { no: { name: '민무늬' }, ri: { name: '겹테' }, sl: { name: '빗살' }, wa: { name: '물결' }, ch: { name: '바둑' },
   sc: { name: '용비늘', lock: 'raid' }, gl: { name: '금박', lock: 'top3' }, ad: { name: '서기(瑞氣)', lock: 'admin' } };
 export const CREST_TEXT = { w: { name: '흰 글자' }, k: { name: '먹 글자' }, g: { name: '금 글자', lock: 'ach10' } };
-export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, al: { name: '동맹 테', lock: 'tok' }, ro: { name: '어보 테', lock: 'admin' } };
+export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, al: { name: '동맹 테', lock: 'tok' }, sg: { name: '성곽 테', lock: 'siege' }, ro: { name: '어보 테', lock: 'admin' } };
 const SPECIAL_COLORS = [{ c: 'linear-gradient(135deg,#f1d27a,#b8862f)', lock: 'top3', name: '황금' }, { c: 'linear-gradient(135deg,#5a2a7a,#c9a23a)', lock: 'admin', name: '자금(紫金)' }];
 
 const hashOf = t => [...String(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -618,6 +775,9 @@ export async function pickCrest() {
 // ---------- 관리자 ----------
 // 관리자 한 명(이 세상을 연 사람). 처음 한 번 「관리자 등록」을 누른 계정이 관리자가 된다.
 let ftab = 'talk';   // 동료 탭 안의 작은 탭: talk · rank · together · gift · admin
+// 아래 동료 탭을 다시 누르면 안의 탭을 차례로 (로그인해서 탭이 보일 때만)
+export function setFtab(k) { ftab = k; }
+export function nextFtab() { if (!user || !guild) return false; const ks = ['talk', 'rank', 'together', 'gift', ...(isAdmin() ? ['admin'] : [])]; ftab = ks[(ks.indexOf(ftab) + 1) % ks.length]; return true; }
 const form = {};
 const grab = e => { const f = e.target?.dataset?.f; if (f) form[f] = e.target.value; };
 document.addEventListener('input', grab, true);
@@ -771,6 +931,7 @@ export async function refresh(render = true) {
       gifts = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
       await loadRaid();
       await loadGoal().catch(() => {});
+      await loadSiege().catch(() => {});
       await loadSeason();
       try { watchRooms(); } catch (e) { /* */ }
       startSocial();
@@ -1145,14 +1306,14 @@ function myCoopUnits(S, n) {
   return units.slice(0, n);
 }
 function myUnitsSnap(S, n) { return snapTeam(S, myCoopUnits(S, n), artOf(S)).map(x => ({ ...x, owner: user.uid })); }
-export async function openRoom() {
+export async function openRoom(mode) {
   const S = ctx.getS();
   if (!S || !guild) return;
   await run(async () => {
     getRtdb();
     const ref = fb.dbPush(R());
     roomId = ref.key;
-    await fb.dbSet(ref, { host: user.uid, hostName: S.player.name, state: 'lobby', at: Date.now(), foe: { eid: RAID_BOSSES[0], diff: 1 },
+    await fb.dbSet(ref, { host: user.uid, hostName: S.player.name, state: 'lobby', at: Date.now(), foe: { eid: RAID_BOSSES[0], diff: 1, ...(mode === 'siege' ? { mode } : {}) },
       hostCrest: crestOf(S), members: { [user.uid]: { name: S.player.name, crest: crestOf(S), units: myUnitsSnap(S, 4), at: Date.now() } } });
     fb.onDisconnect(ref).remove();
     watchRooms();
@@ -1192,6 +1353,7 @@ function drawRoom(first) {
   const ms = Object.entries(room.members || {}), n = ms.length, per = perHead(n);
   const isHost = room.host === user.uid, D = ENEMIES[room.foe?.eid];
   const lv = coopLevel(room), hunt = room.foe?.mode === 'hunt' && HUNTS[room.foe.hunt] ? room.foe.hunt : null;
+  const sgm = room.foe?.mode === 'siege' && siegeFoes(), SF = sgm && SG.fortOf(siege.fort);
   const html = `<div class="coop"><h3>함께 싸우기</h3><p class="dim2">방장 ${esc(room.hostName)} · ${n}/8명 · 한 사람당 ${per}명까지 출전 (모두 합쳐 8명)</p>
     <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div>${crestHtml(m.crest)} <b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
       <div class="dim2">${(m.units || []).slice(0, per).map(x => `${esc(x.name)} Lv${Math.round(x.lv)}`).join(', ') || '용병 없음'}</div></div>`).join('')}</div>
@@ -1199,15 +1361,16 @@ function drawRoom(first) {
     ${inviteRow(room)}
     <div class="sec">상대</div>
     <div class="card" style="display:grid;gap:6px">
-      ${isHost ? `<div class="row" style="gap:4px"><button class="sm ${hunt ? '' : 'pri'}" data-act="on-coop-mode" data-m="boss">보스 토벌</button><button class="sm ${hunt ? 'pri' : ''}" data-act="on-coop-mode" data-m="hunt">함께 사냥</button></div>` : ''}
-      <div><b>${hunt ? `${esc(HUNTS[hunt].name)} 사냥` : esc(D?.name || '?')}</b> Lv${lv} · ${DIFF[room.foe?.diff || 1].name}${hunt ? ` · 적 ${coopHuntFoes(hunt, Math.min(8, coopAllies(room).length), lv, room.foe?.diff || 1).length}` : ''}</div>
+      ${isHost ? `<div class="row" style="gap:4px"><button class="sm ${hunt ? '' : 'pri'}" data-act="on-coop-mode" data-m="boss">보스 토벌</button><button class="sm ${hunt ? 'pri' : ''}" data-act="on-coop-mode" data-m="hunt">함께 사냥</button>${siegeFoes() ? `<button class="sm ${sgm ? 'pri' : ''}" data-act="on-coop-mode" data-m="siege">연합전 공성</button>` : ''}</div>` : ''}
+      <div><b>${sgm ? `${esc(SF.name)} ${SF.stages[siege.stage].name} 공성` : hunt ? `${esc(HUNTS[hunt].name)} 사냥` : esc(D?.name || '?')}</b> Lv${sgm ? siege.lv : lv}${sgm ? '' : ` · ${DIFF[room.foe?.diff || 1].name}`}${hunt ? ` · 적 ${coopHuntFoes(hunt, Math.min(8, coopAllies(room).length), lv, room.foe?.diff || 1).length}` : ''}</div>
       ${isHost && hunt ? `<div class="row" style="gap:4px;flex-wrap:wrap">${Object.keys(HUNTS).map(h => `<button class="sm ${hunt === h ? 'pri' : ''}" data-act="on-coop-hunt" data-h="${h}">${esc(HUNTS[h].name)}${famIcon(h)}</button>`).join('')}</div>` : ''}
-      ${isHost ? `${hunt ? '' : `<div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm ${room.foe?.eid === e ? 'pri' : ''}" data-act="on-coop-foe" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>`}
+      ${isHost && !sgm ? `${hunt ? '' : `<div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm ${room.foe?.eid === e ? 'pri' : ''}" data-act="on-coop-foe" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>`}
         <div class="row" style="gap:4px">${Object.entries(DIFF).map(([k, d]) => `<button class="sm ${+room.foe?.diff === +k ? 'pri' : ''}" data-act="on-coop-diff" data-d="${k}">${d.name}</button>`).join('')}</div>` : '<div class="dim2">상대는 방장이 고른다.</div>'}
-      <div class="dim2">${hunt ? `레벨은 출전 용병 평균. 이기면 각자 <b>출전한 내 용병이 경험치를 ${HUNT_EXP}배</b>로 받고, 돈·재료·장비를 나눠 받는다. 적의 「약」 표시 역할을 데려가면 1.3배로 친다.` : '레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다.'} 지거나 끊겨도 잃는 것은 없다.</div>
+      <div class="dim2">${sgm ? '이번 주 연합전 요새의 지금 단계와 싸운다(레벨은 요새 레벨). 이기든 지든 깎은 만큼 각자 연합전에 보태고, 함께한 인원 보너스(1.5~2배)가 붙는다. 오늘 공성 도전이 남았으면 하나씩 쓰고, 다 썼으면 30%로 보탠다.' : hunt ? `레벨은 출전 용병 평균. 이기면 각자 <b>출전한 내 용병이 경험치를 ${HUNT_EXP}배</b>로 받고, 돈·재료·장비를 나눠 받는다. 적의 「약」 표시 역할을 데려가면 1.3배로 친다.` : '레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다.'} 지거나 끊겨도 잃는 것은 없다.</div>
     </div>
     <div class="two" style="margin-top:10px"><button data-act="on-coop-leave">${isHost ? '방 닫기' : '나가기'}</button>${isHost ? `<button class="pri" data-act="on-coop-start" ${n < 1 ? 'disabled' : ''}>싸움 시작</button>` : '<button disabled>방장이 시작하길 기다리는 중…</button>'}</div></div>`;
-  if (first || !$('#sheet .coop')) openSheet(html); else $('#sheet').innerHTML = html;
+  if (!first && !$('#sheet .coop')) { roomOpen = false; return; }   // 사용자가 닫았으면 다시 띄우지 않는다 (함께 탭의 「내 방 보기」로 다시 연다)
+  if (first) openSheet(html); else $('#sheet').innerHTML = html;
 }
 function inviteRow(r) {
   const list = (SO?.onlineList() || []).filter(o => o.uid !== user.uid && !r.members?.[o.uid]);
@@ -1248,17 +1411,19 @@ export async function coopStart() {
   const lvAdj = Math.max(0.6, Math.min(1.05, 1 - 0.0053 * (lv - 22)));   // 높은 레벨일수록 보스가 더 세게 커서 조금 덜어 준다
   const hunt = room.foe.mode === 'hunt' && HUNTS[room.foe.hunt] ? room.foe.hunt : null;
   const foe = { eid: room.foe.eid, lv, mult: (COOP_FIT[room.foe.eid] || 0.5) * d.fit * lvAdj };
-  const foes = hunt ? coopHuntFoes(hunt, allies.length, lv, room.foe.diff || 1) : [foe];
+  const sgm = room.foe.mode === 'siege' && siegeFoes();
+  const foes = sgm ? sgm : hunt ? coopHuntFoes(hunt, allies.length, lv, room.foe.diff || 1) : [foe];
   const b = createBattle({ ...S, guest: null }, [], foes);
   b.allies = fromSnap(allies, 'a', 'c').map((f, i) => ({ ...f, owner: allies[i].owner, name: allies[i].name }));
   b.big = hunt ? 1 : 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
   if (b.big > 1) for (const f of b.enemies) bigUp(f, b.big);
+  if (sgm) for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['regen', 'split'].includes(a));
   for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['flee'].includes(a));
   const plain = f => JSON.parse(JSON.stringify(f));
   await fb.dbRemove(C(roomId)).catch(() => {});
   fb.onDisconnect(C(roomId)).remove();
-  await fb.dbUpdate(R(roomId), { state: 'battle', setup: { allies: b.allies.map(plain), enemies: b.enemies.map(plain), lv, diff: room.foe.diff || 1, eid: foe.eid, ...(hunt ? { hunt, foes } : {}) } });
-  coopLive = { b, foe, hunt, foes };
+  await fb.dbUpdate(R(roomId), { state: 'battle', setup: { allies: b.allies.map(plain), enemies: b.enemies.map(plain), lv, diff: room.foe.diff || 1, eid: foe.eid, ...(hunt ? { hunt, foes } : {}), ...(sgm ? { siege: SG.fortOf(siege.fort).name + ' ' + SG.fortOf(siege.fort).stages[siege.stage].name, foes } : {}) } });
+  coopLive = { b, foe, hunt, foes, siege: sgm ? SG.fortOf(siege.fort).name + ' ' + SG.fortOf(siege.fort).stages[siege.stage].name : null };
   runCoop(true);
 }
 // 다른 사람: 방 상태가 battle이 되면 재생 시작
@@ -1275,7 +1440,8 @@ async function runCoop(isHost) {
   const setup = isHost ? null : room.setup;
   const lv = isHost ? coopLevel(room) : setup.lv, diff = isHost ? (room.foe.diff || 1) : setup.diff, eid = isHost ? room.foe.eid : setup.eid;
   const hunt = isHost ? live.hunt : setup.hunt, foes = (isHost ? live.foes : setup.foes) || [{ eid, lv }];
-  const title = hunt ? `함께 사냥 · ${HUNTS[hunt].name} (${DIFF[diff].name})` : `함께 싸우기 · ${ENEMIES[eid].name} (${DIFF[diff].name})`;
+  const sgName = isHost ? live.siege : setup.siege;
+  const title = sgName ? `연합전 공성 · ${sgName}` : hunt ? `함께 사냥 · ${HUNTS[hunt].name} (${DIFF[diff].name})` : `함께 싸우기 · ${ENEMIES[eid].name} (${DIFF[diff].name})`;
   const queue = [], offs = [];
   let seq = 0, buf = [], lastSend = 0, gone = false;
   const inputs = [];
@@ -1303,13 +1469,19 @@ async function runCoop(isHost) {
     gone: () => gone,
   };
   await ctx.runBattle(S, {
-    title, enemies: hunt ? foes : [{ eid, lv }], ctx: hunt ? { kind: 'coop', hunt } : { kind: 'coop', boss: true }, me: user.uid,
+    title, enemies: hunt || sgName ? foes : [{ eid, lv }], ctx: hunt ? { kind: 'coop', hunt } : { kind: 'coop', boss: true }, me: user.uid,
     crests: Object.fromEntries(Object.entries(room?.members || {}).map(([u, m]) => [u, crestHtml(m.crest)])),
     build: isHost ? () => live.b : undefined, host, mirror,
-    custom: async win => {
+    custom: async (win, bb) => {
       for (const o of offs) try { o(); } catch (e) { /* */ }
       if (isHost) { try { await fb.dbUpdate(R(id), { state: 'done', result: win ? 'win' : 'lose' }); } catch (e) { /* */ } setTimeout(() => { fb.dbRemove(R(id)).catch(() => {}); fb.dbRemove(C(id)).catch(() => {}); }, 4000); }
       coopLive = null; room = null; roomId = null;
+      if (sgName) {   // 연합전 공성: 져도 깎은 만큼 보탠다
+        const people = new Set((isHost ? live.b.allies : setup.allies).map(f => f.owner).filter(Boolean)).size, bonus = COOP_BONUS[Math.min(4, people)] || 1;
+        if (people >= 2 && win) addTokens(S, 2);
+        E.save(S);
+        return { html: `${await siegeCoopRecord(win, bb.enemies, bonus)}${people >= 2 && win ? '<p class="gold">함께 이겨 인장 +2</p>' : ''}` };
+      }
       if (!win) return { html: `<h3>패배</h3><p>${gone && !isHost ? '방장과 연결이 끊겼다. ' : ''}함께 싸운 용병들이 물러났다. 잃은 것은 없다.</p>` };
       const o = toOldLv(lv), k = DIFF[diff].mult;
       // 함께한 사람 수만큼 더: 둘 1.5배 · 셋 1.75배 · 넷 이상 2배 (v0.20)
@@ -1358,7 +1530,7 @@ function coopHtml() {
   return `<div class="sec">함께 싸우기 (실시간)</div>
     <div class="card" style="display:grid;gap:6px">
       ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
-      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(r.foe?.mode === 'hunt' ? `${HUNTS[r.foe.hunt]?.name || ''} 사냥` : ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
+      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(r.foe?.mode === 'siege' ? '연합전 공성' : r.foe?.mode === 'hunt' ? `${HUNTS[r.foe.hunt]?.name || ''} 사냥` : ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
       <div class="dim2">보스 토벌 또는 <b>함께 사냥</b>(내 용병 경험치 1.5배). 둘이 함께 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배에 인장까지. 모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
     </div>`;
 }
@@ -1398,6 +1570,7 @@ export function render() {
   else if (ftab === 'together') body = `
     ${coopHtml()}
     ${seasonHtml(S)}
+    ${siegeHtml(S, false)}
     ${goalCard(S, false)}
     ${raidHtml()}
     <div class="sec">지원군</div>
@@ -1485,6 +1658,10 @@ export async function handle(a, el) {
     case 'on-raid': await raidFight(); return true;
     case 'on-raid-claim': await raidClaim(); return true;
     case 'on-goal-give': await goalDeliver(); return true;
+    case 'on-siege': await siegeFight(); return true;
+    case 'on-siege-sup': await siegeSupply(); return true;
+    case 'on-siege-claim': await siegeClaim(+el.dataset.s); return true;
+    case 'on-siege-room': if (!roomId) await openRoom('siege'); else { showRoom(); if (room?.host === user.uid) await coopFoe(null, null, 'siege'); } return true;
     case 'on-goal-claim': await goalClaim(); return true;
     case 'on-lend': await pickLend(); return true;
     case 'on-tok': await buyToken(el.dataset.k); return true;
