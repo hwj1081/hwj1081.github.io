@@ -7,6 +7,7 @@ import { sfx, bigText, coinShower } from './fx.js';
 import { esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { rankHtml, itemsHtml } from './battleview.js';
 import * as XT from './extra.js';
+import * as DG from './dungeon.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -36,10 +37,58 @@ export function companyAlert() {
   return s.player.seals.length > 0 || s.units.some(u => E.nextStep(s, u)?.ready);
 }
 
+// 갈림길 굴 (v0.24)
+const FAM_NAME = { thief: '도적', pirate: '해적', beast: '짐승', yokai: '요괴' };
+const WEAK_NAME = { thief: '돌격', pirate: '사격', beast: '사격', yokai: '책사' };
+function dgTrack(s) {
+  const D = DG.ensure(s), run = D.run;
+  return `<div class="dgtrack">${Array.from({ length: DG.DUNGEON.floors }, (_, i) => { const f = i + 1, ic = run?.path[i];
+    return `<span class="${run && f === run.floor ? 'cur' : ic ? 'done' : f <= D.best ? 'best' : ''} ${f === DG.DUNGEON.chief || f === DG.DUNGEON.floors ? 'key' : ''}">${ic || (f === DG.DUNGEON.floors ? '主' : f === DG.DUNGEON.chief ? '頭' : f)}</span>`; }).join('')}</div>`;
+}
+function dungeonCard(s) {
+  const D = DG.ensure(s), T = DG.theme(s), open = DG.isOpen(s), why = DG.canEnter(s);
+  return `<div class="sec">갈림길 굴 · 이번 주 「${T.name}」</div>
+    <div class="card dgcard"><div class="row" style="gap:12px"><div class="dgh">${T.hanja}</div>
+      <div class="sp"><h4>${T.name} <span class="dim2">${FAM_NAME[D.theme]} 무리</span></h4>
+        <div class="stat">이번 주 최고 <b class="gold">${D.best}층</b>/10${D.cleared ? ' · <b class="gold">정복</b>' : ''} · 약점 <b>${WEAK_NAME[D.theme]}</b></div></div></div>
+      ${dgTrack(s)}
+      <div class="dim2 hint">${esc(T.tale)} 층마다 문 두세 개 중 하나를 골라 내려간다. 戰 싸움 · 精 정예(세고 보상 두 배) · 寶 보물(가끔 매복) · 休 쉼터(체력 35% 회복). 5층은 두목(쇠 상자), 10층은 굴의 주인(금 상자·천외운철, 주마다 첫 정복 보너스). 체력은 층을 넘어 이어지고, 지면 굴 밖으로 나온다(돈은 잃지 않음). 하루에 한 번 들어가고, 나오면 하루가 지난다. 굴은 이레마다 바뀐다.</div>
+      <div class="two" style="margin-top:8px"><button data-act="autoparty" data-k="weak" data-fam="${D.theme}" ${open ? '' : 'disabled'}>약점 편성<small>${WEAK_NAME[D.theme]} 먼저</small></button>
+        <button class="pri" data-act="delve" ${why ? 'disabled' : ''}>${!open ? `주인공 Lv${DG.DUNGEON.unlock}부터` : D.run ? `${D.run.floor}층부터 이어 가기` : why ? esc(why) : '굴에 들어가기'}</button></div></div>`;
+}
+async function delve() {
+  const s = S();
+  if (fail(DG.enter(s))) return;
+  H.commit(); sfx.gong();
+  for (;;) {
+    const D = DG.ensure(s), run = D.run; if (!run) break;
+    const f = run.floor, doors = DG.doorsAt(s, f), T = DG.theme(s), hp = Math.round(DG.partyHpPct(s) * 100);
+    const k0 = await modal(`<div class="dgm"><div class="dgh sm">${T.hanja}</div><h3>${esc(T.name)} ${f}층</h3></div>${dgTrack(s)}
+      <p class="dim2" style="text-align:center">일행 체력 <b class="${hp < 40 ? 'dn' : ''}">${hp}%</b> · 지금까지 ${won(run.got)}</p>
+      <p style="text-align:center">${doors.length > 1 ? '어느 문으로 갈까?' : f === DG.DUNGEON.floors ? '굴 끝에서 무언가가 기다린다.' : '두목이 길을 막고 있다.'}</p>`,
+      [...doors.map(k => ({ label: `${DG.DOORS[k].ic}  ${DG.DOORS[k].name} — ${DG.DOORS[k].desc}`, cls: k === 'boss' || k === 'chief' ? 'warn' : k === 'rest' ? '' : 'pri', value: k })), { label: '굴에서 나오기', value: false }]);
+    if (!k0) { const got = run.got; DG.end(s); H.commit(); toast(`굴에서 나왔다. 이번에 ${won(got)}.`); break; }
+    let k = k0;
+    run.path.push(DG.DOORS[k].ic);
+    if (k === 'rest' || k === 'chest') {
+      const o = DG.openDoor(s, k);
+      if (!o.ambush) { if (k === 'chest') sfx.bigcoin(); else sfx.tap(); run.floor++; H.commit(); await modal(`<h3>${DG.DOORS[k].ic} ${DG.DOORS[k].name}</h3><p>${esc(o.text)}</p>${itemsHtml(o.items)}`, [{ label: '더 내려간다', cls: 'pri', value: true }]); continue; }
+      await modal(`<h3>매복!</h3><p>${esc(o.text)}</p>`, [{ label: '맞서 싸운다', cls: 'warn', value: true }]);
+      k = 'ambush';
+    }
+    if (k === 'boss' || k === 'chief') sfx.gong();
+    const out = await fight({ title: `${T.name} ${f}층 · ${k === 'ambush' ? '매복' : DG.DOORS[k].name}`, enemies: DG.foesFor(s, f, k === 'ambush' ? 'fight' : k), ctx: { kind: 'dungeon', door: k } });
+    H.commit();
+    if (out.won && k === 'boss') { coinShower(40); bigText('굴 정복', T.name); }
+    if (!out.won) break;
+  }
+  H.render();
+}
+
 function challengeSection(s) {
   const T = s.tower, open = L.towerOpen(s), next = Math.floor(T.claimed / 10) * 10 + 10;
   const R = next <= L.TOWER.max ? L.towerReward(next) : null;
-  let html = `<div class="sec">후반 도전 · 탑·강적·신화</div>
+  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·강적·신화</div>
     <div class="card"><div class="row"><div class="sp"><h4>시련의 탑</h4>
       <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
       <div class="dim2">지면 다음엔 1층부터. 한 번 오르는 데 하루. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
@@ -180,6 +229,7 @@ export async function handle(a, el) {
     case 'todo': openSheet(`<h3>할 일</h3>${todoList(L.todos(s))}`); return true;
     case 'todo-go': closeSheet(); H.setTab(el.dataset.t); return true;
     case 'tower': await climb(); return true;
+    case 'delve': await delve(); return true;
     case 'weekly': {
       if (fail(L.weeklyCanFight(s))) return true;
       const W = L.weeklyOf(s); sfx.gong();

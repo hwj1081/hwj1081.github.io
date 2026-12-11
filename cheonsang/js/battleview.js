@@ -12,7 +12,7 @@ import { itemIcon, gradeName } from './itemart.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
-let pref = { speed: 1, auto: false };
+let pref = { speed: 1, auto: false, next: false };
 try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') || '{}') }; } catch (e) { /* */ }
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
@@ -64,7 +64,22 @@ export function rankHtml(rec) {
 }
 
 // 실시간 협동: host = 방장(계산하고 사건을 보냄), mirror = 다른 사람(받은 사건을 재생). me = 내 uid (내 용병만 누를 수 있다)
-export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests }) {
+// 이어 싸우기 (v0.24): next가 있으면 이긴 결과 창에 「다음 판」을 두고, 자동 이어하기를 켜 두면 3초 뒤 저절로 누른다.
+// nextWhy(out)가 글을 돌려주면(멈출 까닭) 이어 가지 않는다. 결과의 out.next가 참이면 부른 쪽이 다음 싸움을 연다
+async function resultModal(html, next, why) {
+  if (!next || why) return modal(html + (next && why ? `<p class="dim2 nxstop">이어 싸우기 멈춤: ${esc(why)}</p>` : ''));
+  const p = modal(html + `<label class="autonx"><input type="checkbox" ${pref.next ? 'checked' : ''}> 자동 이어하기 <small></small></label>`,
+    [{ label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
+  const m = $('#modal'), cb = m.querySelector('.autonx input'), lab = m.querySelector('.autonx small'), go = m.querySelector('.btns button[data-i="0"]');
+  let left = 3, timer = null;
+  const tickDown = () => { if (!pref.next || !go.isConnected) { clearInterval(timer); timer = null; if (lab) lab.textContent = ''; return; }
+    lab.textContent = `${left}초 뒤 계속`; if (left-- <= 0) { clearInterval(timer); go.click(); } };
+  const arm = () => { clearInterval(timer); left = 3; timer = setInterval(tickDown, 1000); tickDown(); };
+  cb.onchange = () => { pref.next = cb.checked; savePref(); if (pref.next) arm(); else tickDown(); };
+  if (pref.next) arm();
+  return p;
+}
+export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests, next, nextWhy }) {
   CRESTS = crests || {};
   const k = ctx?.kind;
   music(k === 'tower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
@@ -265,7 +280,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       }
       const big = win && out.ups.filter(u => !u.bench);
       if (big?.length) { const h = big.find(u => u.hero) || big[0]; levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`); await new Promise(r => setTimeout(r, 1300)); }
-      await modal(html);
+      const v = await resultModal(html, win && next, win && next && nextWhy ? nextWhy(out) : null);
+      out.next = v === 'next';
       resolve(out);
     }
     fit(); setTimeout(fit, 60);

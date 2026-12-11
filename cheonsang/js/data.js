@@ -171,6 +171,11 @@ export const ROLES = {
   med: { name: '의원', icon: '醫', front: false, desc: '차례마다 가장 다친 아군을 치료한다 (공격력 × 치유력). 다친 이가 없으면 공격' },
 };
 export const ROLE_ORDER = ['grd', 'asl', 'sht', 'tac', 'med'];
+// 고를 수 있는 필살기 (v0.24): [Lv10에 열림, Lv30에 열림]. 본래 필살기는 늘 고를 수 있다
+export const ROLE_SKILLS = { grd: ['shieldbash', 'fortress'], asl: ['whirlcut', 'breach'], sht: ['aimshot', 'arrowrain'], tac: ['rallycry', 'focusfire'], med: ['mend', 'bless'] };
+export const SKILL_SLOT_LV = [10, 30];
+// 필살기의 쓰임새 (고를 때 보여 줌)
+export const SKILL_USE = { single: '센 적 하나', multi: '여럿을 고루', all: '무리 전체', heal: '버티기', guard: '버티기' };
 // 병종에 role이 없으면: 회복 필살기 → 의원, 방어 필살기 → 방패, 그 밖엔 무기 갈래로 (보병·기병 돌격, 원거리 사격, 술법 책사)
 const CLS_ROLE = { inf: 'asl', cav: 'asl', rng: 'sht', mag: 'tac' };
 export function roleOf(D) {
@@ -245,6 +250,17 @@ export const SKILLS = {
   pike:       { name: '장창진',     kind: 'multi', n: 2, power: 1.3, guard: 0.15 },
   ambush:     { name: '매복 기습',   kind: 'multi', n: 3, power: 1.1 },
   boarding:   { name: '도선 돌격',   kind: 'single', power: 2.5 },
+  // 역할마다 고를 수 있는 필살기 (v0.24): 본래 필살기 + 둘. Lv10·Lv30에 하나씩 열린다
+  shieldbash: { name: '방패 치기',   kind: 'single', power: 1.8, guard: 0.3 },
+  fortress:   { name: '철옹성',     kind: 'guard', power: 0.6, heal: 0.1 },
+  whirlcut:   { name: '회오리 베기', kind: 'all', power: 1.0 },
+  breach:     { name: '일점 돌파',   kind: 'single', power: 3.0 },
+  aimshot:    { name: '저격',       kind: 'single', power: 3.0 },
+  arrowrain:  { name: '화살비',     kind: 'all', power: 1.0 },
+  rallycry:   { name: '사기 진작',   kind: 'all', power: 0.5, rally: 0.3 },
+  focusfire:  { name: '집중 공략',   kind: 'multi', n: 3, power: 1.25 },
+  mend:       { name: '응급 처치',   kind: 'heal', power: 0.45 },
+  bless:      { name: '축원',       kind: 'heal', power: 0.22, rally: 0.2 },
   // 적 필살기
   torch:      { name: '화공',       kind: 'all', power: 0.8 },
   bolt:       { name: '독화살',     kind: 'single', power: 2.0 },

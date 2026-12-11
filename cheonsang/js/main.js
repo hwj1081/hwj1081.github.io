@@ -24,7 +24,7 @@ import * as SM from './smith.js';
 import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
 import * as ST from './story.js';
-import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
+import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
 let S = E.load();
@@ -193,11 +193,12 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.23', html: `<h3>바뀐 곳 (v0.23)</h3>
-  <p><b>장(章) 이야기</b> — 봇짐장수에서 천상까지 여덟 장. 장마다 장사·싸움·사람 목표 서너 개를 다 이루면 「장 마치기」로 큰 보상(돈과 상자)을 받고 다음 장이 열린다. 하던 상단은 지금까지 이룬 데서 이어 간다.</p>
-  <p><b>지금 할 일</b> — 장터 맨 위 큰 카드에 지금 할 일 하나가 크게 뜬다. 「가기」를 누르면 그 화면으로 가서 할 곳을 반짝인다. 「話」로 장 이야기를 다시 본다.</p>
-  <p><b>화면 정리</b> — 긴 설명은 제목 옆 「?」 단추 뒤로 접었다. 누르면 설명이 뜬다.</p>
-  <p class="dim2">v0.22: 상단 연합전(공성)·보급, 같은 탭 다시 누르기, 뒤로 버튼, 관아 › 설정.</p>` };
+const CHANGES = { v: '0.24', html: `<h3>바뀐 곳 (v0.24)</h3>
+  <p><b>필살기 고르기</b> — 용병마다 필살기를 셋 중 하나 고른다. 본래 필살기 + 역할별 둘(Lv10·Lv30에 열림). 용병 카드 › 필살기·특성에서.</p>
+  <p><b>갈림길 굴</b> — 지도 › 도전. 열 층짜리 굴에서 층마다 문(戰 싸움·精 정예·寶 보물·休 쉼터)을 골라 내려간다. 5층 두목, 10층 굴의 주인. 체력은 이어지고, 굴은 이레마다 도적·해적·짐승·요괴로 바뀐다. 하루 한 번.</p>
+  <p><b>자동 이어하기</b> — 사냥에서 이기면 「다음 판」. 자동 이어하기를 켜 두면 3초 뒤 저절로 이어 싸우고, 일행 체력이 40% 아래거나 보스가 새로 나타나면 멈춘다.</p>
+  <p><b>자동 편성 기준</b> — 일행 › 용병에서 균형·최강·키우기·약점 중 고른다. 「약점」은 그 도시 사냥터(굴에서는 그 굴) 무리의 약점 역할을 먼저 넣는다.</p>
+  <p class="dim2">v0.23: 장(章) 이야기, 장터 「지금 할 일」 카드, 긴 설명 「?」.</p>` };
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
@@ -619,7 +620,8 @@ function renderCompany() {
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
   return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
-    <div class="row" style="margin:0 12px 6px;gap:6px"><span class="dim2 sp">센 용병을 방패·의원·책사부터 고르게 채운다</span><button class="sm" data-act="autoparty">자동 편성</button></div>
+    <div class="autop"><span>자동 편성</span>${Object.entries(E.AUTO_MODES).map(([k, nm]) => `<button class="${(S.autoMode || 'bal') === k ? 'on' : ''}" data-act="autoparty" data-k="${k}">${nm}</button>`).join('')}</div>
+    <div class="dim2 hint">자동 편성 기준 — 균형: 방패·의원·책사를 하나씩 두고 센 순서로. 최강: 역할 상관없이 센 순서로. 키우기: 방패·의원만 두고 레벨 낮은 용병부터 데려가 키운다. 약점: 이 도시 사냥터에 많은 무리(도적·해적·짐승·요괴)의 약점 역할을 먼저 넣는다. 지금 이 도시: ${esc(FAM_NAME[E.localFam(S)] || '사냥터 없음')}.</div>
     ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (동료 탭)</div>` : ''}
     <div class="presets">${Object.entries(E.PRESETS).map(([k, nm]) => { const p = S.presets?.[k];
       return `<div class="pre"><b>${nm} <span class="dim2">${p ? `${p.length}명` : '빈 칸'}</span></b><div class="prb"><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>적용</button><button class="sm" data-act="pre-save" data-k="${k}">저장</button></div></div>`; }).join('')}</div>${unitGrid(party)}
@@ -669,6 +671,8 @@ function renderSettings() {
     </div>`;
 }
 
+const FAM_NAME = { thief: '도적', pirate: '해적', beast: '짐승', yokai: '요괴' };
+const SKILL_ICON = { single: '刺', multi: '連', all: '掃', heal: '癒', guard: '盾' };
 function skillText(k) {
   const S2 = SKILLS[k];
   const t = { all: '적 전체 공격', multi: `무작위 ${S2.n}회 공격`, single: '적 하나에 강타', heal: '아군 전체 회복', guard: '아군이 받는 피해 감소' }[S2.kind];
@@ -733,7 +737,8 @@ function openUnit(uid) {
   const pane = {
     stat: () => statBars(u, st, bare),
     skill: () => `<div class="upbox"><div class="uplab">역할 ${roleTag(T)}</div>${ROLES[role].desc}</div>
-      <div class="upbox"><div class="uplab">필살기 「${SKILLS[sk].name}」</div>${skillText(sk)}</div>
+      <div class="upbox"><div class="uplab">필살기 고르기 <span class="dim2">싸움에 쓸 것 하나</span></div><div class="skpick">${E.skillChoices(u).map((c, i) => `<button class="${c.k === sk ? 'on' : ''}" data-act="pick-skill" data-u="${uid}" data-k="${c.k}" ${c.open ? '' : 'disabled'}>
+        <i>${SKILL_ICON[SKILLS[c.k].kind]}</i><span class="sp"><b>${esc(SKILLS[c.k].name)}${i === 0 ? ' <small class="dim2">본래</small>' : ''}</b><small>${c.open ? `${esc(skillText(c.k))} · ${SKILL_USE[SKILLS[c.k].kind]}` : `Lv${c.lv}에 열림`}</small></span>${c.k === sk ? '<em>✓</em>' : ''}</button>`).join('')}</div></div>
       <div class="upbox"><div class="uplab">특성 「${TRAITS[tk].name}」${tr ? '' : ` <span class="dim2">Lv${TRAIT_LEVEL}에 깨우침</span>`}</div>${TRAITS[tk].desc}</div>
       <div class="upbox"><div class="uplab">이 역할이 여는 부대 편성</div>${myForms.map(F => `<div class="stat"><b>${F.name}</b> (${Object.entries(F.need).map(([k, n]) => `${ROLES[k].name} ${n}`).join('·')}) — ${F.desc}</div>`).join('')}</div>`,
     gear: () => `${['w', 'h', 'a', 'r'].map(k => { const it = u.eq?.[k], ax = SM.affixLine(u, k);
@@ -965,7 +970,14 @@ document.addEventListener('click', async ev => {
       if (E.partyUnits(S).every(u => u.hp < E.unitStats(S, u).hp * 0.3)) { const ok = await modal('<h3>지친 일행</h3><p>일행 모두 크게 다친 상태다. 그래도 싸우겠는가?</p>', [{ label: '싸운다', cls: 'warn', value: true }, { label: '그만두기', value: false }]); if (!ok) break; }
       if (boss) sfx.gong();
       const news = S.news.length;
-      await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + E.foeName(HUNTS[h].boss) : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h } });
+      // 이어 싸우기 (v0.24): 사냥에서 이기면 「다음 판」. 일행이 지쳤거나 보스가 나오면 멈춘다
+      const tired = () => { const P = E.partyUnits(S); const hp = P.reduce((t, u) => t + u.hp, 0) / P.reduce((t, u) => t + E.unitStats(S, u).hp, 0); return hp < 0.4 ? `일행 체력 ${Math.round(hp * 100)}%` : null; };
+      for (let k = 0; k < 30; k++) {
+        const had = E.bossAvailable(S, h);   // 보스는 새로 나타났을 때만 멈춘다
+        const out = await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + E.foeName(HUNTS[h].boss) : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h },
+          next: boss ? null : '다음 판 ›', nextWhy: () => tired() || (!had && E.bossAvailable(S, h) ? `${jo(E.foeName(HUNTS[h].boss), '이', '가')} 나타났다` : null) });
+        commit(); if (!out?.next) break;
+      }
       render(); if (S.news.length > news) showNews(S.news.slice(0, 1));
       break;
     }
@@ -984,6 +996,7 @@ document.addEventListener('click', async ev => {
       break; }
     case 'tut-show': { const t = E.TUTORIAL[S.player.tutorial]; if (!t?.go) break; sfx.tap(); setTab(t.go[0], t.go[1]); render(); guideHl(t.go[2], true); break; }
     case 'tut-end': S.player.tutorial = E.TUTORIAL.length; sfx.tap(); commit(); render(); toast('허 행수: "그럼 이제 혼자 해 보게."'); break;
+    case 'pick-skill': { const uid = +el.dataset.u; if (fail(E.pickSkill(S, uid, el.dataset.k))) break; sfx.tap(); commit(); openUnit(uid); toast(`필살기 「${SKILLS[el.dataset.k].name}」를 쓴다.`); break; }
     case 'utab': uTab = el.dataset.t; sfx.tap(); openUnit(+el.dataset.u); break;
     case 'row': {
       const uid = +el.dataset.u, u = E.unitById(S, uid);
@@ -1006,7 +1019,8 @@ document.addEventListener('click', async ev => {
         <p class="dim2" style="text-align:center">${t === E.unitTier(u) ? '지금 모습' : t < E.unitTier(u) ? '지나온 모습' : '전직하면 이 모습이 된다'}${ready ? '' : ' · 이 단계 그림은 아직 없어 앞 단계 그림으로 보인다'}</p>`, [{ label: '닫기', value: true }]);
       break;
     }
-    case 'autoparty': { E.autoParty(S); sfx.tap(); commit(); render(); toast('역할을 맞춰 출전 파티를 짰다.'); break; }
+    case 'autoparty': { const k = el.dataset.k || S.autoMode || 'bal', fam = el.dataset.fam || E.localFam(S); E.autoParty(S, k, fam); sfx.tap(); commit(); render();
+      toast(k === 'weak' ? (fam ? `${FAM_NAME[fam]}의 약점 역할을 먼저 넣었다.` : '이 도시엔 사냥터가 없어 균형 있게 짰다.') : `「${E.AUTO_MODES[k]}」 기준으로 출전 파티를 짰다.`); break; }
     case 'toggle': {
       const uid = +el.dataset.u; let err = E.togglePartyMember(S, uid);
       if (err === 'full') {
@@ -1037,7 +1051,7 @@ document.addEventListener('click', async ev => {
       if (fail(a === 'promote' ? E.promote(S, u.uid) : a === 'ascend' ? E.ascend(S, u.uid) : E.legendUp(S, u.uid))) break;
       closeSheet(); render(); sfx.bigcoin();
       const tier = E.unitTier(u), title = ['', '전직!', '영웅 탄생!', '전설 탄생!'][tier];
-      const msg = tier >= 2 ? `필살기가 「${SKILLS[E.unitSkill(u)].name}」으로 강해졌다.` : '능력치가 크게 올랐다.';
+      const msg = tier >= 2 ? `필살기가 「${SKILLS[E.baseSkill(u)].name}」으로 강해졌다.` : '능력치가 크게 올랐다.';
       if (tier === 3) coinShower();
       if (hasTierArt(u.tid, tier, S.player.gender)) {   // 새 단계 그림이 있으면 옛 모습에서 새 모습으로 뒤집어 보여 준다
         await modal(`<div class="flip ${tier === 2 ? 'gold' : ''}"><div class="inner"><div class="face back pt-old">${portrait(unitArtKey(S, u.tid, before), UNITS[u.tid])}</div><div class="face front">${portrait(unitArtKey(S, u.tid, tier), UNITS[u.tid])}</div></div></div>

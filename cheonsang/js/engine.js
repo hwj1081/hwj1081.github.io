@@ -2,7 +2,7 @@
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_REQ, OLD_RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
-  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
   toNewLv, toOldLv, shiftLv,
 } from './data.js';
@@ -247,7 +247,21 @@ export function partyBonds(s, units = partyUnits(s)) {
   for (const b of bonds) for (const [k, v] of Object.entries(b.eff)) eff[k] += v;
   return { nation, bonds, eff };
 }
-export const unitSkill = u => (u.legend && LEGEND_FORM[u.tid]?.skill) || (u.ascended && ASCEND_FORM[u.tid]?.skill) || UNITS[u.tid].skill;
+export const baseSkill = u => (u.legend && LEGEND_FORM[u.tid]?.skill) || (u.ascended && ASCEND_FORM[u.tid]?.skill) || UNITS[u.tid].skill;
+// 고를 수 있는 필살기 (v0.24): [{k, lv, open}] — 첫째는 본래 필살기
+export function skillChoices(u) {
+  const alt = ROLE_SKILLS[roleOf(UNITS[u.tid])] || [];
+  return [{ k: baseSkill(u), lv: 1, open: true }, ...alt.map((k, i) => ({ k, lv: SKILL_SLOT_LV[i], open: u.lv >= SKILL_SLOT_LV[i] }))];
+}
+export const unitSkill = u => (u.sk && skillChoices(u).some(c => c.open && c.k === u.sk)) ? u.sk : baseSkill(u);
+export function pickSkill(s, uid, k) {
+  const u = unitById(s, uid); if (!u) return '없는 용병입니다';
+  const c = skillChoices(u).find(x => x.k === k);
+  if (!c) return '고를 수 없는 필살기입니다';
+  if (!c.open) return `Lv${c.lv}에 열린다`;
+  u.sk = c.k === baseSkill(u) ? undefined : k;
+  return null;
+}
 export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
 // 역사 인물은 한 명씩만: 같은 병종의 다른 용병이 이미 그 인물이면 전설 전직 불가
 export const legendTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.legend);
@@ -406,19 +420,42 @@ export function moveRow(s, uid, other) {
   u.row = to; return null;
 }
 
-// 역할 맞춰 자동 편성: 주인공 + 방패·의원·책사 하나씩, 남은 자리는 센 순서로 (방패는 둘까지, 의원·책사는 둘까지)
-export function autoParty(s) {
+// 자동 편성 (v0.24 기준 넷). bal: 주인공 + 방패·의원·책사 하나씩, 남은 자리는 센 순서로 (방패·의원·책사는 둘까지)
+// power: 역할 상관없이 센 순서 · grow: 방패·의원 하나씩 두고 레벨 낮은 용병부터(키우기) · weak: 상대 무리의 약점 역할을 먼저(fam)
+export const AUTO_MODES = { bal: '균형', power: '최강', grow: '키우기', weak: '약점' };
+export function autoParty(s, mode, fam) {
+  mode = AUTO_MODES[mode] ? mode : (s.autoMode || 'bal');
   const busy = new Set(s.caravans.map(c => c.escort));
   const power = u => { const st = unitStats(s, u); return st.atk * Math.sqrt(st.hp) * (1 + st.def / 40); };
   const pool = s.units.filter(u => !isHero(u) && !busy.has(u.uid)).sort((a, b) => power(b) - power(a));
   const hero = s.units.find(isHero), cap = partyCap(s), pick = hero ? [hero.uid] : [], n = {};
-  const take = u => { pick.push(u.uid); const r = roleOf(UNITS[u.tid]); n[r] = (n[r] || 0) + 1; };
-  for (const r of ['grd', 'med', 'tac']) { const u = pool.find(x => !pick.includes(x.uid) && roleOf(UNITS[x.tid]) === r); if (u && pick.length < cap) take(u); }
-  const lim = { grd: 2, med: 2, tac: 2 };
-  for (const u of pool) { if (pick.length >= cap) break; const r = roleOf(UNITS[u.tid]); if (!pick.includes(u.uid) && (n[r] || 0) < (lim[r] || 9)) take(u); }
-  for (const u of pool) { if (pick.length >= cap) break; if (!pick.includes(u.uid)) take(u); }
+  const rl = u => roleOf(UNITS[u.tid]);
+  const take = u => { if (!u || pick.length >= cap || pick.includes(u.uid)) return; pick.push(u.uid); n[rl(u)] = (n[rl(u)] || 0) + 1; };
+  const first = r => pool.find(x => !pick.includes(x.uid) && rl(x) === r);
+  if (mode === 'power') pool.forEach(take);
+  else if (mode === 'grow') {
+    take(first('grd')); take(first('med'));
+    [...pool].sort((a, b) => a.lv - b.lv || power(b) - power(a)).forEach(take);
+  } else {
+    const want = mode === 'weak' && WEAK_ROLE[fam];
+    for (const r of ['grd', 'med']) take(first(r));
+    if (want) for (const u of pool) if (rl(u) === want && pick.length < cap - 1) take(u);
+    if (!want) take(first('tac'));
+    const lim = { grd: 2, med: 2, tac: 2 };
+    for (const u of pool) if ((n[rl(u)] || 0) < (lim[rl(u)] || 9)) take(u);
+    pool.forEach(take);
+  }
   s.party = pick; fixRows(s);
+  if (mode !== s.autoMode) s.autoMode = mode;
   return null;
+}
+// 약점 역할 (battle.js WEAK_OF와 같은 값: 도적엔 돌격, 해적·짐승엔 사격, 요괴엔 책사)
+const WEAK_ROLE = { thief: 'asl', pirate: 'sht', beast: 'sht', yokai: 'tac' };
+// 지금 도시 사냥터에 가장 많은 무리
+export function localFam(s) {
+  const cnt = {};
+  for (const H of Object.values(HUNTS)) if (H.city === s.player.city) for (const f of H.foes) { const m = ENEMIES[f]?.fam; if (m) cnt[m] = (cnt[m] || 0) + 1; }
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 }
 
 // 파티 편성 저장: 사냥용·보스용·전쟁용 세 칸
@@ -975,8 +1012,8 @@ export function bossAvailable(s, h) {
 }
 
 // 전투 결과 처리. ctx: {kind:'road'|'hunt'|'boss'|'war'|'siege', hunt, war}
-const NO_LOSS = { trial: 1, tower: 1, weekly: 1, big: 1 };   // 져도 돈을 잃지 않는 싸움
-const NO_TICK = { tower: 1, auto: 1, big: 1 };               // 한 번에 하루가 지나지 않는 싸움 (따로 하루를 센다)
+const NO_LOSS = { trial: 1, tower: 1, weekly: 1, big: 1, dungeon: 1 };   // 져도 돈을 잃지 않는 싸움
+const NO_TICK = { tower: 1, auto: 1, big: 1, dungeon: 1 };               // 한 번에 하루가 지나지 않는 싸움 (따로 하루를 센다)
 // ---------- 장비 얻기 (v0.18) ----------
 // 자동 분해 등급 이하(명품 제외)는 바로 재료로. 가방이 차도 재료로 바꾼다.
 export function gainItem(s, it, out, src) {
