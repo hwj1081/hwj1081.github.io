@@ -7,6 +7,7 @@ import {
   toNewLv, toOldLv, shiftLv,
 } from './data.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
+import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
 // 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
 export const DAILY = [];
@@ -127,7 +128,14 @@ export function migrate(s) {
     for (const c in s.cities) for (const o of s.cities[c].tavern || []) o.lv = up(o.lv);
     s.lvScale2 = true;
   }
-  for (const u of s.units) u.eq ??= { w: null, a: null };
+  // 장비 2판: 투구 칸, 옛 무기·갑옷을 등급·레벨 있는 물건으로
+  for (const u of s.units) {
+    u.eq ??= {}; for (const k of ['w', 'h', 'a', 'r']) u.eq[k] ??= null;
+    for (const k of ['w', 'a']) if (u.eq[k]) u.eq[k] = migrateItem(u.eq[k], k, u, natOf(UNITS[u.tid]?.nation || s.player.nation));
+  }
+  s.player.bag = (s.player.bag || []).map(it => (it.slot === 'w' || it.slot === 'a') && it.g == null ? migrateItem(it, it.slot, null, '_') : it);
+  s.player.autoSalv ??= -1;
+  for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
 }
 
@@ -140,7 +148,7 @@ export function log(s, text) { s.news.unshift({ day: s.day, text }); s.news.leng
 
 // ---------- 유닛 ----------
 export function addUnit(s, tid, lv = 1) {
-  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1, eq: { w: null, a: null, r: null } };
+  const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1, eq: { w: null, h: null, a: null, r: null } };
   u.hp = unitStats(s, u).hp;
   s.units.push(u);
   s.collection[tid] = true;
@@ -160,25 +168,28 @@ export function unitStats(s, u, bare = false) {
   if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
   const sub = baseSub(T, unitRarity(u)), rk = ROLE_STAT[roleOf(T)].k;
   if (bare) return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd, ...sub, sp: 0, drain: 0, ward: 0, exp: 0, set: false, rk };
-  const w = u.eq?.w, a = u.eq?.a;
-  // 부가 옵션 합계
-  const ax = {}; for (const it of [w, a]) for (const [k, v] of it?.ax || []) ax[k] = (ax[k] || 0) + v;
+  const w = u.eq?.w, a = u.eq?.a, h = u.eq?.h;
+  // 부가 옵션과 명품 효과 합계
+  const ax = {}; for (const it of [w, h, a]) for (const [k, v] of it?.ax || []) ax[k] = (ax[k] || 0) + v;
+  const uq = {}; for (const it of [w, h, a]) for (const [k, v] of Object.entries(UNIQUE[it?.uq]?.eff || {})) uq[k] = (uq[k] || 0) + v;
   const sb = setBonus(u.eq).o;
-  const atkB = (w ? EQUIP.weapon.tier * w.tier + EQUIP.weapon.plus * w.plus : 0) + (ax.atk || 0) + (sb.atk || 0);
-  const defB = (a ? EQUIP.armor.tier * a.tier + EQUIP.armor.plus * a.plus : 0) + (ax.def || 0) + (sb.def || 0);
-  const hpB = (a ? EQUIP.armor.hp * a.tier + EQUIP.armor.plus * a.plus : 0) + (ax.hp || 0) + (sb.hp || 0);
+  // 힘(pw): 옛 제작 등급과 같은 눈금. 투구는 방어·체력을 갑옷의 절반쯤
+  const atkB = (w ? EQUIP.weapon.tier * pwOf(w) + EQUIP.weapon.plus * w.plus : 0) + (ax.atk || 0) + (sb.atk || 0) + (uq.atk || 0);
+  const defB = (a ? EQUIP.armor.tier * pwOf(a) + EQUIP.armor.plus * a.plus : 0) + (h ? EQUIP.helm.def * pwOf(h) + EQUIP.helm.plus * h.plus : 0) + (ax.def || 0) + (sb.def || 0) + (uq.def || 0);
+  const hpB = (a ? EQUIP.armor.hp * pwOf(a) + EQUIP.armor.plus * a.plus : 0) + (h ? EQUIP.helm.hp * pwOf(h) + EQUIP.helm.plus * h.plus : 0) + (ax.hp || 0) + (sb.hp || 0) + (uq.hp || 0);
   const c = charmStats(u.eq?.r);
   // 전설 장비 세트: 전설 무기와 갑옷을 함께 끼면 공격·방어, 전설 장신구까지 갖추면 필살 게이지
-  const set = w?.tier >= 4 && a?.tier >= 4, setSp = set && CHARMS[u.eq?.r?.kind]?.legend ? EQUIP.set.sp : 0;
+  const set = gradeOf(w) >= 4 && gradeOf(a) >= 4, setSp = set && CHARMS[u.eq?.r?.kind]?.legend ? EQUIP.set.sp : 0;
   const sm = set ? 1 + EQUIP.set.atk : 1;
   const o = { ...sub };
-  o[rk] += (w ? roleGearBonus(T, w.tier) : 0) + (ax.role || 0);
+  o[rk] += (w ? roleGearBonus(T, pwOf(w)) : 0) + (ax.role || 0) + (uq.role || 0);
   o.block = Math.min(0.6, o.block);
-  o.crit += c.crit + (ax.crit || 0) + (sb.crit || 0);
-  o.eva = Math.min(0.35, o.eva + (ax.eva || 0) + (sb.eva || 0));
+  o.crit += c.crit + (ax.crit || 0) + (sb.crit || 0) + (uq.crit || 0);
+  o.eva = Math.min(0.35, o.eva + (ax.eva || 0) + (sb.eva || 0) + (uq.eva || 0));
   o.cdmg += sb.cdmg || 0;
   return { ...o, hp: Math.round(T.hp * m * (1 + hpB)), atk: Math.round(T.atk * m * (1 + atkB) * sm), def: Math.round(T.def * m * (1 + defB) * sm),
-    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0)) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0), set, drain: c.drain, ward: Math.min(0.6, c.ward + (sb.ward || 0)), exp: c.exp, rk };
+    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0) + (uq.spd || 0)) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0) + (uq.sp || 0), set,
+    drain: c.drain + (uq.drain || 0), ward: Math.min(0.6, c.ward + (sb.ward || 0) + (uq.ward || 0)), exp: c.exp + (uq.exp || 0), rk };
 }
 // 장신구 효과 합계. it = { kind, plus }
 export function charmStats(it) {
@@ -343,7 +354,7 @@ export function dismiss(s, uid) {
   if (!u || isHero(u)) return;
   for (const c of s.caravans) if (c.escort === uid) c.escort = null;
   let lost = 0;
-  for (const k of ['w', 'a', 'r']) { const it = u.eq?.[k]; if (it && !toBag(s, { slot: k, ...it })) lost++; }
+  for (const k of ['w', 'h', 'a', 'r']) { const it = u.eq?.[k]; if (it && !toBag(s, { slot: k, ...it })) lost++; }
   s.units = s.units.filter(x => x !== u);
   s.party = s.party.filter(x => x !== uid);
   return lost;
@@ -485,6 +496,21 @@ export function rankBlock(s, f) {
 }
 export function markRank(s, f, key) { ((s.player.rankMarks ??= {})[f] ??= {})[key] = true; }
 export const rankName = (s, f) => RANKS[f][rankOf(s, f)];
+// 관직이 오르면 관청 포상: 그 나라 모양의 장비가 든 쇠 상자 (높은 관직은 금 상자). 처음 볼 때는 지금 관직을 기준으로 삼는다
+export function rankRewards(s) {
+  const got = (s.player.rankGot ??= {}), res = [];
+  for (const f of Object.keys(RANKS)) {
+    const r = rankOf(s, f);
+    if (got[f] == null) { got[f] = r; continue; }
+    while (got[f] < r) {
+      got[f]++;
+      const out = {};
+      openBox(s, got[f] >= 4 ? 3 : 2, out, { nat: natOf(f), src: `${RANKS[f][got[f]]} 승진 포상` });
+      res.push({ f, rank: RANKS[f][got[f]], items: out.items });
+    }
+  }
+  return res;
+}
 export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
 export function taxRate(s, c) {
@@ -930,6 +956,43 @@ export function bossAvailable(s, h) {
 // 전투 결과 처리. ctx: {kind:'road'|'hunt'|'boss'|'war'|'siege', hunt, war}
 const NO_LOSS = { trial: 1, tower: 1, weekly: 1, big: 1 };   // 져도 돈을 잃지 않는 싸움
 const NO_TICK = { tower: 1, auto: 1, big: 1 };               // 한 번에 하루가 지나지 않는 싸움 (따로 하루를 센다)
+// ---------- 장비 얻기 (v0.18) ----------
+// 자동 분해 등급 이하(명품 제외)는 바로 재료로. 가방이 차도 재료로 바꾼다.
+export function gainItem(s, it, out, src) {
+  const keep = it.uq || gradeOf(it) > (s.player.autoSalv ?? -1);
+  let how = 'bag';
+  if (!keep || !toBag(s, it)) {
+    how = keep ? 'full' : 'salv';
+    for (const [k, n] of Object.entries(salvageOf(it))) if (n) s.player.mats[k] = (s.player.mats[k] || 0) + n;
+  }
+  if (it.uq) (s.player.uqSeen ??= {})[it.uq] = 1;
+  s.player.itemsGot = (s.player.itemsGot || 0) + 1;
+  if (out) (out.items ??= []).push({ it, how, src });
+  return how;
+}
+export const partyRoles = s => partyUnits(s).map(u => roleOf(UNITS[u.tid]));
+export const gearLv = s => Math.max(1, ...partyUnits(s).map(u => u.lv));
+// 상자는 받는 즉시 열린다
+export function openBox(s, n, out, { ilv, nat, uqFrom, src } = {}) {
+  const B = BOX[n] || BOX[1];
+  const it = rollItem({ w: B.w, ilv: ilv ?? gearLv(s), roles: partyRoles(s), nat: nat ?? pick(['joseon', 'ming', 'japan', '_']), uqFrom, uqChance: B.uq || 0 });
+  gainItem(s, it, out, src || B.name);
+  return it;
+}
+const DROP_KIND = { road: 'field', hunt: 'field', big: 'field', war: 'war', siege: 'war' };
+function battleDrops(s, ctx, enemies, out, kind) {
+  kind ??= DROP_KIND[ctx.kind];
+  const D = DROP[kind]; if (!D) return;
+  const chiefs = enemies.filter(e => { const d = enemyDef(e); return d?.chief || d?.boss; }).length;
+  if (Math.random() >= D.chance + (D.per || 0) * chiefs) return;
+  const top = enemies.reduce((a, e) => (e.lv || 0) > (a?.lv || 0) ? e : a, null);
+  const ilv = Math.max(1, Math.min(MAX_LEVEL, top?.lv || gearLv(s)));
+  const n = enemyDef(top || {})?.nation;
+  const nat = n ? natOf(n) : pick(['joseon', 'ming', 'japan', '_']);
+  const it = rollItem({ w: D.w, ilv, roles: partyRoles(s), nat, uqFrom: kind === 'boss' ? ctx.bossId : null, uqChance: D.uq || 0 });
+  gainItem(s, it, out, '전리품');
+}
+
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
@@ -979,6 +1042,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
       (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${B.bounty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +25.`);
       const ck = pick(Object.keys(CHARMS).filter(k => !CHARMS[k].legend));
       if (Math.random() < 0.5 && toBag(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`산채 창고에서 「${CHARMS[ck].name} +1」을 찾았다.`);
+      battleDrops(s, ctx, enemies, out, 'den');
       st.beaten = true; st.stage = 0;
       s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
       if (Object.keys(HUNTS).filter(h => HUNTS[h].den).every(h => s.hunts[h].beaten)) unlock(s, 'den3');
@@ -993,6 +1057,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (ck && !have && Math.random() < LEGEND_CHARM_DROP && toBag(s, { slot: 'r', kind: ck, plus: 0 })) {
       out.charm = ck; (out.notes ??= []).push(`전설 장신구 「${CHARMS[ck].name}」을 얻었다! 대장간에서 용병에게 달아 주자.`);
     }
+    battleDrops(s, { ...ctx, bossId }, enemies, out, 'boss');
     st.beaten = true; st.stage = 0;
     s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
   }
@@ -1002,6 +1067,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (u) { u.trial = true; (out.notes ??= []).push(`「${TRIALS[u.tid].title}」${josa(TRIALS[u.tid].title, "을", "를")} 이겨 냈다! 이제 ${LEGEND_FORM[u.tid].name}(으)로 전직할 수 있다.`); }
   }
   if (ctx.kind === 'siege') { warContribute(s, ctx.war, 35, 40); ctx.war.siegeDone = true; out.merit = 40; markRank(s, mySide(ctx.war), 'siege'); }
+  if (ctx.kind !== 'boss') battleDrops(s, ctx, enemies, out);
   tutorialEvent(s, 'win');
   if (ctx.kind !== 'road' && !NO_TICK[ctx.kind]) tick(s);
   return out;

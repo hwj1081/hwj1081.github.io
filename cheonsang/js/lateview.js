@@ -5,7 +5,7 @@ import * as L from './late.js';
 import { portrait } from './art.js';
 import { sfx, bigText, coinShower } from './fx.js';
 import { esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
-import { rankHtml } from './battleview.js';
+import { rankHtml, itemsHtml } from './battleview.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -215,7 +215,7 @@ export async function handle(a, el) {
       const ups = Object.entries(r.ups);
       await modal(`<h3>자동 사냥 · ${esc(HUNTS[h].name)}</h3><p>${r.fights}번 싸워 ${r.wins}번 이김 · 경험치 +${r.exp} · ${won(r.gold)}</p>
         ${Object.keys(r.mats).length ? `<p>재료: ${matTxt(r.mats)}</p>` : ''}${r.healCost ? `<p class="dim2">치료비 ${won(r.healCost)}</p>` : ''}
-        ${ups.length ? `<p>${ups.map(([nm, lv]) => `${esc(nm)} Lv${lv}`).join(', ')}</p>` : ''}${r.stop ? `<p class="up">${esc(r.stop)}${r.lost ? ` · 노자 ${won(r.lost)}을 잃었다` : ''}</p>` : ''}${r.boss ? `<p class="up">${HUNTS[h]?.den ? '두령' : '보스'}가 나타났다! 지도의 사냥터 카드에서 도전할 수 있다.</p>` : ''}`);
+        ${ups.length ? `<p>${ups.map(([nm, lv]) => `${esc(nm)} Lv${lv}`).join(', ')}</p>` : ''}${itemsHtml(r.items)}${r.stop ? `<p class="up">${esc(r.stop)}${r.lost ? ` · 노자 ${won(r.lost)}을 잃었다` : ''}</p>` : ''}${r.boss ? `<p class="up">${HUNTS[h]?.den ? '두령' : '보스'}가 나타났다! 지도의 사냥터 카드에서 도전할 수 있다.</p>` : ''}`);
       return true;
     }
     case 'merc': { const w = s.wars.find(x => x.id === +el.dataset.w); if (fail(L.mercJoin(s, w, s.cities[s.player.city].owner))) return true; sfx.coin(); H.render(); return true; }

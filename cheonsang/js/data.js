@@ -819,6 +819,7 @@ export const EQUIP = {
   set: { atk: 0.08, sp: 0.15 },   // 전설 무기+갑옷: 공격·방어 +8%, 전설 장신구까지: 필살 게이지 +15%
   weapon: { tier: 0.12, plus: 0.04 },          // 공격 +%
   armor:  { tier: 0.12, plus: 0.03, hp: 0.08 }, // 방어 +%, 체력 +%
+  helm:   { def: 0.05, hp: 0.05, plus: 0.015 },  // 투구(v0.18): 방어·체력 +%
   maxPlus: 10,
   enhanceCost: (tier, plus) => 150 * tier * (plus + 1),
   enhanceMat: { 1: 'iron', 2: 'hide', 3: 'spirit', 4: 'spirit' },
@@ -869,7 +870,7 @@ export const CHARM_CRAFT = { cost: 800, mats: { hide: 2, spirit: 1 } };
 export const CHARM_MAX = 5;
 export const charmEnhance = (legend, plus) => ({ cost: 300 * (plus + 1) * (legend ? 2 : 1), mat: legend ? 'spirit' : 'hide' });
 export const CRIT_MULT = 1.6;
-export const BAG_MAX = 20;
+export const BAG_MAX = 60;
 export const LEGEND_CHARM_DROP = 0.35;
 
 // ---------- 점포, 교역대 ----------

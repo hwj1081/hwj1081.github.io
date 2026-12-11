@@ -5,6 +5,7 @@
 // - 편의: 자동 반복 사냥, 할 일 알림판
 import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, shiftLv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT } from './data.js';
 import * as E from './engine.js';
+import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
 import { ensureQuests } from './quest.js';
 
@@ -69,6 +70,7 @@ function towerAfter(s, win, out) {
     const R = towerReward(n); T.claimed = n;
     s.player.gold += R.gold; addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
     (out.notes ??= []).push(`${n}층 첫 돌파 보상: ${won(R.gold)}, 영석 ${R.spirit}${R.star ? `, 천외운철 ${R.star}` : ''}`);
+    E.openBox(s, n >= 50 ? 3 : 2, out, { src: `${n}층 보상 상자` });
   }
   if (n >= 30) E.unlock(s, 'tower30');
 }
@@ -115,6 +117,7 @@ function weeklyAfter(s, win, ctx, out) {
     const R = weeklyReward(W, W.got); W.got++;
     s.player.gold += R.gold; if (R.spirit) addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
     notes.push(`${WEEKLY.tiers[W.got - 1]}% 보상: ${won(R.gold)}${R.spirit ? `, 영석 ${R.spirit}` : ''}${R.star ? `, 천외운철 ${R.star}` : ''}`);
+    if (W.got >= 3) E.openBox(s, W.got === 4 ? 3 : 2, out, { ilv: W.lv, src: `강적 ${WEEKLY.tiers[W.got - 1]}% 상자` });
   }
   if (win) E.unlock(s, 'weekly');
 }
@@ -145,14 +148,18 @@ function mythicAfter(s, k, out) {
     addMat(s, 'star', 3); s.player.gold += 50000; out.gold += 50000;
     notes.push(`${ENEMIES[k].name}${josa(ENEMIES[k].name, '을', '를')} 처음 쓰러뜨렸다! 50,000냥, 천외운철 3개.`);
     if (ck && E.toBag(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`신화 장신구 「${CHARMS[ck].name}」을 얻었다!`);
-  } else { addMat(s, 'star', 1); s.player.gold += 20000; out.gold += 20000; notes.push('천외운철 1개와 20,000냥을 얻었다.'); }
+    if (UNIQUE_BY_BOSS[k]) E.gainItem(s, makeItem({ uq: UNIQUE_BY_BOSS[k], ilv: MYTHIC[k].lv, nat: '_' }), out, '신화의 명품');
+  } else {
+    addMat(s, 'star', 1); s.player.gold += 20000; out.gold += 20000; notes.push('천외운철 1개와 20,000냥을 얻었다.');
+    E.openBox(s, 3, out, { ilv: MYTHIC[k].lv, uqFrom: k, src: '신화의 금 상자' });
+  }
   E.unlock(s, 'mythic');
   if (Object.keys(MYTHIC).every(x => s.mythic[x])) E.unlock(s, 'mythic_all');
 }
 
 // 전설 장비 세트 업적
 function checkLegendSet(s) {
-  if (s.units.some(u => u.eq?.w?.tier >= 4 && u.eq?.a?.tier >= 4 && CHARMS[u.eq?.r?.kind]?.legend)) E.unlock(s, 'legend_set');
+  if (s.units.some(u => (u.eq?.w?.g ?? u.eq?.w?.tier) >= 4 && (u.eq?.a?.g ?? u.eq?.a?.tier) >= 4 && CHARMS[u.eq?.r?.kind]?.legend)) E.unlock(s, 'legend_set');
 }
 
 // ======================= 본거지 =======================
@@ -345,6 +352,7 @@ export function autoHunt(s, h, n, { heal = true } = {}) {
     if (!win) { r.stop = `${i + 1}번째 싸움에서 졌다`; r.lost = out.lost; break; }
     r.wins++; r.exp += out.exp; r.gold += out.gold;
     for (const [m, k] of Object.entries(out.mats || {})) r.mats[m] = (r.mats[m] || 0) + k;
+    if (out.items) (r.items ??= []).push(...out.items);
     for (const u of out.ups) r.ups[u.name] = u.lv;
     // 보스가 나타나도 멈추지 않고 남은 판을 다 싸운다. 끝난 뒤 알려 준다
     if (E.bossAvailable(s, h)) r.boss = true;

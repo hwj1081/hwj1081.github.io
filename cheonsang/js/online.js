@@ -3,9 +3,11 @@
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier, toOldLv } from './data.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
 import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE } from './battle.js';
 import { setSaveHook, saveSeasonJson, wipeSeason } from './storage.js';
+import { BOX, itemName } from './items.js';
+import { itemsHtml } from './battleview.js';
 
 const CFG = {
   apiKey: 'AIzaSyCauaVgX4eUhSQjXCPDj495IAr3PQy8jvk',
@@ -383,8 +385,9 @@ export async function raidClaim() {
     raid.claimed = { ...(raid.claimed || {}), [user.uid]: true };
     (S.player.crestUnlock ??= {}).raid = true;
     S.player.gold += rw.gold; S.player.mats.star = (S.player.mats.star || 0) + rw.star; S.player.mats.spirit = (S.player.mats.spirit || 0) + rw.spirit;
+    const out = {}; E.openBox(S, rw.star >= 2 ? 3 : 2, out, { ilv: raid.lv, uqFrom: raid.eid, src: '레이드 상자' });
     E.save(S);
-    toast(`레이드 보상: ${won(rw.gold)}, ${MATS.star.name} ${rw.star}, ${MATS.spirit.name} ${rw.spirit}`, 4200);
+    modal(`<h3>레이드 보상</h3><p>${won(rw.gold)} · ${MATS.star.name} ${rw.star} · ${MATS.spirit.name} ${rw.spirit}</p>${itemsHtml(out.items)}`);
   });
 }
 function raidHtml() {
@@ -576,7 +579,7 @@ async function adminNotice(clear) {
 async function adminGift() {
   const to = form.gto || 'all', what = form.gkind || 'gold', n = Math.floor(+(form.gn || 0));
   if (!(n > 0)) { toast('수량을 적어 주세요.'); return; }
-  const [kind, key] = what === 'gold' ? ['gold', 'gold'] : ['mat', what.slice(4)];
+  const [kind, key] = what === 'gold' ? ['gold', 'gold'] : what.startsWith('box:') ? ['box', what.slice(4)] : ['mat', what.slice(4)];
   const targets = to === 'all' ? members.map(m => m.uid) : [to];
   const g = { kind, key, n };
   const ok = await modal(`<h3>운영 선물</h3><p>${to === 'all' ? `동료 모두(${targets.length}명)` : esc(nameOf(to))}에게 ${esc(giftText(g))}을(를) 보낸다. 관리자 돈은 줄지 않는다.</p>`, [{ label: '취소', value: false }, { label: '보내기', cls: 'pri', value: true }]);
@@ -656,7 +659,7 @@ function adminHtml() {
       <b>운영 선물</b>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         <select data-f="gto">${opt('all', '모두', form.gto)}${members.map(m => opt(m.uid, m.name, form.gto)).join('')}</select>
-        <select data-f="gkind">${opt('gold', '돈', form.gkind)}${Object.entries(MATS).map(([k, x]) => opt('mat:' + k, `${x.icon} ${x.name}`, form.gkind)).join('')}</select>
+        <select data-f="gkind">${opt('gold', '돈', form.gkind)}${Object.entries(MATS).map(([k, x]) => opt('mat:' + k, `${x.icon} ${x.name}`, form.gkind)).join('')}${Object.entries(BOX).map(([k, x]) => opt('box:' + k, x.name, form.gkind)).join('')}</select>
         <input data-f="gn" type="number" min="1" value="${esc(form.gn || '')}" placeholder="수량" style="width:90px">
         <button class="sm pri" data-act="on-adm-gift">보내기</button>
       </div>
@@ -747,11 +750,35 @@ export async function sendGift(to) {
     } catch (e) { take(-1); E.save(S); throw e; }
   });
 }
-export const giftText = g => g.kind === 'gold' ? won(g.n) : g.kind === 'mat' ? `${MATS[g.key]?.name || g.key} ${g.n}개` : `${GOODS[g.key]?.name || g.key} ${g.n}개`;
+export const giftText = g => g.kind === 'gold' ? won(g.n) : g.kind === 'mat' ? `${MATS[g.key]?.name || g.key} ${g.n}개` : g.kind === 'box' ? `${BOX[g.key]?.name || '상자'} ${g.n}개` : g.kind === 'item' ? `장비 「${g.key}」` : `${GOODS[g.key]?.name || g.key} ${g.n}개`;
+const giftItemOf = g => { try { const it = JSON.parse(g.item || 'null'); return it && typeof it === 'object' && ['w', 'h', 'a', 'r'].includes(it.slot) ? it : null; } catch (e) { return null; } };
+// 가방의 장비를 동료에게 (v0.18)
+export async function giftItem(id) {
+  const S = ctx.getS();
+  if (!S || !user || !guild) { toast('로그인하면 동료에게 장비를 보낼 수 있다.'); return; }
+  const it = S.player.bag.find(x => x.id === id);
+  if (!it || it.lock) return;
+  const others = members.filter(m => m.uid !== user.uid);
+  if (!others.length) { toast('보낼 동료가 없다.'); return; }
+  const to = await modal(`<h3>장비 선물</h3><p>「${esc(itemName(it) || '')}」을(를) 누구에게 보낼까?</p>`, [...others.slice(0, 12).map(m => ({ label: m.name, value: m.uid })), { label: '그만두기', value: null }]);
+  if (!to) return;
+  const i = S.player.bag.indexOf(it); if (i < 0) return;
+  S.player.bag.splice(i, 1); E.save(S);
+  await run(async () => {
+    try {
+      await fb.addDoc(fb.collection(db, 'guilds', WORLD, 'gifts'), { from: user.uid, fromName: S.player.name, to, kind: 'item', key: itemName(it) || '장비', n: 1, cost: 0, item: JSON.stringify(it), at: Date.now() });
+      toast(`${nameOf(to)}에게 「${itemName(it)}」을(를) 보냈다.`);
+    } catch (e) { S.player.bag.push(it); E.save(S); throw e; }
+  });
+}
 
 export async function claimGift(id) {
   const S = ctx.getS(), g = gifts.find(x => x.id === id);
   if (!S || !g) return;
+  if (g.kind === 'item') {
+    if (!giftItemOf(g)) { toast('알 수 없는 장비다.'); return; }
+    if (S.player.bag.length >= BAG_MAX) { toast('장비 가방이 가득 찼다. 정리하고 다시 받자.'); return; }
+  }
   if (g.kind === 'good') {
     if (!GOODS[g.key]) { toast('알 수 없는 물건이다.'); return; }
     if (E.cargoCount(S) + g.n > E.cartCap(S)) { toast('수레에 자리가 없다. 물건을 팔고 다시 받자.'); return; }
@@ -760,6 +787,8 @@ export async function claimGift(id) {
     await fb.deleteDoc(fb.doc(db, 'guilds', WORLD, 'gifts', id));   // 먼저 지워서 두 번 받지 않게
     if (g.kind === 'gold') S.player.gold += g.n;
     else if (g.kind === 'mat') S.player.mats[g.key] = (S.player.mats[g.key] || 0) + g.n;
+    else if (g.kind === 'item') { const it = giftItemOf(g); delete it.lock; it.id = Math.random().toString(36).slice(2, 10); S.player.bag.push(it); }
+    else if (g.kind === 'box') { const out = {}; for (let k = 0; k < Math.min(5, g.n); k++) E.openBox(S, +g.key || 1, out, { src: `${g.fromName}의 선물` }); setTimeout(() => modal(`<h3>상자를 열었다</h3>${itemsHtml(out.items)}`), 300); }
     else { const it = S.player.cargo[g.key] || (S.player.cargo[g.key] = { q: 0, cost: 0 }); it.cost = Math.round((it.cost * it.q + (g.cost || GOODS[g.key].base) * g.n) / (it.q + g.n)); it.q += g.n; }
     gifts = gifts.filter(x => x.id !== id);
     E.save(S);
@@ -898,7 +927,9 @@ export async function claimSeason() {
     season.claimed = { ...(season.claimed || {}), [user.uid]: true };
     main.player.gold += prize;
     (main.player.seasonMedals ??= []).push({ n: season.n, rank: i + 1, of: season.results.length });
+    const box = E.openBox(main, i < 3 ? 3 : 2, null, { src: '시즌 상자' });
     E.save(main);
+    setTimeout(() => toast(`시즌 상자에서 「${itemName(box)}」이(가) 나왔다.`, 4200), 4400);
     if (S && S.season) { /* 지금 화면은 시즌 기록: 혼자 하기 저장에만 넣었다 */ }
     toast(`시즌 ${season.n} ${i + 1}위 상금 ${won(prize)}을 혼자 하기 기록으로 받았다.`, 4200);
   });
@@ -1124,8 +1155,10 @@ async function runCoop(isHost) {
       const full = cd.n <= COOP_FULL;
       const gold = Math.round(o * 12 * 4 * 6 * k * (full ? 1 : 0.3) / 10) * 10, spirit = full ? 1 + diff : 1, star = full && diff >= 2 ? diff - 1 : 0;
       S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
+      const out = {};
+      if (full && (diff >= 2 || (diff >= 1 && Math.random() < 0.5))) E.openBox(S, diff >= 2 ? 2 : 1, out, { ilv: lv, src: '협동 전리품' });
       E.save(S);
-      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p><p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
+      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p>${itemsHtml(out.items)}<p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
     },
   });
   ctx.render();

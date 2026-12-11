@@ -96,7 +96,7 @@ export const itemSet = (it, slot) => !it ? null : (slot === 'r' || it.kind) ? ch
 export const defaultSet = T => ({ grd: 'turtle', med: 'crane', tac: 'crane' })[roleOf(T)] || 'tiger';
 export function setCount(eq) {
   const n = {};
-  for (const k of ['w', 'a', 'r']) { const x = itemSet(eq?.[k], k); if (x) n[x] = (n[x] || 0) + 1; }
+  for (const k of ['w', 'h', 'a', 'r']) { const x = itemSet(eq?.[k], k); if (x) n[x] = (n[x] || 0) + 1; }
   return n;
 }
 // 켜진 세트 효과 합계와 설명

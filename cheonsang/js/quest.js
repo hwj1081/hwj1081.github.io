@@ -1,7 +1,8 @@
 // 의뢰(배달·서찰·토벌·납품)와 역사 연표 소식, 영웅 사연.
 // 역사는 배경으로만 쓴다: 연표 소식은 시세와 나라 사이 관계에만 영향을 주고, 전쟁을 강제로 일으키지 않는다.
 import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT } from './data.js';
-import { DAILY, BATTLE_HOOKS, log, dateOf, unitById } from './engine.js';
+import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox } from './engine.js';
+import { itemName } from './items.js';
 import { path } from './economy.js';
 
 export const QUEST_MAX = 3;
@@ -81,6 +82,10 @@ function reward(s, q, notes) {
   s.quests.active = s.quests.active.filter(x => x.id !== q.id);
   const text = `의뢰 완료: ${q.title} · ${q.reward.toLocaleString()}냥, 공적 +${q.merit}`;
   log(s, text); notes.push(text);
+  if (Math.random() < 0.25) {   // 의뢰인이 덤으로 나무 상자 (v0.18)
+    const o = {}; const it = openBox(s, 1, o, { src: '의뢰 덤' });
+    notes.push(`의뢰인이 나무 상자를 덤으로 주었다: ${itemName(it)}${o.items?.[0]?.how === 'bag' ? '' : ' (분해됨)'}`);
+  }
 }
 
 // 지금 할 수 있는 의뢰를 마친다. 끝낸 의뢰 문구 목록을 돌려준다.

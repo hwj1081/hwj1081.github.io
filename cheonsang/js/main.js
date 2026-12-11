@@ -6,7 +6,7 @@ import {
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
-import { runBattle, BV_HOOK } from './battleview.js';
+import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
 import { claimDaily, dailyHtml } from './daily.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
@@ -20,6 +20,7 @@ import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
+import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
 import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
@@ -31,7 +32,7 @@ let lastRumor = null;
 let lastTab = null;
 let traveling = false;
 const app = $('#app');
-XT.init({ getS: () => S, render: () => render() });
+XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
 LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit() });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
@@ -142,6 +143,10 @@ function render() {
   if (S.season) ON.seasonTick(S); else XT.checkEnding();
   // 출석 도장: 하루 첫 화면에서 한 번 (시즌 기록은 제외)
   if (!S.season && !S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); setTimeout(() => modal(dailyHtml(S, got)), 400); } }
+  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) {   // 관직 승진 포상 (v0.18)
+    const rr = E.rankRewards(S);
+    if (rr.length) { E.save(S); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">대장간 › 장비 가방에서 볼 수 있다.</p>`), 600); }
+  }
 }
 
 const TABS = {
@@ -173,7 +178,7 @@ function subBar() {
 }
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
+const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -614,8 +619,8 @@ function openUnit(uid) {
       <div class="upbox"><div class="uplab">필살기 「${SKILLS[sk].name}」</div>${skillText(sk)}</div>
       <div class="upbox"><div class="uplab">특성 「${TRAITS[tk].name}」${tr ? '' : ` <span class="dim2">Lv${TRAIT_LEVEL}에 깨우침</span>`}</div>${TRAITS[tk].desc}</div>
       <div class="upbox"><div class="uplab">이 역할이 여는 부대 편성</div>${myForms.map(F => `<div class="stat"><b>${F.name}</b> (${Object.entries(F.need).map(([k, n]) => `${ROLES[k].name} ${n}`).join('·')}) — ${F.desc}</div>`).join('')}</div>`,
-    gear: () => `${['w', 'a', 'r'].map(k => { const it = u.eq?.[k], ax = SM.affixLine(u, k);
-        return `<div class="upbox"><div class="uplab">${{ w: '무기', a: '갑옷', r: '장신구' }[k]}</div><b>${esc(SM.eqName(u, k))}</b>
+    gear: () => `${['w', 'h', 'a', 'r'].map(k => { const it = u.eq?.[k], ax = SM.affixLine(u, k);
+        return `<div class="upbox"><div class="uplab">${{ w: '무기', h: '투구', a: '갑옷', r: '장신구' }[k]}</div><div class="row">${itemIcon(it ? { slot: k, ...it } : null, 'sm')}<b>${it ? gradeName({ slot: k, ...it }) : esc(SM.eqName(u, k))}</b></div>
         ${it ? `<div class="stat">${SM.bonusText(u, k)}</div>${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}` : '<div class="dim2">비어 있음</div>'}</div>`; }).join('')}
       ${XT.setCard(u)}`,
     story: () => `${(() => { const tl = (u.legend && LEGEND_FORM[u.tid]?.tale) || QU.taleFor(u.tid); return tl ? `<div class="upbox tale">${esc(tl)}</div>` : path ? '' : '<div class="dim2">전해지는 이야기가 없다.</div>'; })()}${path}`,
@@ -900,7 +905,7 @@ document.addEventListener('click', async ev => {
       const u = E.unitById(S, +el.dataset.u);
       const ok = await modal(`<h3>내보내기</h3><p>${esc(jo(E.unitName(S, u), '을', '를'))} 내보낼까? 되돌릴 수 없다. 끼고 있던 장비는 가방으로 온다.</p>`, [{ label: '내보낸다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
       if (!ok) break;
-      const hadEq = ['w', 'a', 'r'].some(k => u.eq?.[k]);
+      const hadEq = ['w', 'h', 'a', 'r'].some(k => u.eq?.[k]);
       const lost = E.dismiss(S, u.uid); closeSheet(); render();
       if (hadEq) toast(lost ? `가방이 가득 차 장비 ${lost}개를 잃었다.` : '장비는 대장간 가방에 넣어 두었다.');
       break;

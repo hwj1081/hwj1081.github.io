@@ -52,10 +52,11 @@ service cloud.firestore {
       // 선물: 보낸 사람이 만들고, 받는 사람이 받으면서 지운다. 관리자는 운영 선물을 보낼 수 있다
       match /gifts/{id} {
         allow create: if isMember(code) && request.resource.data.to is string
-          && request.resource.data.kind in ['gold', 'mat', 'good']
+          && request.resource.data.kind in ['gold', 'mat', 'good', 'item', 'box']
           && request.resource.data.n is int && request.resource.data.n > 0
+          && (request.resource.data.kind != 'item' || (request.resource.data.item is string && request.resource.data.item.size() < 4000))
           && (
-            (request.resource.data.from == me() && request.resource.data.to != me())
+            (request.resource.data.from == me() && request.resource.data.to != me() && request.resource.data.kind != 'box')
             || (isAdmin() && request.resource.data.from == 'admin')
           );
         allow read: if signedIn() && (resource.data.to == me() || resource.data.from == me() || isAdmin());

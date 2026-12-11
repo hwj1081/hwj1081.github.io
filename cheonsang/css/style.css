@@ -940,3 +940,26 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 .dd.on { border-color: var(--gold); box-shadow: 0 0 10px rgba(241,207,122,.35); opacity: 1; }
 .dd i { position: absolute; top: 2px; right: 5px; font-style: normal; color: #9fd3a8; }
 .dd:last-child { grid-column: span 2; }
+
+/* ---------- v0.18 장비 아이콘·가방 ---------- */
+.ico { --gc: #a8a29a; position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 46px; height: 46px; border-radius: 9px;
+  color: #efe4cc; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--gc) 22%, #2a2118), #17120e 78%); border: 1.5px solid var(--gc); overflow: hidden; }
+.ico svg { width: 82%; height: 82%; filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)); }
+.ico img { width: 100%; height: 100%; object-fit: cover; }
+.ico.sm { width: 32px; height: 32px; border-radius: 7px; border-width: 1px; }
+.ico.lg { width: 76px; height: 76px; border-radius: 12px; border-width: 2px; }
+.ico.empty { border: 1px dashed var(--line); background: var(--bg2); }
+.ico.g3 { box-shadow: 0 0 6px color-mix(in srgb, var(--gc) 45%, transparent); }
+.ico.g4 { box-shadow: 0 0 10px color-mix(in srgb, var(--gc) 70%, transparent), inset 0 0 8px color-mix(in srgb, var(--gc) 35%, transparent); }
+.ico.uq { border-style: double; border-width: 3px; }
+.ico .pl { position: absolute; right: 2px; bottom: 0; font: 700 10px/1.2 sans-serif; font-style: normal; color: #fff4dc; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.ico .lk { position: absolute; left: 2px; top: 1px; font-size: 9px; font-style: normal; color: var(--gold); text-shadow: 0 0 2px #000; }
+.ico.sm .pl { font-size: 9px; }
+.igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; margin-top: 8px; }
+.icell { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; min-height: 0; background: transparent; border: 0; }
+.icell small { font-size: 10px; color: var(--ink3); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 4px; }
+.eqicons { display: flex; gap: 4px; margin-top: 3px; }
+.gname { font-weight: 700; }
+.loot { display: grid; gap: 4px; margin: 8px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); max-height: 40vh; overflow: auto; }
+.lootrow { display: flex; align-items: center; gap: 8px; text-align: left; }

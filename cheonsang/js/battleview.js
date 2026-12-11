@@ -8,6 +8,7 @@ import * as XV from './visual.js';
 import { skillTheme } from './visual.js';
 import { HUNTS, ENEMIES } from './data.js';
 import { sfx } from './fx.js';
+import { itemIcon, gradeName } from './itemart.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
@@ -16,6 +17,11 @@ try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') |
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
 // 문장 표시: 제목 옆에 내 상단 문장, 협동에서는 카드마다 주인의 문장 (main.js가 BV_HOOK.crest를 채움)
+// 얻은 장비 (전리품·상자) 한 줄씩
+export function itemsHtml(items) {
+  if (!items?.length) return '';
+  return `<div class="loot">${items.map(({ it, how, src }) => `<div class="lootrow">${itemIcon(it, 'sm')}<span class="sp">${gradeName(it)}${src ? ` <small class="dim2">${esc(src)}</small>` : ''}</span>${how === 'bag' ? '' : `<small class="dim2">${how === 'full' ? '가방이 차서 분해' : '자동 분해'}</small>`}</div>`).join('')}</div>`;
+}
 export const BV_HOOK = { crest: null };
 let CRESTS = {};
 function card(s, f) {
@@ -209,6 +215,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         if (out.ups.length) html += `<p>${out.ups.map(u => `${esc(u.name)} Lv${u.lv}`).join(', ')} 레벨 업!</p>`;
         if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
+        html += itemsHtml(out.items);
         html += rankHtml(rec);
         if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 상단 › 치료에서 해봉하면 용병이 된다.</p>`;
       } else {
