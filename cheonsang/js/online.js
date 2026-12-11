@@ -3,9 +3,9 @@
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
 import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE } from './battle.js';
-import { setSaveHook, saveSeasonJson, wipeSeason } from './storage.js';
+import { setSaveHook, wipeSeason, localLoadSeason } from './storage.js';
 import { BOX, itemName } from './items.js';
 import { itemsHtml } from './battleview.js';
 
@@ -47,7 +47,8 @@ export const myUid = () => user?.uid || null;
 export function init(c) {
   ctx = { ...ctx, ...c };
   // 방 시절의 시즌 기록은 끝난 것으로 정리한다 (하나의 세상으로 새로 시작)
-  { const o = E.loadSeason(); if (o?.season && o.season.code !== WORLD) { wipeSeason(); const cur = ctx.getS(); if (cur?.season) ctx.setS(E.load()); } }
+  // v0.19: 시즌은 따로 기록을 두지 않는다. 남아 있던 시즌 기록은 정리 (상금은 결산 때 지금 기록으로)
+  try { if (localLoadSeason()) wipeSeason(); } catch (e) { /* */ }
   try { const u = new URL(location.href); if (u.searchParams.has('join')) { u.searchParams.delete('join'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { /* */ }
   setSaveHook((json, now) => now ? (clearTimeout(pushTimer), pushNow(json)) : schedulePush(json));
   if (ls.get(K_ON) === '1') boot().then(() => { if (user) afterLogin(false); }).catch(() => {});
@@ -108,21 +109,13 @@ async function afterLogin(announce) {
     const uid = user.uid, acct = user.displayName || '';
     // 관리자가 이 계정 기록을 초기화했으면 그 전 기록은 버린다
     if (d?.resetAt) {
-      const L = E.load(), LS = E.loadSeason(), old = x => x && x.owner === uid && (x.bornAt || 0) < d.resetAt;
-      if (old(LS)) wipeSeason();
+      const L = E.load(), old = x => x && x.owner === uid && (x.bornAt || 0) < d.resetAt;
       if (old(L)) { E.wipe(); ctx.setS(null); await modal('<h3>기록 초기화</h3><p>관리자가 이 계정의 기록을 초기화했다. 새 상단으로 시작한다.</p>'); }
-      else if (old(LS) && ctx.getS()?.season) ctx.setS(E.load());
     }
     const cur = ctx.getS();
-    let S = cur && !cur.season ? cur : E.load();
+    let S = cur || E.load();
     const mineOrNew = x => !x?.owner || x.owner === uid;
-    // 시즌 기록: 내 것이 아니면 버리고, 클라우드가 더 새로우면 그것으로 (묻지 않음)
-    { const ls = E.loadSeason(); if (ls && !mineOrNew(ls)) { wipeSeason(); if (cur?.season) ctx.setS(E.load()); } }
-    if (d?.season) {
-      const ls = E.loadSeason(); let cs = null; try { cs = JSON.parse(d.season); } catch (e) { /* */ }
-      if (cs && d.resetAt && (cs.bornAt || 0) < d.resetAt) cs = null;
-      if (cs && (!ls || (cs.savedAt || 0) > (ls.savedAt || 0) + 5000)) { saveSeasonJson(d.season); if (ctx.getS()?.season) ctx.setS(E.migrate(cs)); }
-    }
+    if (d?.season) fb.setDoc(userRef(), { season: null, seasonAt: 0 }, { merge: true }).catch(() => {});   // 옛 시즌 기록 정리
     let cloud = null; if (d?.json) try { cloud = JSON.parse(d.json); } catch (e) { /* */ }
     if (cloud && d.resetAt && (cloud.bornAt || 0) < d.resetAt) cloud = null;   // 초기화 전에 올라온 기록
     if (S && !mineOrNew(S)) {
@@ -146,7 +139,7 @@ async function afterLogin(announce) {
           <div class="card"><b>클라우드</b> ${esc(cloud.player.name)} · ${esc(E.dateText(cloud.day))} · ${won(cloud.player.gold)}<br><span class="dim2">${new Date(cloud.savedAt).toLocaleString()}</span></div>
           <div class="card"><b>이 기기</b> ${esc(S.player.name)} · ${esc(E.dateText(S.day))} · ${won(S.player.gold)}<br><span class="dim2">${new Date(S.savedAt || 0).toLocaleString()}</span></div>`,
           [{ label: '클라우드 기록 불러오기', cls: 'pri', value: 'cloud' }, { label: '이 기기 기록으로 덮어쓰기', value: 'local' }]);
-        if (pick === 'cloud') { const m = E.migrate({ ...cloud, owner: uid, ownerName: acct }); if (!cur || !cur.season) ctx.setS(m); else E.save(m); toast('클라우드 기록을 불러왔다.'); S = null; }
+        if (pick === 'cloud') { ctx.setS(E.migrate({ ...cloud, owner: uid, ownerName: acct })); toast('클라우드 기록을 불러왔다.'); S = null; }
       } else if ((S.savedAt || 0) <= (cloud.savedAt || 0)) S = null;   // 같으면 올릴 필요 없음
     } else if (!S && cloud && !ctx.getS()) { ctx.setS(E.migrate({ ...cloud, owner: uid, ownerName: acct })); toast('클라우드 기록을 불러왔다.'); }
     if (S) { S.owner = uid; S.ownerName = acct; if (cur === S) E.save(S); await pushNow(JSON.stringify(S)); }
@@ -180,16 +173,10 @@ async function pushNow(json) {
     const s = JSON.parse(json);
     // 주인이 이 계정인 기록만 올린다 (친구 기기에서 로그인해도 남의 기록이 섞이지 않게)
     if (s.owner === user.uid) {
-      if (s.season) {   // 시즌 기록: 따로 올리고, 시즌 거래 흐름·점수를 동료에게
-        await fb.setDoc(userRef(), { season: json, seasonAt: s.savedAt || Date.now() }, { merge: true });
-        lastPushed = Date.now();
-        await pushFlow(s);
-        await pushProfile(E.load());   // 동료 순위에는 혼자 하기 상단을 보인다
-      } else {
-        await fb.setDoc(userRef(), { json, savedAt: s.savedAt || Date.now(), name: s.player.name, acct: user.displayName || '' }, { merge: true });
-        lastPushed = Date.now();
-        await pushProfile(s);
-      }
+      await fb.setDoc(userRef(), { json, savedAt: s.savedAt || Date.now(), name: s.player.name, acct: user.displayName || '' }, { merge: true });
+      lastPushed = Date.now();
+      await pushProfile(s);
+      if (seasonActive()) await pushFlow(s);
       lastErr = '';
     }
   } catch (e) { lastErr = '저장 올리기 실패: ' + errText(e); }
@@ -385,6 +372,7 @@ export async function raidClaim() {
     raid.claimed = { ...(raid.claimed || {}), [user.uid]: true };
     (S.player.crestUnlock ??= {}).raid = true;
     S.player.gold += rw.gold; S.player.mats.star = (S.player.mats.star || 0) + rw.star; S.player.mats.spirit = (S.player.mats.spirit || 0) + rw.spirit;
+    seasonAdd(S, 'raid', SEASON_PTS.raid * Math.min(1.5, rw.gold / Math.max(1, raid.lv * 1200)));
     const out = {}; E.openBox(S, rw.star >= 2 ? 3 : 2, out, { ilv: raid.lv, uqFrom: raid.eid, src: '레이드 상자' });
     E.save(S);
     modal(`<h3>레이드 보상</h3><p>${won(rw.gold)} · ${MATS.star.name} ${rw.star} · ${MATS.spirit.name} ${rw.spirit}</p>${itemsHtml(out.items)}`);
@@ -615,13 +603,13 @@ async function adminRooms() {
 async function adminView(uid) {
   await run(async () => {
     const d = (await fb.getDoc(fb.doc(db, 'users', uid))).data() || {};
-    let m = null, sea = null; try { m = d.json ? JSON.parse(d.json) : null; } catch (e) { /* */ } try { sea = d.season ? JSON.parse(d.season) : null; } catch (e) { /* */ }
+    let m = null; try { m = d.json ? JSON.parse(d.json) : null; } catch (e) { /* */ }
     const line = (t, x) => x ? `<div class="card"><b>${t}</b> ${crestHtml(crestOf(x))} ${esc(x.player.name)} 상단 · ${esc(E.dateText(x.day))} · ${won(x.player.gold)} · 용병 ${x.units.length}명<br><span class="dim2">주인 ${x.owner === uid ? '이 계정 ✓' : x.owner ? '다른 계정 ✗' : '표시 없음'} · 저장 ${new Date(x.savedAt || 0).toLocaleString()}</span></div>` : `<div class="card dim2">${t} 기록 없음</div>`;
-    await modal(`<h3>${esc(d.acct || nameOf(uid))} 계정 기록</h3><p class="dim2">uid ${esc(uid)}${d.resetAt ? ` · 마지막 초기화 ${new Date(d.resetAt).toLocaleString()}` : ''}</p>${line('혼자 하기', m)}${line('시즌', sea)}`);
+    await modal(`<h3>${esc(d.acct || nameOf(uid))} 계정 기록</h3><p class="dim2">uid ${esc(uid)}${d.resetAt ? ` · 마지막 초기화 ${new Date(d.resetAt).toLocaleString()}` : ''}</p>${line('기록', m)}`);
   });
 }
 async function adminReset(uid) {
-  const ok = await modal(`<h3>${esc(nameOf(uid))} 기록 초기화</h3><p>이 계정의 클라우드 기록(혼자 하기·시즌)과 순위 정보를 지운다. 그 사람이 다음에 접속하면 기기에 남은 기록도 지워지고 새 상단으로 시작한다.</p><p class="dim2">되돌릴 수 없다.</p>`, [{ label: '취소', value: false }, { label: '초기화', cls: 'warn', value: true }]);
+  const ok = await modal(`<h3>${esc(nameOf(uid))} 기록 초기화</h3><p>이 계정의 클라우드 기록과 순위 정보를 지운다. 그 사람이 다음에 접속하면 기기에 남은 기록도 지워지고 새 상단으로 시작한다.</p><p class="dim2">되돌릴 수 없다.</p>`, [{ label: '취소', value: false }, { label: '초기화', cls: 'warn', value: true }]);
   if (!ok) return;
   await run(async () => {
     await fb.setDoc(fb.doc(db, 'users', uid), { json: null, savedAt: 0, season: null, seasonAt: 0, resetAt: Date.now() }, { merge: true });
@@ -693,7 +681,7 @@ export async function refresh(render = true) {
       members = await read();
       // 내 정보가 아직 없으면 지금 올리고 다시 읽는다
       if (!members.some(m => m.uid === user.uid)) {
-        const cur = ctx.getS(), main = cur && !cur.season ? cur : E.load();
+        const main = ctx.getS() || E.load();
         if (main?.owner === user.uid) { await pushProfile(main); members = await read(); }
       }
       const gs = await fb.getDocs(fb.query(fb.collection(db, 'guilds', WORLD, 'gifts'), fb.where('to', '==', user.uid)));
@@ -797,21 +785,38 @@ export async function claimGift(id) {
 }
 export const giftCount = () => gifts.length;
 
-// ---------- 3단계: 시즌제 공유 세상 ----------
-// 세상에 한 번에 시즌 하나 (관리자가 연다). 시즌 기록은 혼자 하던 기록과 따로이며, 게임 날짜 SEASON_DAYS일째의 재산으로 순위를 매긴다.
-// 동료들이 어느 도시에서 무엇을 팔고 샀는지(흐름)가 내 세상의 시세에 반영된다: 팔면 그 도시 재고가 늘어난 것처럼(값↓), 사면 줄어든 것처럼(값↑).
-export const SEASON_DAYS = 360;
+// ---------- 3단계: 시즌 = 기간 경쟁 (v0.19) ----------
+// 관리자가 실제 시간 1·2·4주짜리 시즌을 연다. 따로 기록을 만들지 않고, 지금 기록으로 시즌 동안 쌓은 점수를 겨룬다.
+// 점수 = 장사 이익 + 보스·도전·협동·레이드 기여. 모두 그때의 '하루 기대 수입'(주인공 레벨 기준)으로 나눠 세므로 큰 상단도 새 상단도 비슷한 출발선.
+// 시즌 동안 동료들이 어느 도시에서 무엇을 팔고 샀는지(흐름)가 모두의 시세에 반영된다.
 const FLOW_HALF = 6 * 3600 * 1000;      // 동료 거래의 영향은 실제 시간 6시간마다 절반으로
 const SEASON_REAL = { 7: '1주', 14: '2주', 28: '4주' };
-const SEASON_PRIZE = [100000, 50000, 30000], SEASON_JOIN = 10000;   // 혼자 하기 기록으로 받는 상금
-let season = null;       // { sid, n, startAt, endAt, results, claimed }
-let flows = [];          // 동료들의 흐름 문서
+const SEASON_PRIZE = [100000, 50000, 30000], SEASON_JOIN = 10000;
+export const SEASON_PTS = { boss: 3, den: 2, tower: 1, weekly: 2, mythic: 6, coop: 4, raid: 8, quest: 1 };   // 하루 기대 수입 몇 배인가
+let season = null;       // { sid, n, startAt, endAt, results, claimed, v }
+let flows = [];          // 동료들의 흐름·점수 문서
 let myFlow = { f: {}, feed: [] };
 let flowTimer = null;
 const seasonRef = sid => fb.doc(db, 'guilds', WORLD, 'season', sid);
 const flowRef = (sid, uid) => fb.doc(db, 'guilds', WORLD, 'season', sid, 'flow', uid);
 const decay = (v, t) => v * Math.pow(0.5, (Date.now() - t) / FLOW_HALF);
-const seasonActive = () => season && !season.results && Date.now() < season.endAt;
+const seasonActive = () => !!(season && !season.results && Date.now() < season.endAt && Date.now() >= (season.startAt || 0));
+// 하루 기대 수입: 출석 도장과 같은 눈금 (Lv1 560냥 … 옛레벨 100 6,500냥)
+const norm = s => 500 + toOldLv(s.units.find(E.isHero)?.lv || 1) * 60;
+// 지금 기록의 시즌 점수 (이 시즌 것이 아니면 0에서 새로)
+function run_(s) {
+  if (!season) return null;
+  if (s.seasonRun?.sid !== season.sid) s.seasonRun = { sid: season.sid, n: season.n, pts: 0, trade: 0, deeds: 0 };
+  return s.seasonRun;
+}
+export function seasonAdd(s, kind, units) {   // 다른 모듈에서도 부른다
+  if (!s || !seasonActive() || !user) return;
+  const R = run_(s); if (!R) return;
+  const v = units ?? SEASON_PTS[kind] ?? 0;
+  R.pts = Math.round((R.pts + v) * 100) / 100;
+  if (kind === 'trade') R.trade = Math.round((R.trade + v) * 100) / 100; else R.deeds = Math.round((R.deeds + v) * 100) / 100;
+}
+const ptsText = v => Math.round(v * 10).toLocaleString();   // 화면에는 ×10 정수로
 
 async function loadSeason() {
   if (!guild) { season = null; flows = []; return; }
@@ -823,9 +828,14 @@ async function loadSeason() {
   flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
   const mine = flows.find(x => x.uid === user.uid);
   if (mine) myFlow = { f: { ...(mine.f || {}), ...pendingFlow(myFlow.f, mine.f) }, feed: mine.feed || [] };
-  // 시즌 시간이 끝났으면 결과를 적어 둔다 (누가 먼저 보든 한 번)
+  // 옛 방식(따로 기록) 시즌이 진행 중이면 지금 재산 순위로 바로 결산한다
+  if (!season.results && season.v !== 2) {
+    const results = flows.map(F => ({ uid: F.uid, name: F.name, worth: F.final?.worth ?? F.worth ?? 0, final: true })).sort((a, b) => b.worth - a.worth);
+    try { await fb.updateDoc(seasonRef(season.sid), { results, endAt: Math.min(season.endAt, Date.now()) }); season.results = results; } catch (e) { /* */ }
+  }
+  // 시간이 끝났으면 결과를 적어 둔다 (누가 먼저 보든 한 번)
   if (!season.results && Date.now() >= season.endAt) {
-    const results = standings().map(x => ({ uid: x.uid, name: x.name, worth: x.worth, final: !!x.final }));
+    const results = standings().map(x => ({ uid: x.uid, name: x.name, pts: x.pts }));
     try { await fb.updateDoc(seasonRef(season.sid), { results }); season.results = results; } catch (e) { /* */ }
   }
   startFlowTimer();
@@ -835,49 +845,47 @@ function pendingFlow(local, server = {}) { const o = {}; for (const [k, x] of Ob
 function startFlowTimer() {
   clearInterval(flowTimer);
   flowTimer = setInterval(async () => {
-    const S = ctx.getS();
-    if (!user || !guild || !season || !S?.season || S.season.sid !== season.sid || document.hidden) return;
+    if (!user || !guild || !seasonActive() || document.hidden) return;
     try {
       const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
       flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
     } catch (e) { /* */ }
   }, 120000);
 }
-// 시세에 더할 동료들의 흐름 (나는 빼고)
+// 시세에 더할 동료들의 흐름 (나는 빼고) — 시즌 동안 모두에게
 E.HOOK.flow = (s, c, g) => {
-  if (!s.season || !season || s.season.sid !== season.sid) return 0;
+  if (!seasonActive()) return 0;
   let v = 0; const k = c + '|' + g;
   for (const F of flows) if (F.uid !== user?.uid && F.f?.[k]) v += decay(F.f[k].v, F.f[k].t);
   return Math.round(v);
 };
-// 내가 시즌 기록에서 사고팔면 흐름에 쌓는다 (저장할 때 함께 올라감)
 E.HOOK.trade = (s, c, g, q) => {
-  if (!s.season) return;
+  if (!seasonActive() || !user) return;
   const k = c + '|' + g, x = myFlow.f[k];
   myFlow.f[k] = { v: Math.round((x ? decay(x.v, x.t) : 0) + q), t: Date.now() };
   if (Math.abs(q) >= 30) {
     myFlow.feed = [{ t: Date.now(), text: `${s.player.name}: ${CITIES[c].name}에서 ${GOODS[g].name} ${Math.abs(q)}개 ${q > 0 ? '팔았다' : '샀다'}` }, ...(myFlow.feed || [])].slice(0, 8);
   }
 };
+E.HOOK.profit = (s, profit) => { if (profit > 0) seasonAdd(s, 'trade', profit / norm(s)); };
+// 전투로 얻는 시즌 점수
+E.BATTLE_HOOKS.push((s, ctx, win) => {
+  if (!win || !ctx) return;
+  const k = ctx.kind === 'boss' ? (UNITS[HUNTS[ctx.hunt]?.boss] ? 'boss' : 'den') : { mythic: 'mythic', weekly: 'weekly' }[ctx.kind];
+  if (k) seasonAdd(s, k);
+  if (ctx.kind === 'tower' && s.tower?.cur && s.tower.cur % 10 === 0) seasonAdd(s, 'tower');
+});
 async function pushFlow(s) {
-  if (!guild || !season || s.season.sid !== season.sid) return;
-  // 거의 사라진 흐름은 지운다
+  if (!guild || !seasonActive()) return;
   for (const [k, x] of Object.entries(myFlow.f)) if (Math.abs(decay(x.v, x.t)) < 1) delete myFlow.f[k];
-  const worth = Math.round(E.assets(s));
-  await fb.setDoc(flowRef(season.sid, user.uid), { name: s.player.name, worth, day: s.day, final: s.season.final || null, f: myFlow.f, feed: myFlow.feed || [], at: Date.now() });
+  const R = run_(s);
+  await fb.setDoc(flowRef(season.sid, user.uid), { name: s.player.name, pts: R?.pts || 0, trade: R?.trade || 0, deeds: R?.deeds || 0, f: myFlow.f, feed: myFlow.feed || [], at: Date.now() });
 }
-// 순위: 결산을 마친 사람은 그때 재산, 아직이면 지금 재산
 function standings() {
-  return flows.map(F => ({ uid: F.uid, name: F.name, worth: F.final?.worth ?? F.worth, day: F.final ? SEASON_DAYS : F.day, final: !!F.final, at: F.at }))
-    .sort((a, b) => b.worth - a.worth);
-}
-// 게임 날짜가 끝에 닿으면 결산 (main.js render에서 부름)
-export function seasonTick(S) {
-  if (!S?.season || S.season.final || S.day < SEASON_DAYS) return;
-  S.season.final = { worth: Math.round(E.assets(S)), at: Date.now() };
-  E.save(S);
-  modal(`<h3>시즌 결산</h3><p>${E.dateText(S.day)}, 시즌의 1년이 끝났다. 최종 재산 <b>${won(S.season.final.worth)}</b>으로 순위에 오른다.</p><p class="dim2">계속 놀 수는 있지만 순위 점수는 더 바뀌지 않는다.</p>`);
-  flush();
+  const S = ctx.getS();
+  return flows.map(F => ({ uid: F.uid, name: F.name, pts: F.uid === user?.uid && S?.seasonRun?.sid === season?.sid ? Math.max(F.pts || 0, S.seasonRun.pts) : (F.pts || 0), at: F.at }))
+    .concat(S && user && seasonActive() && !flows.some(F => F.uid === user.uid) ? [{ uid: user.uid, name: S.player.name, pts: S.seasonRun?.sid === season.sid ? S.seasonRun.pts : 0 }] : [])
+    .sort((a, b) => b.pts - a.pts);
 }
 export async function startSeason() {
   if (!guild || !isAdmin()) return;
@@ -885,84 +893,60 @@ export async function startSeason() {
   let chosen = null;
   const pick = e => { const b = e.target.closest('[data-weeks]'); if (b) { chosen = +b.dataset.weeks; $('#modal .btns button')?.click(); } };
   document.addEventListener('click', pick, true);
-  await modal(`<h3>새 시즌 시작</h3><p>모두가 새 상단으로 같은 날(1588년 3월 1일)부터 시작한다. 서로의 거래가 시세에 영향을 주고, 게임 날짜로 1년째 재산으로 순위를 겨룬다. 혼자 하던 기록은 그대로 남는다.</p>
-    <p class="dim2">시즌 기간(실제 시간): 끝나면 순위가 확정되고 혼자 하기 기록으로 상금을 받는다.</p>
+  await modal(`<h3>새 시즌 시작</h3><p>각자 지금 기록 그대로, 시즌 동안 쌓은 점수(장사 이익·보스·도전·협동·레이드)로 겨룬다. 점수는 레벨에 맞춰 보정된다. 시즌 동안 서로의 거래가 모두의 시세를 움직인다.</p>
+    <p class="dim2">기간(실제 시간): 끝나면 순위가 확정되고 상금·상자를 받는다.</p>
     <div class="row" style="gap:6px">${Object.entries(SEASON_REAL).map(([d, n]) => `<button class="sm" data-weeks="${d}">${n}</button>`).join('')}</div>`, [{ label: '취소', value: false }]);
   document.removeEventListener('click', pick, true);
   if (!chosen) return;
   await run(async () => {
     const n = (season?.n || 0) + 1, sid = 's' + Date.now().toString(36);
-    await fb.setDoc(seasonRef(sid), { n, startAt: Date.now(), endAt: Date.now() + chosen * 86400000, by: user.uid, byName: ctx.getS()?.player.name || '', results: null, claimed: {} });
+    await fb.setDoc(seasonRef(sid), { n, v: 2, startAt: Date.now(), endAt: Date.now() + chosen * 86400000, by: user.uid, byName: ctx.getS()?.player.name || '', results: null, claimed: {} });
+    myFlow = { f: {}, feed: [] };
     await loadSeason();
-    toast(`시즌 ${n}이 시작됐다. 모두 「시즌 참가」로 새 상단을 만들 수 있다.`, 4000);
+    toast(`시즌 ${n}이 시작됐다. 모두 지금 기록 그대로 점수를 쌓는다.`, 4000);
   });
-}
-// 시즌 참가: 새 주인공 만들기 화면으로 (main.js가 처리)
-export function joinSeason() {
-  if (!seasonActive()) return;
-  const ex = E.loadSeason();
-  if (ex?.season?.sid === season.sid) { switchTo('season'); return; }
-  myFlow = { f: {}, feed: [] };
-  ctx.newSeasonChar({ sid: season.sid, code: WORLD, n: season.n, days: SEASON_DAYS, endAt: season.endAt });
-}
-// 혼자 하기 ↔ 시즌 기록 바꾸기
-export function switchTo(which) {
-  const cur = ctx.getS();
-  if (cur) E.save(cur);
-  const next = which === 'season' ? E.loadSeason() : E.load();
-  if (!next) { toast(which === 'season' ? '시즌 기록이 없다.' : '혼자 하기 기록이 없다.'); return; }
-  ctx.setS(next);
-  toast(which === 'season' ? `시즌 ${next.season.n} 기록으로 바꿨다.` : '혼자 하기 기록으로 돌아왔다.');
 }
 export async function claimSeason() {
   const S = ctx.getS();
-  if (!season?.results || season.claimed?.[user.uid]) return;
+  if (!S || !season?.results || season.claimed?.[user.uid]) return;
   const i = season.results.findIndex(r => r.uid === user.uid);
   if (i < 0) return;
   const prize = SEASON_PRIZE[i] ?? SEASON_JOIN;
-  const main = S && !S.season ? S : E.load();
-  if (!main) { toast('상금을 받을 혼자 하기 기록이 없다.'); return; }
   await run(async () => {
     await fb.updateDoc(seasonRef(season.sid), { [`claimed.${user.uid}`]: true });
     season.claimed = { ...(season.claimed || {}), [user.uid]: true };
-    main.player.gold += prize;
-    (main.player.seasonMedals ??= []).push({ n: season.n, rank: i + 1, of: season.results.length });
-    const box = E.openBox(main, i < 3 ? 3 : 2, null, { src: '시즌 상자' });
-    E.save(main);
-    setTimeout(() => toast(`시즌 상자에서 「${itemName(box)}」이(가) 나왔다.`, 4200), 4400);
-    if (S && S.season) { /* 지금 화면은 시즌 기록: 혼자 하기 저장에만 넣었다 */ }
-    toast(`시즌 ${season.n} ${i + 1}위 상금 ${won(prize)}을 혼자 하기 기록으로 받았다.`, 4200);
+    S.player.gold += prize;
+    (S.player.seasonMedals ??= []).push({ n: season.n, rank: i + 1, of: season.results.length });
+    const out = {}; E.openBox(S, i < 3 ? 3 : 2, out, { src: '시즌 상자' });
+    E.save(S);
+    modal(`<h3>시즌 ${season.n} ${i + 1}위</h3><p>상금 ${won(prize)}과 메달을 받았다.</p>${itemsHtml(out.items)}`);
   });
 }
-export const seasonBadge = S => S?.season ? `시즌 ${S.season.n}${S.season.final ? ' · 결산 끝' : ` · ${Math.max(0, SEASON_DAYS - S.day)}일 남음`}` : '';
+export const seasonBadge = () => seasonActive() ? `시즌 ${season.n}` : '';
 function seasonHtml(S) {
-  const inSeason = !!S?.season;
-  const ex = E.loadSeason(), mine = ex?.season?.sid && season && ex.season.sid === season.sid;
   const left = season ? season.endAt - Date.now() : 0;
   const dleft = left > 0 ? (left > 86400000 ? `${Math.ceil(left / 86400000)}일` : `${Math.ceil(left / 3600000)}시간`) : '';
-  const st = season ? (season.results || standings()) : [];
+  const st = season ? (season.results && season.v === 2 ? season.results : season.results ? season.results.map(r => ({ ...r, pts: null })) : standings()) : [];
   const feed = flows.flatMap(F => F.uid === user.uid ? [] : (F.feed || [])).sort((a, b) => b.t - a.t).slice(0, 6);
+  const mine = S?.seasonRun?.sid === season?.sid ? S.seasonRun : null;
   let body;
   if (!season || (season.results && season.claimed?.[user.uid]) || (season.results && !season.results.some(r => r.uid === user.uid))) {
     body = `${season?.results ? `<div class="dim2">지난 시즌 ${season.n}: ${season.results.slice(0, 3).map((r, i) => `${i + 1}위 ${esc(r.name)}`).join(' · ')}</div>` : ''}
-      <p style="margin:0">모두가 새 상단으로 같은 날 시작해 1년 동안 누가 더 버는지 겨룬다. 서로의 거래가 시세를 움직인다.</p>
-      ${inSeason ? `<button data-act="on-season-main">혼자 하기 기록으로 돌아가기</button>` : ''}
-      ${isAdmin() ? '<button class="pri" data-act="on-season-start">새 시즌 시작 (관리자)</button>' : '<div class="dim2">관리자가 새 시즌을 열면 참가할 수 있다.</div>'}`;
+      <p style="margin:0">관리자가 시즌을 열면, 지금 기록 그대로 그 기간 동안 쌓은 점수로 겨룬다.</p>
+      ${isAdmin() ? '<button class="pri" data-act="on-season-start">새 시즌 시작 (관리자)</button>' : ''}`;
   } else if (season.results) {
     const i = season.results.findIndex(r => r.uid === user.uid);
     body = `<div><b>시즌 ${season.n} 끝!</b> 내 순위 ${i + 1}위 / ${season.results.length}명</div>
-      <button class="pri" data-act="on-season-claim">상금 ${won(SEASON_PRIZE[i] ?? SEASON_JOIN)} 받기 (혼자 하기 기록으로)</button>
-      ${inSeason ? `<button data-act="on-season-main">혼자 하기 기록으로 돌아가기</button>` : ''}`;
+      <button class="pri" data-act="on-season-claim">상금 ${won(SEASON_PRIZE[i] ?? SEASON_JOIN)}·${i < 3 ? '금' : '쇠'} 상자 받기</button>`;
   } else {
     body = `<div class="row" style="align-items:center"><b class="sp">시즌 ${season.n} 진행 중</b><span class="dim2">${dleft} 남음</span></div>
-      ${inSeason ? `<div>지금 <b>시즌 기록</b>으로 하는 중 · 게임 날짜 ${Math.min(S.day, SEASON_DAYS)}/${SEASON_DAYS}일${S.season.final ? ' · 결산 끝' : ''}</div><button data-act="on-season-main">혼자 하기 기록으로 돌아가기</button>`
-        : mine ? `<button class="pri" data-act="on-season-go">시즌 기록으로 하기</button>` : `<button class="pri" data-act="on-season-join">시즌 참가 (새 상단 만들기)</button>`}`;
+      <div>내 점수 <b class="gold">${ptsText(mine?.pts || 0)}</b> <span class="dim2">장사 ${ptsText(mine?.trade || 0)} · 활약 ${ptsText(mine?.deeds || 0)}</span></div>`;
   }
-  return `<div class="sec">시즌 (공유 세상)</div>
+  return `<div class="sec">시즌</div>
     <div class="card" style="display:grid;gap:6px">${body}
-      ${st.length ? `<div style="display:grid;gap:2px">${st.map((r, i) => `<div class="row" style="align-items:center"><span class="sp">${i + 1}. ${memberCrest(r.uid)} ${esc(r.name)}${r.final ? ' <span class="tag">결산</span>' : r.day != null ? ` <span class="dim2">${r.day}일째</span>` : ''}</span><span class="num">${won(r.worth)}</span></div>`).join('')}</div>` : ''}
+      ${st.length ? `<div style="display:grid;gap:2px">${st.map((r, i) => `<div class="row" style="align-items:center"><span class="sp">${i + 1}. ${memberCrest(r.uid)} ${esc(r.name)}</span><span class="num">${r.pts != null ? ptsText(r.pts) + '점' : r.worth != null ? won(r.worth) : ''}</span></div>`).join('')}</div>` : ''}
       ${feed.length ? `<div class="dim2">동료 거래 소식</div>${feed.map(x => `<div class="dim2">· ${esc(x.text)}</div>`).join('')}` : ''}
-      <div class="dim2">순위는 게임 날짜 ${SEASON_DAYS}일째 재산(아직이면 지금 재산). 시즌이 끝나면 1·2·3위 ${SEASON_PRIZE.map(won).join('·')}, 참가 ${won(SEASON_JOIN)}을 혼자 하기 기록으로 받는다.</div>
+      <div class="dim2">점수: 장사 이익 + 보스·산채·탑 10층·주간 강적·신화·협동·레이드. 모두 주인공 레벨의 하루 기대 수입으로 나눠 센다. 1·2·3위 ${SEASON_PRIZE.map(won).join('·')}+금 상자, 참가 ${won(SEASON_JOIN)}+쇠 상자.</div>
     </div>`;
 }
 
@@ -1156,6 +1140,7 @@ async function runCoop(isHost) {
       const gold = Math.round(o * 12 * 4 * 6 * k * (full ? 1 : 0.3) / 10) * 10, spirit = full ? 1 + diff : 1, star = full && diff >= 2 ? diff - 1 : 0;
       S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
       const out = {};
+      seasonAdd(S, 'coop', SEASON_PTS.coop * (full ? 1 : 0.3) * k);
       if (full && (diff >= 2 || (diff >= 1 && Math.random() < 0.5))) E.openBox(S, diff >= 2 ? 2 : 1, out, { ilv: lv, src: '협동 전리품' });
       E.save(S);
       return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p>${itemsHtml(out.items)}<p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
@@ -1284,9 +1269,6 @@ export async function handle(a, el) {
     case 'on-coop-diff': await coopFoe(null, el.dataset.d); return true;
     case 'on-coop-start': await coopStart(); return true;
     case 'on-season-start': await startSeason(); return true;
-    case 'on-season-join': joinSeason(); return true;
-    case 'on-season-go': switchTo('season'); return true;
-    case 'on-season-main': switchTo('main'); return true;
     case 'on-season-claim': await claimSeason(); return true;
     case 'on-pvp': await pvp(el.dataset.uid, !!el.dataset.even); return true;
     case 'on-raid': await raidFight(); return true;

@@ -14,7 +14,7 @@ export const DAILY = [];
 // 전투가 끝난 뒤 부르는 훅: (s, ctx, won, out). out.notes에 결과 창에 보일 문구를 더할 수 있다
 export const BATTLE_HOOKS = [];
 // 확장 모듈(late.js)이 끼워 넣는 계산: 수레 칸, 세금 감면, 용병 자리, 길 정보, 풍랑 확률
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08 };
+export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08 };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -135,6 +135,7 @@ export function migrate(s) {
   }
   s.player.bag = (s.player.bag || []).map(it => (it.slot === 'w' || it.slot === 'a') && it.g == null ? migrateItem(it, it.slot, null, '_') : it);
   s.player.autoSalv ??= -1;
+  delete s.season;   // v0.19: 시즌은 따로 기록을 두지 않는다
   for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
 }
@@ -578,6 +579,7 @@ export function sell(s, g, q, { supply = false } = {}) {
   const profit = rev - it.cost * q;
   s.player.gold += rev; it.q -= q;
   if (it.q <= 0) delete s.player.cargo[g];
+  HOOK.profit(s, profit);
   if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
   if (profit >= 3000) unlock(s, 'big_profit');
   return { rev, profit, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };
@@ -1132,9 +1134,8 @@ export function checkNow(s) { checkAchievements(s); }
 
 // ---------- 저장 ----------
 export { save, wipe } from './storage.js';
-import { localLoad, localLoadSeason } from './storage.js';
+import { localLoad } from './storage.js';
 export const load = () => migrate(localLoad());
-export const loadSeason = () => migrate(localLoadSeason());
 export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
 export function importCode(code) {
   const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));

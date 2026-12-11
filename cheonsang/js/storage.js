@@ -1,7 +1,7 @@
 // 저장: 브라우저 저장(localStorage)에 더해, Claude 링크로 열었을 때는 개인 클라우드 저장소에도 저장한다.
 // 화면을 벗어날 때(뒤로 가기, 앱 전환, 탭 닫기)도 바로 저장한다.
 const KEY = 'cheonsang.save.v1';
-const SEASON_KEY = 'cheonsang.season.v1';   // 시즌(동료와 함께하는 공유 세상) 기록은 따로 둔다
+const SEASON_KEY = 'cheonsang.season.v1';   // v0.18까지의 따로 둔 시즌 기록 (v0.19부터 정리만 한다)
 let ref = null;          // 클라우드 문서
 let pending = null;      // 아직 올리지 않은 저장 문자열
 let writing = false;
@@ -15,14 +15,12 @@ export function localLoad(key = KEY) {
 }
 export const localLoadSeason = () => localLoad(SEASON_KEY);
 function localSave(json, key = KEY) { try { localStorage.setItem(key, json); } catch (e) { /* 저장 불가한 환경 */ } }
-export function saveSeasonJson(json) { localSave(json, SEASON_KEY); }
 export function wipeSeason() { try { localStorage.removeItem(SEASON_KEY); } catch (e) { /* */ } }
 
 export function save(s) {
   if (!s) return;
   s.savedAt = Date.now();
   const json = JSON.stringify(s);
-  if (s.season) { localSave(json, SEASON_KEY); if (hook) try { hook(json, false); } catch (e) { /* */ } return; }
   localSave(json);
   pending = json;
   if (hook) try { hook(json, false); } catch (e) { /* */ }
@@ -51,7 +49,7 @@ export function watchLeave(current) {
   getState = current;
   const flush = () => {
     const s = getState();
-    if (s) { s.savedAt = Date.now(); const json = JSON.stringify(s); if (s.season) localSave(json, SEASON_KEY); else { localSave(json); pending = json; } if (hook) try { hook(json, true); } catch (e) { /* */ } }
+    if (s) { s.savedAt = Date.now(); const json = JSON.stringify(s); localSave(json); pending = json; if (hook) try { hook(json, true); } catch (e) { /* */ } }
     clearTimeout(timer); push();
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
