@@ -1135,6 +1135,7 @@ export function tutorialTick(s) { if (s.player.tutorial < TUTORIAL.length && s.d
 // 다음 급료일까지 남은 날 (날짜가 30의 배수가 되는 날 아침에 나간다)
 export const paydayIn = s => 30 - (s.day % 30);
 export function tutorialEvent(s, ev) {
+  (s.storyEv ??= {})[ev] = (s.storyEv[ev] || 0) + 1;   // 장(章) 이야기 목표가 센다 (story.js)
   const t = TUTORIAL[s.player.tutorial];
   if (t && t.ev === ev) {
     s.player.tutorial++;

@@ -57,7 +57,7 @@ function challengeSection(s) {
   html += `<div class="card"><h4>신화 보스</h4>
     <div class="dim2">${L.mythicOpen(s) ? '사방에 신수가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다.' : `전설 요괴 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
     ${Object.entries(L.MYTHIC).map(([k, M]) => `<div class="row" style="margin-top:6px"><span class="sp">${L.mythicOpen(s) ? `<b>${esc(ENEMIES[k].name)}</b> · ${esc(HUNTS[M.hunt].name)}(${esc(CITIES[HUNTS[M.hunt].city].name)})` : '???'}</span><span class="dim2">${s.mythic[k] ? `${s.mythic[k]}번 이김` : ''}</span></div>`).join('')}
-    <div class="dim2" style="margin-top:6px">처음 이기면 신화 장신구와 천외운철. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
+    <div class="dim2 hint" style="margin-top:6px">처음 이기면 신화 장신구와 천외운철. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
   return html;
 }
 
@@ -83,7 +83,7 @@ function shipSection(s) {
     <div class="row"><span class="sp"><b>수레</b> <span class="dim2">${E.cargoCount(s)}/${E.cartCap(s)}칸</span></span>${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : '<span class="gold">가장 큰 수레</span>'}</div>
     <div class="row" style="margin-top:8px"><b class="sp">무역선</b></div>
     <div class="stat">${cur ? `<b>${esc(cur.name)}</b> · 뱃길 짐칸 +${cur.hold} · 뱃길 ${Math.round((1 - cur.speed) * 100)}% 빠름 · 뱃삯 없음 · 풍랑 ${Math.round((1 - cur.storm) * 100)}% 덜 만남` : '배가 없어 나룻배를 탄다 (뱃삯 40냥).'}</div>
-    <div class="dim2">배의 짐칸은 바닷가 도시와 뱃길에서만 쓴다. 짐이 수레보다 많으면 육로로는 못 간다.${(s.player.ship || 0) >= 2 ? ' 전쟁으로 봉쇄된 항구도 뚫고 간다.' : ' 대형 정크부터는 봉쇄된 항구도 뚫는다.'}</div>
+    <div class="dim2 hint">배의 짐칸은 바닷가 도시와 뱃길에서만 쓴다. 짐이 수레보다 많으면 육로로는 못 간다.${(s.player.ship || 0) >= 2 ? ' 전쟁으로 봉쇄된 항구도 뚫고 간다.' : ' 대형 정크부터는 봉쇄된 항구도 뚫는다.'}</div>
     ${next ? `<button style="width:100%;margin-top:8px" class="${L.atBase(s) && L.bLv(s, 'dock') > (s.player.ship || 0) ? 'pri' : ''}" data-act="ship">「${esc(next.name)}」 짓기 ${won(next.cost)}<small style="display:block">짐칸 +${next.hold} · 본거지 조선소 ${(s.player.ship || 0) + 1}단계 필요</small></button>` : '<div class="gold" style="margin-top:6px">가장 큰 배를 가졌다.</div>'}</div>`;
 }
 
@@ -91,7 +91,7 @@ function investSection(s, here) {
   const v = s.invest[here] || 0, list = Object.entries(s.invest);
   return `<div class="card"><b>도시 투자</b>
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
-    <div class="dim2">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
+    <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
     <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
     ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}</div>`;
 }
@@ -99,7 +99,7 @@ function investSection(s, here) {
 function trainSection(s) {
   const cap = L.trainCap(s), list = s.units.filter(u => u.lv < cap).sort((a, b) => a.lv - b.lv).slice(0, 8);
   const tl = L.bLv(s, 'train');
-  return `<div class="sec">용병 특훈</div><div class="card"><div class="dim2">뒤처진 용병을 돈으로 한 레벨씩 끌어올린다. 가장 높은 용병보다 6 낮은 Lv${cap}까지.${tl ? ` 본거지 훈련장에서는 ${tl * 10}% 싸다.` : ''}</div>
+  return `<div class="sec">용병 특훈</div><div class="card"><div class="dim2 hint">뒤처진 용병을 돈으로 한 레벨씩 끌어올린다. 가장 높은 용병보다 6 낮은 Lv${cap}까지.${tl ? ` 본거지 훈련장에서는 ${tl * 10}% 싸다.` : ''}</div>
     ${list.length ? list.map(u => `<div class="bld"><div><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}</span></div><button class="sm" data-act="train" data-u="${u.uid}">Lv${u.lv + 1} ${won(L.trainCost(s, u))}</button></div>`).join('') : '<div class="empty">뒤처진 용병이 없다.</div>'}</div>`;
 }
 

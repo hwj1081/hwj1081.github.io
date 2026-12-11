@@ -1054,3 +1054,60 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 #battle.fit .ft .flv, #battle.fit .ft .rowb, #battle.fit .fwk { font-size: 11px; }
 #battle.fit .side { flex-wrap: wrap; row-gap: 6px; margin-left: auto; margin-right: auto; width: 100%; }
 #battle.fit .bt-ctl button { min-height: 42px; }
+
+/* v0.23 장(章) 이야기 · 지금 할 일 */
+.nowc { margin: 10px 12px 4px; padding: 12px; border: 1px solid #6b5230; border-radius: 14px; background: linear-gradient(165deg, #33271a, #1e1710); box-shadow: 0 2px 10px #0006; }
+.nowc.ready { border-color: var(--gold); box-shadow: 0 0 0 1px #f1cf7a55, 0 2px 14px #f1cf7a33; }
+.nowh { display: flex; align-items: center; gap: 8px; }
+.nowh b { font-family: var(--serif); font-size: 18px; color: var(--ink); flex: 1; }
+.nowh small { color: var(--ink3); font-size: 13px; }
+.nowno { font-family: var(--serif); font-size: 12px; color: #1a120b; background: var(--gold2); border-radius: 6px; padding: 1px 7px; }
+.nowtalk { overflow: visible; min-height: 32px; width: 34px; padding: 0; font-family: var(--serif); border-radius: 50%; }
+.nowlbl { margin: 10px 0 4px; font-size: 12px; color: var(--gold2); letter-spacing: .1em; }
+.nowg { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; background: #3b2d1c; border-color: #7a5d34; border-radius: 12px; min-height: 64px; }
+.nowg .nowic, .nowl i { font-style: normal; font-family: var(--serif); }
+.nowg .nowic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: #1a130c; color: var(--gold); border: 1px solid var(--gold2); }
+.nowg b { display: block; font-size: 15px; margin-bottom: 6px; }
+.nowg .bar { display: block; flex: none; width: 100%; }
+.nowg big { font-size: 20px; color: var(--gold); flex: none; }
+.nowgo { flex: none; font-size: 13px; color: #1a120b; background: var(--gold); border-radius: 8px; padding: 4px 8px; font-weight: 700; }
+.nowl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nowl button { min-height: 34px; padding: 4px 10px; font-size: 13px; border-radius: 99px; display: flex; align-items: center; gap: 5px; background: #241b12; }
+.nowl button i { color: var(--gold2); }
+.nowl button small { color: var(--ink3); font-size: 11px; }
+.nowl button.on { opacity: .65; }
+.nowl button.on i { color: var(--green); }
+.nowdone { width: 100%; margin-top: 10px; font-size: 18px; min-height: 60px; animation: nowpulse 1.6s ease-in-out infinite; }
+.nowdone small { display: block; font-size: 12px; font-weight: 400; margin-top: 2px; }
+@keyframes nowpulse { 50% { box-shadow: 0 0 16px #f1cf7a88; } }
+.nowurg { display: flex; gap: 8px; align-items: center; width: calc(100% - 24px); margin: 4px 12px; min-height: 40px; padding: 6px 12px; font-size: 13px; text-align: left; border-color: #8a3b2c; background: #2e1712; }
+.nowurg b { color: var(--red); flex: none; }
+.scene .sc-no { font-family: var(--serif); color: var(--gold2); font-size: 13px; letter-spacing: .3em; text-align: center; }
+.scene .sc-t { text-align: center; font-family: var(--serif); font-size: 24px; margin: 2px 0 12px; }
+.say { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; animation: sayin .4s both; }
+.say:nth-child(4) { animation-delay: .25s; } .say:nth-child(5) { animation-delay: .5s; } .say:nth-child(6) { animation-delay: .75s; }
+@keyframes sayin { from { opacity: 0; transform: translateY(6px); } }
+.say .av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-family: var(--serif); font-size: 18px; background: #3b2d1c; border: 1px solid var(--gold2); color: var(--gold); }
+.say b { font-size: 12px; color: var(--gold2); }
+.say p { margin: 2px 0 0; padding: 8px 10px; background: #2a2016; border-radius: 4px 12px 12px 12px; font-size: 15px; }
+.sc-goals { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.sc-goals span { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.sc-goals i { font-style: normal; font-family: var(--serif); color: var(--gold); width: 24px; text-align: center; }
+.sc-rw { margin-top: 12px; text-align: center; }
+.sc-rw > b { font-size: 22px; display: block; }
+.nowg b { word-break: keep-all; line-height: 1.3; }
+.nowg big { font-size: 18px; }
+.scene { background: #1a130ce8; border-radius: 12px; padding: 12px 10px; margin: -4px -4px 0; }
+.scene .sc-t { color: var(--gold); text-shadow: 0 1px 4px #000; margin-bottom: 6px; }
+.say { margin: 6px 0; }
+.say .av { width: 34px; height: 34px; font-size: 16px; }
+.say p { font-size: 14px; padding: 6px 9px; }
+.sc-goals { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding-top: 8px; }
+.sc-goals span { font-size: 12px; background: #2a2016; border-radius: 99px; padding: 2px 9px 2px 4px; gap: 4px; }
+.sc-goals i { width: auto; }
+/* 「?」 설명 단추 (v0.23) */
+.qh { overflow: visible; min-height: 0; width: 26px; height: 26px; padding: 0; margin-left: 6px; border-radius: 50%; font-size: 13px; font-weight: 700; line-height: 1; color: var(--gold2); background: #241b12; border-color: #5a4526; vertical-align: middle; flex: none; position: relative; }
+.qh::after { content: ''; position: absolute; inset: -9px; }   /* 누르는 자리는 넉넉히 */
+.main > .qh, .card > .qh { display: block; margin: 4px 12px 4px auto; }
+.card > .qh { margin: 6px 0 0 auto; }
+.qhtxt { font-size: 15px; line-height: 1.65; padding: 4px 2px; }

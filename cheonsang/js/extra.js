@@ -49,7 +49,7 @@ export function openShop() {
     ${up ? `<button style="width:100%;margin-top:8px" data-act="shop-up">${sh.lv + 1}단계로 키우기 ${won(up)} · 수입 ${won(SHOP.rent[sh.lv + 1])}, 창고 ${SHOP.store[sh.lv + 1]}칸</button>` : ''}
     <div class="sec" style="margin:14px 0 6px">창고</div>${store || '<div class="empty">비어 있다. 수레의 물건을 맡겨 두면 다음에 와서 찾거나, 위탁 판매로 조금씩 팔 수 있다.</div>'}
     <div class="sec" style="margin:14px 0 6px">수레</div>${cargo || '<div class="empty">수레가 비었다.</div>'}
-    <div class="dim2">위탁 판매는 비쌀 때 맡겨 두면 내가 없어도 매일 팔아 준다. 전쟁 중이거나 적대 도시면 수입이 줄어든다.</div>`);
+    <div class="dim2 hint">위탁 판매는 비쌀 때 맡겨 두면 내가 없어도 매일 팔아 준다. 전쟁 중이거나 적대 도시면 수입이 줄어든다.</div>`);
 }
 
 // ---------------- 대장간 탭 ----------------
@@ -80,7 +80,7 @@ export function renderSmith() {
   const as = P.autoSalv ?? -1;
   const bulk = [0, 1, 2].map(g => { const n = M.bulkTargets(s, g).length; return `<button class="sm" data-act="bulk-salv" data-g="${g}" ${n ? '' : 'disabled'}>${GRADES[g].name}${g ? '까지' : ''} 분해 ${n}</button>`; }).join('');
   return `<div class="sec">재료</div><div class="card">${mats}</div>
-    <div class="dim2" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·강적·신화 보스와 전설 장비 분해에서 얻는다.</div>
+    <div class="dim2 hint" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·강적·신화 보스와 전설 장비 분해에서 얻는다.</div>
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
     <div class="card">
       <div class="chips">${SLOT_TABS.map(([k, n]) => `<button class="sm ${bagF === k ? 'pri' : ''}" data-act="bag-f" data-f="${k}">${n}</button>`).join('')}
@@ -90,7 +90,7 @@ export function renderSmith() {
       <div class="dim2" style="margin-top:8px">자동 분해: 얻자마자 재료로 바꾼다</div>
       <div class="chips">${[[-1, '끔'], [0, '흔함'], [1, '좋음까지'], [2, '희귀까지']].map(([g, n]) => `<button class="sm ${as === g ? 'pri' : ''}" data-act="auto-salv" data-g="${g}">${n}</button>`).join('')}</div>
     </div>
-    <div class="dim2" style="margin:0 12px 6px">아이콘을 누르면 자세히 보고, 누구에게 끼우면 얼마나 세지는지 비교해 끼울 수 있다. 무기는 역할이 맞는 용병만, 장비 레벨 −${LV_GAP}부터 낀다.</div>
+    <div class="dim2 hint" style="margin:0 12px 6px">아이콘을 누르면 자세히 보고, 누구에게 끼우면 얼마나 세지는지 비교해 끼울 수 있다. 무기는 역할이 맞는 용병만, 장비 레벨 −${LV_GAP}부터 낀다.</div>
     <div class="sec">용병 장비 · 실패 없는 강화</div>${rows}`;
 }
 
@@ -194,7 +194,7 @@ export function setCard(u) {
   const L = M.setLines(u);
   const rows = SET_ORDER.map(k => { const c = L.find(x => x.k === k)?.c || 0, S2 = SETS[k];
     return `<div class="setrow ${c >= 3 ? 'on' : ''}"><b>${S2.icon} ${S2.name} ${c}/3</b><span class="${c >= 3 ? 'gold' : 'dim2'}">3개: ${S2.desc}</span></div>`; }).join('');
-  return `<div class="card setcard">${rows}<div class="dim2" style="font-size:11px">무기·투구·갑옷은 만들 때 계열을 고르고, 얻은 장비는 계열이 정해져 있다. 장신구는 종류마다 계열이 있다.</div></div>`;
+  return `<div class="card setcard">${rows}<div class="dim2 hint" style="font-size:11px">무기·투구·갑옷은 만들 때 계열을 고르고, 얻은 장비는 계열이 정해져 있다. 장신구는 종류마다 계열이 있다.</div></div>`;
 }
 function charmMaker(s, u) {
   const ok = s.player.gold >= CHARM_CRAFT.cost && Object.entries(CHARM_CRAFT.mats).every(([m, n]) => (s.player.mats[m] || 0) >= n);
@@ -273,7 +273,7 @@ export function openCaravanForm() {
       <label>한 번에 쓸 돈<select data-f="budget">${[1000, 3000, 5000, 10000, 20000].map(b => opt(b, won(b), d.budget)).join('')}</select></label>
       <label>호위 (도적 위험 12% → 3%)<select data-f="escort">${opt('', '없음', d.escort)}${bench.map(u => opt(u.uid, `${E.unitName(s, u)} Lv${u.lv}${s.party.includes(u.uid) ? ' (파티에서 빠짐)' : ''}`, d.escort)).join('')}</select></label>
     </div>
-    <div class="dim2" style="margin:6px 0">예상 이문은 내가 기억하는 시세 기준이다. 물건값은 출발할 때 내 돈에서 나간다.</div>
+    <div class="dim2 hint" style="margin:6px 0">예상 이문은 내가 기억하는 시세 기준이다. 물건값은 출발할 때 내 돈에서 나간다.</div>
     <button class="pri" style="width:100%" data-act="cv-create">꾸리기 ${won(CARAVAN.cost)}</button>`);
   document.querySelectorAll('#sheet select').forEach(sel => sel.onchange = () => {
     const f = sel.dataset.f;
