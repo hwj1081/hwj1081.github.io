@@ -131,7 +131,7 @@ export const MYTHIC = {
   garuda:    { hunt: 'krakatau', lv: toNewLv(100), m: 0.86, tale: '불의 섬 하늘에 금빛 큰 새가 맴돈다. 날갯짓 한 번에 바다가 뒤집힌다.' },
 };
 export const MYTHIC_NEED = 12;
-export const bossesBeaten = s => Object.keys(HUNTS).filter(h => !HUNTS[h].den && s.hunts[h]?.beaten).length;
+export const bossesBeaten = s => Object.keys(HUNTS).filter(h => !HUNTS[h].den && !HUNTS[h].field && s.hunts[h]?.beaten).length;
 export const mythicOpen = s => bossesBeaten(s) >= MYTHIC_NEED;
 export const mythicHere = s => mythicOpen(s) ? Object.keys(MYTHIC).filter(k => HUNTS[MYTHIC[k].hunt]?.city === s.player.city) : [];
 export function mythicFoes(k) {

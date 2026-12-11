@@ -1392,3 +1392,15 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .card.exev > button + .qguide, .card.exev > button + .needbox { margin-top: 8px; }
 .card.exev .qguide button, .card.exev .needbox button, .card.quest .needbox button { width: auto; flex-shrink: 0; }
 .card.exev .qguide .sp { min-width: 0; }
+.htier { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 99px; margin-right: 2px; vertical-align: 2px; border: 1px solid; }
+.htier.t1 { color: #a8d8a0; border-color: #5b8a55; }
+.htier.t2 { color: #9cc7e8; border-color: #4f7c9e; }
+.htier.t3 { color: #e8c98a; border-color: #a5813f; }
+.htier.t4 { color: #f0a090; border-color: #a64a3a; }
+/* 큰 글자가 좁은 화면 밖으로 나가지 않게 (대박 기회 등) */
+.big { font-size: min(68px, 12.5vw); letter-spacing: min(6px, 1vw); max-width: 94vw; }
+.big small { white-space: normal; width: min(88vw, 520px); margin: 6px auto 0; font-size: min(20px, 4.6vw); letter-spacing: 0; line-height: 1.35; word-break: keep-all; }
+/* 도착 도시 이름: 한 줄로 */
+.arrive { width: max-content; max-width: 96vw; }
+.arrive b { white-space: nowrap; font-size: min(44px, 11vw); letter-spacing: min(8px, 1.6vw); }
+.arrive small { white-space: nowrap; }

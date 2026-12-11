@@ -18,7 +18,7 @@ export function fameParts(s) {
     ['용병 레벨', Math.round(toOldLv(top) * 3)],
     ['도감', cx * 2],
     ['다녀간 도시', Object.keys(P.visited || {}).length * 5],
-    ['보스', Object.keys(HUNTS).filter(h => s.hunts?.[h]?.beaten).length * 12],
+    ['보스', Object.keys(HUNTS).filter(h => s.hunts?.[h]?.beaten).reduce((t, h) => t + (HUNTS[h].field ? 4 : 12), 0)],
     ['시련의 탑', (s.tower?.best || 0) * 2],
     ['관직', topRank(s) * 40],
     ['견문', (s.explore ? Object.keys(s.explore.seen || {}).length * 2 + Object.keys(s.explore.hid || {}).length * 6 + Object.keys(s.explore.nat || {}).length * 10 : 0)],

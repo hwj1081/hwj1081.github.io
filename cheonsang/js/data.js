@@ -753,6 +753,75 @@ export const HUNTS = {
   krakatau:  { name: '불의 섬',     city: 'banten',   lv: 86, foes: ['wisp', 'kuntilanak', 'leopard', 'cobra'],    boss: 'banaspati', bossLv: 100 },
   jungle:    { name: '루손 밀림',   city: 'luzon',    lv: 35, foes: ['croc', 'tikbalang', 'manananggal', 'monkey'], boss: 'aswang',   bossLv: 70 },
 };
+// v0.34 들판 사냥터: 도시마다 초급(1~10)·중급(11~25)·상급(26~48)·고급(49~) 네 단계가 모두 있도록 채운다.
+// [id, 도시, 이름, 옛 레벨, 주 무리(thief/beast/yokai), 우두머리 이름, 글자, 우두머리 바탕 적]
+// 우두머리는 바탕 적을 크게 키운 것(fb). 잡으면 현상금·공적. 적 도감 수에는 세지 않는다.
+const FIELD_HUNTS = [
+  ['gwanak', 'hanyang', '관악산 범골', 16, 'beast', '외눈 범', '虎', 'tiger'],
+  ['acha', 'hanyang', '아차산 옛 산성', 34, 'thief', '아차산 화적왕', '火', 'hwajeok'],
+  ['samgak', 'hanyang', '삼각산 귀곡', 55, 'yokai', '삼각산 산귀', '鬼', 'ghost'],
+  ['nakdong', 'busanpo', '낙동강 갈대밭', 18, 'thief', '갈대밭 수적 대장', '葦', 'bandit'],
+  ['yeongdo', 'busanpo', '영도 해식굴', 36, 'yokai', '영도 물귀신', '水', 'maiden'],
+  ['gadeok', 'busanpo', '가덕도 해적 요새', 58, 'thief', '가덕 해적 대장', '加', 'bandit_bow'],
+  ['moran', 'pyongyang', '모란봉 솔숲', 4, 'beast', '모란봉 늙은 늑대', '狼', 'wolf'],
+  ['daeseong', 'pyongyang', '대성산 옛 성', 20, 'thief', '대성산 화적 두목', '城', 'hwajeok'],
+  ['guwol', 'pyongyang', '구월산 깊은 골', 62, 'yokai', '구월산 산 그림자', '月', 'imp'],
+  ['galsup', 'uiju', '압록 강변 갈숲', 5, 'beast', '갈숲 멧돼지왕', '猪', 'boar'],
+  ['tonggun', 'uiju', '통군정 뒷산', 21, 'beast', '통군정 흑곰', '熊', 'bear'],
+  ['bongsu', 'uiju', '국경 폐봉수대', 64, 'yokai', '봉수대 원귀', '烽', 'ghost'],
+  ['lugou', 'beijing', '노구교 들판', 3, 'beast', '들개 무리 우두머리', '犬', 'wolf'],
+  ['badaling', 'beijing', '팔달령 장성', 38, 'thief', '장성 마적 두목', '長', 'bandit_horse'],
+  ['mingling', 'beijing', '명 십삼릉', 60, 'yokai', '능묘 강시왕', '陵', 'jiangshi'],
+  ['xuanwu', 'nanjing', '현무호 둑', 4, 'thief', '현무호 좀도둑 대장', '湖', 'greenwood'],
+  ['yuhua', 'nanjing', '우화대', 17, 'yokai', '우화대 여우 아씨', '狐', 'fox_spirit'],
+  ['qixia', 'nanjing', '서하산 절벽', 33, 'beast', '서하산 큰 구렁이', '蛇', 'python'],
+  ['xihu', 'hangzhou', '서호 물안개 둑', 3, 'yokai', '서호 물안개 귀신', '霧', 'ghost'],
+  ['tianmu', 'hangzhou', '천목산 운해', 66, 'beast', '천목산 백호', '白', 'tiger'],
+  ['zhujiang', 'guangzhou', '주강 부두', 5, 'thief', '부두 깡패 두목', '埠', 'greenwood'],
+  ['baiyun', 'guangzhou', '백운산', 19, 'beast', '백운산 구렁이', '蛇', 'python'],
+  ['luofu', 'guangzhou', '나부산 도관', 40, 'yokai', '나부산 요사한 여우', '道', 'fox_spirit'],
+  ['dejima', 'nagasaki', '데지마 뒷골목', 4, 'thief', '뒷골목 낭인', '浪', 'ronin'],
+  ['unzen', 'nagasaki', '운젠 지옥 온천', 37, 'yokai', '운젠 지옥 오니', '湯', 'oni'],
+  ['shimabara', 'nagasaki', '시마바라 폐성', 56, 'thief', '폐성 철포 대장', '砲', 'nobushi_gun'],
+  ['yodo', 'osaka', '요도강 둑', 4, 'yokai', '요도강 갓파 대장', '河', 'kappa'],
+  ['ikoma', 'osaka', '이코마산', 18, 'beast', '이코마 원숭이왕', '猿', 'monkey'],
+  ['kii', 'osaka', '기이 산길', 35, 'thief', '기이 노부시 대장', '紀', 'nobushi'],
+  ['kamo', 'kyoto', '가모강 둔치', 3, 'beast', '가모강 들개 대장', '犬', 'wolf'],
+  ['oe', 'kyoto', '오에산 귀신굴', 42, 'yokai', '오에산 오니 장수', '鬼', 'oni'],
+  ['hiei', 'kyoto', '히에이산 승병 요새', 58, 'thief', '히에이 승병 대장', '僧', 'ronin'],
+  ['sumida', 'edo', '스미다강 갈밭', 5, 'beast', '갈밭 멧돼지', '猪', 'boar'],
+  ['takao', 'edo', '다카오산', 22, 'yokai', '다카오 까마귀 덴구', '烏', 'crow_tengu'],
+  ['hakone', 'edo', '하코네 고개', 40, 'thief', '하코네 관문 도적', '關', 'nobushi_gun'],
+  ['pasture', 'geonju', '건주 목초지', 6, 'beast', '목초지 늑대왕', '狼', 'wolf'],
+  ['heuksu', 'geonju', '흑수 얼음벌판', 63, 'beast', '얼음벌판 큰곰', '冰', 'bear'],
+  ['coral', 'naha', '나하 산호 해변', 4, 'beast', '해변 큰 하부', '蛇', 'habu'],
+  ['zakimi', 'naha', '자키미 옛 성터', 36, 'yokai', '성터 마지문', '魔', 'mazimun'],
+  ['kerama', 'naha', '게라마 해적섬', 57, 'thief', '게라마 해적 두목', '帆', 'wako_gun'],
+  ['pasig', 'luzon', '파시그 강변', 5, 'beast', '강변 원숭이 대장', '猿', 'monkey'],
+  ['mangrove', 'luzon', '마닐라만 맹그로브', 20, 'beast', '맹그로브 늙은 악어', '鰐', 'croc'],
+  ['mayon', 'luzon', '마욘 화산', 68, 'yokai', '화산 틱발랑', '馬', 'tikbalang'],
+  ['hillgrave', 'macau', '마카오 언덕 묘지', 4, 'yokai', '언덕 묘지 귀신', '墓', 'ghost'],
+  ['taipa', 'macau', '타이파 섬', 18, 'beast', '타이파 구렁이', '蛇', 'python'],
+  ['smuggler', 'macau', '주강 어귀 밀수선', 38, 'thief', '밀수선 선장', '船', 'renegade'],
+  ['thubon', 'hoian', '투본강 나루', 5, 'thief', '나루 수적 대장', '渡', 'water_bandit'],
+  ['chamtower', 'hoian', '참족 옛 탑', 21, 'yokai', '옛 탑의 마다', '塔', 'ma_da'],
+  ['haivan', 'hoian', '하이반 고개', 39, 'beast', '하이반 표범', '豹', 'leopard'],
+  ['paddy', 'ayutthaya', '짜오프라야 논둑', 4, 'beast', '논둑 큰 코브라', '蛇', 'cobra'],
+  ['lopburi', 'ayutthaya', '롭부리 옛 사원', 19, 'yokai', '롭부리 피 폽', '廟', 'phi_pop'],
+  ['khaoyai', 'ayutthaya', '카오야이 밀림', 41, 'beast', '밀림 코끼리 왕', '象', 'wild_elephant'],
+  ['swamp', 'banten', '반텐 해안 습지', 5, 'beast', '습지 악어', '鰐', 'croc'],
+  ['sunda', 'banten', '순다 해협 암초', 22, 'thief', '해협 해적 대장', '峽', 'wako'],
+  ['ujungkulon', 'banten', '우중쿨론 밀림', 45, 'beast', '우중쿨론 표범', '豹', 'leopard'],
+];
+for (const [id, city, name, lv, fam, bname, mark, base] of FIELD_HUNTS) {
+  const R = REGION_FOES[CITIES[city].owner], B = ENEMIES[base];
+  const other = fam === 'yokai' ? 'beast' : fam === 'beast' ? 'thief' : 'beast';
+  const foes = [...new Set([...R[fam].slice(0, 3), R[other][0]])];
+  const bossLv = Math.min(95, lv + 12), fb = 'fb_' + id;
+  ENEMIES[fb] = { ...B, name: bname, mark, hp: Math.round(B.hp * 4.5), atk: Math.round(B.atk * 1.3), def: Math.round(B.def * 1.5),
+    boss: true, fb: true, chief: false, bounty: Math.max(800, Math.round(bossLv * 100 / 100) * 100), ab: [...new Set([...(B.ab || []), 'summon'])], summon: base };
+  HUNTS[id] = { name, city, lv, foes, boss: fb, bossLv, field: true, chief: lv >= 26 ? R.chief : undefined };
+}
 // 사냥터 레벨은 옛 눈금으로 적어 두고 새 눈금으로 바꿔 쓴다 (lv0: 옛 눈금, 보상 계산용)
 for (const H of Object.values(HUNTS)) { H.lv0 = H.lv; H.lv = toNewLv(H.lv); H.bossLv = toNewLv(H.bossLv); }
 export const HUNT_STAGES = 3;

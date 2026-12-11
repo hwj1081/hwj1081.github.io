@@ -239,10 +239,11 @@ function render() {
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const chgSeen = () => seenVer() === CHANGES.v || lsGet('cheonsang.seenChg') === CHG_KEY || S.player.seenChg === CHG_KEY;
-const CHANGES = { v: '0.33', html: `<h3>바뀐 곳 (v0.33)</h3>
-  <p><b>계절과 날씨</b> — 봄·여름·가을·겨울이 돌고 도시마다 날씨가 있다. 머리의 날씨 칩을 누르면 계절 시세·제철 사냥감·이웃 도시 내일 날씨를 볼 수 있다.</p>
-  <p>· 시세: 겨울 모피·쌀↑, 가을 쌀↓, 봄 햇차↓·비단↑, 여름 소금·약재↑ (남쪽 바다 도시는 절반)<br>· 길: 비 10%·눈 15%로 하루 지체, 안개 낀 날 습격↑, 여름 태풍철 풍랑↑<br>· 전투: 비 사격 −10%, 눈 속도 −8%, 안개 돌격 +5%<br>· 제철 사냥감이 섞이면 돈 +25%, 절기 행사(삼짇날·단오 씨름·칠석·동지 팥죽)는 주점에서</p>
-  <p><b>운영</b> — 관리자 기간 이벤트(경험치·돈·드롭·장사 이익 배수)가 열리면 화면 위에 띠가 뜬다.</p>` };
+const CHANGES = { v: '0.34', html: `<h3>바뀐 곳 (v0.34)</h3>
+  <p><b>사냥터 55곳 추가</b> — 이제 모든 도시에 <b>초급·중급·상급·고급</b> 사냥터가 다 있다. 지도 탭의 사냥터 카드에 등급과 「버거움·쉬움」 표시가 붙는다.</p>
+  <p><b>우두머리</b> — 새 사냥터는 세 번 이기면 우두머리가 나온다. 잡으면 현상금·공적·장비. 기존 보스보다 조금 수월하다.</p>
+  <p><b>길 안내·물건 사기</b> — 견문 사건과 배달 의뢰에 모자란 물건을 바로 사는 버튼과 가야 할 도시 길 안내가 저절로 붙는다. 견문 탭에 「다른 도시 사건」 목록.</p>
+  <p class="dim2">대박 기회 글자가 화면 밖으로 나가던 것, 도착한 도시 이름이 두 줄로 나오던 것을 고쳤다.</p>` };
 const CHG_KEY = (h => { for (const ch of CHANGES.html.replace(/<[^>]+>|\s+/g, '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'c' + (h >>> 0).toString(36); })(7);
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
@@ -534,18 +535,21 @@ function renderMap() {
       ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;
   }).join('');
-  const nearHunt = Object.entries(HUNTS).filter(([, H]) => H.city === here);
+  const nearHunt = Object.entries(HUNTS).filter(([, H]) => H.city === here).sort((a, b) => a[1].lv0 - b[1].lv0);
+  const tierOf = H => H.lv0 <= 10 ? ['초급', 't1'] : H.lv0 <= 25 ? ['중급', 't2'] : H.lv0 <= 48 ? ['상급', 't3'] : ['고급', 't4'];
+  const myLv = Math.max(1, ...E.partyUnits(S).map(u => u.lv));
   const sight = S.sightings.filter(x => x.known);
   const huntCards = nearHunt.map(([h, H]) => {
     const st = S.hunts[h], bossOk = E.bossAvailable(S, h);
-    return `<div class="card"><div class="hunt"><div class="sp"><h4>${esc(H.name)}</h4>
-      <div class="stat">적 레벨 ${Math.round(shiftLv(H.lv, st.stage * 2))} 안팎 · ${H.den ? '두령' : '보스'} ${esc(E.foeName(H.boss))} Lv${H.bossLv}</div>
+    const [tn, tc] = tierOf(H), bossWord = H.den ? '두령' : H.field ? '우두머리' : '보스', fit = H.lv > myLv + 8 ? ' <span class="tag war">버거움</span>' : H.lv < myLv - 25 ? ' <span class="tag">쉬움</span>' : '';
+    return `<div class="card"><div class="hunt"><div class="sp"><h4><span class="htier ${tc}">${tn}</span> ${esc(H.name)}${fit}</h4>
+      <div class="stat">적 레벨 ${Math.round(shiftLv(H.lv, st.stage * 2))} 안팎 · ${bossWord} ${esc(E.foeName(H.boss))} Lv${H.bossLv}${st.beaten ? ' ✓' : ''}</div>
       <div class="dim2">${H.foes.map(f => esc(ENEMIES[f].name)).join(' · ')}${H.chief ? ` · 두목 ${esc(ENEMIES[H.chief].name)}` : ''}</div>
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
-      <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${H.den ? '두령' : '보스'} 도전</button></div></div>
+      <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${bossWord} 도전</button></div></div>
       ${LV.huntExtras(h)}
-      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령이' : '보스가'} 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
+      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령이' : H.field ? '우두머리가' : '보스가'} 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
@@ -652,7 +656,7 @@ function codexSection() {
 }
 // 적 도감: 쓰러뜨린 적과 그 수. 누르면 자세히
 function bestiarySection() {
-  const B = S.bestiary || {}, ids = Object.keys(ENEMIES);
+  const B = S.bestiary || {}, ids = Object.keys(ENEMIES).filter(e => !ENEMIES[e].fb);
   const seen = ids.filter(e => B[e]).length;
   const groups = Object.entries(FOE_FAMS).map(([fam, nm]) => {
     const list = ids.filter(e => ENEMIES[e].fam === fam);

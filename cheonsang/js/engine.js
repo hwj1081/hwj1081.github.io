@@ -1132,12 +1132,13 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   }
   const lvSum = enemies.reduce((t, e) => t + toOldLv(e.lv) * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
   // 적 도감
-  const known = Object.keys(s.bestiary).length;
+  const bk = () => Object.keys(s.bestiary).filter(k => ENEMIES[k] && !ENEMIES[k].fb).length, BEAST_N = Object.keys(ENEMIES).filter(k => !ENEMIES[k].fb).length;   // 들판 우두머리(fb)는 도감 수에 안 센다
+  const known = bk();
   for (const e of enemies) if (ENEMIES[e.eid]) s.bestiary[e.eid] = (s.bestiary[e.eid] || 0) + 1;
-  const seen = Object.keys(s.bestiary).length;
-  if (seen > known) (out.notes ??= []).push(`적 도감에 ${seen - known}종이 새로 올랐다. (${seen}/${Object.keys(ENEMIES).length})`);
+  const seen = bk();
+  if (seen > known) (out.notes ??= []).push(`적 도감에 ${seen - known}종이 새로 올랐다. (${seen}/${BEAST_N})`);
   if (seen >= 20) unlock(s, 'beast20');
-  if (seen >= Object.keys(ENEMIES).length) unlock(s, 'beast_all');
+  if (seen >= BEAST_N) unlock(s, 'beast_all');
   const seasonal = enemies.some(e => e.season);
   out.exp = Math.round(lvSum * 4 * evMul('exp'));
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * (seasonal ? 1.25 : 1) * evMul('gold'));
@@ -1164,10 +1165,11 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (!UNITS[bossId]) {   // 산채 두령: 현상금과 공적
       const B = ENEMIES[bossId], f = CITIES[HUNTS[ctx.hunt].city].owner;
       s.player.gold += B.bounty; out.gold += B.bounty;
-      s.player.merit[f] = (s.player.merit[f] || 0) + 25; out.merit = 25;
-      (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${B.bounty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +25.`);
+      const fld = !!HUNTS[ctx.hunt].field, mr = fld ? 10 : 25;   // 들판 우두머리는 공적이 적다
+      s.player.merit[f] = (s.player.merit[f] || 0) + mr; out.merit = mr;
+      (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${B.bounty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +${mr}.`);
       const ck = pick(Object.keys(CHARMS).filter(k => !CHARMS[k].legend));
-      if (Math.random() < 0.5 && toBag(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`산채 창고에서 「${CHARMS[ck].name} +1」을 찾았다.`);
+      if (Math.random() < (fld ? 0.25 : 0.5) && toBag(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`${fld ? '우두머리 굴' : '산채 창고'}에서 「${CHARMS[ck].name} +1」을 찾았다.`);
       battleDrops(s, ctx, enemies, out, 'den');
       st.beaten = true; st.stage = 0;
       s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
