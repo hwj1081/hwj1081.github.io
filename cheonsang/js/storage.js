@@ -17,8 +17,10 @@ export const localLoadSeason = () => localLoad(SEASON_KEY);
 function localSave(json, key = KEY) { try { localStorage.setItem(key, json); } catch (e) { /* 저장 불가한 환경 */ } }
 export function wipeSeason() { try { localStorage.removeItem(SEASON_KEY); } catch (e) { /* */ } }
 
+let locked = false;   // 기록 코드로 가져온 뒤 다시 열 때까지: 지금 화면의 옛 기록이 덮어쓰지 않게
+export function replaceSave(json) { locked = true; clearTimeout(timer); localSave(json); pending = json; push(); }
 export function save(s) {
-  if (!s) return;
+  if (!s || locked) return;
   s.savedAt = Date.now();
   const json = JSON.stringify(s);
   localSave(json);
@@ -48,6 +50,7 @@ export function wipe() {
 export function watchLeave(current) {
   getState = current;
   const flush = () => {
+    if (locked) return;
     const s = getState();
     if (s) { s.savedAt = Date.now(); const json = JSON.stringify(s); localSave(json); pending = json; if (hook) try { hook(json, true); } catch (e) { /* */ } }
     clearTimeout(timer); push();

@@ -5,7 +5,7 @@ import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
 import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
 import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE, WEAK_OF } from './battle.js';
-import { setSaveHook, wipeSeason, localLoadSeason } from './storage.js';
+import { setSaveHook, wipeSeason, localLoadSeason, replaceSave } from './storage.js';
 import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
@@ -40,11 +40,57 @@ const errText = e => {
   if (c.includes('popup-closed') || c.includes('cancelled-popup')) return '로그인 창을 닫았다.';
   if (c.includes('network') || c.includes('unavailable')) return '인터넷에 연결되지 않았다.';
   if (c.includes('permission')) return '권한이 없다. (접근 규칙을 확인해 주세요)';
-  if (c.includes('unauthorized-domain')) return '이 주소는 로그인 허용 도메인에 없다.';
+  if (c.includes('unauthorized-domain')) return '이 주소에서는 구글 로그인을 쓸 수 없다. 아래 「브라우저로 열기」를 눌러 주세요.';
+  if (c.includes('internal-error') || c.includes('web-storage') || c.includes('operation-not-supported')) return '이 화면에서는 구글 로그인 창이 열리지 않는다. 아래 「브라우저로 열기」로 크롬·사파리에서 열어 주세요.';
   return e?.message ? String(e.message).slice(0, 80) : '알 수 없는 오류';
 };
 
 export const signedIn = () => !!user;
+// 로그인이 안 되는 곳 (v0.26.1): 다른 페이지 안(Claude 아티팩트 등)이나 앱 안 브라우저(카카오톡·인스타 등)
+const PAGE_URL = 'https://hwj1081.github.io/cheonsang/';
+function loginEnv() {
+  let framed = false; try { framed = window.top !== window.self; } catch (e) { framed = true; }
+  const ok = /(^|\.)github\.io$|^localhost$|^127\.|^game\.test$/.test(location.hostname);
+  if (framed || !ok) return 'frame';
+  if (/KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent || '')) return 'inapp';
+  return '';
+}
+function openOutside() {
+  const ua = navigator.userAgent || '', url = location.hostname.endsWith('github.io') ? location.origin + location.pathname : PAGE_URL;
+  if (/KAKAOTALK/i.test(ua)) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return; }
+  if (/Android/i.test(ua) && loginEnv() === 'inapp') { location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`; return; }
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) toast('새 창이 막혔다. 주소를 복사해 브라우저에 붙여 넣어 주세요.', 4500);
+}
+// 기록 코드: 저장을 글자로 옮긴다 (로그인이 안 되는 곳에서 하던 기록을 브라우저로 가져갈 때)
+const CODE_HEAD = 'CHS1:';
+let codeText = '';
+document.addEventListener('input', e => { if (e.target.id === 'savecode-in') codeText = e.target.value; }, true);
+async function copySaveCode() {
+  const S = ctx.getS() || E.load();
+  if (!S) { toast('옮길 기록이 없다.'); return; }
+  const code = CODE_HEAD + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  let done = false;
+  try { await navigator.clipboard.writeText(code); done = true; } catch (e) { /* 막힌 곳: 직접 복사 */ }
+  modal(`<h3>기록 코드</h3><p>${done ? '복사했다. ' : ''}브라우저에서 연 천상의 동료 탭 › 「기록 코드 붙여넣기」에 넣으면 이 기록이 그대로 옮겨진다.</p>
+    <textarea readonly rows="4" style="width:100%;font-size:11px" onclick="this.select()">${esc(code)}</textarea>
+    <p class="dim2">${done ? '' : '눌러서 모두 고른 뒤 복사해 주세요. '}길이 ${code.length.toLocaleString()}자</p>`);
+}
+async function pasteSaveCode() {
+  codeText = '';
+  const ok = await modal(`<h3>기록 코드 붙여넣기</h3><textarea id="savecode-in" rows="4" style="width:100%;font-size:11px" placeholder="CHS1:로 시작하는 코드"></textarea>
+    <p class="dim2">이 기기의 지금 기록은 코드의 기록으로 바뀐다.</p>`, [{ label: '취소', value: false }, { label: '가져오기', cls: 'warn', value: true }]);
+  if (!ok) return;
+  const t = codeText.trim().replace(/\s+/g, '');
+  let sv = null;
+  try { sv = JSON.parse(decodeURIComponent(escape(atob(t.startsWith(CODE_HEAD) ? t.slice(CODE_HEAD.length) : t)))); } catch (e) { /* */ }
+  if (!sv?.player || !Array.isArray(sv.units)) { toast('코드가 맞지 않다. 처음부터 끝까지 모두 붙여 넣어 주세요.', 4000); return; }
+  delete sv.owner;
+  try { localStorage.setItem('cheonsang.__t', '1'); localStorage.removeItem('cheonsang.__t'); } catch (e) { toast('저장할 수 없는 환경이다.'); return; }
+  replaceSave(JSON.stringify(sv));
+  toast(`${sv.player.name} 상단의 기록을 가져왔다.`);
+  setTimeout(() => location.reload(), 600);
+}
 export const myUid = () => user?.uid || null;
 
 // ---------- 시작 ----------
@@ -94,7 +140,7 @@ export async function login() {
     ls.set(K_ON, '1');
     busy = false;
     await afterLogin(true);
-  } catch (e) { toast(errText(e)); }
+  } catch (e) { lastErr = errText(e); toast(lastErr, 4500); }
   busy = false; ctx.render();
 }
 
@@ -1549,12 +1595,17 @@ function coopHtml() {
 export function render() {
   const S = ctx.getS();
   if (!user) {
+    const env = loginEnv();
     return `<div class="sec">동료 (온라인)</div>
       <div class="card" style="display:grid;gap:8px">
         <p style="margin:0">구글 계정으로 로그인하면 기록이 클라우드에 저장되어 폰과 PC를 오갈 수 있고, 로그인한 모두와 한 세상에서 순위를 겨루고 선물·레이드·시즌·협동 전투를 함께 할 수 있다.</p>
         <p class="dim2" style="margin:0">혼자 하기는 로그인하지 않아도 지금처럼 된다.</p>
-        <button class="pri" data-act="on-login" ${busy ? 'disabled' : ''}>${busy ? '연결 중…' : '구글로 로그인'}</button>
+        ${env ? `<div class="card" style="border-left:3px solid var(--gold);margin:0;display:grid;gap:6px"><b>${env === 'frame' ? '여기서는 구글 로그인이 열리지 않는다' : '앱 안 브라우저에서는 구글이 로그인을 막는다'}</b>
+          <span class="dim2">크롬·사파리에서 <b>${esc(PAGE_URL.replace('https://', ''))}</b>을(를) 열어 로그인해 주세요. 여기서 하던 기록은 「기록 코드 복사」로 옮겨 갈 수 있다.</span>
+          <div class="two"><button class="pri" data-act="on-outside">브라우저로 열기</button><button data-act="on-code-copy">기록 코드 복사</button></div></div>` : ''}
+        <button class="${env ? '' : 'pri'}" data-act="on-login" ${busy ? 'disabled' : ''}>${busy ? '연결 중…' : env ? '그래도 로그인 해 보기' : '구글로 로그인'}</button>
         ${lastErr ? `<div class="dim2">${esc(lastErr)}</div>` : ''}
+        <div class="row" style="gap:6px;flex-wrap:wrap">${env ? '' : '<button class="sm" data-act="on-code-copy">기록 코드 복사</button>'}<button class="sm" data-act="on-code-paste">기록 코드 붙여넣기</button><span class="dim2 sp" style="font-size:11px">다른 기기·브라우저로 기록 옮기기</span></div>
       </div>`;
   }
   const st = cloudState(S);
@@ -1638,6 +1689,9 @@ export async function handle(a, el) {
   if (a.startsWith('un-')) return user ? UN.handle(a, el) : true;
   switch (a) {
     case 'on-login': await login(); return true;
+    case 'on-outside': openOutside(); return true;
+    case 'on-code-copy': await copySaveCode(); return true;
+    case 'on-code-paste': await pasteSaveCode(); return true;
     case 'on-logout': await logout(); return true;
     case 'on-refresh': await run(() => refresh(false)); return true;
     case 'on-crest': await pickCrest(); return true;
