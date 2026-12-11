@@ -2,7 +2,7 @@
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS,
-  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS,
+  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
@@ -36,7 +36,7 @@ let lastTab = null;
 let traveling = false;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
-LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit() });
+LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit(), openUnit: uid => openUnit(uid) });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
@@ -99,8 +99,8 @@ function renderCreate() {
     <div class="opts">${opt('gender', 'm', '남')}${opt('gender', 'f', '여')}</div>
     <h3>직업</h3>
     <div class="opts">${Object.entries(JOBS).map(([k, j]) => opt('job', k, j.name, j.desc)).join('')}</div>
-    <h3>상인 특기</h3>
-    <div class="opts">${Object.entries(PERKS).map(([k, p]) => opt('perk', k, p.name, p.desc)).join('')}</div>
+    <h3>상인 특기 <small class="dim2">상단 등급이 오를수록 강해진다 · 나중에 관아에서 바꿀 수 있다</small></h3>
+    <div class="opts perkopts">${Object.entries(PERKS).map(([k, p]) => opt('perk', k, `${p.icon} ${p.name}`, perkText(k, 0))).join('')}</div>
     <div class="preview">
       ${portrait(`hero_${d.gender}_${d.job}`, { nation: 'hero', cls: UNITS['hero_' + d.job].cls, mark: '主' })}
       <div class="sp"><b class="serif" style="font-size:20px">${esc(d.name || '이름 없음')}</b><div class="muted">${FACTIONS[d.nation].name} 출신 ${JOBS[d.job].name}<br>특기: ${PERKS[d.perk].name}</div></div>
@@ -188,14 +188,21 @@ function render() {
     const rr = E.rankRewards(S);
     const gr = rr.length ? [] : GR.gradeRewards(S);   // 상단 등급이 오르면 큰 연출 (v0.20)
     if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); setTimeout(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
-      setTimeout(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${gr.map(x => itemsHtml(x.items)).join('')}
+      setTimeout(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${PERKS[S.player.perk] ? `<p>특기 「${esc(PERKS[S.player.perk].name)}」: ${esc(perkText(S.player.perk, S.player.gradeGot))}</p>` : ''}${gr.map(x => itemsHtml(x.items)).join('')}
         ${G.next ? `<p class="dim2">다음 등급 「${esc(G.nextName)}」까지 명성 ${G.next - G.fame}. 재산·업적·용병 레벨·도감·보스·탑·관직이 모두 명성이 된다.</p>` : ''}`), 1400); }, 500); }
     if (rr.length) { E.save(S); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`), 600); }
   }
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.27', html: `<h3>바뀐 곳 (v0.27)</h3>
+const CHANGES = { v: '0.28', html: `<h3>바뀐 곳 (v0.28)</h3>
+  <p><b>상인 특기 6종</b> — 흥정·발 빠름·소문통·무예를 고쳐 쓰고 <b>짐꾼</b>(수레 짐칸)·<b>인망</b>(용병값·월급)을 더했다. 모두 상단 등급이 오를수록 강해진다. 관아 › 명성에서 지금 특기와 효과를 보고, 돈을 내고 바꿀 수 있다.</p>
+  <p><b>시세 등락</b> — 늘 0%로 나오던 「어제 대비」를 「지난번 본 값 대비」로 고쳤다. 처음 온 도시는 「처음」.</p>
+  <p><b>시장 목록</b> — 한 줄로 작게. 가진 물건 → 다른 곳에서 비싼 물건 → 특산품 순으로 위에 온다.</p>
+  <p><b>특산품 독점</b> — 관아에서 시장 물건 창으로 옮겼다. 관직이 모자라면 보이지 않는다.</p>
+  <p><b>일행 화면</b> — 특훈은 「모두 +1」 한 줄과 용병 창 안의 단추로. 대기 용병 목록은 처음에 접혀 있다.</p>
+  <p><b>비용 재조정</b> — 소문·뱃삯은 상단 등급에 따라 오르고(최대 10배), 교역대는 비용·짐칸·유지비가 함께 커진다(최대 5.5배).</p>
+  <h3>v0.27</h3>
   <p><b>새 지도</b> — 조선·명·일본을 크게 그리고 남방은 아래에 모아 붙인 게임 지도로 바꿨다. 도시 사이가 넓어져 누르기 쉽고, 나라 이름이 지도 위에 보인다. (지금 지도는 임시 그림 — 손으로 그린 지도가 오면 바뀐다)</p>
   <h3>v0.26</h3>
   <p><b>상단 연맹</b> — 동료 › 연맹. 5만냥으로 연맹을 세우거나 목록에서 들어간다(닫힌 연맹은 신청 → 맹주·부맹주가 받아 줌). 맹주·부맹주·맹원.</p>
@@ -238,7 +245,7 @@ function subBar() {
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
+const FOLD_SHUT = /나라별 관계|특산품 독점|^대기 중|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -271,7 +278,7 @@ document.addEventListener('toggle', e => {
 function goodTags(c, g) {
   const m = PRICE_MULT[c][g];
   let t = '';
-  if (m < 0.9) t += '<span class="tag sp">특산</span>';
+  if (m < 0.9) t += E.hasMonopoly(S, c, g) ? '<span class="tag gold">독점</span>' : '<span class="tag sp">특산</span>';
   else if (m >= 1.6) t += '<span class="tag rare">귀함</span>';
   if (WAR_BOOM[g] && E.warOf(S, S.cities[c].owner)) t += '<span class="tag war">전쟁특수</span>';
   const ev = S.events.find(e => e.city === c && e.goods[g] && e.start <= S.day && S.day < e.end);
@@ -281,24 +288,26 @@ function goodTags(c, g) {
 function renderMarket() {
   const c = S.player.city, C = S.cities[c];
   const n = E.cartNext(S);
-  const rows = Object.keys(GOODS).map(g => {
-    const p = E.priceAt(S, c, g), prev = C.prev[g] || p, d = Math.round((p - prev) / prev * 100);
+  // v0.28: 등락은 「지난번에 본 값」 대비. 가진 것 → 다른 곳에서 비싼 것 → 특산·사건 → 나머지 순으로
+  const rows = Object.keys(GOODS).map((g, i) => {
+    const p = E.priceAt(S, c, g), prev = C.prev?.[g], d = prev ? Math.round((p - prev) / prev * 100) : null;
     const own = S.player.cargo[g];
     // 기억하는 다른 도시 중 가장 비싸게 팔리는 곳 (여기보다 15% 넘게 비쌀 때만)
     let best = null;
     for (const [k, m] of Object.entries(S.memory || {})) { const v = m?.prices?.[g]; if (k !== c && v && (!best || v > best.v)) best = { k, v }; }
     const hint = best && best.v > p * 1.15 ? `<em class="besthint">→ ${esc(CITIES[best.k]?.name || '')} ${won(best.v)}</em>` : '';
-    return `<button class="good" data-act="good" data-g="${g}">
+    const tags = goodTags(c, g), key = own ? 0 : hint ? 1 : tags ? 2 : 3;
+    return { key, i, html: `<button class="good cmp" data-act="good" data-g="${g}">
       <div class="gico">${GOODS[g].icon}</div>
-      <div class="gname"><b>${GOODS[g].name}</b>${goodTags(c, g)}<small>${own ? `보유 ${own.q}개 · 평균 ${won(own.cost)}` : `재고 ${Math.round(C.stock[g])}`}${hint}</small></div>
-      <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d > 0 ? '▲' : d < 0 ? '▼' : '–'} ${Math.abs(d)}%</small></div>
-    </button>`;
-  }).join('');
+      <div class="gname"><b>${GOODS[g].name}</b>${tags}<small>${own ? `<span class="own">보유 ${own.q}개 · 평균 ${won(own.cost)}</span>` : `재고 ${Math.round(C.stock[g])}`}${hint}</small></div>
+      <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d == null ? '처음' : d ? `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%` : '그대로'}</small></div>
+    </button>` };
+  }).sort((a, b) => a.key - b.key || a.i - b.i).map(r => r.html).join('');
   return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}${ON.goalCard(S, true)}${ON.siegeHtml(S, true)}
-    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>`;
+    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>`;
 }
 
 // ---------------- 장(章) 이야기 · 지금 할 일 (v0.23) ----------------
@@ -348,7 +357,7 @@ function openGood(g, keepQ = false) {
       <button class="pri" data-act="buy" data-g="${g}" ${gq < 1 || gq > maxB ? 'disabled' : ''}>사기<small>${gq > 0 ? won(buyT) : '-'}</small></button>
       <button data-act="sell" data-g="${g}" ${sellQ < 1 ? 'disabled' : ''}>팔기 ${sellQ ? sellQ + '개' : ''}<small>${sellQ ? `${won(sellT)} · <span class="${profit >= 0 ? 'up' : 'dn'}">${profit >= 0 ? '+' : ''}${profit.toLocaleString()}</span>` : '-'}</small></button>
     </div>
-    ${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
+    ${XT.monopolyLine(g)}${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
     <div class="sec" style="margin:16px 0 4px">기억하는 다른 도시 시세</div>
     ${mems.length ? `<div class="mem">${mems.map(o => `<span>${CITIES[o.x].name}</span><span class="num ${o === best ? 'best' : ''}">${won(o.m.prices[g])}</span><span class="dim2">${S.day - o.m.day}일 전</span>`).join('')}</div>` : '<div class="dim2">아직 다른 도시에 가 보지 않았다.</div>'}
     <div class="dim2" style="margin-top:8px">많이 사면 값이 오르고, 많이 팔면 값이 내려간다. 팔 때 세금 ${Math.round(E.taxRate(S, c) * 100)}%.</div>`);
@@ -363,14 +372,14 @@ const CHATTER = [
 function renderTavern() {
   const c = S.player.city, C = S.cities[c];
   const rivalsHere = S.rivals.filter(r => r.city === c && !r.travel).map(r => RIVALS.find(x => x.id === r.id));
-  const free = S.player.perk === 'ears' && !S.player.freeRumor[c];
+  const free = E.freeRumorHere(S);
   const offers = C.tavern.map((o, i) => {
     const T = UNITS[o.tid], st = E.unitStats(S, { tid: o.tid, lv: o.lv, promoted: false });
     return `<div class="offer ${T.rarity === 3 ? 'r3' : ''} ${o.wander ? 'wander' : ''}">${portrait(o.tid, T)}
       <div class="sp">${o.wander ? '<div class="wtag">떠돌이 장수 · 열흘 안에 떠남</div>' : ''}<b>${esc(T.name)}</b> ${stars(T.rarity)} <span class="dim2">${RARITY[T.rarity]}</span>
         <div class="stat">${roleTag(T)} · Lv${o.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def}</div>
         <div class="stat">필살기 「${SKILLS[T.skill].name}」 · 월급 ${won(T.wage)}</div></div>
-      <button class="pri sm" data-act="hire" data-i="${i}">${won(E.hirePrice(o))}</button></div>`;
+      <button class="pri sm" data-act="hire" data-i="${i}">${won(E.hirePrice(o, S))}</button></div>`;
   }).join('');
   return `<div class="sec">주모와 객주</div>
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
@@ -502,7 +511,7 @@ function renderMap() {
       <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${MAP_LABELS.map(([t, x, y, sz, v, sea]) => `<text class="natl ${sea ? 'sea' : ''}" x="${x}" y="${y}" font-size="${sz}" text-anchor="middle">${v ? [...t].map((ch, i) => `<tspan x="${x}" dy="${i ? sz * 1.05 : 0}">${ch}</tspan>`).join('') : t}</text>`).join('')}
       ${routes}${cities}</svg></div></div>
-    <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
+    <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 ${won(E.ferryFee(S))}).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
@@ -632,12 +641,13 @@ function renderCompany() {
     ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (동료 탭)</div>` : ''}
     <div class="presets">${Object.entries(E.PRESETS).map(([k, nm]) => { const p = S.presets?.[k];
       return `<div class="pre"><b>${nm} <span class="dim2">${p ? `${p.length}명` : '빈 칸'}</span></b><div class="prb"><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>적용</button><button class="sm" data-act="pre-save" data-k="${k}">저장</button></div></div>`; }).join('')}</div>${unitGrid(party)}
+    ${LV.renderTrain()}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
       ${bench.length ? unitGrid(bench) : '<div class="empty">조건에 맞는 용병이 없다.</div>'}` : ''}
     <div class="dim2 hint" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
-    ${LV.renderTrain()}`;
+`;
 }
 function gradeCard() {
   const G = GR.gradeOf(S), parts = GR.fameParts(S);
@@ -646,10 +656,25 @@ function gradeCard() {
     <div class="dim2" style="margin-top:4px">${G.next ? `다음 「${esc(G.nextName)}」까지 ${(G.next - G.fame).toLocaleString()} · 오를 때마다 포상 상자` : '가장 높은 등급이다.'}</div>
     <div class="gparts">${parts.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div></div>`;
 }
+// 상인 특기 (v0.28): 지금 효과와 다음 등급의 효과, 바꾸기
+function perkCard() {
+  const k = S.player.perk, P = PERKS[k], g = S.player.gradeGot || 0;
+  if (!P) return '';
+  const nx = g < 9 && perkValue(k, g + 1) !== perkValue(k, g) ? perkText(k, g + 1) : '';
+  return `<div class="card perkcard"><div class="row"><span class="perkico">${P.icon}</span><span class="sp"><span class="dim2">상인 특기</span><br><b class="serif" style="font-size:17px">${esc(P.name)}</b></span>
+    <button class="sm" data-act="perk-menu">바꾸기</button></div>
+    <div style="margin-top:6px">${esc(perkText(k, g))}</div>${nx ? `<div class="dim2" style="margin-top:3px">다음 등급: ${esc(nx)}</div>` : ''}</div>`;
+}
+function perkMenu() {
+  const g = S.player.gradeGot || 0, cost = E.perkChangeCost(S);
+  openSheet(`<h3>상인 특기 바꾸기</h3><p class="dim2">바꾸는 값 ${won(cost)} (상단 등급에 따라 오른다). 효과는 지금 등급 기준.</p>
+    <div class="opts perkopts">${Object.entries(PERKS).map(([k, p]) => `<button class="opt ${k === S.player.perk ? 'on' : ''}" data-act="perk-pick" data-k="${k}" ${k === S.player.perk ? 'disabled' : ''}><b>${p.icon} ${esc(p.name)}${k === S.player.perk ? ' (지금)' : ''}</b><span>${esc(perkText(k, g))}</span></button>`).join('')}</div>
+    <button style="width:100%;margin-top:10px" data-act="close-sheet">닫기</button>`);
+}
 function renderRecord() {
   const rank = E.ranking(S);
   const nAch = ACHIEVEMENTS.filter(a => S.player.ach[a.id] !== undefined).length;
-  return `${ON.crestBanner(S)}${gradeCard()}${XT.goalCard()}
+  return `${ON.crestBanner(S)}${gradeCard()}${perkCard()}${XT.goalCard()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
@@ -767,6 +792,7 @@ function openUnit(uid) {
       <button class="warn" data-act="dismiss" data-u="${uid}">내보내기</button></div>`}
     <div class="two"><button data-act="row" data-u="${uid}">${row === 'f' ? '뒷줄로 옮기기' : '앞줄로 옮기기'}<small>앞·뒷줄 각 ${E.ROW_MAX}명${inParty || hero ? ` · 지금 앞 ${E.rowCount(S, 'f')} 뒤 ${E.rowCount(S, 'b')}` : ''}</small></button>
     <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
+    ${LV.trainButton(u)}
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>${hero ? `「${esc(PROMOTE_NAME[u.tid])}」(으)로` : '정예로'} 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
     ${canLeg ? legendBlock(u) : ''}
@@ -917,11 +943,19 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'cart': { if (fail(E.upgradeCart(S))) break; sfx.coin(); toast(`수레를 늘렸다. 이제 ${E.cartCap(S)}개까지 싣는다.`); render(); break; }
+    case 'perk-menu': perkMenu(); break;
+    case 'perk-pick': {
+      const k = el.dataset.k, cost = E.perkChangeCost(S);
+      closeSheet();
+      modal(`<h3>특기 바꾸기</h3><p>「${esc(PERKS[S.player.perk]?.name || '')}」${jo(PERKS[S.player.perk]?.name || '', '을', '를').slice(-1)} 버리고 「${esc(PERKS[k].name)}」${jo(PERKS[k].name, '으로', '로').replace(PERKS[k].name, '')} 바꿀까? ${won(cost)}이 든다.</p><p class="dim2">${esc(perkText(k, S.player.gradeGot || 0))}</p>`, [{ label: '그만두기', value: false }, { label: `바꾸기 ${won(cost)}`, cls: 'pri', value: true }])
+        .then(ok => { if (!ok) return; if (fail(E.changePerk(S, k))) return; sfx.coin(); E.save(S); toast(`특기가 「${PERKS[k].name}」${jo(PERKS[k].name, '으로', '로').replace(PERKS[k].name, '')} 바뀌었다.`); render(); });
+      break;
+    }
     case 'rumor': {
       const free = !!el.dataset.free;
       const r = E.buyRumor(S, free);
       if (fail(r.err)) break;
-      if (free) S.player.freeRumor[S.player.city] = true;
+      if (free) S.player.freeRumor[S.player.city] = S.day;
       lastRumor = r.text; sfx.tap(); render(); break;
     }
     case 'hire': {

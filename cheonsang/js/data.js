@@ -756,12 +756,21 @@ export const JOBS = {
   taoist: { name: '도사', desc: '술법으로 적 전체 공격. 필살기 뇌전부' },
 };
 
+// 상인 특기 (v0.28): 6종. 효과는 상단 등급(0~9)에 따라 lo→hi로 자란다. perkValue(k, g)가 지금 수치
 export const PERKS = {
-  haggle: { name: '흥정',   desc: '살 때 5% 싸게, 팔 때 5% 비싸게' },
-  swift:  { name: '발 빠름', desc: '육로 이동 일수 25% 단축' },
-  ears:   { name: '소문통', desc: '소문 값 절반, 들르는 주점마다 공짜 소문 하나' },
-  martial:{ name: '무예',   desc: '주인공 능력치 20% 상승' },
+  haggle:  { name: '흥정',   icon: '商', lo: 3,  hi: 6,  text: v => `시장에서 살 때 ${v}% 싸게, 팔 때 ${v}% 비싸게 (위탁 판매·납품 포함)` },
+  swift:   { name: '발 빠름', icon: '足', lo: 15, hi: 30, text: v => `모든 길(육로·뱃길) 이동 일수 ${v}% 단축 — 2일 넘는 길은 적어도 하루 준다` },
+  ears:    { name: '소문통', icon: '耳', lo: 1,  hi: 3,  text: v => `주점 소문이 도시마다 하루 한 번 공짜. 도시에 닿으면 ${['', '이웃 도시', '두 칸 안 도시', '모든 도시'][v]}의 시세를 알게 된다` },
+  martial: { name: '무예',   icon: '武', lo: 4,  hi: 10, text: v => `일행 전원 체력·공격·방어 ${v}% 상승 (주인공은 ${v * 2}%)` },
+  porter:  { name: '짐꾼',   icon: '荷', lo: 10, hi: 25, text: v => `수레 짐칸 ${v}% 늘어남 (배 짐칸 포함)` },
+  charm:   { name: '인망',   icon: '仁', lo: 15, hi: 30, text: v => `용병 고용비와 월급 ${v}% 싸게` },
 };
+export const perkValue = (k, g = 0) => { const P = PERKS[k]; if (!P) return 0; g = Math.max(0, Math.min(9, g || 0)); return k === 'ears' ? 1 + Math.floor(g / 4) : Math.round(P.lo + (P.hi - P.lo) * g / 9); };
+export const perkText = (k, g = 0) => PERKS[k] ? PERKS[k].text(perkValue(k, g)) : '';
+// 등급에 비례하는 고정 비용 (v0.28)
+export const costScale = g => 1 + Math.max(0, Math.min(9, g || 0));       // 소문·뱃삯·특기 바꾸기: 1~10배
+export const cvScale = g => 1 + Math.max(0, Math.min(9, g || 0)) / 2;     // 교역대 비용·짐칸·유지비: 1~5.5배
+export const PERK_CHANGE = 5000;
 
 export const START_CITY = { joseon: 'hanyang', ming: 'beijing', japan: 'kyoto' };
 

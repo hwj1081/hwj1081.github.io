@@ -132,7 +132,7 @@ function shipSection(s) {
   return `<div class="sec">수레와 배</div><div class="card">
     <div class="row"><span class="sp"><b>수레</b> <span class="dim2">${E.cargoCount(s)}/${E.cartCap(s)}칸</span></span>${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : '<span class="gold">가장 큰 수레</span>'}</div>
     <div class="row" style="margin-top:8px"><b class="sp">무역선</b></div>
-    <div class="stat">${cur ? `<b>${esc(cur.name)}</b> · 뱃길 짐칸 +${cur.hold} · 뱃길 ${Math.round((1 - cur.speed) * 100)}% 빠름 · 뱃삯 없음 · 풍랑 ${Math.round((1 - cur.storm) * 100)}% 덜 만남` : '배가 없어 나룻배를 탄다 (뱃삯 40냥).'}</div>
+    <div class="stat">${cur ? `<b>${esc(cur.name)}</b> · 뱃길 짐칸 +${cur.hold} · 뱃길 ${Math.round((1 - cur.speed) * 100)}% 빠름 · 뱃삯 없음 · 풍랑 ${Math.round((1 - cur.storm) * 100)}% 덜 만남` : `배가 없어 나룻배를 탄다 (뱃삯 ${won(E.ferryFee(s))}).`}</div>
     <div class="dim2 hint">배의 짐칸은 바닷가 도시와 뱃길에서만 쓴다. 짐이 수레보다 많으면 육로로는 못 간다.${(s.player.ship || 0) >= 2 ? ' 전쟁으로 봉쇄된 항구도 뚫고 간다.' : ' 대형 정크부터는 봉쇄된 항구도 뚫는다.'}</div>
     ${next ? `<button style="width:100%;margin-top:8px" class="${L.atBase(s) && L.bLv(s, 'dock') > (s.player.ship || 0) ? 'pri' : ''}" data-act="ship">「${esc(next.name)}」 짓기 ${won(next.cost)}<small style="display:block">짐칸 +${next.hold} · 본거지 조선소 ${(s.player.ship || 0) + 1}단계 필요</small></button>` : '<div class="gold" style="margin-top:6px">가장 큰 배를 가졌다.</div>'}</div>`;
 }
@@ -146,11 +146,17 @@ function investSection(s, here) {
     ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}</div>`;
 }
 
+// v0.28: 일행 화면에는 한꺼번에 특훈 한 줄만. 한 명씩은 용병 창(trainButton)에서
+export function trainButton(u) {
+  const s = S(), cap = L.trainCap(s);
+  return u.lv < cap ? `<button style="width:100%;margin-top:8px" data-act="train" data-u="${u.uid}">특훈 Lv${u.lv} → ${u.lv + 1}<small>${won(L.trainCost(s, u))} · Lv${cap}까지</small></button>` : '';
+}
 function trainSection(s) {
-  const cap = L.trainCap(s), list = s.units.filter(u => u.lv < cap).sort((a, b) => a.lv - b.lv).slice(0, 8);
-  const tl = L.bLv(s, 'train');
-  return `<div class="sec">용병 특훈</div><div class="card"><div class="dim2 hint">뒤처진 용병을 돈으로 한 레벨씩 끌어올린다. 가장 높은 용병보다 6 낮은 Lv${cap}까지.${tl ? ` 본거지 훈련장에서는 ${tl * 10}% 싸다.` : ''}</div>
-    ${list.length ? list.map(u => `<div class="bld"><div><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}</span></div><button class="sm" data-act="train" data-u="${u.uid}">Lv${u.lv + 1} ${won(L.trainCost(s, u))}</button></div>`).join('') : '<div class="empty">뒤처진 용병이 없다.</div>'}</div>`;
+  const cap = L.trainCap(s), lag = s.units.filter(u => u.lv < cap);
+  if (!lag.length) return '';
+  const sum = lag.reduce((t, u) => t + L.trainCost(s, u), 0), tl = L.bLv(s, 'train');
+  return `<div class="card row" style="margin-top:10px"><span class="sp"><b>특훈</b> <span class="dim2">뒤처진 용병 ${lag.length}명 · Lv${cap}까지${tl ? ` · 훈련장 ${tl * 10}% 할인` : ''}</span></span>
+    <button class="sm" data-act="train-all" ${s.player.gold < sum ? 'disabled' : ''}>모두 +1 ${won(sum)}</button></div>`;
 }
 
 function logSection(s) {
@@ -258,7 +264,8 @@ export async function handle(a, el) {
     case 'ship': { if (fail(L.buyShip(s))) return true; sfx.bigcoin(); coinShower(16); bigText('진수', L.SHIPS[s.player.ship].name); H.render(); return true; }
     case 'invest': { if (fail(L.invest(s, s.player.city, +el.dataset.n))) return true; sfx.coin(); H.render(); return true; }
     case 'divest': { if (fail(L.divest(s, s.player.city))) return true; sfx.coin(); H.render(); return true; }
-    case 'train': { const u = E.unitById(s, +el.dataset.u); if (fail(L.train(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)} Lv${u.lv}`); H.render(); return true; }
+    case 'train': { const u = E.unitById(s, +el.dataset.u); if (fail(L.train(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)} Lv${u.lv}`); H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
+    case 'train-all': { let n = 0; for (const u of [...s.units].sort((a, b) => a.lv - b.lv)) if (!L.train(s, u.uid)) n++; if (!n) { toast('돈이 모자라거나 특훈할 용병이 없다'); return true; } sfx.coin(); toast(`${n}명이 한 레벨씩 올랐다`); H.render(); return true; }
     case 'heal':
       if (el.dataset.i === '0' && L.freeInn(s) && E.healCost(s, false)) { for (const u of s.units) u.hp = E.unitStats(s, u).hp; E.tick(s); sfx.heal(); toast('본거지 객사에서 공짜로 쉬었다.'); H.render(); return true; }
       return false;

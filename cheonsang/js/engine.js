@@ -4,8 +4,20 @@ import {
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
-  toNewLv, toOldLv, shiftLv,
+  toNewLv, toOldLv, shiftLv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
+// 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
+export const gLv = s => s.player.gradeGot || 0;
+export const perkVal = (s, k) => s.player.perk === k ? perkValue(k, gLv(s)) : 0;
+export const perkChangeCost = s => PERK_CHANGE * costScale(gLv(s));
+export function changePerk(s, k) {
+  if (!PERKS[k]) return '없는 특기입니다';
+  if (k === s.player.perk) return '이미 가진 특기입니다';
+  const c = perkChangeCost(s);
+  if (s.player.gold < c) return '돈이 모자랍니다';
+  s.player.gold -= c; s.player.perk = k; return null;
+}
+export const ferryFee = s => FERRY_FEE * costScale(gLv(s));
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
@@ -55,7 +67,7 @@ export function newGame({ name, nation, gender, job, perk }) {
   const hero = addUnit(s, 'hero_' + job, 1);
   const first = addUnit(s, { joseon: 'joseon_archer', ming: 'ming_spearman', japan: 'japan_gunner' }[nation], 1);
   s.party = [hero.uid, first.uid];
-  for (const c in CITIES) { refreshTavern(s, c); snapshotPrices(s, c); }
+  for (const c in CITIES) refreshTavern(s, c);
   remember(s, s.player.city);
   s.player.visited = { [s.player.city]: true };
   log(s, `${name}, ${CITIES[s.player.city].name}에서 상단을 열다.`);
@@ -169,7 +181,7 @@ export function unitStats(s, u, bare = false) {
   if (u.ascended) m *= ASCEND.mult;
   if (u.legend) m *= LEGEND.mult;
   if (u.awakened) m *= AWAKEN.mult[UNITS[u.tid].rarity] || 1;
-  if (isHero(u) && s.player.perk === 'martial') m *= 1.2;
+  const mv = perkVal(s, 'martial'); if (mv) m *= 1 + mv / 100 * (isHero(u) ? 2 : 1);
   const sub = baseSub(T, unitRarity(u)), rk = ROLE_STAT[roleOf(T)].k;
   if (bare) return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd, ...sub, sp: 0, drain: 0, ward: 0, exp: 0, set: false, rk };
   const w = u.eq?.w, a = u.eq?.a, h = u.eq?.h;
@@ -477,7 +489,7 @@ export function loadPreset(s, k) {
 }
 
 export function monthlyWage(s) {
-  return s.units.reduce((t, u) => t + wageOf(u), 0);
+  return Math.round(s.units.reduce((t, u) => t + wageOf(u), 0) * (1 - perkVal(s, 'charm') / 100));
 }
 
 // ---------- 시장 ----------
@@ -497,7 +509,7 @@ export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
-export const cartCap = s => CART[s.player.cartLv] + HOOK.cart(s);
+export const cartCap = s => Math.round((CART[s.player.cartLv] + HOOK.cart(s)) * (1 + perkVal(s, 'porter') / 100));
 export const cartNext = s => s.player.cartLv < CART_COST.length ? { cap: CART[s.player.cartLv + 1], cost: CART_COST[s.player.cartLv] } : null;
 export function upgradeCart(s) {
   const n = cartNext(s);
@@ -563,14 +575,14 @@ export function taxRate(s, c) {
 // 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
 export function quoteBuy(s, c, g, q) {
   let st = s.cities[c].stock[g], t = 0;
-  let hg = s.player.perk === 'haggle' ? 0.95 : 1;
+  let hg = 1 - perkVal(s, 'haggle') / 100;
   if (hasMonopoly(s, c, g)) hg *= MONOPOLY.discount;
   for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st -= 1; }
   return t;
 }
 export function quoteSell(s, c, g, q) {
   let st = s.cities[c].stock[g], t = 0;
-  const hg = s.player.perk === 'haggle' ? 1.05 : 1;
+  const hg = 1 + perkVal(s, 'haggle') / 100;
   for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st += 1; }
   t = Math.round(t * (1 - taxRate(s, c)));
   // 이번에 이 도시에서 산 물건을 그대로 되팔면 산 값을 넘겨 받을 수 없다 (사고팔기만으로 돈 불리기 방지)
@@ -626,6 +638,19 @@ export function sell(s, g, q, { supply = false } = {}) {
 }
 
 export function snapshotPrices(s, c) { for (const g in GOODS) s.cities[c].prev[g] = priceAt(s, c, g); }
+// 도착: 등락 기준(prev)은 「지난번에 본 값」. 처음 온 도시는 비워 둔다. 소문통은 둘레 도시 시세도 알게 된다
+export function arrivePrices(s, c) {
+  s.cities[c].prev = { ...(s.memory[c]?.prices || {}) };
+  remember(s, c);
+  const ev = perkVal(s, 'ears');
+  if (!ev) return;
+  let ring = [c]; const seen = new Set(ring);
+  for (let d = 0; d < (ev >= 3 ? 99 : ev) && ring.length; d++) {
+    const nx = [];
+    for (const x of ring) for (const n of neighbors(x)) if (!seen.has(n.to)) { seen.add(n.to); nx.push(n.to); remember(s, n.to); }
+    ring = nx;
+  }
+}
 export function remember(s, c) {
   const prices = {};
   for (const g in GOODS) prices[g] = priceAt(s, c, g);
@@ -657,8 +682,9 @@ export function neighbors(c) {
 export function routeInfo(s, to) {
   const n = neighbors(s.player.city).find(x => x.to === to);
   if (!n) return null;
-  const days = n.sea || s.player.perk !== 'swift' ? n.days : Math.max(1, Math.round(n.days * 0.75));
-  return HOOK.route(s, { ...n, days, fee: n.sea ? FERRY_FEE : 0 });
+  // 발 빠름: 2일 넘는 길은 적어도 하루 줄인다
+  const sw = perkVal(s, 'swift'), days = sw && n.days >= 2 ? Math.max(1, Math.min(n.days - 1, Math.round(n.days * (1 - sw / 100)))) : n.days;
+  return HOOK.route(s, { ...n, days, fee: n.sea ? ferryFee(s) : 0 });
 }
 export function startTravel(s, to) {
   const r = routeInfo(s, to);
@@ -686,7 +712,7 @@ export function travelDay(s) {
   }
   if (t.left <= 0) {
     s.player.city = t.to; s.player.travel = null;
-    remember(s, t.to); snapshotPrices(s, t.to);
+    arrivePrices(s, t.to);
     tutorialEvent(s, 'arrive');
     s.player.visited[t.to] = true;
     if (Object.keys(CITIES).every(c => s.player.visited[c])) unlock(s, 'frontier');
@@ -756,12 +782,12 @@ export function refreshTavern(s, c) {
   }
   C.tavernDay = s.day;
 }
-export function hirePrice(o) { return UNITS[o.tid].price || 400 + o.lv * 60; }
+export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + o.lv * 60) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
 export function hire(s, idx) {
   const C = s.cities[s.player.city], o = C.tavern[idx];
   if (!o) return '이미 떠났습니다';
   if (s.units.length >= rosterCap(s)) return `용병은 ${rosterCap(s)}명까지 거느릴 수 있습니다 (관직이 오르면 늘어남)`;
-  const p = hirePrice(o);
+  const p = hirePrice(o, s);
   if (s.player.gold < p) return '돈이 모자랍니다';
   s.player.gold -= p;
   const u = addUnit(s, o.tid, o.lv);
@@ -774,7 +800,9 @@ export function hire(s, idx) {
 }
 
 // 소문: 아직 모르는 미래 정보 하나를 알려 준다
-export function rumorCost(s) { return s.player.perk === 'ears' ? 50 : 100; }
+export function rumorCost(s) { return 100 * costScale(gLv(s)); }
+// 소문통: 도시마다 하루 한 번 공짜
+export const freeRumorHere = s => !!perkVal(s, 'ears') && s.player.freeRumor?.[s.player.city] !== s.day;
 export function buyRumor(s, free = false) {
   if (!free) {
     if (s.player.gold < rumorCost(s)) return { err: '돈이 모자랍니다' };
@@ -799,7 +827,6 @@ export function buyRumor(s, free = false) {
 
 // ---------- 세계 진행 (하루) ----------
 export function tick(s) {
-  for (const c in CITIES) snapshotPrices(s, c);
   s.day++;
   const before = s.news.length;
   // 시세 흐름
@@ -834,7 +861,6 @@ export function tick(s) {
       else { log(s, `급료 ${w.toLocaleString()}냥 중 ${s.player.gold.toLocaleString()}냥만 치렀다. 용병들이 투덜댄다.`); s.player.gold = 0; }
     }
     for (const f in s.player.standing) if (s.player.standing[f] < 0) s.player.standing[f]++;
-    s.player.freeRumor = {};
   }
   checkAchievements(s);
   return s.news.slice(0, s.news.length - before);

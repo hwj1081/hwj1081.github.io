@@ -241,8 +241,8 @@ export function caravanSection() {
       ${cv.note ? `<div class="dim2">${esc(cv.note)}</div>` : ''}</div>`;
   }).join('');
   return `<div class="sec">교역대 ${s.caravans.length}/${X.caravanSlots(s)}</div>${list || '<div class="empty">교역대를 꾸리면 두 도시를 오가며 알아서 장사한다.</div>'}
-    <div style="margin:0 12px"><button style="width:100%" data-act="cv-new" ${s.caravans.length >= X.caravanSlots(s) ? 'disabled' : ''}>교역대 꾸리기 ${won(CARAVAN.cost)}</button>
-    <div class="dim2" style="margin-top:4px">짐 ${CARAVAN.cap}개 · 시세의 ${CARAVAN.sell * 100}%에 판다 · 매달 유지비 ${won(CARAVAN.upkeep)} · 관직이 오르면 더 꾸릴 수 있다</div></div>`;
+    <div style="margin:0 12px"><button style="width:100%" data-act="cv-new" ${s.caravans.length >= X.caravanSlots(s) ? 'disabled' : ''}>교역대 꾸리기 ${won(X.cvSize(s).cost)}</button>
+    <div class="dim2" style="margin-top:4px">짐 ${X.cvSize(s).cap}개 · 시세의 ${CARAVAN.sell * 100}%에 판다 · 매달 유지비 ${won(X.cvSize(s).upkeep)} · 관직이 오르면 더 꾸릴 수 있다</div></div>`;
 }
 
 export function shopsSection() {
@@ -267,14 +267,14 @@ export function openCaravanForm() {
     <div class="form">
       <label>출발 도시<select data-f="a">${cities(d.a)}</select></label>
       <label>도착 도시<select data-f="b">${cities(d.b)}</select></label>
-      <div class="dim2">${p ? `편도 ${p.days}일${p.seaLegs ? ` · 뱃길 ${p.seaLegs}번(뱃삯 ${won(p.seaLegs * 40)})` : ''}${p.land ? ' · 육로에 도적 위험' : ''}` : ''}</div>
+      <div class="dim2">${p ? `편도 ${p.days}일${p.seaLegs ? ` · 뱃길 ${p.seaLegs}번(뱃삯 ${won(p.seaLegs * E.ferryFee(s))})` : ''}${p.land ? ' · 육로에 도적 위험' : ''}` : ''}</div>
       <label>가는 길에 실을 물건<select data-f="ga">${goods(d.ga, d.a)}</select></label><div class="dim2">${est('ga')}</div>
       <label>오는 길에 실을 물건<select data-f="gb">${goods(d.gb, d.b)}</select></label><div class="dim2">${est('gb')}</div>
-      <label>한 번에 쓸 돈<select data-f="budget">${[1000, 3000, 5000, 10000, 20000].map(b => opt(b, won(b), d.budget)).join('')}</select></label>
+      <label>한 번에 쓸 돈<select data-f="budget">${[...new Set([1000, 3000, 5000, 10000, 20000, 50000, 100000].filter(b => b <= Math.max(20000, X.cvSize(s).cap * 2000)).concat(d.budget))].sort((x, y) => x - y).map(b => opt(b, won(b), d.budget)).join('')}</select></label>
       <label>호위 (도적 위험 12% → 3%)<select data-f="escort">${opt('', '없음', d.escort)}${bench.map(u => opt(u.uid, `${E.unitName(s, u)} Lv${u.lv}${s.party.includes(u.uid) ? ' (파티에서 빠짐)' : ''}`, d.escort)).join('')}</select></label>
     </div>
     <div class="dim2 hint" style="margin:6px 0">예상 이문은 내가 기억하는 시세 기준이다. 물건값은 출발할 때 내 돈에서 나간다.</div>
-    <button class="pri" style="width:100%" data-act="cv-create">꾸리기 ${won(CARAVAN.cost)}</button>`);
+    <button class="pri" style="width:100%" data-act="cv-create">꾸리기 ${won(X.cvSize(s).cost)}</button>`);
   document.querySelectorAll('#sheet select').forEach(sel => sel.onchange = () => {
     const f = sel.dataset.f;
     d[f] = f === 'budget' ? +sel.value : f === 'escort' ? (sel.value ? +sel.value : '') : sel.value;
@@ -282,17 +282,17 @@ export function openCaravanForm() {
   });
 }
 
-// ---------------- 독점 허가 (관청 탭 안) ----------------
-export function monopolyCard() {
+// ---------------- 독점 허가 (v0.28: 시장의 특산품 창에서. 자격 전에는 숨김) ----------------
+export function monopolyCard() {   // 관청: 지금 가진 독점만 알려 준다
+  const mono = S().player.monopoly;
+  return mono ? `<div class="sec">특산품 독점</div><div class="card"><div class="gold">지금 독점: ${esc(CITIES[mono.city].name)}의 ${esc(GOODS[mono.good].name)}</div><div class="dim2">그곳 시장에서 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 사고, 다른 상단은 못 산다. 바꾸려면 다른 도시 특산품 창에서.</div></div>` : '';
+}
+export function monopolyLine(g) {   // 시장 › 물건 창
   const s = S(), c = s.player.city, f = s.cities[c].owner;
-  const mono = s.player.monopoly;
-  const opts = E.monopolyOptions(s, c);
-  if (!RANKS[f]) return '';
-  const ok = E.rankOf(s, f) >= MONOPOLY.rank;
-  return `<div class="sec">특산품 독점</div><div class="card">
-    ${mono ? `<div class="gold">지금 독점: ${esc(CITIES[mono.city].name)}의 ${esc(GOODS[mono.good].name)}</div>` : ''}
-    <div class="stat">관직 ${esc(RANKS[f][MONOPOLY.rank])} 이상이면 이 도시 특산품 하나를 독점할 수 있다. 다른 상단은 못 사고, 나는 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다. 독점은 한 번에 하나.</div>
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${opts.map(g => `<button class="sm" data-act="mono" data-g="${g}" ${ok ? '' : 'disabled'}>${GOODS[g].name} ${won(MONOPOLY.cost)}</button>`).join('')}</div></div>`;
+  if (!RANKS[f] || !E.monopolyOptions(s, c).includes(g)) return '';
+  if (E.hasMonopoly(s, c, g)) return `<div class="monoline gold">이 특산품은 내가 독점 중 — ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다</div>`;
+  if (E.rankOf(s, f) < MONOPOLY.rank) return '';
+  return `<div class="monoline"><span class="sp">독점 허가: 다른 상단은 못 사고 나는 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다 (한 번에 하나)</span><button class="sm" data-act="mono" data-g="${g}">${won(MONOPOLY.cost)}</button></div>`;
 }
 
 // ---------------- 조작 ----------------
@@ -383,7 +383,7 @@ export async function handle(a, el) {
       const ok = await modal(`<h3>독점 허가</h3><p>${esc(GOODS[g].name)} 독점에 ${won(MONOPOLY.cost)}을 낼까?${s.player.monopoly ? ' 지금 가진 독점은 사라진다.' : ''}</p>`, [{ label: '허가 받기', cls: 'pri', value: true }, { label: '그만두기', value: false }]);
       if (!ok) break;
       if (fail(E.buyMonopoly(s, g))) break;
-      sfx.gong(); H.render(); break;
+      sfx.gong(); closeSheet(); H.render(); break;
     }
     case 'cv-rec': {
       const r = recommendRoutes(s)[+el.dataset.i]; if (!r) break;

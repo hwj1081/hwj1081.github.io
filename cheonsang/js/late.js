@@ -206,7 +206,7 @@ export const SHIPS = [null,
   { name: '대형 정크', cost: 70000,  hold: 180, speed: 0.65, storm: 0.35 },
   { name: '보물선',   cost: 180000, hold: 350, speed: 0.5,  storm: 0.15 },
 ];
-export const landCap = s => CART[s.player.cartLv] + [0, 20, 40, 70][bLv(s, 'store')];
+export const landCap = s => Math.round((CART[s.player.cartLv] + [0, 20, 40, 70][bLv(s, 'store')]) * (1 + E.perkVal(s, 'porter') / 100));
 export const shipHold = s => SHIPS[s.player.ship || 0]?.hold || 0;
 const onSea = s => s.player.travel ? s.player.travel.sea : coastal(s.player.city);
 export function buyShip(s) {

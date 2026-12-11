@@ -1,6 +1,8 @@
 // 점포·창고·위탁 판매, 교역대. DOM에 의존하지 않는다.
-import { CITIES, ROUTES, GOODS, SHOP, CARAVAN, FERRY_FEE, FACTIONS } from './data.js';
-import { DAILY, priceAt, taxRate, cargoCount, cartCap, log, unlock, unitById, rankOf } from './engine.js';
+import { CITIES, ROUTES, GOODS, SHOP, CARAVAN, FACTIONS, cvScale } from './data.js';
+import { DAILY, priceAt, taxRate, cargoCount, cartCap, log, unlock, unitById, rankOf, perkVal, ferryFee, gLv } from './engine.js';
+// 교역대 규모는 상단 등급에 비례 (비용·짐칸·유지비 함께)
+export const cvSize = s => { const k = cvScale(gLv(s)); return { cost: Math.round(CARAVAN.cost * k), cap: Math.round(CARAVAN.cap * k), upkeep: Math.round(CARAVAN.upkeep * k) }; };
 
 const won = n => `${Math.round(n).toLocaleString()}냥`;
 
@@ -74,7 +76,7 @@ function shopsTick(s) {
       const st = sh.store[g];
       if (!st) { delete sh.consign[g]; continue; }
       while (left > 0 && st.q > 0) {
-        const p = Math.round(priceAt(s, c, g) * 0.97 * (1 - taxRate(s, c)));
+        const p = Math.round(priceAt(s, c, g) * 0.97 * (1 + perkVal(s, 'haggle') / 100) * (1 - taxRate(s, c)));
         s.player.gold += p; s.ledger.consign += p - st.cost;
         s.cities[c].stock[g] += 1; st.q--; left--;
       }
@@ -85,7 +87,7 @@ function shopsTick(s) {
     let rent = 0;
     for (const c in s.shops) rent += shopRent(s, c);
     s.player.gold += rent; s.ledger.rent += rent;
-    const upkeep = s.caravans.length * CARAVAN.upkeep;
+    const upkeep = s.caravans.length * cvSize(s).upkeep;
     if (upkeep) { s.player.gold = Math.max(0, s.player.gold - upkeep); s.ledger.caravan -= upkeep; }
     const L = s.ledger;
     if (Object.keys(s.shops).length || s.caravans.length)
@@ -140,12 +142,12 @@ export function createCaravan(s, { a, b, ga, gb, budget, escort }) {
   if (s.caravans.length >= caravanSlots(s)) return `교역대는 ${caravanSlots(s)}개까지 꾸릴 수 있습니다 (관직이 오르면 늘어남)`;
   if (a === b) return '출발지와 도착지가 같습니다';
   if (!ga && !gb) return '실어 나를 물건을 정하세요';
-  if (s.player.gold < CARAVAN.cost) return '돈이 모자랍니다';
+  if (s.player.gold < cvSize(s).cost) return '돈이 모자랍니다';
   if (escort) {
     if (s.caravans.some(c => c.escort === escort)) return '그 용병은 이미 다른 교역대를 호위합니다';
     s.party = s.party.filter(x => x !== escort);
   }
-  s.player.gold -= CARAVAN.cost;
+  s.player.gold -= cvSize(s).cost;
   const cv = { id: s.nextId++, a, b, ga: ga || null, gb: gb || null, budget, escort: escort || null, at: a, arrive: 0, cargo: null, trips: 0, profit: 0, stopping: false, note: '' };
   s.caravans.push(cv);
   log(s, `교역대를 꾸렸다: ${CITIES[a].name} ⇄ ${CITIES[b].name}`);
@@ -183,11 +185,11 @@ function caravanTick(s) {
     const g = from === cv.a ? cv.ga : cv.gb;
     const p = path(from, to);
     if (!p) continue;
-    const fee = p.seaLegs * FERRY_FEE;
+    const fee = p.seaLegs * ferryFee(s);
     if (g) {
       let q = 0, cost = 0;
       const budget = Math.min(cv.budget, s.player.gold - fee);
-      while (q < CARAVAN.cap && s.cities[from].stock[g] > 5) {
+      while (q < cvSize(s).cap && s.cities[from].stock[g] > 5) {
         const pr = priceAt(s, from, g);
         if (cost + pr > budget) break;
         cost += pr; q++; s.cities[from].stock[g] -= 1;
@@ -217,7 +219,7 @@ export function estimate(s, a, b, g) {
   const pa = a === s.player.city ? priceAt(s, a, g) : s.memory[a]?.prices[g];
   const pb = b === s.player.city ? priceAt(s, b, g) : s.memory[b]?.prices[g];
   if (pa == null || pb == null) return null;
-  return Math.round((pb * CARAVAN.sell * 0.95 - pa * 1.05) * CARAVAN.cap);
+  return Math.round((pb * CARAVAN.sell * 0.95 - pa * 1.05) * cvSize(s).cap);
 }
 
 DAILY.push(shopsTick, caravanTick);

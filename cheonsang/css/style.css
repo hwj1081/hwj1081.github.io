@@ -1206,3 +1206,17 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
   #app, #sheet { max-width: 820px; }
   .goods { grid-template-columns: 1fr 1fr 1fr; }
 }
+
+/* v0.28 시장 목록 압축 · 특기 카드 · 독점 줄 */
+.good.cmp { padding: 5px 9px; margin-bottom: 4px; gap: 8px; min-height: 44px; }
+.good.cmp .gico { width: 30px; height: 30px; font-size: 16px; border-radius: 7px; }
+.good.cmp .gname b { font-size: 14px; }
+.good.cmp .gname small { display: inline; margin-left: 6px; }
+.good.cmp .gname small .besthint { display: inline; margin-left: 6px; }
+.good.cmp .gname small .own { color: var(--gold); }
+.good.cmp .gprice { font-size: 14px; }
+.goods .good.cmp { margin: 0 0 4px; }
+.perkcard .perkico { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; margin-right: 10px; font-family: var(--serif); font-size: 20px; font-weight: 800; color: var(--gold); background: rgba(241,207,122,.1); border: 1px solid rgba(241,207,122,.35); }
+.monoline { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 8px; border: 1px dashed rgba(241,207,122,.4); border-radius: 8px; font-size: 12px; }
+.opts.perkopts { grid-template-columns: 1fr 1fr; }
+.opts.perkopts .opt span { font-size: 11.5px; line-height: 1.35; }
