@@ -77,7 +77,7 @@ export const CHAPTERS = [
     intro: ['그대가 소문난 상단주인가. 나라에 일이 났소.', '무기와 화약을 실어 오고, 용병을 이끌고 싸움에 나서 주시오.', '공을 세우면 높은 관직으로 갚으리다.'],
     goals: [
       G('戈', '전쟁에 참전하기', 1, s => s.player.ach?.war ? 1 : 0, ['office', 'office', '[data-act=join]']),
-      G('官', '관직 2단계', 2, topRank, ['office', 'office', '[data-act=mission]']),
+      G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, ['office', 'office', '[data-act=mission]']),
       visitG(12), assetsG(100000),
     ],
     reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의, 상단 연합전',

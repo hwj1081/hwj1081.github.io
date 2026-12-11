@@ -107,3 +107,20 @@ export function levelUpFx(text, sub) {
   sfx.levelup(); bigText(text, sub);
   setTimeout(() => r.remove(), 2000);
 }
+
+// v0.32 관직 승진: 붉은 관인이 내려찍힌다
+export function rankUpFx(rank) {
+  const el = fxEl(); if (!el) return;
+  const d = document.createElement('div'); d.className = 'rankseal';
+  d.innerHTML = `<b>陞</b><small>${String(rank).replace(/[<>&]/g, '')}</small>`;
+  el.appendChild(d); sfx.gong(); setTimeout(() => sfx.levelup(), 250);
+  setTimeout(() => d.remove(), 1900);
+}
+// v0.32 업적: 위에서 금빛 띠가 내려왔다 올라간다
+export function achFx(name, sub) {
+  const el = fxEl(); if (!el) return;
+  const d = document.createElement('div'); d.className = 'achband';
+  const e = v => String(v).replace(/[<>&]/g, '');
+  d.innerHTML = `<i>業</i><span><b>${e(name)}</b><small>${e(sub || '')}</small></span>`;
+  el.appendChild(d); setTimeout(() => d.remove(), 3000);
+}

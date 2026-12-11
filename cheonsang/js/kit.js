@@ -1,4 +1,5 @@
 // 공통 화면 도구: 모달, 바텀시트, 토스트
+import { ghostOut } from './visual.js';
 export const $ = sel => document.querySelector(sel);
 export const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const won = n => `${Math.round(n).toLocaleString()}냥`;
@@ -19,6 +20,7 @@ export function modal(html, buttons = [{ label: '확인', cls: 'pri', value: tru
     m.innerHTML = html + `<div class="btns">${buttons.map((b, i) => `<button class="${b.cls || ''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div>`;
     w.hidden = false; m._btns = buttons;
     m.querySelectorAll('.btns button').forEach(btn => btn.onclick = () => {
+      ghostOut(m, 'g-modal');
       w.hidden = true; m.innerHTML = '';
       res(buttons[+btn.dataset.i].value);
     });
@@ -26,7 +28,7 @@ export function modal(html, buttons = [{ label: '확인', cls: 'pri', value: tru
 }
 
 export function openSheet(html) { $('#sheet').innerHTML = html; $('#sheet-wrap').hidden = false; }
-export function closeSheet() { $('#sheet-wrap').hidden = true; $('#sheet').innerHTML = ''; }
+export function closeSheet() { if (!$('#sheet-wrap').hidden) ghostOut($('#sheet'), 'g-sheet'); $('#sheet-wrap').hidden = true; $('#sheet').innerHTML = ''; }
 export const sheetOpen = () => !$('#sheet-wrap').hidden;
 // 뒤로 가기(휴대폰 뒤로 버튼·Esc): 창이 떠 있으면 닫는다. 닫았으면 true (v0.22)
 // 창은 「취소·닫기」에 해당하는 단추(값이 false·null)를 누른 것으로, 단추가 하나면 그것을 누른다

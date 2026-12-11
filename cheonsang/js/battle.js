@@ -1,5 +1,5 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier } from './data.js';
+import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier, DIFF } from './data.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 import { baseSub } from './gear.js';
 
@@ -72,7 +72,7 @@ export function fromSnap(list, side, pre = side) {
 }
 
 function mkEnemy(e, id) {
-  const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1);
+  const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1) * DIFF.foe;
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, role: roleOf(D), maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),

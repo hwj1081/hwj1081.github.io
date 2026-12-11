@@ -9,6 +9,7 @@ import { skillTheme } from './visual.js';
 import { HUNTS, ENEMIES } from './data.js';
 import { sfx, levelUpFx } from './fx.js';
 import { itemIcon, gradeName } from './itemart.js';
+import { gradeOf } from './items.js';
 import { banter } from './egg.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
@@ -19,9 +20,10 @@ const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.str
 
 // 문장 표시: 제목 옆에 내 상단 문장, 협동에서는 카드마다 주인의 문장 (main.js가 BV_HOOK.crest를 채움)
 // 얻은 장비 (전리품·상자) 한 줄씩
+const jo = (w, a, b) => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 export function itemsHtml(items) {
   if (!items?.length) return '';
-  return `<div class="loot">${items.map(({ it, how, src }) => `<div class="lootrow">${itemIcon(it, 'sm')}<span class="sp">${gradeName(it)}${src ? ` <small class="dim2">${esc(src)}</small>` : ''}</span>${how === 'bag' ? '' : `<small class="dim2">${how === 'full' ? '가방이 차서 분해' : '자동 분해'}</small>`}</div>`).join('')}</div>`;
+  return `<div class="loot">${items.map(({ it, how, src }, i) => `<div class="lootrow g${it.box ? 0 : Math.max(0, gradeOf(it))}${it.uq ? ' uq' : ''}" style="--i:${Math.min(i, 12)}">${itemIcon(it, 'sm')}<span class="sp">${gradeName(it)}${src ? ` <small class="dim2">${esc(src)}</small>` : ''}</span>${how === 'bag' ? '' : `<small class="dim2">${how === 'full' ? '가방이 차서 분해' : '자동 분해'}</small>`}</div>`).join('')}</div>`;
 }
 export const BV_HOOK = { crest: null };
 let CRESTS = {};
@@ -31,7 +33,7 @@ function card(s, f) {
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
     <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}${f.side === 'e' && WEAK_OF[f.fam] ? `<span class="fwk" title="${ROLES[WEAK_OF[f.fam]].name}에 약하다 (피해 1.3배)">약 ${ROLES[WEAK_OF[f.fam]].icon}</span>` : ''}</div>
-    <div class="fti"><div class="fnm" title="${esc(f.name)}">${esc(f.side === 'a' ? f.name.replace(/^(각성 )?(정예 )?/, '') : f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
+    <div class="fti"><div class="fnm" title="${esc(f.name)}">${esc(f.side === 'a' ? f.name.replace(/^(각성 )?(정예 )?/, '') : f.name)}</div><div class="hp"><b class="hpg"></b><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
 // 공격한 카드는 테두리만 빛나고, 맞은 카드는 붉게 번쩍인다 (자리는 그대로)
@@ -114,7 +116,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.append(d); setTimeout(() => d.remove(), 5200);
     }
     const els = {};
-    const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
+    const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpg: el.querySelector('.hpg'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
     for (const f of [...b.allies, ...b.enemies]) reg(f);
     const foesEl = root.querySelector('.side.foes'), shk = root.querySelector('.bt-shk');
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
@@ -148,15 +150,21 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       if (parts.length) logEl.innerHTML = parts.map(t => `<div class="bondline">${esc(t)}</div>`).join(''); }
     let last = performance.now(), done = false, lastSound = 0, lastShake = 0, chainAt = -99, chainN = 0;
 
-    const float = (id, text, cls) => {
+    const float = (id, text, cls, big) => {
       const d = document.createElement('div'); d.className = 'dmg ' + cls; d.textContent = text;
-      els[id].el.appendChild(d); setTimeout(() => d.remove(), 800);
+      if (big) d.style.setProperty('--k', big.toFixed(2));
+      d.style.marginLeft = `${Math.round(Math.random() * 24 - 12)}px`;   // 겹치지 않게 조금씩 흩는다
+      els[id].el.appendChild(d); setTimeout(() => d.remove(), 900);
     };
+    let freezeUntil = 0;   // 히트 스톱: 치명타·처치 순간 아주 잠깐 멈춘다
+    const hitStop = ms => { if (!XV.reducedFx()) freezeUntil = Math.max(freezeUntil, performance.now() + ms); };
     const handle = evs => {
       for (const e of evs) {
         if (e.type === 'hit') {
           const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300);
-          float(e.to, e.crit ? `${e.adv > 1 ? '약점 ' : ''}${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.adv > 1 ? `약점 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          const ratio = e.dmg / Math.max(1, t.f.maxHp);
+          float(e.to, e.crit ? `${e.adv > 1 ? '약점 ' : ''}${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.adv > 1 ? `약점 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '', 1 + Math.min(0.6, ratio * 1.6));
+          if (e.crit) { hitStop(70); XV.critFlash(root, t.f.side === 'a'); }
           { const now = performance.now(); if ((e.crit || (e.skill && els[e.from].f.side === 'a')) && now - lastShake > 350) { XV.shake(shk, false); lastShake = now; } }
           if (e.skill && theme && b.t <= themeUntil) XV.hitFx(t.el, theme);
           else XV.slash(t.el, e.adv > 1 || e.crit);
@@ -170,13 +178,13 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           const f = b.enemies.find(x => x.id === e.id);
           foesEl.insertAdjacentHTML('beforeend', card(s, f)); reg(f);
           foesEl.classList.toggle('many', b.enemies.length > 4); fit();
-          els[e.id].el.classList.add('spawned'); logEl.textContent = `${f.name}이(가) 나타났다!`;
+          els[e.id].el.classList.add('spawned'); logEl.textContent = `${jo(f.name, '이', '가')} 나타났다!`;
         }
         else if (e.type === 'buff' || e.type === 'tag') { float(e.id, e.text, 'heal'); if (e.type === 'buff' && b.t <= themeUntil) XV.hitFx(els[e.id].el, 'guard'); }
         else if (e.type === 'charge') {
           els[e.id].el.classList.add('charging'); sfx.gong(); root.classList.add('danger');
           fxBox.innerHTML = '<div class="bt-warn">큰 공격 준비!<small>필살기로 끊어라</small></div>';
-          logEl.textContent = `${els[e.id].f.name}이(가) 힘을 모은다`;
+          logEl.textContent = `${jo(els[e.id].f.name, '이', '가')} 힘을 모은다`;
         } else if (e.type === 'stagger') {
           els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); float(e.id, '끊었다!', 'adv'); sfx.crit(); XV.shake(shk, true);
           fxBox.innerHTML = '<div class="bt-skill">끊었다!</div>'; logEl.textContent = '큰 공격을 막아냈다';
@@ -184,12 +192,17 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); XV.shake(shk, true);
           fxBox.innerHTML = '<div class="bt-skill e">일격</div>'; logEl.textContent = `${els[e.id].f.name}의 일격!`;
         } else if (e.type === 'enrage') {
-          els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${els[e.id].f.name}이(가) 분노했다`;
+          els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${jo(els[e.id].f.name, '이', '가')} 분노했다`;
         }
-        else if (e.type === 'die') { els[e.id].el.classList.add('dead'); if (!e.fled) XV.shake(shk, false); logEl.textContent = `${els[e.id].f.name} ${e.fled ? '달아남' : '쓰러짐'}`; }
+        else if (e.type === 'die') {
+          const o = els[e.id]; o.el.classList.add('dead');
+          if (!e.fled) { XV.shake(shk, o.f.boss); XV.inkBurst(o.el, o.f.side === 'e', o.f.boss); hitStop(o.f.boss ? 220 : 90); if (o.f.boss) XV.bossDown(root, o.f.name); }
+          logEl.textContent = `${o.f.name} ${e.fled ? '달아남' : '쓰러짐'}`;
+        }
         else if (e.type === 'chain') {
           chainN = e.n; root.classList.remove('chained'); void root.offsetWidth; root.classList.add('chained');
-          setTimeout(() => fxBox.insertAdjacentHTML('beforeend', `<div class="bt-chain">${e.n}연계! <small>+${e.pct}%</small></div>`), 0);
+          root.dataset.chain = Math.min(5, e.n);
+          setTimeout(() => fxBox.insertAdjacentHTML('beforeend', `<div class="bt-chain c${Math.min(5, e.n)}">${e.n}연계! <small>+${e.pct}%</small></div>`), 0);
           sfx.crit(); logEl.textContent = `${els[e.id].f.name} — ${e.n}연계! 필살기 +${e.pct}%`;
         }
         else if (e.type === 'skill') {
@@ -208,7 +221,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const paint = () => {
       for (const id in els) {
         const o = els[id], { f, hp, sp, el } = o;
-        if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
+        if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; if (o.hpg) o.hpg.style.width = (100 * Math.max(0, f.hp) / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
         if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', f.side === 'a' && mine(f) && canSkill(f) && !b.over); }
       }
       const cw = !b.over && b.t - chainAt <= CHAIN_WIN;   // 연계 창: 지금 쓰면 이어진다
@@ -218,6 +231,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const loop = now => {
       if (done) return;
       let dt = Math.min(0.1, (now - last) / 1000) * pref.speed; last = now;
+      if (now < freezeUntil) dt = 0;
       if (mirror) {   // 방장이 보낸 사건을 그대로 재생하고 체력·기력을 맞춘다
         for (const fr of mirror.take()) {
           for (const e of fr.ev || []) if (e.type === 'spawn' && e.f && !b.enemies.some(x => x.id === e.id)) b.enemies.push(e.f);

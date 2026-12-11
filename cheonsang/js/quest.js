@@ -1,6 +1,6 @@
 // 의뢰(배달·서찰·토벌·납품)와 역사 연표 소식, 영웅 사연.
 // 역사는 배경으로만 쓴다: 연표 소식은 시세와 나라 사이 관계에만 영향을 주고, 전쟁을 강제로 일으키지 않는다.
-import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT } from './data.js';
+import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT, DIFF } from './data.js';
 import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox } from './engine.js';
 import { itemName } from './items.js';
 import { path } from './economy.js';
@@ -52,7 +52,7 @@ function makeOffer(s, from) {
 export function board(s, c) {
   const Q = ensureQuests(s);
   if (!Q.board[c] || s.day - (Q.boardDay[c] ?? -99) >= 10) {
-    Q.board[c] = Array.from({ length: 3 }, () => makeOffer(s, c));
+    Q.board[c] = Array.from({ length: 3 }, () => { const q = makeOffer(s, c); q.reward = Math.round(q.reward * DIFF.gold / 10) * 10; return q; });
     Q.boardDay[c] = s.day;
   }
   return Q.board[c];

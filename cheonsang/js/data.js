@@ -28,9 +28,12 @@ export const RANKS = {
   portugal:['평민', '통역', '상관 서기', '카피탕 대리', '카피탕 모르'],
   banten: ['평민', '항무 서기', '샤반다르', '파티', '술탄 고문'],
 };
-export const RANK_MERIT = [0, 100, 300, 700, 1500];
+export const RANK_MERIT = [0, 200, 600, 1400, 3000];   // v0.32: 공적 문턱 2배
+export const RANK_MERIT_V1 = [0, 100, 300, 700, 1500];   // v0.31까지의 문턱 (옛 저장의 관직 지키기용)
+// 난이도 (v0.32): 적 능력치 배수, 전투·의뢰·견문 돈 보상 배수, 세금 기본
+export const DIFF = { foe: 1.18, gold: 0.85, tax: 0.06, taxHostile: 0.16 };
 // 관직 3단계부터는 그 나라 편으로 전쟁에 한 번 이상 나서야 하고, 최고 관직은 그 나라 편에서 공성전·수성전을 이겨야 오른다
-export const RANK_REQ = { 3: { key: 'war', text: '이 나라 편으로 전쟁에 한 번 참전' }, 4: { key: 'siege', text: '이 나라 편에서 공성전·수성전 승리' } };
+export const RANK_REQ = { 2: { key: 'event', text: '이 나라 도시의 사건 하나 해결 (견문)' }, 3: { key: 'war', text: '이 나라 편으로 전쟁에 한 번 참전' }, 4: { key: 'siege', text: '이 나라 편에서 공성전·수성전 승리' } };
 export const OLD_RANK_MERIT = [0, 30, 90, 200, 400];   // 옛 저장: 이미 오른 관직은 그대로 둔다
 
 // 지도 좌표 (viewBox -130 0 510 960). 남쪽으로 대월·시암·반텐까지

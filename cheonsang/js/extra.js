@@ -14,6 +14,7 @@ import { play as music } from './music.js';
 import { esc, won, toast, openSheet, closeSheet, modal } from './kit.js';
 import { GRADES, UNIQUE, SLOTS, LV_GAP, gradeOf } from './items.js';
 import { itemIcon, gradeName } from './itemart.js';
+const jo = (w, a, b) => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 
 let H = null;   // main.js가 넘겨주는 { getS, render }
 export function init(h) { H = h; }
@@ -322,7 +323,7 @@ export async function handle(a, el) {
     case 'it-wear': {
       const uid = +el.dataset.u, it = s.player.bag.find(x => x.id === el.dataset.id);
       if (fail(M.equipFromBag(s, uid, el.dataset.id))) break;
-      sfx.skill(); H.render(); closeSheet(); toast(`${E.unitName(s, E.unitById(s, uid))}에게 ${M.itemName(it)}을(를) 끼웠다.`); break;
+      sfx.skill(); H.render(); closeSheet(); toast(`${E.unitName(s, E.unitById(s, uid))}에게 ${jo(M.itemName(it), '을', '를')} 끼웠다.`); break;
     }
     case 'it-salv': case 'it-sell': {
       const it = s.player.bag.find(x => x.id === el.dataset.id); if (!it) break;

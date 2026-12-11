@@ -4,9 +4,9 @@ import { assets, topRank, openBox } from './engine.js';
 import { toOldLv, HUNTS } from './data.js';
 
 export const GRADES = [
-  { name: '봇짐장수', at: 0 }, { name: '보부상', at: 60 }, { name: '행상단', at: 150 }, { name: '객주', at: 300 },
-  { name: '여각', at: 500 }, { name: '도가', at: 800 }, { name: '대행수', at: 1200 }, { name: '상단 대방', at: 1800 },
-  { name: '천하 상단', at: 2600 }, { name: '천상', at: 3600 },
+  { name: '봇짐장수', at: 0 }, { name: '보부상', at: 60 }, { name: '행상단', at: 150 }, { name: '객주', at: 600 },
+  { name: '여각', at: 1100 }, { name: '도가', at: 1900 }, { name: '대행수', at: 3000 }, { name: '상단 대방', at: 4600 },
+  { name: '천하 상단', at: 6800 }, { name: '천상', at: 9500 },
 ];
 // 명성의 몫: 어디서 얼마나 왔는지 보여 줄 수 있게 나눠서 센다
 export function fameParts(s) {
@@ -28,8 +28,9 @@ export const fame = s => fameParts(s).reduce((t, [, v]) => t + v, 0);
 export function gradeOf(s) {
   const f = fame(s);
   let g = 0; while (g + 1 < GRADES.length && f >= GRADES[g + 1].at) g++;
+  g = Math.max(g, s.player.gradeGot || 0);   // v0.32에 문턱이 높아져도 이미 받은 등급은 내려가지 않는다
   const nx = GRADES[g + 1];
-  return { g, name: GRADES[g].name, fame: f, next: nx ? nx.at : null, nextName: nx?.name || null, pct: nx ? (f - GRADES[g].at) / (nx.at - GRADES[g].at) : 1 };
+  return { g, name: GRADES[g].name, fame: f, next: nx ? nx.at : null, nextName: nx?.name || null, pct: nx ? Math.max(0, Math.min(1, (f - GRADES[g].at) / (nx.at - GRADES[g].at))) : 1 };
 }
 // 새로 오른 등급마다 상자 하나 (1~3 나무, 4~6 쇠, 7~ 금). 처음 불러올 때는 지금 등급까지 조용히 맞춘다
 export function gradeRewards(s) {

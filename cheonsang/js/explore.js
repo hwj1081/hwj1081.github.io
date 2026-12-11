@@ -1,6 +1,6 @@
 // 견문(見聞) v0.29 규칙: 명소 둘러보기 · 도시 사건 · 숨은 장소 탐사 · 나라별 견문 완성
 // 화면은 exploreview.js. 데이터는 explore-data.js
-import { CITIES, GOODS, MATS, FACTIONS, UNITS } from './data.js';
+import { CITIES, GOODS, MATS, FACTIONS, UNITS, DIFF } from './data.js';
 import * as E from './engine.js';
 import { INTRO, SIGHTS, EVENTS, HIDDEN, NATION_BONUS } from './explore-data.js';
 import { GRADES } from './grade.js';
@@ -16,6 +16,7 @@ const josa = (w, a, b) => { const c = (w || '').charCodeAt(w.length - 1) - 0xac0
 // 보상·비용 눈금: 일행 레벨에 맞춰 불어난다 (Lv8까지 1배, Lv50 약 6배, Lv100 약 12배)
 export const scale = s => Math.max(1, (E.avgLevel(s) || 1) / 8);
 const matScale = s => 1 + (E.avgLevel(s) || 1) / 30;
+const jo2 = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 && c % 28) ? '을' : '를'; };
 export const costOf = (s, cost) => cost?.gold ? Math.round(cost.gold * scale(s) / 10) * 10 : 0;
 export const nationCities = f => Object.keys(CITIES).filter(c => CITIES[c].owner === f);
 export const allSights = () => Object.values(SIGHTS).flat();
@@ -32,7 +33,7 @@ export function reqText(s, c, req) {
 export function give(s, c, r, out = {}) {
   const P = s.player, got = [], x = ex(s), sc = scale(s);
   if (!r) return got;
-  if (r.gold) { const n = Math.round(r.gold * sc / 10) * 10; P.gold += n; got.push(`+${n.toLocaleString()}냥`); }
+  if (r.gold) { const n = Math.round(r.gold * sc * DIFF.gold / 10) * 10; P.gold += n; got.push(`+${n.toLocaleString()}냥`); }
   for (const m of ['iron', 'spirit', 'star']) if (r[m]) {
     const n = m === 'iron' ? Math.round(r[m] * matScale(s)) : r[m];
     P.mats[m] = (P.mats[m] || 0) + n; got.push(`${MATS[m].name} +${n}`);
@@ -142,7 +143,8 @@ export function advanceEvent(s, c, won = true) {
   const out = {};
   const got = give(s, c, st0.EV.r, out);
   if (!x.clue[c]) got.push(...give(s, c, { clue: 1 }));
-  E.log(s, `[견문] ${CITIES[c].name} 「${st0.EV.name}」을(를) 해결했다.`);
+  E.log(s, `[견문] ${CITIES[c].name} 「${st0.EV.name}」${jo2(st0.EV.name)} 해결했다.`);
+  E.markRank(s, CITIES[c].owner, 'event');
   if (eventsDone(s) >= 10) E.unlock(s, 'ex_event10');
   return { done: true, say: st0.EV.done, got, items: out.items };
 }
@@ -209,7 +211,7 @@ function nextStage(s) {
   x.run = null; x.hid[c] = s.day || 1;
   const fin = HIDDEN[c].end;
   const got = give(s, c, fin.r, out);
-  E.log(s, `[견문] 숨은 장소 「${HIDDEN[c].name}」을(를) 끝까지 탐사했다.`);
+  E.log(s, `[견문] 숨은 장소 「${HIDDEN[c].name}」${jo2(HIDDEN[c].name)} 끝까지 탐사했다.`);
   if (hiddenDone(s) >= 5) E.unlock(s, 'ex_hidden5');
   return { end: true, fin: { say: fin.say, got, items: out.items } };
 }

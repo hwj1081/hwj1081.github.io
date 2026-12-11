@@ -1,7 +1,7 @@
 // 화면과 조작
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
-  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
+  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, RANK_REQ, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
   ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
 } from './data.js';
 import * as E from './engine.js';
@@ -9,7 +9,7 @@ import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.j
 import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
 import { claimDaily, dailyHtml } from './daily.js';
 import * as GR from './grade.js';
-import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx } from './fx.js';
+import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet, backPress } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
@@ -34,7 +34,7 @@ let S = E.load();
 let tab = 'market';
 let draft = null;
 let lastRumor = null;
-let lastTab = null;
+let lastTab = null, lastTabK = null;
 let traveling = false;
 let titleTaps = 0, titleTapAt = 0, nameTaps = 0, nameTapAt = 0;
 const app = $('#app');
@@ -51,6 +51,7 @@ function flushNotes() {
   if (!S) return;
   const got = (S.pendingAch || []).map(id => ACHIEVEMENTS.find(x => x.id === id)).filter(Boolean);
   // 여러 개를 한꺼번에 얻으면 알림 하나로 묶는다 (화면을 가리지 않게)
+  if (got.length) achFx(got.length === 1 ? got[0].name : `업적 ${got.length}개`, got.length === 1 ? `칭호 「${got[0].title}」` : got.map(a => a.name).join(' · '));
   if (got.length === 1) toast(`업적 「${got[0].name}」 — 칭호 「${got[0].title}」`, 3600);
   else if (got.length > 1) toast(`업적 ${got.length}개 달성 — ${got.map(a => `「${a.name}」`).join(' ')}`, 4200);
   S.pendingAch = [];
@@ -168,7 +169,12 @@ function render() {
   // 1~2장은 지금 목표의 자리를 늘 살짝 빛낸다 (따라 하기)
   const sg = ST.chapter(S); const g0 = sg && sg.i < 2 && !sg.ready && sg.goals.find(g => !g.done);
   if (g0 && tab === g0.go[0] && sub === g0.go[1] && !(tab === 'market' && sub === 'market' && g0.go[2] === '[data-act=sell-all]' && !$('.main [data-act=sell-all]'))) guideHl(g0.go[2], false);
-  if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
+  if (lastTab !== tab + sub) {   // 탭을 옮기면 옮긴 쪽에서 미끄러져 들어온다 (v0.32)
+    const ord = (t, sb) => Object.keys(TABS).indexOf(t) * 10 + Object.keys(TABS[t].subs).indexOf(sb);
+    const dir = lastTabK ? (ord(tab, sub) > ord(...lastTabK) ? 'from-r' : 'from-l') : '';
+    const m = $('.main'); m.classList.add('enter'); if (dir) m.classList.add(dir);
+    setTimeout(() => $('.main')?.classList.remove('enter', 'from-r', 'from-l'), 600); lastTab = tab + sub; lastTabK = [tab, sub];
+  }
   { const u = cityArtUrl(c); document.body.style.setProperty('--cityart', u ? `url("${new URL(u, location.href).href}")` : 'none'); }   // 큰 화면: 양옆에 도시 그림 (v0.25)
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
@@ -191,15 +197,20 @@ function render() {
   if (!S.player.travel && !$('#modal-wrap:not([hidden])')) {   // 관직 승진 포상 (v0.18)
     const rr = E.rankRewards(S);
     const gr = rr.length ? [] : GR.gradeRewards(S);   // 상단 등급이 오르면 큰 연출 (v0.20)
-    if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); setTimeout(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
+    if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); setTimeout(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); coinShower(28); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
       setTimeout(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${PERKS[S.player.perk] ? `<p>특기 「${esc(PERKS[S.player.perk].name)}」: ${esc(perkText(S.player.perk, S.player.gradeGot))}</p>` : ''}${gr.map(x => itemsHtml(x.items)).join('')}
         ${G.next ? `<p class="dim2">다음 등급 「${esc(G.nextName)}」까지 명성 ${G.next - G.fame}. 재산·업적·용병 레벨·도감·보스·탑·관직이 모두 명성이 된다.</p>` : ''}`), 1400); }, 500); }
-    if (rr.length) { E.save(S); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`), 600); }
+    if (rr.length) { E.save(S); rankUpFx(rr[rr.length - 1].rank); coinShower(20); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`), 600); }
   }
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.31', html: `<h3>바뀐 곳 (v0.31)</h3>
+const CHANGES = { v: '0.32', html: `<h3>바뀐 곳 (v0.32)</h3>
+  <p><b>조금 더 어렵게</b> — 적이 18% 단단해지고, 전투·의뢰·견문에서 받는 돈이 15% 줄었다. 기본 세금 5%→6% (적국 16%).</p>
+  <p><b>상단 등급</b> — 「객주」부터 필요한 명성이 2~3배로 늘었다 (천상 9,500). <b>이미 오른 등급은 그대로</b>다.</p>
+  <p><b>관직</b> — 필요한 공적이 두 배 (200·600·1,400·3,000). 두 번째 관직부터는 <b>그 나라 도시의 견문 사건 하나</b>를 해결해야 오른다. 이미 오른 관직은 내려가지 않는다.</p>
+  <p><b>연출</b> — 체력 잔상 막대, 치명타 순간 멈춤과 번쩍임, 큰 피해일수록 큰 숫자, 쓰러질 때 먹물, 보스 「擊破」, 뜨거워지는 연계, 승진 관인, 업적 금빛 띠, 상자에서 하나씩 나오는 장비, 탭 방향 전환, 창 닫힘, 수레 흙먼지·배 물살, 도착 붓글씨.</p>
+  <h3>v0.31</h3>
   <p><b>숨겨진 것들 더</b> — 비밀이 열 가지 더 늘었다. 시장 바닥, 보름달, 성문, 빈 주머니, 내 이름, 낯선 상인, 오랜만의 귀환, 윷판, 주모의 기억, 흔들리는 수레… 직접 찾아보자.</p>
   <h3>v0.30</h3>
   <p><b>숨겨진 것들</b> — 세상 곳곳에 작은 비밀을 숨겼다. 시작 화면, 지도의 바다, 주점의 밤, 명절, 노름판, 숨은 장소… 어디에 무엇이 있는지는 말하지 않는다. 숨은 업적은 얻기 전까지 「???」로 보인다.</p>
@@ -422,9 +433,9 @@ function renderOffice() {
     <div class="card"><div class="row"><b class="sp">내 관직: ${esc(E.rankName(S, owner))}</b>${fTag(owner)}</div>
       <div class="stat">공적 ${merit}${next ? ` / 다음 관직까지 ${next}` : ' (최고 관직)'} · 이곳 세금 ${Math.round(E.taxRate(S, c) * 100)}%</div>
       ${next ? `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, 100 * merit / next)}%"></i></div>` : ''}
-      ${E.rankBlock(S, owner) ? `<div class="gold" style="margin-top:6px">다음 관직 조건: ${esc(E.rankBlock(S, owner))}${merit >= next ? ' (공적은 채움)' : ''}</div>` : ''}
-      <div class="dim2 hint" style="margin-top:6px">관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)·교역대 자리가 늘며, 높은 관직이면 특산품 독점과 장수 지휘가 열린다.</div>
-      ${E.hostile(S, owner) ? '<div class="up" style="margin-top:6px">이 나라는 당신을 적으로 여긴다. 세금 15%.</div>' : ''}</div>`;
+      ${E.rankBlock(S, owner) ? `<div class="gold" style="margin-top:6px">다음 관직 조건: ${esc(E.rankBlock(S, owner))}${merit >= next ? ' (공적은 채움)' : ''}</div>${RANK_REQ[r + 1]?.key === 'event' ? '<button class="sm" style="margin-top:6px" data-act="go-explore">견문 보러 가기</button>' : ''}` : ''}
+      <div class="dim2 hint" style="margin-top:6px">관직이 오르려면 공적과 함께 조건이 필요하다 (2단계: 이 나라 도시의 견문 사건 해결, 3단계: 참전, 4단계: 공성·수성 승리). 관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)·교역대 자리가 늘며, 높은 관직이면 특산품 독점과 장수 지휘가 열린다.</div>
+      ${E.hostile(S, owner) ? `<div class="up" style="margin-top:6px">이 나라는 당신을 적으로 여긴다. 세금 ${Math.round(E.taxRate(S, c) * 100)}%.</div>` : ''}</div>`;
   const wars = S.wars.filter(w => w.att === owner || w.def === owner || w.side);
   for (const w of wars) {
     const attP = (w.progress + 100) / 2;
@@ -734,7 +745,7 @@ function skillText(k) {
 function legendBlock(u) {
   const L = LEGEND_FORM[u.tid], Tr = TRIALS[u.tid], uid = u.uid;
   const legNeed = Object.entries(LEGEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
-  if (E.legendTaken(S, u)) return `<div class="card legnote">이미 「${esc(L.name)}」이(가) 상단에 있다. 역사 인물은 한 명씩만 될 수 있어, 이 용병은 영웅으로 남는다.</div>`;
+  if (E.legendTaken(S, u)) return `<div class="card legnote">이미 「${esc(L.name)}」${QU.josa(L.name, '이', '가').slice(L.name.length)} 상단에 있다. 역사 인물은 한 명씩만 될 수 있어, 이 용병은 영웅으로 남는다.</div>`;
   if (!u.trial && !E.isHero(u)) {
     const why = E.canTrial(S, u);
     return `<div class="card legnote"><b>전설 시험 · ${esc(Tr.title)}</b><div class="stat">${esc(Tr.desc)}</div>
@@ -876,6 +887,7 @@ async function travelLoop() {
   setTab('market', 'market');
   render();
   toast(`${CITIES[S.player.city].name}에 도착했다.`);
+  XV.arriveFx(CITIES[S.player.city].name, `${CITIES[S.player.city].hanja} · ${E.dateText(S.day)}`);
   const wd = S.cities[S.player.city].tavern.find(o => o.wander);
   if (wd) setTimeout(() => toast(`주점에 떠돌이 장수 ${QU.josa(UNITS[wd.tid].name, '이', '가')} 들렀다는 소문이다!`), 900);
   setTimeout(() => { if (!$('#battle')?.hidden || !$('#modal-wrap')?.hidden) return; XP.introCard(); }, 700);   // 처음 온 도시: 소개 카드
@@ -993,6 +1005,7 @@ document.addEventListener('click', async ev => {
     case 'go-friends': closeSheet(); setTab('friends'); sfx.tap(); render(); ON.onOpen(); break;
     case 'go-together': closeSheet(); ON.setFtab('together'); setTab('friends'); sfx.tap(); render(); ON.onOpen(); break;
     case 'sub': setTab(tab, el.dataset.k); sfx.tap(); render(); break;
+    case 'go-explore': closeSheet(); setTab('market', 'explore'); sfx.tap(); render(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
     case 'q': {

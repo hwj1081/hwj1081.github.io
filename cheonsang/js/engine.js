@@ -1,6 +1,6 @@
 // 게임 규칙. DOM에 의존하지 않는다.
 import {
-  START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_REQ, OLD_RANK_MERIT, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
+  START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_MERIT_V1, RANK_REQ, OLD_RANK_MERIT, DIFF, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
@@ -21,7 +21,7 @@ export function changePerk(s, k) {
   s.player.gold -= c; s.player.perk = k; return null;
 }
 export const ferryFee = s => FERRY_FEE * costScale(gLv(s));
-import { NATION_BONUS } from './explore-data.js';
+import { NATION_BONUS, EVENTS } from './explore-data.js';
 import { traded, broke } from './egg.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
@@ -89,6 +89,18 @@ export function migrate(s) {
   if (!P.rankFloor) {   // 관직 문턱이 높아지기 전 저장: 그때 관직을 바닥으로 지킨다
     P.rankFloor = {}; P.rankMarks ??= {};
     for (const f in FACTIONS) { let r = 0; OLD_RANK_MERIT.forEach((m, i) => { if (P.merit[f] >= m) r = i; }); if (r) P.rankFloor[f] = r; }
+  }
+  if (!P.rankV2) {   // v0.32 문턱 2배·사건 조건 전: 그때 관직을 바닥으로 지킨다
+    P.rankV2 = 1; P.rankMarks ??= {};
+    for (const f in FACTIONS) {
+      let r = 0; RANK_MERIT_V1.forEach((m, i) => { if ((P.merit[f] || 0) >= m) r = i; });
+      const mk = P.rankMarks[f] || {};
+      for (const lv of [3, 4]) if (r >= lv && !mk[RANK_REQ[lv].key]) { r = lv - 1; break; }
+      r = Math.max(r, P.rankFloor[f] || 0);
+      if (r) P.rankFloor[f] = r;
+    }
+    const ev = s.explore?.ev || {};
+    for (const c in ev) if (CITIES[c] && EVENTS[c] && ev[c] >= EVENTS[c].steps.length) markRank(s, CITIES[c].owner, 'event');
   }
   P.mats ??= { iron: 0, spirit: 0 };
   // v0.19: 가죽은 쇠가죽(철)으로 합친다
@@ -292,7 +304,7 @@ export function trialEnemies(s, u) {
 export function canTrial(s, u) {
   if (!u || !u.ascended || u.legend || u.trial || !TRIALS[u.tid]) return '시험을 볼 수 없습니다';
   if (u.lv < LEGEND.level) return `레벨 ${LEGEND.level} 이상이어야 합니다`;
-  if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」이(가) 상단에 있습니다`;
+  if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」${josa(LEGEND_FORM[u.tid].name, '이', '가')} 상단에 있습니다`;
   if (!s.party.includes(u.uid)) return '시험에 나서려면 출전시켜야 합니다';
   return null;
 }
@@ -321,7 +333,7 @@ export function legendUp(s, uid) {
   const u = unitById(s, uid);
   if (!u || !u.ascended || u.legend || !LEGEND_FORM[u.tid]) return '전설로 전직할 수 없는 용병입니다';
   if (u.lv < LEGEND.level) return `레벨 ${LEGEND.level} 이상이어야 합니다`;
-  if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」이(가) 상단에 있습니다`;
+  if (legendTaken(s, u)) return `이미 「${LEGEND_FORM[u.tid].name}」${josa(LEGEND_FORM[u.tid].name, '이', '가')} 상단에 있습니다`;
   if (!u.trial && !isHero(u)) return '먼저 전설 시험을 통과해야 합니다';
   if (s.player.gold < LEGEND.cost) return '돈이 모자랍니다';
   for (const [m, n] of Object.entries(LEGEND.mats)) if ((s.player.mats[m] || 0) < n) return '영석이 모자랍니다 (요괴에게서 얻음)';
@@ -545,7 +557,7 @@ export function rankOf(s, f) {
   let r = 0;
   RANK_MERIT.forEach((m, i) => { if ((s.player.merit[f] || 0) >= m) r = i; });
   const mk = s.player.rankMarks?.[f] || {};
-  for (const lv of [3, 4]) if (r >= lv && !mk[RANK_REQ[lv].key]) { r = lv - 1; break; }
+  for (const lv of [2, 3, 4]) if (r >= lv && !mk[RANK_REQ[lv].key]) { r = lv - 1; break; }
   return Math.max(r, s.player.rankFloor?.[f] || 0);
 }
 // 다음 관직을 막는 조건 (없으면 null)
@@ -574,8 +586,8 @@ export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
 export function taxRate(s, c) {
   const f = s.cities[c].owner;
-  if (hostile(s, f)) return Math.max(0, 0.15 - HOOK.tax(s, c) - exTax(s, f));
-  return Math.max(0, 0.05 - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - (s.player.egg?.gate?.[c] ? 0.005 : 0));
+  if (hostile(s, f)) return Math.max(0, DIFF.taxHostile - HOOK.tax(s, c) - exTax(s, f));
+  return Math.max(0, DIFF.tax - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - (s.player.egg?.gate?.[c] ? 0.005 : 0));
 }
 
 // 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
@@ -1116,7 +1128,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   if (seen >= 20) unlock(s, 'beast20');
   if (seen >= Object.keys(ENEMIES).length) unlock(s, 'beast_all');
   out.exp = Math.round(lvSum * 4);
-  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12));
+  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
   // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다
@@ -1218,10 +1230,10 @@ export function tutorialEvent(s, ev) {
 
 // ---------- 업적 ----------
 export function unlock(s, id) {
-  if (s.player.ach[id]) return;
+  if (s.player.ach[id] !== undefined) return;
   s.player.ach[id] = s.day;
   const a = ACHIEVEMENTS.find(x => x.id === id);
-  log(s, `[업적] ${a.name} — 칭호 「${a.title}」를 얻었다.`);
+  log(s, `[업적] ${a.name} — 칭호 「${a.title}」${josa(a.title, '을', '를')} 얻었다.`);
   s.player.title = a.title;
   s.pendingAch = (s.pendingAch || []).concat(id);
 }

@@ -151,7 +151,8 @@ export function travelScene(sea, artUrl) {
   const layer = (k, h) => `<div class="layer ${k}" style="background-image:${L[k]};background-size:50% ${h}%"></div>`;
   return `<div class="scene ${sea ? 'sea' : 'land'}">
     ${artUrl ? `<div class="bgart" style="background-image:url(${artUrl})"></div>` : ''}
-    ${layer('far', 100)}${layer('mid', 100)}${sea ? '' : ''}<div class="veh">${sea ? SHIP : CART}</div>${layer('near', 100)}
+    ${layer('far', 100)}${layer('mid', 100)}<div class="veh">${sea ? SHIP : CART}${sea ? '<i class="wake"></i><i class="wake w2"></i>' : '<i class="dust"></i><i class="dust d2"></i><i class="dust d3"></i>'}</div>${layer('near', 100)}
+    <div class="sunlight"></div>
   </div>`;
 }
 
@@ -205,4 +206,52 @@ export function hitFx(card, theme) {
   const i = document.createElement('i'); i.className = `hfx t-${theme}`;
   card.appendChild(i); setTimeout(() => i.remove(), 650);
   if (!reduced() && theme !== 'heal' && theme !== 'guard') slash(card, false);
+}
+
+// ---------------- v0.32 연출 ----------------
+export const reducedFx = () => !!reduced();
+// 치명타: 화면 가장자리가 붉게(아군이 맞으면) 또는 금빛으로(적이 맞으면) 번쩍
+export function critFlash(root, allyHit) {
+  if (reduced()) return;
+  const v = document.createElement('i'); v.className = 'critv' + (allyHit ? ' bad' : '');
+  root.appendChild(v); setTimeout(() => v.remove(), 380);
+}
+// 쓰러질 때 먹물이 튄다 (적은 검은 먹, 아군은 붉은 먹). 보스는 더 크게
+export function inkBurst(card, enemy, boss) {
+  if (reduced()) return;
+  const n = boss ? 16 : 9;
+  for (let k = 0; k < n; k++) {
+    const p = document.createElement('i'); p.className = 'inkdot' + (enemy ? '' : ' red');
+    const a = Math.random() * Math.PI * 2, d = 26 + Math.random() * (boss ? 80 : 46), z = 5 + Math.random() * (boss ? 12 : 8);
+    p.style.setProperty('--dx', Math.cos(a) * d + 'px'); p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    p.style.width = p.style.height = z + 'px';
+    card.appendChild(p); setTimeout(() => p.remove(), 700);
+  }
+  const r = document.createElement('i'); r.className = 'inkring'; card.appendChild(r); setTimeout(() => r.remove(), 600);
+}
+// 보스를 쓰러뜨리면 「擊破」 낙관
+export function bossDown(root, name) {
+  const d = document.createElement('div'); d.className = 'bossdown';
+  d.innerHTML = `<b>擊破</b><small>${String(name).replace(/[<>&]/g, '')}</small>`;
+  root.appendChild(d); setTimeout(() => d.remove(), 1400);
+}
+// 도착: 먹 붓질 위에 도시 이름
+export function arriveFx(name, sub) {
+  const el = document.getElementById('fx'); if (!el) return;
+  const d = document.createElement('div'); d.className = 'arrive';
+  d.innerHTML = `<i class="brush"></i><b>${String(name).replace(/[<>&]/g, '')}</b>${sub ? `<small>${String(sub).replace(/[<>&]/g, '')}</small>` : ''}`;
+  el.appendChild(d); setTimeout(() => d.remove(), 2300);
+}
+// 닫히는 창의 잔상: 실제 창은 바로 닫히고(입력은 막지 않음) 겉모습만 사라진다
+export function ghostOut(node, cls) {
+  if (reduced() || !node || !node.isConnected) return;
+  const r = node.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const all = node.getElementsByTagName('*'); if (all.length > 300) return;   // 너무 큰 창은 그냥 닫는다
+  const g = node.cloneNode(true), src = [node, ...all], dst = [g, ...g.getElementsByTagName('*')];
+  // id로 꾸민 모양이 사라지지 않게 계산된 모양을 그대로 옮긴다
+  const KEYS = ['background', 'border', 'borderRadius', 'boxShadow', 'padding', 'color', 'font', 'letterSpacing', 'lineHeight', 'textAlign', 'display', 'gap', 'gridTemplateColumns', 'flexDirection', 'alignItems', 'justifyContent', 'margin', 'width', 'height', 'opacity'];
+  src.forEach((n, i) => { const cs = getComputedStyle(n), d = dst[i]; if (!d) return; for (const k of KEYS) d.style[k] = cs[k]; d.removeAttribute('id'); });
+  g.classList.add('ghostout', cls);
+  Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, pointerEvents: 'none', zIndex: 60, maxHeight: 'none', overflow: 'hidden' });
+  document.body.appendChild(g); setTimeout(() => g.remove(), 260);
 }
