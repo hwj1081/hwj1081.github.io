@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>천상 — 파일 받기</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #15100b; color: #eadbc0; font-family: system-ui, sans-serif; }
+  main { width: min(92vw, 420px); text-align: center; }
+  a.btn { display: block; margin: 14px 0; padding: 18px; border-radius: 14px; background: linear-gradient(#d9b467, #b48a3f); color: #1a120a; font-size: 18px; font-weight: 700; text-decoration: none; }
+  p { color: #b9a685; line-height: 1.6; }
+</style>
+</head>
+<body>
+<main>
+  <h2>천상 파일 받기</h2>
+  <a class="btn" id="req" href="ART_REQUEST.md" download="ART_REQUEST.md">그림 요청서 받기 (ART_REQUEST.md)</a>
+  <p id="msg">단추를 누르면 휴대폰의 「다운로드」 폴더에 저장된다. 열리면 자동으로 한 번 받는다.</p>
+</main>
+<script>
+// 늘 최신 요청서를 받아 파일로 저장한다 (같은 사이트라 download가 그대로 먹지만, 혹시 몰라 Blob으로도)
+async function get(e) {
+  if (e) e.preventDefault();
+  try {
+    const r = await fetch('ART_REQUEST.md?t=' + Date.now(), { cache: 'no-store' });
+    const b = new Blob([await r.text()], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'ART_REQUEST.md';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    document.getElementById('msg').textContent = '받았다. 다운로드 폴더를 확인해 주세요.';
+  } catch (err) { location.href = 'ART_REQUEST.md'; }
+}
+document.getElementById('req').addEventListener('click', get);
+get();
+</script>
+</body>
+</html>
