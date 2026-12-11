@@ -1,66 +1,65 @@
 rules_version = '2';
 // 천상(天商) Firestore 접근 규칙 — Firebase 콘솔 › Firestore › 규칙 에 통째로 붙여 넣고 «게시»
+// 하나의 세상: 로그인한 사람은 모두 동료(guilds/world). 관리자는 처음 「관리자 등록」을 누른 한 명.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
-    function guild(code) { return get(/databases/$(database)/documents/guilds/$(code)).data; }
-    function isMember(code) { return signedIn() && me() in guild(code).members; }
+    function worldPath() { return /databases/$(database)/documents/guilds/world; }
+    function world() { return get(worldPath()).data; }
+    function hasWorld() { return exists(worldPath()); }
+    function isAdmin() { return signedIn() && hasWorld() && world().get('admin', '') == me(); }
+    function isBanned() { return hasWorld() && me() in world().get('banned', []); }
+    function isMember(code) { return signedIn() && code == 'world' && !isBanned(); }
 
-    // 내 저장: 나만 읽고 쓴다
+    // 내 저장: 나(와 관리자)만 읽고 쓴다
     match /users/{uid} {
-      allow read, write: if signedIn() && me() == uid;
+      allow read, write: if signedIn() && (me() == uid || isAdmin());
     }
 
-    // 동료 상단(모임)
     match /guilds/{code} {
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.owner == me()
-        && request.resource.data.members == [me()]
-        && request.resource.data.name is string && request.resource.data.name.size() <= 12;
-      // 참가(나를 더함)·나가기(나를 뺌)만 허용, 최대 8명. 모임장은 이름 등도 바꿀 수 있다
-      allow update: if signedIn() && (
-        resource.data.owner == me() && request.resource.data.owner == me() && request.resource.data.members.size() <= 8
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) && (
-             (request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet())
-               && request.resource.data.members.size() <= 8)
-          || request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())
-        )
-      );
-      allow delete: if signedIn() && resource.data.owner == me();
+      // 세상 문서는 처음 한 번 관리자 등록으로 만들어지고, 그 뒤로는 관리자만 고친다
+      allow create: if signedIn() && code == 'world' && request.resource.data.admin == me();
+      allow update: if isAdmin() && code == 'world' && request.resource.data.admin == resource.data.admin;
+      allow delete: if false;
 
       // 동료에게 보이는 내 요약 정보
       match /members/{uid} {
         allow read: if isMember(code);
         allow write: if isMember(code) && me() == uid;
-        allow delete: if signedIn() && me() == uid;
+        allow delete: if signedIn() && (me() == uid || isAdmin());
       }
 
-      // 레이드 보스: 모임 사람끼리 함께 깎는다 (한 주에 한 문서)
+      // 레이드 보스: 모두 함께 깎는다 (한 주에 한 문서)
       match /raid/{rid} {
-        allow read, create, update: if isMember(code);
+        allow read, create, update: if isMember(code) || isAdmin();
+        allow delete: if isAdmin();
       }
 
-      // 시즌(공유 세상): 시즌 문서는 모임 사람 누구나, 거래 흐름·점수는 각자 자기 것만 쓴다
+      // 시즌: 관리자가 연다. 결과·상금 표시는 누구나, 거래 흐름·점수는 각자 자기 것만
       match /season/{sid} {
-        allow read, create, update: if isMember(code);
+        allow read: if isMember(code) || isAdmin();
+        allow create, delete: if isAdmin();
+        allow update: if isMember(code) || isAdmin();
         match /flow/{uid} {
-          allow read: if isMember(code);
+          allow read: if isMember(code) || isAdmin();
           allow write: if isMember(code) && me() == uid;
+          allow delete: if isAdmin();
         }
       }
 
-      // 선물: 보낸 사람이 만들고, 받는 사람이 받으면서 지운다
+      // 선물: 보낸 사람이 만들고, 받는 사람이 받으면서 지운다. 관리자는 운영 선물을 보낼 수 있다
       match /gifts/{id} {
-        allow create: if isMember(code)
-          && request.resource.data.from == me()
-          && request.resource.data.to in guild(code).members
-          && request.resource.data.to != me()
+        allow create: if isMember(code) && request.resource.data.to is string
           && request.resource.data.kind in ['gold', 'mat', 'good']
-          && request.resource.data.n is int && request.resource.data.n > 0;
-        allow read: if signedIn() && (resource.data.to == me() || resource.data.from == me());
-        allow delete: if signedIn() && (resource.data.to == me() || resource.data.from == me());
+          && request.resource.data.n is int && request.resource.data.n > 0
+          && (
+            (request.resource.data.from == me() && request.resource.data.to != me())
+            || (isAdmin() && request.resource.data.from == 'admin')
+          );
+        allow read: if signedIn() && (resource.data.to == me() || resource.data.from == me() || isAdmin());
+        allow delete: if signedIn() && (resource.data.to == me() || resource.data.from == me() || isAdmin());
       }
     }
   }

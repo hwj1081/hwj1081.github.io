@@ -56,13 +56,24 @@ function renderTitle() {
     <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
     <p>조선·명·일본이 맞서는 난세. 장사로 큰돈을 벌고, 영웅과 요괴를 거느려라.</p>
     <div class="btns">
-      ${S ? `<button class="pri" data-act="continue">이어하기${S.season ? ` · ${esc(ON.seasonBadge(S))}` : ''} <span class="dim2">(${esc(S.player.name)}, ${E.dateText(S.day)})</span></button>` : ''}
+      ${S ? recCard(S) + `<button class="pri" data-act="continue">이어하기</button>` : ''}
       ${(() => { const o = S?.season ? E.load() : E.loadSeason(); return o ? `<button data-act="title-swap">${o.season ? `시즌 ${o.season.n} 이어하기` : '혼자 하기 이어하기'} <span class="dim2">(${esc(o.player.name)}, ${E.dateText(o.day)})</span></button>` : ''; })()}
       <button class="${S ? '' : 'pri'}" data-act="new">새 게임</button>
       <button data-act="import">백업 코드로 불러오기</button>
-      ${ON.signedIn() ? '<span class="dim2">클라우드 저장 켜짐</span>' : '<button data-act="on-login">구글 로그인 (다른 기기 기록 불러오기)</button>'}
+      ${ON.signedIn() ? `<span class="dim2"><b class="ok-t">●</b> ${esc(ON.accountName())} 계정으로 로그인됨</span>` : '<button data-act="on-login">구글 로그인 (다른 기기 기록 불러오기)</button>'}
     </div>
   </section>`;
+}
+
+// 이 기기에 있는 기록이 누구 것인지 한눈에: 문장·상단 이름·주인 계정·마지막 저장
+function recCard(s) {
+  const st = ON.cloudState(s);
+  const own = st === 'off' ? (s.ownerName ? `주인 ${esc(s.ownerName)} 계정 · 로그인하면 이어서 저장` : '로그인하지 않은 기록')
+    : st === 'other' ? `<b class="warn-t">⚠ 다른 계정(${esc(s.ownerName || '알 수 없음')})의 기록 — 지금 계정(${esc(ON.accountName())})으로는 저장되지 않음</b>`
+    : `<b class="ok-t">●</b> ${esc(ON.accountName())} 계정의 기록`;
+  return `<div class="card reccard"><div class="row" style="gap:10px;align-items:center">${ON.crestHtml(ON.crestOf(s), true)}<div class="sp" style="text-align:left"><b class="serif" style="font-size:18px">${esc(s.player.name)} 상단</b>${s.season ? ` <span class="tag">${esc(ON.seasonBadge(s))}</span>` : ''}
+    <div class="dim2">${FACTIONS[s.player.nation]?.name || ''} · ${E.dateText(s.day)} · ${won(s.player.gold)} · 용병 ${s.units.length}명</div>
+    <div class="dim2">${own}</div><div class="dim2">마지막 저장 ${s.savedAt ? new Date(s.savedAt).toLocaleString() : '-'}</div></div></div></div>`;
 }
 
 // ---------------- 주인공 만들기 ----------------
@@ -72,7 +83,7 @@ function renderCreate() {
   const startCity = { joseon: '한양', ming: '북경', japan: '교토' };
   app.innerHTML = `<section class="create">
     <h2>${d.season ? `시즌 ${d.season.n} 상단 만들기` : '상단주 만들기'}</h2>
-    ${d.season ? '<p class="dim2">혼자 하던 기록은 그대로 남는다. 모임 모두가 같은 날 시작해 1년 동안 겨룬다.</p>' : ''}
+    ${d.season ? '<p class="dim2">혼자 하던 기록은 그대로 남는다. 모두가 같은 날 시작해 1년 동안 겨룬다.</p>' : ''}
     <h3>이름</h3>
     <input id="nm" maxlength="8" value="${esc(d.name)}" placeholder="이름 (8자까지)" autocomplete="off">
     <h3>출신 나라</h3>
@@ -90,6 +101,13 @@ function renderCreate() {
     <div class="two" style="margin-top:18px"><button data-act="title">뒤로</button><button class="pri" data-act="start">상단 열기</button></div>
   </section>`;
   $('#nm').oninput = e => { d.name = e.target.value.trim(); };
+}
+
+// 머리줄의 내 상단 표시: 문장 + 이름 + 클라우드 상태. 누르면 동료 탭으로
+function idChip() {
+  const st = ON.cloudState(S), ic = { ok: '●', off: '', other: '!', err: '!' }[st];
+  const tip = { ok: `${ON.accountName()} 계정에 저장 중`, off: '로그인하지 않음', other: '다른 계정의 기록 — 저장되지 않음', err: '클라우드 올리기 실패' }[st];
+  return `<span class="idchip ${st}" data-act="go-friends" title="${esc(tip)}">${ON.crestHtml(ON.crestOf(S))}<b>${esc(S.player.name)}</b>${ic ? `<i>${ic}</i>` : ''}</span>`;
 }
 
 // 도시 배경음: 조선·명·일본·북방(여진)·남방(류큐·남양·포르투갈)
@@ -110,7 +128,7 @@ function render() {
     <header class="hero">${cityArt(c)}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl"><span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${S.season ? `<span class="tag" data-act="tab" data-t="company" style="cursor:pointer">${esc(ON.seasonBadge(S))}</span>` : ''}${payChip()}${LV.todoButton()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${S.season ? `<span class="tag" data-act="tab" data-t="company" style="cursor:pointer">${esc(ON.seasonBadge(S))}</span>` : ''}${payChip()}${LV.todoButton()}</div></div>
     </header>
     ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
     <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
@@ -148,7 +166,7 @@ function goTab(t) {
   render();
 }
 function subBar() {
-  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${(k === 'heal' && S.player.seals.length) || (k === 'friends' && (ON.giftCount() || ON.pendingJoin())) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
+  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${(k === 'heal' && S.player.seals.length) || (k === 'friends' && ON.giftCount()) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
@@ -714,10 +732,11 @@ document.addEventListener('click', async ev => {
     case 'start':
       if (!draft.name) { toast('이름을 지어 주세요'); $('#nm').focus(); break; }
       if (S) E.save(S);   // 시즌 상단을 만들 때도 지금 기록은 저장해 둔다
-      S = E.newGame(draft); if (ON.myUid()) S.owner = ON.myUid(); if (draft.season) { S.season = draft.season; E.save(S); ON.flush(); } tab = 'market'; sfx.gong(); render();
+      S = E.newGame(draft); S.bornAt = Date.now(); if (ON.myUid()) { S.owner = ON.myUid(); S.ownerName = ON.accountName(); } if (draft.season) { S.season = draft.season; E.save(S); ON.flush(); } tab = 'market'; sfx.gong(); render();
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
     case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;
+    case 'go-friends': tab = 'company'; sub = 'friends'; sfx.tap(); render(); ON.onOpen(); break;
     case 'sub': sub = el.dataset.k; sfx.tap(); render(); if (sub === 'friends') ON.onOpen(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
