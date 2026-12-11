@@ -837,6 +837,7 @@ export const ACHIEVEMENTS = [
   { id: 'egg_broke',    name: '국밥 한 그릇', desc: '빈털터리로 하루를 넘기다', title: '무일푼', hidden: true },
   { id: 'egg_potato',   name: '흙덩이 거래',   desc: '수상한 상인에게 감자를 사다', title: '감자 상인', hidden: true },
   { id: 'egg_yutgod',   name: '모 모 모',     desc: '윷에서 모가 세 번 내리 나오다', title: '윷의 신', hidden: true },
+  { id: 'ssireum',      name: '천하장사',     desc: '단오 씨름판에서 이기기', title: '천하장사' },
   { id: 'monopoly',     name: '독점',         desc: '특산품 독점 허가 받기', title: '도고' },
   { id: 'tower30',      name: '탑의 주인',     desc: '시련의 탑 30층 오르기', title: '등천객' },
   { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },

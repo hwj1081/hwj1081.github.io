@@ -245,6 +245,7 @@ async function pushNow(json) {
       lastPushed = Date.now();
       await pushProfile(s);
       if (seasonActive()) await pushFlow(s);
+      if (Date.now() - lastBkCheck > 3600000) { lastBkCheck = Date.now(); backupDaily(json); }
       lastErr = '';
     }
   } catch (e) { lastErr = '저장 올리기 실패: ' + errText(e); }
@@ -725,6 +726,7 @@ const worldRef = () => fb.doc(db, 'guilds', WORLD);
 async function loadWorld() {
   const g = await fb.getDoc(worldRef());
   guild = { code: WORLD, admin: null, adminName: '', banned: [], notice: null, ...(g.exists() ? g.data() : {}) };
+  E.LIVE.ev = guild.event || null;
   const n = guild.notice;
   if (n?.text && n.at > +(ls.get(K_NOTICE) || 0)) {
     ls.set(K_NOTICE, String(n.at));
@@ -942,10 +944,193 @@ async function adminBan(uid, on) {
     toast(on ? '내보냈다.' : '다시 허용했다.');
   });
 }
+// ---------- v0.33 관리자: 시즌 점수 초기화·삭제·되돌리기 ----------
+async function adminSeasonX(kind) {
+  if (!season) return;
+  const T = {
+    reset: ['시즌 점수 초기화', `시즌 ${season.n}의 점수·순위를 모두 0으로 되돌린다. 기록(돈·용병·레벨)은 그대로다. 기간은 바뀌지 않는다.`],
+    del: ['시즌 삭제', `시즌 ${season.n}을(를) 통째로 지운다. 잘못 연 시즌일 때 쓴다. 상금은 주지 않는다.`],
+    reopen: ['시즌 되돌리기', `끝난 시즌 ${season.n}의 결과를 지우고 7일 더 이어 간다. 이미 상금을 받은 사람은 그대로 둔다.`],
+  }[kind];
+  const ok = await modal(`<h3>${T[0]}</h3><p>${T[1]}</p><p class="dim2">되돌릴 수 없다.</p>`, [{ label: '취소', value: false }, { label: T[0], cls: 'warn', value: true }]);
+  if (!ok) return;
+  await run(async () => {
+    const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
+    if (kind !== 'reopen') for (const d of fs.docs) await fb.deleteDoc(flowRef(season.sid, d.id)).catch(() => {});
+    if (kind === 'reset') await fb.updateDoc(seasonRef(season.sid), { ep: (season.ep || 0) + 1, results: null });
+    if (kind === 'del') await fb.deleteDoc(seasonRef(season.sid));
+    if (kind === 'reopen') await fb.updateDoc(seasonRef(season.sid), { results: null, endAt: Date.now() + 7 * 86400000 });
+    myFlow = { f: {}, feed: [] };
+    await loadSeason();
+    toast({ reset: '시즌 점수를 0으로 되돌렸다.', del: '시즌을 지웠다.', reopen: '시즌을 7일 더 이어 간다.' }[kind], 3600);
+  });
+}
+async function adminSeasonHistory() {
+  await run(async () => {
+    const all = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season'));
+    const list = all.docs.map(d => ({ sid: d.id, ...d.data() })).sort((a, b) => b.startAt - a.startAt);
+    await modal(`<h3>지난 시즌</h3>${list.map(x => `<div class="card"><b>시즌 ${x.n}</b> <span class="dim2">${new Date(x.startAt).toLocaleDateString()} ~ ${new Date(x.endAt).toLocaleDateString()}${x.ep ? ` · 초기화 ${x.ep}번` : ''}</span>
+      ${x.results ? `<div class="stat">${x.results.slice(0, 5).map((r, i) => `${i + 1}. ${esc(r.name || '?')} ${r.pts != null ? ptsText(r.pts) + '점' : won(r.worth || 0)}`).join('<br>') || '참가자 없음'}</div>` : '<div class="dim2">진행 중</div>'}</div>`).join('') || '<p class="dim2">시즌이 없다.</p>'}`);
+  });
+}
+
+// ---------- v0.33 관리자: 개인 기록 편집 (users/{uid}.adm 에 명령을 남기면 그 사람 기기가 적용한다) ----------
+const BK_SLOTS = ['bk0', 'bk1', 'bk2'];
+async function adminEdit(uid) {
+  for (const k of ['eg', 'ei', 'es', 'est', 'emf', 'emv', 'erk', 'egr', 'elv', 'elw']) delete form[k];
+  const nat = Object.keys(FACTIONS).map(f => `<option value="${f}">${esc(FACTIONS[f].name)}</option>`).join('');
+  const inp = (f, ph) => `<input data-f="${f}" type="number" placeholder="${ph}" style="width:100%">`;
+  const v = await modal(`<h3>${esc(nameOf(uid))} 기록 고치기</h3>
+    <p class="dim2">빈칸은 그대로. 돈·재료·공적은 더하거나(+) 뺀다(−). 그 사람이 다음에 접속하면(접속 중이면 몇 분 안에) 적용된다.</p>
+    <div class="admform">
+      <label>돈 ±</label>${inp('eg', '예: 50000 또는 -1000')}
+      <label>${esc(MATS.iron?.name || '쇠')} ±</label>${inp('ei', '0')}
+      <label>${esc(MATS.spirit?.name || '영석')} ±</label>${inp('es', '0')}
+      <label>${esc(MATS.star?.name || '별')} ±</label>${inp('est', '0')}
+      <label>공적 나라</label><select data-f="emf">${nat}</select>
+      <label>공적 ±</label>${inp('emv', '0')}
+      <label>관직 바닥 (0~4)</label>${inp('erk', '그 나라 관직을 이 단계 아래로 안 내림')}
+      <label>상단 등급 (1~10)</label>${inp('egr', '이 등급까지 올림')}
+      <label>레벨 맞추기</label>${inp('elv', '1~100')}
+      <label>레벨 대상</label><select data-f="elw"><option value="hero">주인공만</option><option value="party">출전 일행</option><option value="all">용병 전원</option></select>
+    </div>`, [{ label: '취소', value: false }, { label: '보내기', cls: 'pri', value: true }]);
+  if (!v) return;
+  const n = k => { const x = Math.round(+(form[k] || 0)); return Number.isFinite(x) ? x : 0; };
+  const ops = [];
+  if (n('eg')) ops.push({ k: 'gold', v: n('eg') });
+  for (const [f, m] of [['ei', 'iron'], ['es', 'spirit'], ['est', 'star']]) if (n(f) && MATS[m]) ops.push({ k: 'mat', m, v: n(f) });
+  if (n('emv')) ops.push({ k: 'merit', f: form.emf || Object.keys(FACTIONS)[0], v: n('emv') });
+  if (form.erk !== undefined && form.erk !== '') ops.push({ k: 'rank', f: form.emf || Object.keys(FACTIONS)[0], v: Math.max(0, Math.min(4, n('erk'))) });
+  if (n('egr')) ops.push({ k: 'grade', v: Math.max(1, Math.min(10, n('egr'))) - 1 });
+  if (n('elv')) ops.push({ k: 'lv', who: form.elw || 'hero', v: Math.max(1, Math.min(100, n('elv'))) });
+  if (!ops.length) { toast('고칠 것이 없다.'); return; }
+  await sendAdm(uid, ops, `기록 고치기 ${ops.length}건`);
+}
+async function sendAdm(uid, ops, what) {
+  await run(async () => {
+    const ref = fb.doc(db, 'users', uid), d = (await fb.getDoc(ref)).data() || {};
+    const q = [...(d.adm || []), { id: 'a' + Date.now().toString(36), at: Date.now(), ops }].slice(-10);   // 쌓아 두면 차례로 적용
+    await fb.setDoc(ref, { adm: q }, { merge: true });
+    toast(`${nameOf(uid)}에게 ${what}을(를) 보냈다.`, 3600);
+  });
+}
+async function adminBackups(uid) {
+  let d = {};
+  try { d = (await fb.getDoc(fb.doc(db, 'users', uid))).data() || {}; } catch (e) { toast(e?.code ? errText(e) : '읽지 못했다.'); return; }
+  {
+    const rows = BK_SLOTS.map(k => d[k] && { k, ...d[k] }).filter(Boolean).sort((a, b) => b.at - a.at);
+    const sum = j => { try { const x = JSON.parse(j); return `${esc(x.player.name)} · ${esc(E.dateText(x.day))} · ${won(x.player.gold)} · 최고 Lv${Math.max(...x.units.map(u => u.lv))}`; } catch (e) { return '읽을 수 없음'; } };
+    const pickK = await modal(`<h3>${esc(nameOf(uid))} 백업</h3><p class="dim2">하루에 한 번 그 사람 기기가 저절로 남긴다 (최근 3개). 고르면 그 사람이 다음에 접속할 때 그 기록으로 돌아간다.</p>
+      ${rows.map(r => `<div class="card"><b>${new Date(r.at).toLocaleString()}</b><div class="stat">${sum(r.json)}</div></div>`).join('') || '<p>백업이 아직 없다.</p>'}`,
+      [{ label: '닫기', value: false }, ...rows.map(r => ({ label: `${new Date(r.at).toLocaleDateString()} 기록으로 되돌리기`, cls: 'warn', value: r.k }))]);
+    if (!pickK) return;
+    const ok = await modal(`<h3>되돌리기 확인</h3><p>${esc(nameOf(uid))}의 지금 기록이 ${new Date(rows.find(r => r.k === pickK).at).toLocaleString()} 기록으로 바뀐다.</p>`, [{ label: '취소', value: false }, { label: '되돌린다', cls: 'warn', value: true }]);
+    if (ok) await sendAdm(uid, [{ k: 'restore', slot: pickK }], '백업 되돌리기');
+  }
+}
+// 내 기기: 관리자 명령 적용 (afterLogin·refresh 때)
+let admBusy = false;
+async function applyAdm() {
+  if (!user || !db || admBusy) return;
+  const S = ctx.getS(); if (!S || S.owner !== user.uid) return;
+  if (S.player.travel || document.querySelector('#battle:not([hidden])')) return;   // 이동·전투 중에는 미룬다
+  admBusy = true;
+  try {
+    const d = (await fb.getDoc(userRef())).data() || {};
+    const q = (d.adm || []).filter(a => a && !(S.player.admDone || []).includes(a.id));
+    if (!q.length) return;
+    let cur = S; const notes = [];
+    for (const a of q) for (const o of a.ops || []) {
+      const P = cur.player;
+      if (o.k === 'gold') { P.gold = Math.max(0, P.gold + o.v); notes.push(`돈 ${o.v > 0 ? '+' : ''}${won(o.v)}`); }
+      if (o.k === 'mat') { P.mats[o.m] = Math.max(0, (P.mats[o.m] || 0) + o.v); notes.push(`${MATS[o.m]?.name || o.m} ${o.v > 0 ? '+' : ''}${o.v}`); }
+      if (o.k === 'merit') { P.merit[o.f] = Math.max(0, (P.merit[o.f] || 0) + o.v); notes.push(`${FACTIONS[o.f]?.name || ''} 공적 ${o.v > 0 ? '+' : ''}${o.v}`); }
+      if (o.k === 'rank') { (P.rankFloor ??= {})[o.f] = o.v; notes.push(`${FACTIONS[o.f]?.name || ''} 관직 바닥 ${o.v}단계`); }
+      if (o.k === 'grade') { P.gradeGot = Math.max(P.gradeGot || 0, o.v); notes.push(`상단 등급 ${o.v + 1}단계`); }
+      if (o.k === 'lv') {
+        const list = o.who === 'all' ? cur.units : o.who === 'party' ? E.partyUnits(cur) : cur.units.filter(E.isHero);
+        for (const u of list) { u.lv = o.v; u.exp = 0; u.hp = E.unitStats(cur, u).hp; }
+        notes.push(`${o.who === 'all' ? '용병 전원' : o.who === 'party' ? '출전 일행' : '주인공'} Lv${o.v}`);
+      }
+      if (o.k === 'restore' && d[o.slot]?.json) {
+        try { const b = JSON.parse(d[o.slot].json); if (b.owner === user.uid || !b.owner) { b.owner = user.uid; b.player.admDone = [...(P.admDone || [])]; cur = b; notes.push(`${new Date(d[o.slot].at).toLocaleString()} 기록으로 되돌림`); } } catch (e) { /* */ }
+      }
+    }
+    cur.player.admDone = [...(cur.player.admDone || []), ...q.map(a => a.id)].slice(-30);
+    await fb.setDoc(userRef(), { adm: [] }, { merge: true }).catch(() => {});
+    if (cur !== S) { E.migrate(cur); ctx.setS(cur); } else { E.save(S); ctx.render(); }
+    if (notes.length) modal(`<h3>운영자 조치</h3><p>운영자가 기록을 고쳤다.</p><p>${notes.map(esc).join('<br>')}</p>`);
+  } catch (e) { /* 다음에 다시 */ } finally { admBusy = false; }
+}
+// 내 기기: 하루에 한 번 백업 (3칸을 돌려 쓴다, 너무 크면 건너뜀)
+async function backupDaily(json) {
+  try {
+    if (json.length > 250000) return;
+    const d = (await fb.getDoc(userRef())).data() || {};
+    const slots = BK_SLOTS.map(k => ({ k, at: d[k]?.at || 0 }));
+    const newest = Math.max(...slots.map(x => x.at));
+    if (Date.now() - newest < 20 * 3600000) return;
+    const oldest = slots.sort((a, b) => a.at - b.at)[0].k;
+    await fb.setDoc(userRef(), { [oldest]: { at: Date.now(), json } }, { merge: true });
+  } catch (e) { /* */ }
+}
+let lastBkCheck = 0;
+setInterval(() => { if (user && !document.hidden) applyAdm(); }, 300000);
+
+// ---------- v0.33 관리자: 통계·대화 관리 ----------
+function adminStats() {
+  const list = members.filter(m => !guild.banned?.includes(m.uid)), now = Date.now();
+  const act = d => list.filter(m => now - (m.at || 0) < d).length;
+  const avg = k => list.length ? Math.round(list.reduce((t, m) => t + (m[k] || 0), 0) / list.length) : 0;
+  const med = k => { const a = list.map(m => m[k] || 0).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : 0; };
+  const top = [...list].sort((a, b) => (b.worth || 0) - (a.worth || 0)).slice(0, 5);
+  const cnt = k => { const o = {}; for (const m of list) if (m[k]) o[m[k]] = (o[m[k]] || 0) + 1; return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const on = SO?.onlineList?.() || [];
+  return `<div class="card" style="display:grid;gap:4px"><b>통계</b>
+    <div class="mem"><span>지금 접속</span><span class="num">${on.length}명</span><span></span>
+      <span>하루 안 / 7일 안 접속</span><span class="num">${act(86400000)} / ${act(7 * 86400000)}명</span><span class="dim2">전체 ${list.length}</span>
+      <span>평균 재산 (가운데)</span><span class="num">${won(avg('worth'))}</span><span class="dim2">${won(med('worth'))}</span>
+      <span>평균 최고 레벨</span><span class="num">Lv${avg('top')}</span><span></span>
+      <span>평균 게임 날짜</span><span class="num">${avg('day')}일</span><span></span></div>
+    <div class="dim2">재산 순: ${top.map(m => `${esc(m.name)} ${won(m.worth || 0)}`).join(' · ') || '-'}</div>
+    <div class="dim2">머무는 도시: ${cnt('city').slice(0, 5).map(([c, n]) => `${esc(CITIES[c]?.name || c)} ${n}`).join(' · ') || '-'}</div>
+    <div class="dim2">상단 등급: ${cnt('grade').map(([g, n]) => `${esc(g)} ${n}`).join(' · ') || '-'}</div></div>`;
+}
+async function adminMute(uid, hours) {
+  await run(async () => {
+    await fb.updateDoc(worldRef(), { [`muted.${uid}`]: hours ? Date.now() + hours * 3600000 : null });
+    await loadWorld(); toast(hours ? `${nameOf(uid)}의 대화를 ${hours}시간 막았다.` : `${nameOf(uid)}의 대화 금지를 풀었다.`);
+  });
+}
+
+// ---------- v0.33 관리자: 기간 이벤트 ----------
+export const EVENT_KINDS = { exp: ['경험치', 2], gold: ['전투 돈', 1.5], drop: ['장비 드롭', 2], trade: ['장사 이익', 1.3] };
+async function adminEvent(stop) {
+  if (stop) { await run(async () => { await fb.updateDoc(worldRef(), { event: null }); await loadWorld(); toast('이벤트를 끝냈다.'); }); return; }
+  const on = Object.keys(EVENT_KINDS).filter(k => form['ev_' + k] === '1'), days = +(form.evd || 3);
+  if (!on.length) { toast('켤 배율을 하나 이상 고르세요.'); return; }
+  const name = (form.evn || '').trim().slice(0, 30) || on.map(k => `${EVENT_KINDS[k][0]} ${EVENT_KINDS[k][1]}배`).join(' · ');
+  const ev = { name, until: Date.now() + days * 86400000, at: Date.now() };
+  for (const k of on) ev[k] = EVENT_KINDS[k][1];
+  const ok = await modal(`<h3>기간 이벤트</h3><p>「${esc(name)}」<br>${on.map(k => `${EVENT_KINDS[k][0]} ×${EVENT_KINDS[k][1]}`).join(', ')} · 실제 시간 ${days}일</p>`, [{ label: '취소', value: false }, { label: '시작', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await run(async () => { await fb.updateDoc(worldRef(), { event: ev }); await loadWorld(); toast('이벤트를 시작했다.'); });
+}
+export const liveEvent = () => { const e = guild?.event; return e && e.until > Date.now() ? e : null; };
+export const muteUntil = () => (user && guild?.muted?.[user.uid]) || 0;
+
 function adminHtml() {
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const list = [...members].sort((a, b) => (b.at || 0) - (a.at || 0));
-  return `<div class="sec">관리 (관리자 전용)</div>
+  const ev = liveEvent(), sel = (f, opts) => `<select data-f="${f}">${opts.map(([v, t]) => opt(v, t, form[f])).join('')}</select>`;
+  const evCard = `<div class="card" style="display:grid;gap:6px"><b>기간 이벤트</b>
+      ${ev ? `<div class="row" style="gap:6px"><span class="sp gold">진행 중: 「${esc(ev.name)}」 · ${new Date(ev.until).toLocaleString()}까지</span><button class="sm warn" data-act="on-adm-ev" data-stop="1">끝내기</button></div>` : ''}
+      <div class="admform">${Object.entries(EVENT_KINDS).map(([k, [n, x]]) => `<label>${n} ×${x}</label>${sel('ev_' + k, [['', '끔'], ['1', '켬']])}`).join('')}
+        <label>기간</label>${sel('evd', [['1', '1일'], ['3', '3일'], ['7', '7일']])}
+        <label>이름 (선택)</label><input data-f="evn" maxlength="30" placeholder="예: 추석 맞이 잔치" value="${esc(form.evn || '')}"></div>
+      <button class="sm pri" data-act="on-adm-ev">${ev ? '새 이벤트로 바꾸기' : '이벤트 시작'}</button>
+      <div class="dim2">모두의 화면 위에 띠로 보인다. 실제 시간 기준.</div></div>`;
+  return `<div class="sec">관리 (관리자 전용)</div>${adminStats()}${evCard}
     <div class="card" style="display:grid;gap:6px">
       <b>공지</b>
       <textarea data-f="notice" rows="3" maxlength="300" placeholder="모두에게 보일 공지 (접속하면 한 번 뜨고, 동료 탭 위에 계속 보인다)" style="width:100%;box-sizing:border-box">${esc(form.notice ?? guild.notice?.text ?? '')}</textarea>
@@ -965,6 +1150,7 @@ function adminHtml() {
       <b>시즌</b>
       ${seasonActive() ? `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">시즌 ${season.n} · ${new Date(season.endAt).toLocaleString()} 끝남</span><button class="sm" data-act="on-adm-season" data-k="week">7일 연장</button><button class="sm warn" data-act="on-adm-season" data-k="end">지금 끝내기</button></div>`
         : '<div class="row" style="gap:6px"><span class="sp dim2">진행 중인 시즌 없음</span><button class="sm pri" data-act="on-season-start">새 시즌 시작</button></div>'}
+      <div class="row" style="gap:6px;flex-wrap:wrap">${season ? `<button class="sm warn" data-act="on-adm-sx" data-k="reset">점수만 0으로</button>${season.results ? '<button class="sm" data-act="on-adm-sx" data-k="reopen">끝난 시즌 되돌리기</button>' : ''}<button class="sm warn" data-act="on-adm-sx" data-k="del">시즌 삭제</button>` : ''}<button class="sm" data-act="on-adm-shist">지난 시즌 보기</button></div>
       <b>레이드</b>
       <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">${raid ? `${esc(ENEMIES[raid.eid].name)} Lv${raid.lv} · 체력 ${Math.round(Math.max(0, raid.hp)).toLocaleString()}/${raid.maxHp.toLocaleString()}` : '없음'}</span><button class="sm" data-act="on-adm-raid">체력 초기화</button></div>
       <div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm" data-act="on-adm-raid" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>
@@ -975,7 +1161,7 @@ function adminHtml() {
       <b>동료 ${members.length}명</b>
       ${list.map(m => `<div style="border-top:1px solid var(--line);padding:5px 0;display:grid;gap:4px">
         <div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${esc(m.acct || '')} · ${ago(m.at)} · ${esc((m.uid || '').slice(0, 6))}</span></span></div>
-        <div class="row" style="gap:4px;flex-wrap:wrap"><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="on-adm-drop" data-uid="${esc(m.uid)}">순위 정보 지우기</button><button class="sm warn" data-act="on-adm-reset" data-uid="${esc(m.uid)}">기록 초기화</button>${m.uid === user.uid ? '' : `<button class="sm warn" data-act="on-adm-ban" data-uid="${esc(m.uid)}">내보내기</button>`}</div></div>`).join('')}
+        <div class="row" style="gap:4px;flex-wrap:wrap"><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="on-adm-drop" data-uid="${esc(m.uid)}">순위 정보 지우기</button><button class="sm pri" data-act="on-adm-edit" data-uid="${esc(m.uid)}">기록 고치기</button><button class="sm" data-act="on-adm-bk" data-uid="${esc(m.uid)}">백업</button>${guild.muted?.[m.uid] > Date.now() ? `<button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="0">대화 금지 풀기</button>` : `<button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="1">대화 1시간 금지</button><button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="24">하루 금지</button>`}<button class="sm warn" data-act="on-adm-reset" data-uid="${esc(m.uid)}">기록 초기화</button>${m.uid === user.uid ? '' : `<button class="sm warn" data-act="on-adm-ban" data-uid="${esc(m.uid)}">내보내기</button>`}</div></div>`).join('')}
       ${(guild.banned || []).length ? `<b style="margin-top:6px">내보낸 계정</b>${guild.banned.map(u => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${esc(guild.bannedName?.[u] || u.slice(0, 6))}</span><button class="sm" data-act="on-adm-view" data-uid="${esc(u)}">기록 보기</button><button class="sm" data-act="on-adm-unban" data-uid="${esc(u)}">다시 허용</button></div>`).join('')}` : ''}
     </div>`;
 }
@@ -998,6 +1184,7 @@ export async function refresh(render = true) {
       await loadGoal().catch(() => {});
       await loadSiege().catch(() => {});
       await UN.load().catch(() => {}); UN.checkAsk().catch(() => {});
+      applyAdm();
       await loadSeason();
       try { watchRooms(); } catch (e) { /* */ }
       startSocial();
@@ -1015,7 +1202,7 @@ async function startSocial() {
     SO.start({
       fb, rtdb: getRtdb(), uid: user.uid, ctx: { ...ctx, badge: navBadge }, crestHtml,
       me: () => { const S = ctx.getS(); return S ? { name: S.player.name, crest: crestOf(S), city: S.player.city, lv: Math.round(Math.max(...S.units.map(u => u.lv))) } : null; },
-      joinRoom: id => joinRoom(id), roomId: () => roomId,
+      joinRoom: id => joinRoom(id), roomId: () => roomId, isAdmin: () => isAdmin(), muteUntil: () => muteUntil(),
       onTokens: (n, why, kind) => { const S = ctx.getS(); if (S && addTokens(S, n, kind)) { E.save(S); toast(`인장 +${n} · ${why}`, 3500); } },
     });
     ctx.render();
@@ -1173,7 +1360,8 @@ const norm = s => 500 + toOldLv(s.units.find(E.isHero)?.lv || 1) * 60;
 // 지금 기록의 시즌 점수 (이 시즌 것이 아니면 0에서 새로)
 function run_(s) {
   if (!season) return null;
-  if (s.seasonRun?.sid !== season.sid) s.seasonRun = { sid: season.sid, n: season.n, pts: 0, trade: 0, deeds: 0 };
+  const ep = season.ep || 0;   // 관리자가 점수를 초기화하면 ep가 오른다
+  if (s.seasonRun?.sid !== season.sid || (s.seasonRun.ep || 0) !== ep) s.seasonRun = { sid: season.sid, n: season.n, ep, pts: 0, trade: 0, deeds: 0 };
   return s.seasonRun;
 }
 export function seasonAdd(s, kind, units) {   // 다른 모듈에서도 부른다
@@ -1255,12 +1443,13 @@ async function pushFlow(s) {
   if (!guild || !seasonActive()) return;
   for (const [k, x] of Object.entries(myFlow.f)) if (Math.abs(decay(x.v, x.t)) < 1) delete myFlow.f[k];
   const R = run_(s);
-  await fb.setDoc(flowRef(season.sid, user.uid), { name: s.player.name, pts: R?.pts || 0, trade: R?.trade || 0, deeds: R?.deeds || 0, f: myFlow.f, feed: myFlow.feed || [], at: Date.now() });
+  await fb.setDoc(flowRef(season.sid, user.uid), { ep: season.ep || 0, name: s.player.name, pts: R?.pts || 0, trade: R?.trade || 0, deeds: R?.deeds || 0, f: myFlow.f, feed: myFlow.feed || [], at: Date.now() });
 }
 function standings() {
   const S = ctx.getS();
-  return flows.map(F => ({ uid: F.uid, name: F.name, pts: F.uid === user?.uid && S?.seasonRun?.sid === season?.sid ? Math.max(F.pts || 0, S.seasonRun.pts) : (F.pts || 0), at: F.at }))
-    .concat(S && user && seasonActive() && !flows.some(F => F.uid === user.uid) ? [{ uid: user.uid, name: S.player.name, pts: S.seasonRun?.sid === season.sid ? S.seasonRun.pts : 0 }] : [])
+  const ep = season?.ep || 0, mineOk = S?.seasonRun?.sid === season?.sid && (S.seasonRun.ep || 0) === ep;
+  return flows.filter(F => (F.ep || 0) === ep).map(F => ({ uid: F.uid, name: F.name, pts: F.uid === user?.uid && mineOk ? Math.max(F.pts || 0, S.seasonRun.pts) : (F.pts || 0), at: F.at }))
+    .concat(S && user && seasonActive() && !flows.some(F => F.uid === user.uid && (F.ep || 0) === ep) ? [{ uid: user.uid, name: S.player.name, pts: mineOk ? S.seasonRun.pts : 0 }] : [])
     .sort((a, b) => b.pts - a.pts);
 }
 export async function startSeason() {
@@ -1713,6 +1902,13 @@ export async function handle(a, el) {
     case 'on-adm-notice': if (isAdmin()) await adminNotice(!!el.dataset.clear); return true;
     case 'on-adm-gift': if (isAdmin()) await adminGift(); return true;
     case 'on-adm-season': if (isAdmin()) await adminSeason(el.dataset.k); return true;
+    case 'on-adm-sx': if (isAdmin()) await adminSeasonX(el.dataset.k); return true;
+    case 'on-adm-shist': if (isAdmin()) await adminSeasonHistory(); return true;
+    case 'on-adm-edit': if (isAdmin()) await adminEdit(el.dataset.uid); return true;
+    case 'on-adm-bk': if (isAdmin()) await adminBackups(el.dataset.uid); return true;
+    case 'on-adm-mute': if (isAdmin()) await adminMute(el.dataset.uid, +el.dataset.h); return true;
+    case 'on-adm-ev': if (isAdmin()) await adminEvent(!!el.dataset.stop); return true;
+    case 'on-adm-chatdel': if (isAdmin()) await SO?.removeChat?.(el.dataset.id); return true;
     case 'on-adm-raid': if (isAdmin()) await adminRaid(el.dataset.e || null); return true;
     case 'on-adm-rooms': if (isAdmin()) await adminRooms(); return true;
     case 'on-adm-view': if (isAdmin()) await adminView(el.dataset.uid); return true;

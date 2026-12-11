@@ -1,5 +1,6 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
 import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier, DIFF } from './data.js';
+import { battleWeather } from './season.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 import { baseSub } from './gear.js';
 
@@ -31,6 +32,8 @@ export function createBattle(s, partyUnits, enemyList) {
   if (G && G.snap && (G.until ?? 0) >= s.day && !G.off) allies.push(fromSnap([G.snap], 'a', 'g')[0]);
   for (const r of ['f', 'b']) allies.filter(f => f.row === r).slice(4).forEach(f => { f.row = r === 'f' ? 'b' : 'f'; });
   const enemies = enemyList.map((e, i) => mkEnemy(e, 'e' + i));
+  // 날씨: 비·눈·안개가 양쪽 모두에 작게 영향 (v0.33)
+  const bw = s && s.player ? battleWeather(s.day, s.player.travel ? s.player.travel.to : s.player.city) : null;
   // 파티가 5명보다 많으면 적도 한 명당 체력 +15%, 공격 +5% (큰 공격은 아군 모두를 치므로 공격은 조금만)
   const big = 1 + PARTY_SCALE * Math.max(0, allies.length - 5);
   if (big > 1) for (const f of enemies) bigUp(f, big);
@@ -55,7 +58,8 @@ export function createBattle(s, partyUnits, enemyList) {
     if (on('plot')) f.plot = true;
     if (on('cure')) f.cure = 1.3;
   }
-  return { allies, enemies, t: 0, over: null, autoSkill: false, bond, extra: [], big, forms };
+  if (bw) for (const f of [...allies, ...enemies]) bw.mod(f);
+  return { allies, enemies, t: 0, over: null, autoSkill: false, bond, extra: [], big, forms, weather: bw ? { w: bw.w, text: bw.text } : null };
 }
 
 // 온라인: 싸울 준비가 끝난 아군(인연·편성 효과까지 넣은 값)을 동료에게 보낼 수 있게 줄인다

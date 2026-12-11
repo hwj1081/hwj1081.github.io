@@ -74,6 +74,8 @@ export function stop() {
 async function send(m) {
   if (!K) return false;
   const now = Date.now();
+  const mu = K.muteUntil?.() || 0;
+  if (mu > now) { toast(`관리자가 대화를 막았다. ${new Date(mu).toLocaleString()}까지`); return false; }
   if (now - lastPost < 1500) { toast('조금 천천히.'); return false; }
   lastPost = now;
   const me = K.me();
@@ -131,9 +133,10 @@ function line(m) {
   const mine = m.u === K?.uid;
   if (m.k === 'news') return `<div class="cm news"><small>${hhmm(m.t)}</small> <span class="nw">소식</span> <b>${esc(m.n)}</b> ${esc(m.x)}</div>`;
   const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c)}<b>${esc(m.n)}</b></button>`;
-  if (m.k === 'sig') return `<div class="cm sig ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} <span class="sg">${esc(m.i || '')}</span> ${esc(m.x)}</div>`;
+  if (m.k === 'sig') return `<div class="cm sig ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} <span class="sg">${esc(m.i || '')}</span> ${esc(m.x)}${K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}">✕</button>` : ''}</div>`;
   if (m.k === 'dm') return `<div class="cm dm"><small>${hhmm(m.t)}</small> <span class="nw">귓속말</span> ${m.to ? `→ <b>${esc(m.to)}</b>` : who} ${esc(m.x)}</div>`;
-  return `<div class="cm ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} ${esc(m.x)}</div>`;
+  const del = K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}" title="지우기">✕</button>` : '';
+  return `<div class="cm ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} ${esc(m.x)}${del}</div>`;
 }
 const merged = () => [...chat, ...dms.map(d => ({ ...d, k: 'dm' })), ...sent.map(d => ({ ...d, k: 'dm' }))].sort((a, b) => a.t - b.t).slice(-CHAT_MAX);
 function drawLog() {
@@ -171,4 +174,11 @@ export async function handle(a, el) {
     case 'so-inv': await invite(el.dataset.uid); return true;
   }
   return false;
+}
+
+// 관리자: 대화 한 줄 지우기 (v0.33)
+export async function removeChat(id) {
+  if (!K || !id || !K.isAdmin?.()) return;
+  await K.fb.dbRemove(P('chat', id)).catch(() => toast('지우지 못했다.'));
+  chat = chat.filter(m => m.id !== id); drawLog(); toast('지웠다.');
 }

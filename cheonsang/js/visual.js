@@ -16,6 +16,8 @@ function spawn(k, w, h, anywhere) {
   if (k === 'snow') Object.assign(p, { vx: -4 + Math.random() * 8, vy: 10 + Math.random() * 14, r: 0.8 + Math.random() * 1.8, rot: 0, vr: 0, c: '#ffffff' });
   if (k === 'dust') Object.assign(p, { vx: 10 + Math.random() * 12, vy: -2 + Math.random() * 4, r: 0.6 + Math.random() * 1.2, rot: 0, vr: 0, c: '#e8cf9a', x: anywhere ? p.x : -10, y: Math.random() * h });
   if (k === 'coin') Object.assign(p, { vx: -3 + Math.random() * 6, vy: 40 + Math.random() * 40, r: 2.6 + Math.random() * 2, rot: 0, vr: 0, c: Math.random() < 0.6 ? '#e8c35a' : '#f7dc8a' });
+  if (k === 'rain' || k === 'storm') Object.assign(p, { vx: k === 'storm' ? -60 - Math.random() * 30 : -18 - Math.random() * 10, vy: 260 + Math.random() * 120, r: 0.8, rot: 0, vr: 0, c: '#cfe0ec', len: 8 + Math.random() * 8 });
+  if (k === 'fog') Object.assign(p, { vx: 6 + Math.random() * 8, vy: 0, r: 30 + Math.random() * 40, rot: Math.random() * 6, vr: 0, c: '#e9e4da', y: Math.random() * h });
   if (k === 'glow') Object.assign(p, { vx: (Math.random() - 0.5) * 8, vy: -4 - Math.random() * 6, r: 1 + Math.random() * 1.6, rot: Math.random() * 6, vr: 1 + Math.random() * 2, c: '#ffe9a8', y: anywhere ? p.y : h + 5 });
   return p;
 }
@@ -30,14 +32,19 @@ function draw(t) {
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); parts = [];
   }
   const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
-  const w = r.width, h = r.height, want = Math.round(w * h / (kind === 'snow' ? 900 : kind === 'dust' ? 2200 : 3200));
+  const w = r.width, h = r.height, want = Math.round(w * h / (kind === 'snow' ? 900 : kind === 'storm' ? 380 : kind === 'rain' ? 700 : kind === 'fog' ? 9000 : kind === 'dust' ? 2200 : 3200));
   while (parts.length < want) parts.push(spawn(kind, w, h, parts.length < want / 2));
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
   for (const p of parts) {
     p.life += dt; p.x += p.vx * dt + Math.sin(p.life * 1.3 + p.rot) * 6 * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-    cx.globalAlpha = kind === 'glow' ? 0.35 + 0.45 * Math.abs(Math.sin(p.life * p.vr)) : kind === 'dust' ? 0.35 : 0.85;
+    cx.globalAlpha = kind === 'glow' ? 0.35 + 0.45 * Math.abs(Math.sin(p.life * p.vr)) : kind === 'dust' ? 0.35 : kind === 'fog' ? 0.07 : kind === 'rain' || kind === 'storm' ? 0.5 : 0.85;
     cx.fillStyle = p.c;
-    if (kind === 'petal' || kind === 'maple') {
+    if (kind === 'rain' || kind === 'storm') {   // 빗줄기
+      cx.strokeStyle = p.c; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x + p.vx * 0.03, p.y + p.len); cx.stroke();
+    } else if (kind === 'fog') {
+      const g = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, 'rgba(233,228,218,1)'); g.addColorStop(1, 'rgba(233,228,218,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.fill();
+    } else if (kind === 'petal' || kind === 'maple') {
       cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(p.life * 2)));
       cx.beginPath();
       if (kind === 'petal') cx.ellipse(0, 0, p.r * 1.4, p.r, 0, 0, Math.PI * 2);
@@ -47,6 +54,7 @@ function draw(t) {
       if (kind === 'glow') { cx.shadowColor = p.c; cx.shadowBlur = 6; }
       cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.fill(); cx.shadowBlur = 0;
     }
+    if (kind === 'fog') { if (p.x > w + p.r) p.x = -p.r; continue; }
     if (p.y > h + 12 || p.x > w + 12 || p.x < -14 || p.y < -14) Object.assign(p, spawn(kind, w, h, false));
   }
   cx.globalAlpha = 1;
@@ -254,4 +262,14 @@ export function ghostOut(node, cls) {
   g.classList.add('ghostout', cls);
   Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, pointerEvents: 'none', zIndex: 60, maxHeight: 'none', overflow: 'hidden' });
   document.body.appendChild(g); setTimeout(() => g.remove(), 260);
+}
+
+// 계절·날씨에 맞는 입자 (v0.33): 비·눈·안개·태풍이면 그것, 맑으면 계절(봄 꽃잎, 가을 단풍, 겨울 북쪽 눈발), 여름은 도시 고유
+export function seasonWeather(season, weather, city) {
+  if (weather === 'rain' || weather === 'storm' || weather === 'snow' || weather === 'fog') return weather;
+  if (season === 'spring') return 'petal';
+  if (season === 'autumn') return 'maple';
+  const base = CITY_WEATHER[city] || null;
+  if (season === 'winter') return base === 'glow' ? 'glow' : null;
+  return base === 'petal' || base === 'maple' || base === 'snow' ? null : base;
 }

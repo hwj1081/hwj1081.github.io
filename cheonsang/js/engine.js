@@ -23,6 +23,7 @@ export function changePerk(s, k) {
 export const ferryFee = s => FERRY_FEE * costScale(gLv(s));
 import { NATION_BONUS, EVENTS } from './explore-data.js';
 import { traded, broke } from './egg.js';
+import * as SEA from './season.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
@@ -31,6 +32,9 @@ export const DAILY = [];
 // 전투가 끝난 뒤 부르는 훅: (s, ctx, won, out). out.notes에 결과 창에 보일 문구를 더할 수 있다
 export const BATTLE_HOOKS = [];
 // 확장 모듈(late.js)이 끼워 넣는 계산: 수레 칸, 세금 감면, 용병 자리, 길 정보, 풍랑 확률
+// 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
+export const LIVE = { ev: null };
+export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
 export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08 };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -523,7 +527,7 @@ export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
   stock += HOOK.flow(s, c, g);   // 시즌: 동료들이 이 도시에서 팔고 산 만큼(팔면 +, 사면 −)
   const T = targetStock(c, g) * (s.cities[c].scarUntil > s.day && PRICE_MULT[c][g] < 1 ? 0.45 : 1);
   const f = clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
-  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g)));
+  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g)));
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
@@ -648,14 +652,16 @@ export function sell(s, g, q, { supply = false } = {}) {
   s.cities[c].stock[g] += q;
   HOOK.trade(s, c, g, q);
   if (it.here) it.here.q = Math.max(0, it.here.q - q);
-  const profit = rev - it.cost * q;
+  let profit = rev - it.cost * q;
+  const evb = profit > 0 && evMul('trade') > 1 ? Math.round(profit * (evMul('trade') - 1)) : 0;   // 관리자 이벤트: 장사 이익 배수
+  if (evb) { rev += evb; profit += evb; }
   s.player.gold += rev; it.q -= q;
   if (it.q <= 0) delete s.player.cargo[g];
   HOOK.profit(s, profit);
   traded(s, g);
   if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
   if (profit >= 3000) unlock(s, 'big_profit');
-  return { rev, profit, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };
+  return { rev, profit, evb, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };
 }
 
 export function snapshotPrices(s, c) { for (const g in GOODS) s.cities[c].prev[g] = priceAt(s, c, g); }
@@ -726,10 +732,13 @@ export function travelDay(s) {
   t.left--;
   for (const u of partyUnits(s)) u.hp = Math.min(unitStats(s, u).hp, u.hp + Math.round(unitStats(s, u).hp * 0.1));
   let enc = null, storm = false;
-  if (t.sea) { if (Math.random() < HOOK.storm(s) * (1 - exB(s, 'storm') / 100)) { storm = true; t.left++; } }
+  let late = false;
+  if (t.sea) { if (Math.random() < (HOOK.storm(s) + SEA.stormExtra(s.day, t.to)) * (1 - exB(s, 'storm') / 100)) { storm = true; t.left++; } }
   else {
     const value = Object.entries(s.player.cargo).reduce((a, [g, x]) => a + x.q * GOODS[g].base, 0);
-    if (Math.random() < (value > 8000 ? 0.16 : 0.1)) enc = travelEncounter(s);
+    const calm = (s.player.dongji || 0) > s.day ? 0.5 : 1;   // 동지 팥죽: 열흘 동안 덜 만난다
+    if (Math.random() < (value > 8000 ? 0.16 : 0.1) * SEA.ambushMult(s.day, t.to) * calm) enc = travelEncounter(s);
+    if (t.left > 0 && Math.random() < SEA.roadDelay(s.day, t.to)) { late = true; t.left++; }   // 비·눈길
   }
   if (t.left <= 0) {
     s.player.city = t.to; s.player.travel = null;
@@ -739,7 +748,7 @@ export function travelDay(s) {
     if (Object.keys(CITIES).every(c => s.player.visited[c])) unlock(s, 'frontier');
     return { arrived: true, encounter: enc?.foes, encTitle: enc?.title, news };
   }
-  return { encounter: enc?.foes, encTitle: enc?.title, storm, news };
+  return { encounter: enc?.foes, encTitle: enc?.title, storm, late, weather: SEA.weatherOf(s.day, t.to), news };
 }
 
 export function partyUnits(s) { return s.party.map(id => unitById(s, id)).filter(Boolean); }
@@ -1053,6 +1062,8 @@ export function huntParty(s, h, boss) {
   const lv = shiftLv(H.lv, st.stage * 2);
   const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: shiftLv(lv, ri(-1, 1)), mult }));
   if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: shiftLv(lv, 1), mult };
+  // 제철 사냥감: 네 번에 한 번 무리 끝에 섞인다 (돈 +25%)
+  if (Math.random() < 0.25) { const sf = SEA.SEASON_FOES[SEA.seasonOf(s.day)].eids, e = pick(sf); if (ENEMIES[e] && !ENEMIES[e].boss) list[list.length - 1] = { eid: e, lv: shiftLv(lv, 1), mult, season: true }; }
   return list;
 }
 export function bossAvailable(s, h) {
@@ -1090,7 +1101,7 @@ function battleDrops(s, ctx, enemies, out, kind) {
   kind ??= DROP_KIND[ctx.kind];
   const D = DROP[kind]; if (!D) return;
   const chiefs = enemies.filter(e => { const d = enemyDef(e); return d?.chief || d?.boss; }).length;
-  if (Math.random() >= D.chance + (D.per || 0) * chiefs) return;
+  if (Math.random() >= (D.chance + (D.per || 0) * chiefs) * evMul('drop')) return;
   const top = enemies.reduce((a, e) => (e.lv || 0) > (a?.lv || 0) ? e : a, null);
   const ilv = Math.max(1, Math.min(MAX_LEVEL, top?.lv || gearLv(s)));
   const n = enemyDef(top || {})?.nation;
@@ -1127,8 +1138,10 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   if (seen > known) (out.notes ??= []).push(`적 도감에 ${seen - known}종이 새로 올랐다. (${seen}/${Object.keys(ENEMIES).length})`);
   if (seen >= 20) unlock(s, 'beast20');
   if (seen >= Object.keys(ENEMIES).length) unlock(s, 'beast_all');
-  out.exp = Math.round(lvSum * 4);
-  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold);
+  const seasonal = enemies.some(e => e.season);
+  out.exp = Math.round(lvSum * 4 * evMul('exp'));
+  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * (seasonal ? 1.25 : 1) * evMul('gold'));
+  if (seasonal && won) (out.notes ??= []).push(`제철 사냥감을 잡았다! 돈 +25%`);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
   // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다

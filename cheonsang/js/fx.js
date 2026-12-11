@@ -124,3 +124,19 @@ export function achFx(name, sub) {
   d.innerHTML = `<i>業</i><span><b>${e(name)}</b><small>${e(sub || '')}</small></span>`;
   el.appendChild(d); setTimeout(() => d.remove(), 3000);
 }
+
+// v0.33 빗소리: 비·태풍인 도시에서 아주 작게 깔린다 (소리 끄기를 따른다)
+let rainNode = null, rainGain = null, rainWant = 0;
+export function rainAmb(level) {   // 0 끔, 1 비, 2 태풍
+  rainWant = muted ? 0 : level;
+  const a = rainWant ? audioCtx() : ctx; if (!a) return;
+  if (rainWant && !rainNode) {
+    const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    rainNode = a.createBufferSource(); rainNode.buffer = buf; rainNode.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+    rainGain = a.createGain(); rainGain.gain.value = 0;
+    rainNode.connect(f).connect(rainGain).connect(a.destination); rainNode.start();
+  }
+  if (rainGain) rainGain.gain.setTargetAtTime(rainWant === 2 ? 0.05 : rainWant ? 0.025 : 0, a.currentTime, 0.8);
+}

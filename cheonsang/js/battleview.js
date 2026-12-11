@@ -156,6 +156,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       if (bd?.nation) parts.push(`${FACTIONS[bd.nation.f]?.name || ''} ${bd.nation.n}명 · 공방 +${Math.round(bd.nation.pct * 100)}%`);
       for (const x of bd?.bonds || []) parts.push(`인연 「${x.name}」 ${x.desc}`);
       for (const F of b.forms || []) parts.push(`편성 「${F.name}」 ${F.desc}`);
+      if (b.weather) parts.push(`날씨 — ${b.weather.text}`);
       if (parts.length) logEl.innerHTML = parts.map(t => `<div class="bondline">${esc(t)}</div>`).join(''); }
     let last = performance.now(), done = false, lastSound = 0, lastShake = 0, chainAt = -99, chainN = 0;
 

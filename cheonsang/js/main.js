@@ -1,7 +1,7 @@
 // 화면과 조작
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
-  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, RANK_REQ, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
+  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, RANK_REQ, DIFF, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
   ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
 } from './data.js';
 import * as E from './engine.js';
@@ -9,7 +9,7 @@ import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.j
 import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
 import { claimDaily, dailyHtml } from './daily.js';
 import * as GR from './grade.js';
-import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx } from './fx.js';
+import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx, rainAmb } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet, backPress } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
@@ -17,6 +17,7 @@ import * as LV from './lateview.js';
 import * as XP from './exploreview.js';
 import * as EG from './egg.js';
 import * as QU from './quest.js';
+import * as SEA from './season.js';
 import * as XV from './visual.js';
 import * as RD from './road.js';
 import { cityArtUrl } from './art.js';
@@ -117,6 +118,34 @@ function renderCreate() {
 }
 
 // 머리줄의 내 상단 표시: 문장 + 이름 + 클라우드 상태. 누르면 동료 탭으로
+// 계절·날씨 칩 (v0.33): 누르면 계절 시세와 내일 날씨
+// 관리자 기간 이벤트 띠 (v0.33)
+function evBanner() {
+  const e = ON.liveEvent?.(); if (!e) return '';
+  const K = ON.EVENT_KINDS, on = Object.keys(K).filter(k => e[k] > 1).map(k => `${K[k][0]} ×${e[k]}`).join(' · ');
+  const h = Math.max(1, Math.round((e.until - Date.now()) / 3600000));
+  return `<div class="evbanner">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${h >= 48 ? Math.round(h / 24) + '일' : h + '시간'} 남음</span></div>`;
+}
+function weatherChip(c) {
+  const se = SEA.SEASONS[SEA.seasonOf(S.day)], w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
+  return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨">${se.hanja} ${w.icon} ${w.name}</span>`;
+}
+function openWeather() {
+  const c = S.player.city, sk = SEA.seasonOf(S.day), se = SEA.SEASONS[sk], wk = SEA.weatherOf(S.day, c);
+  const sg = SEA.seasonGoods(S.day), gn = l => l.map(g => GOODS[g].name).join(', ') || '없음';
+  const bw = SEA.battleWeather(S.day, c), fest = SEA.seasonFest(S.day);
+  const eff = { rain: '육로 하루 지체 10%', snow: '육로 하루 지체 15%', fog: '길에서 도적·맹수 습격 +30%', storm: '뱃길 풍랑 +15%p', clear: '길이 순조롭다' }[wk];
+  const near = [c, ...E.neighbors(c).map(n => n.to)].filter((x, i, a) => a.indexOf(x) === i);
+  const row = x => { const t = SEA.WEATHER[SEA.weatherOf(S.day, x)], n = SEA.WEATHER[SEA.weatherOf(S.day + 1, x)]; return `<span>${esc(CITIES[x].name)}</span><span>${t.icon} ${t.name}</span><span class="dim2">내일 ${n.icon} ${n.name}</span>`; };
+  const sf = SEA.SEASON_FOES[sk];
+  openSheet(`<h3>${se.hanja} ${se.name} · ${esc(CITIES[c].name)} ${SEA.WEATHER[wk].icon} ${SEA.WEATHER[wk].name}</h3>
+    <p class="muted">${eff}${bw ? ` · 전투: ${esc(bw.text)}` : ''}</p>
+    <div class="sec" style="margin:10px 0 4px">${se.name} 시세</div>
+    <p>비싸지는 물건: <b class="up">${gn(sg.up)}</b><br>싸지는 물건: <b class="dn">${gn(sg.down)}</b><br><span class="dim2">남쪽 바다 도시는 계절 차이가 절반이다.</span></p>
+    <div class="sec" style="margin:10px 0 4px">제철 사냥감</div><p>${esc(sf.text)}. 사냥터 무리에 섞이면 그 싸움의 돈 +25%.</p>
+    ${fest ? `<p class="gold">오늘은 「${esc(fest.name)}」 — 주점에 가 보자.</p>` : ''}
+    <div class="sec" style="margin:10px 0 4px">이웃 도시 날씨</div><div class="mem wmem">${near.map(row).join('')}</div>`);
+}
 function idChip() {
   const st = ON.cloudState(S), ic = { ok: '●', off: '', other: '!', err: '!' }[st];
   const tip = { ok: `${ON.accountName()} 계정에 저장 중`, off: '로그인하지 않음', other: '다른 계정의 기록 — 저장되지 않음', err: '클라우드 올리기 실패' }[st];
@@ -161,9 +190,9 @@ function render() {
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}${bellButton()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}${bellButton()}</div></div>
     </header>
-    <div class="main" data-tab="${tab}${sub}">${subBar()}${TABS[tab].subs[sub][1]()}</div>
+    <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main')); foldHints($('.main'));
   $('.main').scrollTop = prevScroll;
@@ -177,7 +206,7 @@ function render() {
     setTimeout(() => $('.main')?.classList.remove('enter', 'from-r', 'from-l'), 600); lastTab = tab + sub; lastTabK = [tab, sub];
   }
   { const u = cityArtUrl(c); document.body.style.setProperty('--cityart', u ? `url("${new URL(u, location.href).href}")` : 'none'); }   // 큰 화면: 양옆에 도시 그림 (v0.25)
-  XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
+  { const wk = SEA.weatherOf(S.day, c); XV.setWeather(XV.seasonWeather(SEA.seasonOf(S.day), wk, c)); const h = $('.hero'); if (h) h.classList.add('se-' + SEA.seasonOf(S.day), 'wx-' + wk); rainAmb(wk === 'storm' ? 2 : wk === 'rain' ? 1 : 0); } XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
   XT.checkEnding();
   // 업데이트 뒤 처음 켤 때 한 번: 바뀐 곳 안내 (새로 시작한 상단은 건너뛴다)
@@ -206,7 +235,11 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.32', html: `<h3>바뀐 곳 (v0.32)</h3>
+const CHANGES = { v: '0.33', html: `<h3>바뀐 곳 (v0.33)</h3>
+  <p><b>계절과 날씨</b> — 봄·여름·가을·겨울이 돌고 도시마다 날씨가 있다. 머리의 날씨 칩을 누르면 계절 시세·제철 사냥감·이웃 도시 내일 날씨를 볼 수 있다.</p>
+  <p>· 시세: 겨울 모피·쌀↑, 가을 쌀↓, 봄 햇차↓·비단↑, 여름 소금·약재↑ (남쪽 바다 도시는 절반)<br>· 길: 비 10%·눈 15%로 하루 지체, 안개 낀 날 습격↑, 여름 태풍철 풍랑↑<br>· 전투: 비 사격 −10%, 눈 속도 −8%, 안개 돌격 +5%<br>· 제철 사냥감이 섞이면 돈 +25%, 절기 행사(삼짇날·단오 씨름·칠석·동지 팥죽)는 주점에서</p>
+  <p><b>운영</b> — 관리자 기간 이벤트(경험치·돈·드롭·장사 이익 배수)가 열리면 화면 위에 띠가 뜬다.</p>
+  <h3>v0.32</h3>
   <p><b>조금 더 어렵게</b> — 적이 18% 단단해지고, 전투·의뢰·견문에서 받는 돈이 15% 줄었다. 기본 세금 5%→6% (적국 16%).</p>
   <p><b>상단 등급</b> — 「객주」부터 필요한 명성이 2~3배로 늘었다 (천상 9,500). <b>이미 오른 등급은 그대로</b>다.</p>
   <p><b>관직</b> — 필요한 공적이 두 배 (200·600·1,400·3,000). 두 번째 관직부터는 <b>그 나라 도시의 견문 사건 하나</b>를 해결해야 오른다. 이미 오른 관직은 내려가지 않는다.</p>
@@ -414,7 +447,9 @@ function renderTavern() {
   const eggs = (fest && !EG.egg(S).fest[fest.key] ? `<div class="card egg"><b>${fest.name}</b><p class="serif">주모가 웃으며 떡 한 접시를 내온다. "오늘 같은 날은 그냥 드시오."</p><button class="pri" data-act="egg-tteok">떡을 나눠 먹는다</button></div>` : '')
     + (owl ? `<div class="card egg"><b>잠 못 드는 거간꾼</b><p class="serif">"${esc(owl)}"</p></div>` : '')
     + (EG.potatoHere(S) ? `<div class="card egg"><b>옷차림이 이상한 상인</b><p class="serif">"이 감자란 것을 사겠소? 아직 이 땅에는 없는 물건이오."${S.player.egg?.potato ? ` <span class="dim2">(가진 감자 ${S.player.egg.potato}개)</span>` : ''}</p><button data-act="egg-potato">감자 사기 (100냥)</button></div>` : '');
-  return eggs + `<div class="sec">주모와 객주</div>
+  const sfest = SEA.seasonFest(S.day), fdone = sfest && (S.player.fest ??= {})[sfest.key];
+  const festCard = sfest && !fdone ? `<div class="card egg fest"><b>${esc(sfest.name)}</b><p class="serif">${esc(sfest.text)}</p><button class="pri" data-act="sfest">${sfest.id === 'ssireum' ? '씨름판에 나간다 (300냥)' : sfest.id === 'chilseok' ? '소문을 듣는다' : '함께한다'}</button></div>` : '';
+  return festCard + eggs + `<div class="sec">주모와 객주</div>
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
       <div class="row" style="margin-top:10px">
         ${free ? '<button class="pri sp" data-act="rumor" data-free="1">공짜 소문 듣기</button>' : ''}
@@ -521,6 +556,7 @@ function renderMap() {
       ${(() => { const nm = C.name + (adj.includes(id) ? dayOf(id) : ''), w = nm.replace(/ /g, '').length * 11.5 + (nm.includes('일') ? 2 : 6), west = C.lab === 'w', tx = west ? C.x - 13 : C.x, ty = west ? C.y + 4 : C.y + 23;
         return `<rect x="${west ? tx - w + 3 : tx - w / 2}" y="${ty - 11}" width="${w}" height="15" rx="4" fill="#0b0806" opacity=".55"/><text x="${tx}" y="${ty}" text-anchor="${west ? 'end' : 'middle'}" font-size="11.5" fill="#f3e7cf" stroke="#0b0806" stroke-width="2.5">${esc(C.name)}${nm !== C.name ? `<tspan fill="#f1cf7a" font-size="10">${esc(nm.slice(C.name.length))}</tspan>` : ''}</text>`; })()}
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
+      ${(() => { const wk = SEA.weatherOf(S.day, id); return wk === 'clear' ? '' : `<text class="wmk" x="${C.x + 11}" y="${C.y + 4}" font-size="11">${SEA.WEATHER[wk].icon}</text>`; })()}
       ${qCities.has(id) ? `<text class="qmk" x="${C.x - 24}" y="${C.y + 6}" font-size="13">依</text>` : ''}
       ${S.player.dest === id ? `<circle class="destring" cx="${C.x}" cy="${C.y}" r="17" fill="none" stroke="#7fd6ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
       ${sgCity === id ? `<text class="sgm" x="${C.x + 12}" y="${C.y - 8}" font-size="13">城</text>` : ''}
@@ -847,7 +883,8 @@ function renderTravel() {
   music(t.sea ? 'travel_sea' : 'travel_land');
   const done = t.total - t.left, key = `${t.from}-${t.to}`;
   const pd = E.paydayIn(S), pw = E.monthlyWage(S);
-  const status = `${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일${pw && pd <= 3 ? ` · 급료 ${pd === 1 ? '내일' : `D-${pd}`} ${won(pw)}${S.player.gold < pw ? ' (돈 모자람!)' : ''}` : ''}`;
+  const tw = SEA.WEATHER[SEA.weatherOf(S.day, t.to)]; rainAmb(SEA.weatherOf(S.day, t.to) === 'storm' ? 2 : SEA.weatherOf(S.day, t.to) === 'rain' ? 1 : 0);
+  const status = `${t.sea ? '배를 타고 건너는 중' : '수레를 끌고 가는 중'} · ${done}/${t.total}일 · ${tw.icon} ${tw.name}${pw && pd <= 3 ? ` · 급료 ${pd === 1 ? '내일' : `D-${pd}`} ${won(pw)}${S.player.gold < pw ? ' (돈 모자람!)' : ''}` : ''}`;
   const sec = $('.travel');
   if (sec && sec.dataset.trip === key) {   // 같은 길이면 풍경은 그대로 두고 글자만 바꾼다
     sec.querySelector('.tdate').textContent = E.dateText(S.day);
@@ -875,6 +912,7 @@ async function travelLoop() {
     if (S.player.travel) renderTravel();
     const logEl = $('#tlog');
     if (res.storm && logEl) logEl.textContent = '풍랑을 만나 하루를 지체했다.';
+    if (res.late && logEl) logEl.textContent = res.weather === 'snow' ? '눈길에 수레바퀴가 빠져 하루를 지체했다.' : '빗길이 질척여 하루를 지체했다.';
     if (res.encounter) {
       const ttl = res.encTitle || '도적 습격';
       if (logEl) logEl.textContent = ttl === '맹수 습격' ? '수풀에서 짐승이 뛰쳐나왔다!' : ttl === '요괴 습격' ? '어둠 속에서 요괴가 나타났다!' : '도적 떼가 길을 막았다!';
@@ -993,6 +1031,27 @@ document.addEventListener('click', async ev => {
       if (titleTaps === 7) { try { sessionStorage.setItem('cheonsang.coinrain', '1'); } catch (e) { /* */ } XV.setWeather('coin'); sfx.bigcoin(); coinShower(48); toast('하늘에서 엽전이 쏟아진다!'); }
       break;
     }
+    case 'weather': openWeather(); break;
+    case 'sfest': {
+      const f = SEA.seasonFest(S.day); S.player.fest ??= {};
+      if (!f || S.player.fest[f.key]) break;
+      if (f.id === 'ssireum') {
+        if (S.player.gold < 300) { toast('돈이 모자랍니다'); break; }
+        S.player.gold -= 300; S.player.fest[f.key] = 1;
+        const lv = QU.heroLv(S), win = Math.random() < Math.min(0.85, 0.35 + lv / 150);
+        if (win) { const prize = Math.round((1500 + lv * 60) * DIFF.gold / 10) * 10; S.player.gold += prize; E.unlock(S, 'ssireum'); sfx.bigcoin(); coinShower(24); bigText('천하장사!', `상금 ${won(prize)}`); }
+        else { sfx.lose?.(); toast('모래판에 등이 닿았다. 내년을 기약하자.', 3600); }
+      } else if (f.id === 'chilseok') {
+        S.player.fest[f.key] = 1; const r = E.buyRumor(S, true); if (!r.err) lastRumor = r.text; sfx.tap();
+      } else if (f.id === 'dongji') {
+        S.player.fest[f.key] = 1; S.player.dongji = S.day + 10; sfx.heal(); toast('팥죽을 먹었다. 열흘 동안 길에서 도적·맹수를 덜 만난다.', 4000);
+      } else {
+        S.player.fest[f.key] = 1;
+        for (const u of E.partyUnits(S)) { const mx = E.unitStats(S, u).hp; u.hp = Math.min(mx, u.hp + Math.round(mx * 0.3)); }
+        sfx.heal(); toast('화전을 나눠 먹었다. 일행이 기운을 차렸다.', 3600);
+      }
+      commit(); render(); break;
+    }
     case 'egg-tteok': { const t = EG.tteok(S); if (t) { sfx.heal(); commit(); toast(t, 4000); render(); } break; }
     case 'egg-cat': { const t = EG.petCat(S); if (t) { sfx.coin(); commit(); toast(t, 3500); render(); } break; }
     case 'title': renderTitle(); break;
@@ -1027,7 +1086,7 @@ document.addEventListener('click', async ev => {
       const g = el.dataset.g, q = Math.min(gq, S.player.cargo[g]?.q || 0), r = E.sell(S, g, q);
       if (fail(r.err)) break;
       closeSheet(); render();
-      if (r.big) jackpot(r.profit); else { sfx.coin(); toast(`${GOODS[g].name} ${q}개를 ${won(r.rev)}에 팔았다. ${r.profit >= 0 ? '이익' : '손해'} ${won(Math.abs(r.profit))}`); }
+      if (r.big) jackpot(r.profit); else { sfx.coin(); toast(`${GOODS[g].name} ${q}개를 ${won(r.rev)}에 팔았다. ${r.profit >= 0 ? '이익' : '손해'} ${won(Math.abs(r.profit))}${r.evb ? ` (잔치 덤 +${won(r.evb)})` : ''}`); }
       break;
     }
     case 'cart': { if (fail(E.upgradeCart(S))) break; sfx.coin(); toast(`수레를 늘렸다. 이제 ${E.cartCap(S)}개까지 싣는다.`); render(); break; }

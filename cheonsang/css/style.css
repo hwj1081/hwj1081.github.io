@@ -1366,3 +1366,23 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .qguide .sp { font-size: 12px; line-height: 1.35; }
 .map .qmk { fill: #7fd6ff; stroke: #0b0806; stroke-width: 2.5; paint-order: stroke; font-family: var(--serif); font-weight: 800; }
 .map .destring { animation: ring 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+/* v0.33 계절·날씨 */
+.wchip { cursor: pointer; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); background: rgba(0,0,0,.35); white-space: nowrap; }
+.wchip.w-rain, .wchip.w-storm { border-color: #6f93ad; color: #cfe0ec; }
+.wchip.w-snow { border-color: #c9d6e0; color: #fff; }
+.wchip.w-fog { border-color: #9a948a; color: #e9e4da; }
+.hero.se-winter .city-art { filter: saturate(.7) brightness(.95) hue-rotate(-8deg); }
+.hero.se-autumn .city-art { filter: sepia(.18) saturate(1.15); }
+.hero.se-summer .city-art { filter: saturate(1.15) brightness(1.03); }
+.hero.wx-rain .city-art, .hero.wx-storm .city-art { filter: brightness(.82) saturate(.75); }
+.hero.wx-fog .city-art { filter: brightness(1.05) contrast(.8) saturate(.7); }
+.hero.wx-snow .city-art { filter: brightness(1.05) saturate(.6); }
+.map .wmk { fill: #dfeef7; stroke: #0b0806; stroke-width: 2.5; paint-order: stroke; }
+.wmem { grid-template-columns: auto auto 1fr; }
+.card.egg.fest { border-color: var(--gold2); background: linear-gradient(160deg, rgba(120,40,30,.25), transparent 60%), var(--bg2); }
+.evbanner { margin: 8px 12px 0; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--gold2); background: linear-gradient(100deg, rgba(180,120,40,.3), rgba(40,25,10,.6)); color: var(--gold); font-size: 13px; }
+/* v0.33 관리자 */
+.admform { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+.admform input, .admform select { min-width: 0; }
+.cmdel { min-height: 0; padding: 0 6px; font-size: 11px; border-radius: 6px; opacity: .6; margin-left: 4px; }
+.stl > * { flex-shrink: 0; }
