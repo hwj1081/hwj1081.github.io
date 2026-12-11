@@ -55,13 +55,19 @@ function loginEnv() {
   if (/KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent || '')) return 'inapp';
   return '';
 }
-function openOutside() {
+function openOutside(force) {
   const ua = navigator.userAgent || '', url = location.hostname.endsWith('github.io') ? location.origin + location.pathname : PAGE_URL;
   if (/KAKAOTALK/i.test(ua)) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return; }
-  if (/Android/i.test(ua) && loginEnv() === 'inapp') { location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`; return; }
-  const w = window.open(url, '_blank', 'noopener');
-  if (!w) toast('새 창이 막혔다. 주소를 복사해 브라우저에 붙여 넣어 주세요.', 4500);
+  // 안드로이드: 크롬으로 바로 넘긴다 (앱 안 브라우저든, 로그인이 막힌 화면이든)
+  if (/Android/i.test(ua) && (force || loginEnv() === 'inapp')) { location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`; return; }
+  let w = null; try { w = window.open(url, '_blank', 'noopener'); } catch (e) { /* */ }
+  if (w) return;
+  try { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { /* */ }
+  try { if (window.top !== window.self) { window.top.location.href = url; return; } } catch (e) { /* */ }
+  try { navigator.clipboard?.writeText(url); } catch (e) { /* */ }
 }
+// 구글 로그인이 막히는 오류 (앱 안 브라우저·다른 페이지 안)
+const blockedErr = e => /unauthorized-domain|internal-error|web-storage|operation-not-supported|disallowed/.test(String(e?.code || e?.message || ''));
 // 기록 코드: 저장을 글자로 옮긴다 (로그인이 안 되는 곳에서 하던 기록을 브라우저로 가져갈 때)
 const CODE_HEAD = 'CHS1:';
 let codeText = '';
@@ -118,7 +124,7 @@ async function boot() {
     auth = fb.getAuth(app);
     db = fb.getFirestore(app);
     try { await fb.setPersistence(auth, fb.browserLocalPersistence); } catch (e) { /* */ }
-    try { const r = await fb.getRedirectResult(auth); if (r?.user) user = r.user; } catch (e) { lastErr = errText(e); }
+    try { const r = await fb.getRedirectResult(auth); if (r?.user) user = r.user; } catch (e) { lastErr = blockedErr(e) ? '' : errText(e); }
     await new Promise(res => { const off = fb.onAuthStateChanged(auth, u => { user = u; off(); res(); }); });
     fb.onAuthStateChanged(auth, u => { const was = !!user; user = u; if (was !== !!u) ctx.render(); });
   })();
@@ -127,6 +133,8 @@ async function boot() {
 
 export async function login() {
   if (busy) return;
+  // 로그인이 막히는 곳이면 묻지 않고 바로 브라우저로 연다 (v0.28.1)
+  if (loginEnv()) { openOutside(true); return; }
   busy = true; ctx.render();
   try {
     await boot();
@@ -140,7 +148,10 @@ export async function login() {
     ls.set(K_ON, '1');
     busy = false;
     await afterLogin(true);
-  } catch (e) { lastErr = errText(e); toast(lastErr, 4500); }
+  } catch (e) {
+    if (blockedErr(e)) { lastErr = ''; busy = false; ctx.render(); openOutside(true); return; }
+    lastErr = errText(e); toast(lastErr, 4500);
+  }
   busy = false; ctx.render();
 }
 
@@ -1689,7 +1700,7 @@ export async function handle(a, el) {
   if (a.startsWith('un-')) return user ? UN.handle(a, el) : true;
   switch (a) {
     case 'on-login': await login(); return true;
-    case 'on-outside': openOutside(); return true;
+    case 'on-outside': openOutside(true); return true;
     case 'on-code-copy': await copySaveCode(); return true;
     case 'on-code-paste': await pasteSaveCode(); return true;
     case 'on-logout': await logout(); return true;
