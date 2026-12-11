@@ -12,7 +12,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ART, TODO = ROOT / 'ART.md', ROOT / 'ART_TODO.md'
+ART, TODO, REQ = ROOT / 'ART.md', ROOT / 'ART_TODO.md', ROOT / 'ART_REQUEST.md'
+MAP_TEMP = ROOT / 'tools' / 'map_temp.txt'   # 있으면 지금 지도는 임시 (tools/make_map.cjs가 만든 것)
 ROW = re.compile(r'^\|\s*(✓\(대체\)|✓|✅ 있음|🔁 대체|⬜ 그리기|)\s*\|\s*`([^`]+)`\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$')
 HEAD = re.compile(r'^### (3\.\d+) (.+?) (\d+)장(.*?)— 우선순위 (.+)$')
 
@@ -24,7 +25,7 @@ def have():
     src = (ROOT / 'js' / 'data.js').read_text(encoding='utf-8')
     m = re.search(r'export const LEGEND_FORM = \{(.*?)\n\};', src, re.S)
     alt = {f'{t}_legend': a for t, a in re.findall(r"^  ([a-z_]+):\s*\{[^\n]*?art: '([a-z_]+)'", m.group(1), re.M)} if m else {}
-    return pts | cts | scs | ({'map'} if (ROOT / 'assets' / 'map.webp').exists() else set()), alt
+    return pts | cts | scs | ({'map'} if (ROOT / 'assets' / 'map.webp').exists() and not MAP_TEMP.exists() else set()), alt
 
 
 def status(key, files, alt):
@@ -109,14 +110,15 @@ def main():
         if S[1] == '지도':
             S[4] = 1; S[5] = 1 if 'map' in files else 0
             if not S[5]:
-                S[6] = [('map', '지도', '3.0 절의 지도 프롬프트를 그대로 쓴다', '')]
+                S[6] = [('map', '지도', '3.0 절의 지도 프롬프트를 그대로 쓴다 (tools/map_guide.png를 참고 그림으로 함께)', '')]
     text = '\n'.join(out)
     # 각 장 제목의 장 수, 지도 상태 줄
     for S in sections:
         text = re.sub(r'^### ' + re.escape(S[0]) + r' (.+?) \d+장', lambda m: f'### {S[0]} {m.group(1)} {S[4]}장', text, flags=re.M)
-    text = re.sub(r'\n> 지도 상태: [^\n]*', '', text)
+    text = re.sub(r'\n> 지도 상태: [^\n]*\n*', '\n', text)
     text = re.sub(r'(### 3\.0 [^\n]*\n)', lambda m: m.group(1) + '\n> 지도 상태: ' + (
-        '**✅ 이미 있음 (assets/map.webp) — 다시 그리지 말 것**' if 'map' in files else '**⬜ 그려야 함**') + '\n', text, count=1)
+        '**✅ 이미 있음 (assets/map.webp) — 다시 그리지 말 것**' if 'map' in files else '**⬜ 그려야 함** (지금은 임시 지도)') + '\n\n', text, count=1)
+    text = re.sub(r'\n{3,}', '\n\n', text)
     # 한눈에 보기
     tot = [sum(s[4] for s in sections), sum(s[5] for s in sections)]
     summary = ['| 종류 | 전체 | ✅ 있음 | ⬜ 그려야 함 | 우선순위 |', '|---|---|---|---|---|']
@@ -156,7 +158,75 @@ def main():
         t += [f'| ⬜ | `{k}` | {n}{f" ({sb})" if sb else ""} | {p} |' for k, n, p, sb in S[6]]
         t.append('')
     TODO.write_text('\n'.join(t), encoding='utf-8')
+    request(text, sections, files)
     return tot
+
+
+def request(text, sections, files):
+    """ART_REQUEST.md: GPT에게 그대로 주는 요청서. 아직 없는 그림만, 완성 프롬프트로. 있는 그림은 이름만 '그리지 말 것'으로"""
+    items_have = {p.stem for p in (ROOT / 'assets' / 'items').glob('*.webp')}
+    item_rows = re.findall(r'^\|\s*`(item_[a-z0-9_]+)`\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$', (ROOT / 'ITEM_ART.md').read_text(encoding='utf-8'), re.M)
+    items_need = [r for r in item_rows if r[0] not in items_have]
+    map_need = 'map' not in files
+    map_prompt = re.search(r'### 3\.0 .*?```\n(.*?)\n```', text, re.S).group(1)
+    scene = next((S for S in sections if S[1].startswith('장면')), None)
+    scene_tail = re.search(r'\*\*장면 공통 문구\*\*\n\n```\n(.*?)\n```', text, re.S)
+    scene_need = scene[6] if scene else []
+    others = [S for S in sections if S[6] and S[1] != '지도' and not S[1].startswith('장면')]
+    n = int(map_need) + len(scene_need) + len(items_need) + sum(len(S[6]) for S in others)
+    t = ['# 천상 — GPT 그림 요청서 (자동 생성)', '',
+         '`tools/art_status.py`가 assets/ 폴더를 보고 만든다. 그림을 넣을 때마다 저절로 줄어든다. **손으로 고치지 말 것.**', '',
+         f'**남은 그림 {n}장** — 지도 {int(map_need)} · 장면 {len(scene_need)} · 장비 아이콘 {len(items_need)}' + ''.join(f' · {S[1]} {len(S[6])}' for S in others), '',
+         '## 쓰는 법', '',
+         '1. 아래 「GPT에게 줄 규칙」 상자를 GPT 대화 맨 처음에 붙여 넣는다.',
+         '2. 그다음 이 파일의 표를 한 묶음씩(예: 장면 표) 붙여 넣는다. 지도는 `tools/map_guide.png`를 함께 올린다.',
+         '3. 받은 그림은 파일 이름을 그대로 두고 Claude에게 올린다 (zip으로 묶어도 된다).',
+         '4. 새 대화를 열면 이 파일을 다시 받아서(갱신된 것) 처음부터 한다. 이미 넣은 그림은 표에서 빠져 있다.', '',
+         '## GPT에게 줄 규칙', '', '```',
+         '너는 게임 「천상」(16세기 동아시아 상단 RPG)의 그림을 그린다. 아래 규칙을 꼭 지켜 줘.',
+         '1. 내가 붙여 넣는 「그려야 할 그림」 표에 있는 파일 이름만 그린다.',
+         '2. 「이미 있음 — 그리지 말 것」에 있는 이름은 절대 그리지 않는다. 비슷한 이름도 새로 만들지 않는다.',
+         '3. 한 번에 한 장씩, 표의 위에서부터 차례대로 그린다. 그린 그림의 파일 이름은 표의 이름 그대로 (예: scene_ch1.png).',
+         '4. 그릴 때마다 「완료: 파일이름 (n/전체)」를 적는다. 이 대화에서 이미 완료한 이름은 다시 그리지 않는다.',
+         '   내가 "다시"라고 말할 때만 같은 이름을 다시 그린다.',
+         '5. 표의 프롬프트를 그대로 쓴다. 문장을 빼거나 화풍을 바꾸지 않는다.',
+         '6. 그림 안에 글자·지명·워터마크·서명·테두리를 넣지 않는다.',
+         '7. 비율: 지도는 세로 10:17, 장면은 가로 16:9, 장비 아이콘은 정사각형 1:1, 초상화는 세로 2:3.',
+         '8. 표를 다 그리면 「이 표 끝」이라고 말하고 멈춘다. 표에 없는 그림을 더 제안하지 않는다.', '```', '']
+    k = 0
+    if map_need:
+        k += 1
+        t += [f'## {k}. 지도 — 1장', '', '**`tools/map_guide.png`를 참고 그림으로 함께 올린다.** 빨간 점은 도시 자리 — 그 자리가 땅(해안)이어야 한다. 글자는 넣지 않는다.', '',
+              '| | 파일 이름 | 무엇 | 프롬프트 (그대로 쓴다) |', '|---|---|---|---|',
+              '| ⬜ | `map` | 게임 세계 지도 (세로 10:17) | ' + map_prompt.replace('\n', ' ') + ' |', '']
+    if scene_need:
+        k += 1
+        tail = scene_tail.group(1) if scene_tail else ''
+        t += [f'## {k}. 장면 그림 — {len(scene_need)}장 (가로 16:9)', '', '이야기·길 위 사건·굴 문 앞에 뜨는 한 장짜리 장면. 사람 얼굴은 작게, 분위기 위주.', '',
+              '| | 파일 이름 | 무엇 | 프롬프트 (그대로 쓴다) |', '|---|---|---|---|']
+        t += [f'| ⬜ | `{a}` | {b} | {c}, {tail} |' for a, b, c, _ in scene_need]
+        t.append('')
+    if items_need:
+        k += 1
+        t += [f'## {k}. 장비 아이콘 — {len(items_need)}장 (정사각형 1:1)', '', '물건 하나만 가운데. 등급 테두리·강화 숫자는 게임이 덧씌우므로 그리지 않는다. `item_h__`·`item_a__`의 `__`는 "남방"이라는 뜻이다 (밑줄 두 개 그대로).', '',
+              '| | 파일 이름 | 무엇 | 프롬프트 (그대로 쓴다) |', '|---|---|---|---|']
+        t += [f'| ⬜ | `{a}` | {b} | {c} |' for a, b, c in items_need]
+        t.append('')
+    for S in others:
+        k += 1
+        t += [f'## {k}. {S[1]} — {len(S[6])}장', '', '자세한 문구는 ART.md의 같은 절을 따른다.', '', '| | 파일 이름 | 무엇 | 프롬프트 (앞부분) |', '|---|---|---|---|']
+        t += [f'| ⬜ | `{a}` | {b} | {c} |' for a, b, c, _ in S[6]]
+        t.append('')
+    pts = sorted(p.stem for p in (ROOT / 'assets' / 'portraits').glob('*.webp'))
+    cts = sorted(p.stem for p in (ROOT / 'assets' / 'cities').glob('*.webp'))
+    scs = sorted('scene_' + p.stem for p in (ROOT / 'assets' / 'scenes').glob('*.webp'))
+    have_all = len(pts) + len(cts) + len(scs) + len(items_have) + (0 if map_need else 1)
+    t += [f'## 이미 있음 — 그리지 말 것 ({have_all}장)', '', '아래 이름은 이미 게임에 들어 있다. **새로 그리지 않는다.** (초상화·도시 배경은 모두 완성)', '']
+    for title, names in [('지도', [] if map_need else ['map']), ('초상화', pts), ('도시 배경', cts), ('장면', scs), ('장비 아이콘', sorted(items_have))]:
+        if names:
+            t.append(f'- **{title} {len(names)}장:** ' + ', '.join(f'`{x}`' for x in names))
+    t.append('')
+    REQ.write_text('\n'.join(t), encoding='utf-8')
 
 
 if __name__ == '__main__':

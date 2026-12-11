@@ -145,6 +145,8 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .map .city { cursor: pointer; }
 .map text { font-family: var(--serif); fill: #f3e7cf; font-weight: 700; paint-order: stroke; stroke: #0b0806; stroke-width: 2.5px; forced-color-adjust: none; }
 .map svg { forced-color-adjust: none; }
+.map text.natl { fill: #2a1a0c; stroke: none; opacity: .55; letter-spacing: .12em; pointer-events: none; font-weight: 800; }
+.map text.natl.sea { fill: #e6d3a3; opacity: .45; }
 .hunt { display: flex; gap: 10px; align-items: center; }
 .pips { display: flex; gap: 4px; } .pips i { width: 18px; height: 6px; border-radius: 3px; background: var(--bg3); } .pips i.on { background: var(--gold2); }
 .news { margin: 0 12px; font-size: 13px; }

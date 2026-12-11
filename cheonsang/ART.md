@@ -13,7 +13,7 @@
 
 | 종류 | 전체 | ✅ 있음 | ⬜ 그려야 함 | 우선순위 |
 |---|---|---|---|---|
-| 지도 | 1 | 1 | 0 | 1 |
+| 지도 | 1 | 0 | 1 | 1 |
 | 도시 배경 | 19 | 19 | 0 | 1 |
 | 일반 병종 | 33 | 33 | 0 | 1 |
 | 주인공 | 6 | 6 | 0 | 3 |
@@ -24,7 +24,7 @@
 | 전설 전직(역사 인물) | 33 | 33 | 0 | 3 |
 | 적 | 55 | 55 | 0 | 4 (선택) |
 | 장면 그림 | 23 | 0 | 23 | 5 |
-| **합계** | **258** | **235** | **23** | |
+| **합계** | **258** | **234** | **24** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -52,7 +52,7 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 
 | 종류 | 비율 | 저장 크기 | 형식 | 폴더 |
 |---|---|---|---|---|
-| 지도 | 세로 9:17 | 1080×2040 이상 | WebP (600KB 이하 권장) | `assets/map.webp` |
+| 지도 | 세로 10:17 | 1020×1734 (`tools/map_guide.png` 배치 그대로) | WebP (450KB 이하) | `assets/map.webp` |
 | 초상화 | 2:3 | 512×768 | WebP (100KB 이하 권장) | `assets/portraits/` |
 | 도시 배경 | 16:9 | 1280×720 | WebP (200KB 이하 권장) | `assets/cities/` |
 | 장면 | 16:9 | 1280×720 | WebP (200KB 이하 권장) | `assets/scenes/` (이름 앞 `scene_`은 빼고 저장) |
@@ -63,33 +63,24 @@ PNG나 JPG로 받아도 괜찮다. 변환과 크기 조정은 Claude가 한다. 
 
 ### 3.0 지도 1장 — 우선순위 1
 
-> 지도 상태: **✅ 이미 있음 (assets/map.webp) — 다시 그리지 말 것**
+> 지도 상태: **⬜ 그려야 함** (지금은 임시 지도)
 
-
-
-
-
-
-
-
-
-지금 지도(선으로 그린 땅)를 이 그림으로 바꾼다. 그림 위에는 도시 점·이름·교역로·전쟁 표시만 게임이 그린다.
+지금 지도는 `tools/make_map.cjs`로 그린 **임시 지도**다 (v0.27: 조선·명·일본을 크게, 남방을 아래에 줄여 붙인 게임 지도). 이 배치 그대로 더 아름답게 그린 그림으로 바꾼다. 그림 위에 도시 점·이름·나라 이름·교역로는 게임이 그린다.
 
 - **파일 이름:** `map` (예: `map.png`)
-- **범위:** 위쪽 만주(건주·압록강)부터 아래쪽 자바섬(반텐)까지, 서쪽 아유타야(시암만)부터 동쪽 에도까지
-- **들어가야 할 땅:** 만주, 한반도, 일본(규슈~간토), 중국 해안(북경~광주), 대만, 류큐(오키나와), 루손(필리핀 북부), 해남도, 베트남 해안, 시암만과 말레이 반도 북부, 자바섬
-- **꼭 지킬 것:** 글자·지명·도시 표시·국경선 없음. 해안선이 실제 지도와 대략 맞을 것 (많이 일그러지면 도시가 바다에 뜬다)
-- 한 장에 다 넣기 어려우면 위(만주~대만)·아래(대만~자바) 두 장도 된다. Claude가 이어 붙인다
-- 도시 19곳(그림 위에 게임이 표시): 한양, 부산포, 평양, 의주, 북경, 남경, 항주, 광주, 나가사키, 오사카, 교토, 에도, 건주, 나하, 마닐라, 마카오, 호이안, 아유타야, 반텐
+- **꼭 함께 올릴 참고 그림:** `tools/map_guide.png` — 땅 모양과 도시 자리(빨간 점)가 그려진 배치도. **이 배치를 그대로 따라야 도시가 바다에 뜨지 않는다**
+- **크기:** 세로 1020×1734 (비율 10:17). 자르지 않고 늘려 맞추므로 비율을 지킨다
+- **꼭 지킬 것:** 글자·지명·도시 표시 없음. 해안선·섬 자리는 참고 그림과 같게
+- 넣는 법: `python3 tools/add_art.py map.png map`
 
 ```
-An antique East Asian ink-wash painted map, vertical portrait 9:17,
-covering Manchuria and Korea at the top, Japan on the right (to Edo/Tokyo),
-the China coast down the left, Taiwan, Ryukyu, Luzon (Philippines),
-Vietnam, the Gulf of Siam and Ayutthaya on the lower left, and Java at the very bottom.
-Aged mulberry paper texture, sepia and muted indigo sea, subtle brush waves,
-soft mountain ranges in ink, faint compass rose in a corner.
-Geographically recognizable coastlines. No text, no labels, no city markers, no borders.
+A fantasy-style game world map of 16th-century East Asia, painted in ink and watercolor on aged mulberry paper, vertical portrait 10:17.
+Follow the attached layout image exactly: same coastlines, same island positions, same proportions.
+The Korean peninsula, the China coast and the Japanese islands are drawn very large in the upper two-thirds;
+Taiwan, the Ryukyu islands, Luzon, Vietnam, Siam, Borneo and Java are compressed into the lower third.
+Soft ink mountain ranges, thin rivers, a faint Great Wall line north of Beijing, subtle brush waves on an indigo-teal sea,
+gentle colored washes for each country's land (Joseon blue-gray, Ming ochre-red, Japan muted purple, Manchuria olive),
+a small compass rose in the lower right sea. No text, no labels, no city markers, no border lines thicker than a hairline.
 ```
 
 ### 3.1 도시 배경 19장 — 우선순위 1

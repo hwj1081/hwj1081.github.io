@@ -33,28 +33,33 @@ export const RANK_REQ = { 3: { key: 'war', text: '이 나라 편으로 전쟁에
 export const OLD_RANK_MERIT = [0, 30, 90, 200, 400];   // 옛 저장: 이미 오른 관직은 그대로 둔다
 
 // 지도 좌표 (viewBox -130 0 510 960). 남쪽으로 대월·시암·반텐까지
-// 지도 그림(assets/map.webp, 962×1635)의 픽셀 좌표 × 0.53. 도시 x, y는 이 좌표계
+// 지도 그림(assets/map.webp, 1020×1734, tools/make_map.cjs)의 좌표 ÷ 2. 조선·명·일본을 크게, 남방을 아래에 줄여 붙인 게임 지도 (v0.27)
 export const MAP_BOX = { x: 0, y: 0, w: 510, h: 867, img: 'assets/map.webp' };
+// 지도 위 나라 이름 (v0.27): [글자, x, y, 크기, 세로, 바다 위]
+export const MAP_LABELS = [
+  ['朝鮮', 366, 214, 26, 1], ['大明', 70, 250, 42, 1], ['日本', 482, 436, 26, 1, 1], ['建州女直', 392, 58, 15],
+  ['琉球', 352, 538, 12, 0, 1], ['呂宋', 352, 660, 12, 0, 1], ['大越', 76, 640, 12, 1], ['暹羅', 18, 690, 12, 1], ['萬丹', 232, 840, 12], ['南洋', 196, 700, 18, 0, 1],
+];
 export const CITIES = {
-  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 312, y: 209, hue: 200 },
-  busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 339, y: 234, hue: 20 },
-  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 301, y: 178, hue: 215, lab: 'w' },
-  uiju:     { name: '의주',     hanja: '義州', owner: 'joseon', x: 286, y: 142,  hue: 190 },
-  beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 180,  y: 119,  hue: 0 },
-  nanjing:  { name: '남경',     hanja: '南京', owner: 'ming',   x: 223,  y: 265, hue: 40 },
-  hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 252,  y: 313, hue: 120 },
-  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 151,  y: 406, hue: 10, lab: 'w' },
-  nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 346, y: 277, hue: 190 },
-  osaka:    { name: '오사카',   hanja: '大坂', owner: 'japan',  x: 402, y: 234, hue: 340 },
-  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 426, y: 213, hue: 30 },
-  edo:      { name: '에도',     hanja: '江戶', owner: 'japan',  x: 471, y: 194, hue: 160 },
-  geonju:   { name: '건주',     hanja: '建州', owner: 'jurchen', x: 302, y: 90, hue: 100 },
-  naha:     { name: '나하',     hanja: '那覇', owner: 'ryukyu', x: 363, y: 360, hue: 170 },
-  luzon:    { name: '마닐라',   hanja: '呂宋', owner: 'luzon',  x: 310, y: 551, hue: 50 },
-  macau:    { name: '마카오',   hanja: '澳門', owner: 'portugal', x: 165, y: 430, hue: 220 },
-  hoian:    { name: '호이안',   hanja: '會安', owner: 'daiviet', x: 148, y: 533, hue: 45 },
-  ayutthaya:{ name: '아유타야', hanja: '大城', owner: 'siam',   x: 50, y: 565, hue: 35 },
-  banten:   { name: '반텐',     hanja: '萬丹', owner: 'banten', x: 85, y: 819, hue: 80 },
+  hanyang:  { name: '한양',     hanja: '漢陽', owner: 'joseon', x: 325, y: 288, hue: 200 },
+  busanpo:  { name: '부산포',   hanja: '釜山浦', owner: 'joseon', x: 388, y: 368, hue: 20 },
+  pyongyang:{ name: '평양',     hanja: '平壤', owner: 'joseon', x: 305, y: 228, hue: 215, lab: 'w' },
+  uiju:     { name: '의주',     hanja: '義州', owner: 'joseon', x: 300, y: 178, hue: 190 },
+  beijing:  { name: '북경',     hanja: '北京', owner: 'ming',   x: 150, y: 130, hue: 0 },
+  nanjing:  { name: '남경',     hanja: '南京', owner: 'ming',   x: 172, y: 330, hue: 40 },
+  hangzhou: { name: '항주',     hanja: '杭州', owner: 'ming',   x: 208, y: 392, hue: 120 },
+  guangzhou:{ name: '광주',     hanja: '廣州', owner: 'ming',   x: 128, y: 570, hue: 10, lab: 'w' },
+  nagasaki: { name: '나가사키', hanja: '長崎', owner: 'japan',  x: 380, y: 448, hue: 190 },
+  osaka:    { name: '오사카',   hanja: '大坂', owner: 'japan',  x: 452, y: 382, hue: 340 },
+  kyoto:    { name: '교토',     hanja: '京都', owner: 'japan',  x: 466, y: 350, hue: 30, lab: 'w' },
+  edo:      { name: '에도',     hanja: '江戶', owner: 'japan',  x: 496, y: 318, hue: 160, lab: 'w' },
+  geonju:   { name: '건주',     hanja: '建州', owner: 'jurchen', x: 300, y: 95, hue: 100 },
+  naha:     { name: '나하',     hanja: '那覇', owner: 'ryukyu', x: 322, y: 512, hue: 170 },
+  luzon:    { name: '마닐라',   hanja: '呂宋', owner: 'luzon',  x: 305, y: 688, hue: 50 },
+  macau:    { name: '마카오',   hanja: '澳門', owner: 'portugal', x: 122, y: 592, hue: 220 },
+  hoian:    { name: '호이안',   hanja: '會安', owner: 'daiviet', x: 100, y: 688, hue: 45 },
+  ayutthaya:{ name: '아유타야', hanja: '大城', owner: 'siam',   x: 40, y: 742, hue: 35 },
+  banten:   { name: '반텐',     hanja: '萬丹', owner: 'banten', x: 125, y: 826, hue: 80 },
 };
 
 // [a, b, 일수, 뱃길 여부]
@@ -68,7 +73,7 @@ export const ROUTES = [
   ['pyongyang', 'geonju', 5, false],
   // 조선 ↔ 명 (요동 육로, 서해 뱃길)
   ['uiju', 'beijing', 7, false],
-  ['hanyang', 'beijing', 7, true, [250, 185]],
+  ['hanyang', 'beijing', 7, true, [258, 214]],
   ['hanyang', 'nanjing', 6, true],
   ['geonju', 'beijing', 7, false],
   // 명 (운하·해안 육로)
@@ -76,31 +81,31 @@ export const ROUTES = [
   ['nanjing', 'hangzhou', 3, false],
   ['hangzhou', 'guangzhou', 9, false],
   ['guangzhou', 'macau', 2, false],
-  ['guangzhou', 'hoian', 8, false, [80, 455]],
+  ['guangzhou', 'hoian', 8, false, [62, 622]],
   // 대한해협 · 일본
   ['busanpo', 'nagasaki', 3, true],
-  ['busanpo', 'osaka', 4, true],
-  ['osaka', 'nagasaki', 4, true],
+  ['busanpo', 'osaka', 4, true, [424, 398]],
+  ['osaka', 'nagasaki', 4, true, [428, 410]],
   ['nagasaki', 'kyoto', 5, false],
   ['osaka', 'kyoto', 1, false],
   ['kyoto', 'edo', 4, false],
-  ['osaka', 'edo', 4, true],
-  ['edo', 'naha', 6, true, [440, 300]],   // 류큐 사절이 에도로 오가던 바닷길
-  ['edo', 'luzon', 9, true, [430, 400]],  // 마닐라 갤리언이 우라가에 들르던 바닷길
+  ['osaka', 'edo', 4, true, [492, 382]],
+  ['edo', 'naha', 6, true, [460, 452]],   // 류큐 사절이 에도로 오가던 바닷길
+  ['edo', 'luzon', 9, true, [450, 540]],  // 마닐라 갤리언이 우라가에 들르던 바닷길
   // 동중국해 · 류큐
   ['hangzhou', 'nagasaki', 5, true],
   ['nagasaki', 'naha', 4, true],
   ['hangzhou', 'naha', 5, true],
   // 남쪽 바다
   ['naha', 'luzon', 5, true],
-  ['macau', 'hangzhou', 6, true, [236, 382]],
-  ['macau', 'naha', 6, true],
+  ['macau', 'hangzhou', 6, true, [210, 500]],
+  ['macau', 'naha', 6, true, [240, 522]],
   ['macau', 'luzon', 4, true],
   ['macau', 'hoian', 4, true],
   ['hoian', 'ayutthaya', 7, false],
   ['hoian', 'banten', 8, true],
   ['ayutthaya', 'banten', 8, true],
-  ['banten', 'luzon', 9, true],
+  ['banten', 'luzon', 9, true, [318, 785]],
 ];
 export const FERRY_FEE = 40;
 export const CART = [60, 90, 130, 180, 250];

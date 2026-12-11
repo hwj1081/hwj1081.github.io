@@ -5,7 +5,7 @@
     python3 tools/add_art.py --list                  넣을 수 있는 이름과 들어 있는 그림을 보여 준다
     python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js, js/bgm-list.js, ART.md 표시, ART_TODO.md를 다시 쓴다
 
-이름이 도시면 1280x720 도시 배경, scene_으로 시작하면 1280x720 장면 그림(assets/scenes/), item_으로 시작하면 256x256 장비 아이콘(ITEM_ART.md), 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
+이름이 도시면 1280x720 도시 배경, scene_으로 시작하면 1280x720 장면 그림(assets/scenes/), item_으로 시작하면 256x256 장비 아이콘(ITEM_ART.md), map이면 1020x1734 지도(assets/map.webp), 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
 초상화는 얼굴이 잘리지 않도록 위쪽을 기준으로 자른다. Pillow가 필요하다 (pip install pillow).
 """
 import re
@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PT_DIR, CITY_DIR = ROOT / 'assets' / 'portraits', ROOT / 'assets' / 'cities'
 PT_SIZE, CITY_SIZE = (512, 768), (1280, 720)
+MAP_SIZE = (1020, 1734)   # 지도: 이름 map
 ITEM_DIR, ITEM_SIZE = ROOT / 'assets' / 'items', (256, 256)
 SCENE_DIR = ROOT / 'assets' / 'scenes'   # 장면 그림 (v0.25): 이름 scene_<키>, 저장은 <키>.webp, 1280x720
 
@@ -92,6 +93,21 @@ def add(path, name):
                 break
         scan()
         print(f'장비 아이콘 {name} → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
+        return
+    if name == 'map':   # 지도 (v0.27): 자르지 않고 1020x1734로 맞춘다 (도시 자리가 tools/map_guide.png와 같아야 하므로)
+        img = Image.open(path).convert('RGB').resize(MAP_SIZE, Image.LANCZOS)
+        dest = ROOT / 'assets' / 'map.webp'
+        for q in (84, 76, 68, 60):
+            img.save(dest, 'WEBP', quality=q, method=6)
+            if dest.stat().st_size <= 450_000:
+                break
+        temp = ROOT / 'tools' / 'map_temp.txt'   # make_map.cjs가 만든 임시 지도인지 표시
+        if Path(path).resolve() == (ROOT / 'assets' / 'map.png').resolve():
+            temp.write_text('assets/map.webp는 tools/make_map.cjs로 그린 임시 지도다. 새 지도를 add_art.py로 넣으면 이 파일이 지워진다.\n', encoding='utf-8')
+        elif temp.exists():
+            temp.unlink()
+        print(f'지도 → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
+        scan()
         return
     if name.startswith('scene_'):   # 장면 그림: 가로 16:9
         key = name[6:]

@@ -1,0 +1,1 @@
+assets/map.webp는 tools/make_map.cjs로 그린 임시 지도다. 새 지도를 add_art.py로 넣으면 이 파일이 지워진다.

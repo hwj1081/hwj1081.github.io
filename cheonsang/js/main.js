@@ -2,7 +2,7 @@
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS,
-  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX,
+  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS,
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
@@ -195,7 +195,9 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.26', html: `<h3>바뀐 곳 (v0.26)</h3>
+const CHANGES = { v: '0.27', html: `<h3>바뀐 곳 (v0.27)</h3>
+  <p><b>새 지도</b> — 조선·명·일본을 크게 그리고 남방은 아래에 모아 붙인 게임 지도로 바꿨다. 도시 사이가 넓어져 누르기 쉽고, 나라 이름이 지도 위에 보인다. (지금 지도는 임시 그림 — 손으로 그린 지도가 오면 바뀐다)</p>
+  <h3>v0.26</h3>
   <p><b>상단 연맹</b> — 동료 › 연맹. 5만냥으로 연맹을 세우거나 목록에서 들어간다(닫힌 연맹은 신청 → 맹주·부맹주가 받아 줌). 맹주·부맹주·맹원.</p>
   <p><b>연맹 대화·금고</b> — 맹원끼리만 보이는 대화. 돈·재료를 금고에 넣으면 연맹 경험치가 올라 레벨마다 자리가 늘고(8→30명), 맹주·부맹주가 금고에서 나눠 준다. 하루 한 번 출석하면 경험치·인장 +1.</p>
   <p><b>연맹 문장</b> — 맹주가 글자·색·모양·무늬를 고른다(Lv3 은테, Lv4 금 글자, Lv5 금테). 순위·구경 창에 연맹 꼬리표로 보인다.</p>
@@ -498,6 +500,7 @@ function renderMap() {
   return `${XT.destCard()}<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
       <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
       <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      ${MAP_LABELS.map(([t, x, y, sz, v, sea]) => `<text class="natl ${sea ? 'sea' : ''}" x="${x}" y="${y}" font-size="${sz}" text-anchor="middle">${v ? [...t].map((ch, i) => `<tspan x="${x}" dy="${i ? sz * 1.05 : 0}">${ch}</tspan>`).join('') : t}</text>`).join('')}
       ${routes}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 40냥).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
