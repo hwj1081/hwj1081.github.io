@@ -23,7 +23,8 @@
 | 영웅 전직 | 33 | 33 | 0 | 3 |
 | 전설 전직(역사 인물) | 33 | 33 | 0 | 3 |
 | 적 | 55 | 55 | 0 | 4 (선택) |
-| **합계** | **235** | **235** | **0** | |
+| 장면 그림 | 23 | 0 | 23 | 5 |
+| **합계** | **258** | **235** | **23** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -54,6 +55,7 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 | 지도 | 세로 9:17 | 1080×2040 이상 | WebP (600KB 이하 권장) | `assets/map.webp` |
 | 초상화 | 2:3 | 512×768 | WebP (100KB 이하 권장) | `assets/portraits/` |
 | 도시 배경 | 16:9 | 1280×720 | WebP (200KB 이하 권장) | `assets/cities/` |
+| 장면 | 16:9 | 1280×720 | WebP (200KB 이하 권장) | `assets/scenes/` (이름 앞 `scene_`은 빼고 저장) |
 
 PNG나 JPG로 받아도 괜찮다. 변환과 크기 조정은 Claude가 한다. 파일 이름만 표대로 맞춘다.
 
@@ -62,6 +64,10 @@ PNG나 JPG로 받아도 괜찮다. 변환과 크기 조정은 Claude가 한다. 
 ### 3.0 지도 1장 — 우선순위 1
 
 > 지도 상태: **✅ 이미 있음 (assets/map.webp) — 다시 그리지 말 것**
+
+
+
+
 
 
 
@@ -397,8 +403,8 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 | ✅ 있음 | `ryukyu_noro_legend` | 기코에오오기미 | Kikoe-ogimi, Ryukyu chief priestess in white and gold, sacred Sefa-utaki grove, sea wind |
 | ✅ 있음 | `luzon_babaylan_legend` | 라칸둘라 | Lakandula, king of Tondo, gold ornaments, red headcloth, harbor of boats behind |
 | 🔁 대체 | `joseon_archer_legend` | 이순신 | (없으면 `yi_sunsin.webp` 사용) Joseon admiral Yi Sun-sin, general's armor and helmet, on the deck of a panokseon |
-| 🔁 대체 | `ming_shield_legend` | 척계광 | (없으면 `qi_jiguang.webp` 사용) Ming general Qi Jiguang, ornate armor, rattan-shield soldiers in formation behind |
-| 🔁 대체 | `joseon_militia_legend` | 곽재우 | (없으면 `gwak_jaeu.webp` 사용) Joseon righteous army leader Gwak Jae-u, red robe over armor, on horseback |
+| ✅ 있음 | `ming_shield_legend` | 척계광 | (없으면 `qi_jiguang.webp` 사용) Ming general Qi Jiguang, ornate armor, rattan-shield soldiers in formation behind |
+| ✅ 있음 | `joseon_militia_legend` | 곽재우 | (없으면 `gwak_jaeu.webp` 사용) Joseon righteous army leader Gwak Jae-u, red robe over armor, on horseback |
 
 </details>
 <!-- /art:table -->
@@ -520,6 +526,47 @@ Geographically recognizable coastlines. No text, no labels, no city markers, no 
 | ✅ 있음 | `garuda` | 가루다 (신화) | enormous golden divine bird with spread wings over a volcanic island and stormy sea |
 
 </details>
+<!-- /art:table -->
+
+### 3.10 장면 그림 23장 — 우선순위 5
+
+장 이야기 대화·길 위 사건·갈림길 굴 창 맨 위에 크게 거는 **가로 16:9** 그림(1280×720). 없으면 수묵풍 임시 그림이 나온다.
+프롬프트는 표의 문장 뒤에 아래 **장면 공통 문구**를 붙인다. 넣을 때 이름은 `scene_`을 붙인 표의 파일 이름 그대로 (`python3 tools/add_art.py ch1.png scene_ch1`).
+
+**장면 공통 문구**
+
+```
+textured woodblock print and watercolor on rough paper, fine ink hatching, muted indigo, crimson, cream and brass palette, 16th century East Asia, cinematic wide scene, atmospheric depth, game event illustration, no text, no border, horizontal 16:9
+```
+
+<!-- art:table 장면 -->
+**⬜ 그려야 할 그림 23장**
+
+| 할 일 | 파일 이름 | 장면 | 프롬프트 (앞부분) |
+|---|---|---|---|
+| ⬜ 그리기 | `scene_ch1` | 1장 봇짐 하나 — 새벽 한양 성문 앞, 봇짐을 멘 젊은 상인과 늙은 행수 | dawn at the gate of a walled Joseon city, a young peddler with a large back bundle and an old merchant mentor with a pipe, mist, first light |
+| ⬜ 그리기 | `scene_ch2` | 2장 길 위의 칼 — 산길에서 칼을 뽑는 상단 호위, 수레와 짐말 | mountain road, merchant caravan with ox carts, guards drawing swords as bandits appear among pine trees |
+| ⬜ 그리기 | `scene_ch3` | 3장 산의 주인 — 노을 진 바위산 꼭대기, 거대한 요괴 그림자와 사냥꾼 | sunset over a rocky mountain peak, a hunter with a bow looking up at the huge shadow of a mountain spirit beast |
+| ⬜ 그리기 | `scene_ch4` | 4장 객주의 깃발 — 붐비는 포구 객주 앞, 상단 깃발이 오르는 장면 | busy riverside inn and warehouse of a merchant guild, banners being raised, porters carrying goods, officials watching |
+| ⬜ 그리기 | `scene_ch5` | 5장 내 땅, 내 집 — 새로 지은 상단 본거지, 창고와 마당, 일꾼들 | newly built merchant compound with tiled roofs, courtyard full of crates, workers and guards, morning light |
+| ⬜ 그리기 | `scene_ch6` | 6장 칼바람 — 불타는 성벽 앞, 깃발 든 장수와 용병들 | burning fortress walls at night, a general with a war banner leading mercenaries, smoke and arrows in the sky |
+| ⬜ 그리기 | `scene_ch7` | 7장 바다 너머 — 큰 무역선이 남쪽 바다로 나아가는 장면, 멀리 섬과 탑 | a large trading junk ship sailing into a southern sea, distant tropical islands and a stone pagoda, seabirds |
+| ⬜ 그리기 | `scene_ch8` | 8장 천상 — 높은 누각에서 노을 진 천하를 내려다보는 상단주 | a merchant lord standing on a high pavilion overlooking a vast land of rivers and cities at golden sunset, grand and quiet |
+| ⬜ 그리기 | `scene_road_bandit` | 길 위 — 길을 막아선 산적들 | bandits blocking a narrow mountain pass, one demanding a toll, a merchant cart stopped |
+| ⬜ 그리기 | `scene_road_beast` | 길 위 — 수풀에서 뛰쳐나오는 범과 멧돼지 | a tiger and wild boars bursting out of tall grass beside a forest road |
+| ⬜ 그리기 | `scene_road_yokai` | 길 위 — 밤 숲의 도깨비불 | night forest with floating blue will-o-wisps and the faint shapes of goblins between trees |
+| ⬜ 그리기 | `scene_road_shrine` | 길 위 — 고갯마루 산신각과 탁발승 | small mountain shrine at a pass with incense smoke, a wandering monk resting beside it |
+| ⬜ 그리기 | `scene_road_trade` | 길 위 — 장날의 고을 장터, 행상과 손님 | lively village market day, peddlers with stalls, travelers bargaining, ox carts |
+| ⬜ 그리기 | `scene_road_trouble` | 길 위 — 불어난 강과 진흙에 빠진 수레 | a swollen river after rain, a cart wheel stuck in mud, travelers pushing in the drizzle |
+| ⬜ 그리기 | `scene_road_wounded` | 길 위 — 길가에 쓰러진 나그네 | a wounded traveler lying by the roadside under a lone tree, a merchant kneeling to help |
+| ⬜ 그리기 | `scene_sea_pirate` | 바다 — 해적선이 다가오는 장면 | pirate ships with ragged sails closing in on a merchant junk, grappling hooks, choppy sea |
+| ⬜ 그리기 | `scene_sea_ghost` | 바다 — 안개 속 유령선 | a ghostly wrecked ship drifting in moonlit fog, pale spirits on its deck |
+| ⬜ 그리기 | `scene_sea_calm` | 바다 — 고래 떼와 떠다니는 상자 | calm open sea with a pod of whales surfacing near a trading ship, a floating crate in the waves |
+| ⬜ 그리기 | `scene_sea_storm` | 바다 — 계절풍과 암초 | a monsoon storm at sea, huge waves and dark rocks, a ship struggling with torn sails |
+| ⬜ 그리기 | `scene_dg_thief` | 갈림길 굴 — 산적 소굴(버려진 광산 속 산채) | inside an abandoned mine turned bandit hideout, torches, stolen goods, branching tunnels |
+| ⬜ 그리기 | `scene_dg_pirate` | 갈림길 굴 — 해적 동굴(바닷물 드나드는 동굴) | a sea cave with tide water, a hidden pirate dock and treasure chests, branching passages |
+| ⬜ 그리기 | `scene_dg_beast` | 갈림길 굴 — 맹수 굴(뼈가 흩어진 짐승 굴) | a dark beast den in a mountain cave, scattered bones, glowing eyes of a great tiger deep inside |
+| ⬜ 그리기 | `scene_dg_yokai` | 갈림길 굴 — 요괴 굴(도깨비불이 새어 나오는 굴) | a cave mouth leaking blue spirit fires, fox spirits and goblins in the shadows, eerie lanterns |
 <!-- /art:table -->
 
 ## 4. 완성 프롬프트 예시

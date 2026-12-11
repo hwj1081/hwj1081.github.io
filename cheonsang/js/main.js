@@ -24,6 +24,7 @@ import * as SM from './smith.js';
 import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
 import * as ST from './story.js';
+import { sceneArt, ROAD_SCENE } from './scenes.js';
 import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 
@@ -164,6 +165,7 @@ function render() {
   const sg = ST.chapter(S); const g0 = sg && sg.i < 2 && !sg.ready && sg.goals.find(g => !g.done);
   if (g0 && tab === g0.go[0] && sub === g0.go[1] && !(tab === 'market' && sub === 'market' && g0.go[2] === '[data-act=sell-all]' && !$('.main [data-act=sell-all]'))) guideHl(g0.go[2], false);
   if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
+  { const u = cityArtUrl(c); document.body.style.setProperty('--cityart', u ? `url("${new URL(u, location.href).href}")` : 'none'); }   // 큰 화면: 양옆에 도시 그림 (v0.25)
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
   XT.checkEnding();
@@ -193,12 +195,12 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.24', html: `<h3>바뀐 곳 (v0.24)</h3>
-  <p><b>필살기 고르기</b> — 용병마다 필살기를 셋 중 하나 고른다. 본래 필살기 + 역할별 둘(Lv10·Lv30에 열림). 용병 카드 › 필살기·특성에서.</p>
-  <p><b>갈림길 굴</b> — 지도 › 도전. 열 층짜리 굴에서 층마다 문(戰 싸움·精 정예·寶 보물·休 쉼터)을 골라 내려간다. 5층 두목, 10층 굴의 주인. 체력은 이어지고, 굴은 이레마다 도적·해적·짐승·요괴로 바뀐다. 하루 한 번.</p>
-  <p><b>자동 이어하기</b> — 사냥에서 이기면 「다음 판」. 자동 이어하기를 켜 두면 3초 뒤 저절로 이어 싸우고, 일행 체력이 40% 아래거나 보스가 새로 나타나면 멈춘다.</p>
-  <p><b>자동 편성 기준</b> — 일행 › 용병에서 균형·최강·키우기·약점 중 고른다. 「약점」은 그 도시 사냥터(굴에서는 그 굴) 무리의 약점 역할을 먼저 넣는다.</p>
-  <p class="dim2">v0.23: 장(章) 이야기, 장터 「지금 할 일」 카드, 긴 설명 「?」.</p>` };
+const CHANGES = { v: '0.25', html: `<h3>바뀐 곳 (v0.25)</h3>
+  <p><b>카드 움직임</b> — 전투에서 치는 카드는 앞으로 내딛고, 맞은 카드는 흔들리며, 필살기는 금빛으로 번쩍인다. 쓰러지면 먹물이 번지고, 이기면 일행이 뛰고 지면 빛이 바랜다.</p>
+  <p><b>장면 그림</b> — 장 이야기, 길 위·바닷길 사건, 갈림길 굴 문 앞에 한 장짜리 장면이 뜬다. 그림이 아직 없는 곳은 먹 그림 자리표시로 보인다.</p>
+  <p><b>큰 화면</b> — 태블릿·PC에서는 화면이 넓어지고 양옆에 지금 도시 그림이 흐리게 깔린다. 시세는 두세 줄로, 전투 카드는 더 크게.</p>
+  <p><b>초상화 다시 그림</b> — 65장을 얼굴이 잘 보이게 다시 잡았다. 척계광·곽재우는 제 그림이 생겼다.</p>
+  <p class="dim2">v0.24: 필살기 고르기, 갈림길 굴, 자동 이어하기, 자동 편성 기준.</p>` };
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
@@ -293,14 +295,15 @@ function renderMarket() {
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}${ON.goalCard(S, true)}${ON.siegeHtml(S, true)}
-    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div>${rows}`;
+    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>`;
 }
 
 // ---------------- 장(章) 이야기 · 지금 할 일 (v0.23) ----------------
 const pctOf = g => Math.round(100 * g.now / g.n);
 const goalNum = g => g.n >= 1000 ? `${pctOf(g)}%` : `${g.now}/${g.n}`;
 function sceneHtml(C, lines, open) {
-  return `<div class="scene"><div class="sc-no">第${C.no}章</div><h3 class="sc-t">${esc(C.title)}</h3>
+  const n = ST.CHAPTERS.indexOf(C) + 1;
+  return `${sceneArt('ch' + n, { title: esc(C.title), sub: `第${C.no}章`, fallbackUrl: cityArtUrl(S.player.city) })}<div class="chs">
     ${lines.map(l => { const m = l.match(/^\((.+?)\) (.*)$/); const who = m ? m[1] : C.who;
       return `<div class="say"><i class="av">${esc(who[0])}</i><div><b>${esc(who)}</b><p>${esc(m ? m[2] : l)}</p></div></div>`; }).join('')}
     ${open ? `<div class="sc-goals">${C.goals.map(g => `<span><i>${g.ic}</i>${esc(g.t)}</span>`).join('')}</div>` : ''}</div>`;
@@ -831,7 +834,7 @@ async function roadEvent(ev) {
   sfx.tap();
   const v = RD.view(S, ev);
   const btns = v.choices.filter(c => c.ok).map(c => ({ label: c.label, cls: c.i === 0 ? 'pri' : '', value: c.i }));
-  const i = await modal(`<h3>${esc(v.title)}</h3><p class="serif">${esc(v.text)}</p>`, btns);
+  const i = await modal(`${sceneArt(ROAD_SCENE[ev.id] || (ev.sea ? 'sea_calm' : 'road_trade'), { title: esc(v.title), sub: S.player.travel?.sea ? '바닷길' : '길 위' })}<p class="serif">${esc(v.text)}</p>`, btns);
   const r = RD.choose(S, ev, i);
   commit();
   if (r.fight) {

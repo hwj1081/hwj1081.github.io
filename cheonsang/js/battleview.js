@@ -111,7 +111,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const foesEl = root.querySelector('.side.foes'), shk = root.querySelector('.bt-shk');
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
     function fit() {
-      const W = root.clientWidth - 16, H = root.clientHeight, GAP = 6, INFO = 34, R = 1.2, MAXW = 160;
+      const W = root.clientWidth - 16, H = root.clientHeight, GAP = 6, INFO = 34, R = 1.2, MAXW = W > 700 ? 230 : 160;   // 큰 화면에서는 카드를 더 크게 (v0.25)
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
@@ -191,7 +191,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           sfx.theme(theme);
           XV.cutin(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
           XV.skillFx(root, theme, F.side === 'e');
-          blink(els[e.id].el, 'atk', 700);
+          blink(els[e.id].el, 'atk', 700); blink(els[e.id].el, 'skl', 650);
           fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
           logEl.textContent = `${F.name}의 필살기!`;
         } else if (e.type === 'end') finish(e.result);
@@ -246,6 +246,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       if (done) return;
       done = true; paint();
       const win = result === 'win';
+      root.classList.add(win ? 'won' : 'lost');   // 이긴 쪽 카드가 뛰어오른다 (v0.25)
       await new Promise(r => setTimeout(r, 450));
       root.classList.remove('danger'); XV.stamp(root, win);
       win ? sfx.win() : sfx.lose();

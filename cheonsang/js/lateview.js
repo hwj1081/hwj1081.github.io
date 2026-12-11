@@ -8,6 +8,7 @@ import { esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { rankHtml, itemsHtml } from './battleview.js';
 import * as XT from './extra.js';
 import * as DG from './dungeon.js';
+import { sceneArt } from './scenes.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -63,7 +64,7 @@ async function delve() {
   for (;;) {
     const D = DG.ensure(s), run = D.run; if (!run) break;
     const f = run.floor, doors = DG.doorsAt(s, f), T = DG.theme(s), hp = Math.round(DG.partyHpPct(s) * 100);
-    const k0 = await modal(`<div class="dgm"><div class="dgh sm">${T.hanja}</div><h3>${esc(T.name)} ${f}층</h3></div>${dgTrack(s)}
+    const k0 = await modal(`${sceneArt('dg_' + D.theme, { title: `${esc(T.name)} ${f}층`, sub: T.hanja })}${dgTrack(s)}
       <p class="dim2" style="text-align:center">일행 체력 <b class="${hp < 40 ? 'dn' : ''}">${hp}%</b> · 지금까지 ${won(run.got)}</p>
       <p style="text-align:center">${doors.length > 1 ? '어느 문으로 갈까?' : f === DG.DUNGEON.floors ? '굴 끝에서 무언가가 기다린다.' : '두목이 길을 막고 있다.'}</p>`,
       [...doors.map(k => ({ label: `${DG.DOORS[k].ic}  ${DG.DOORS[k].name} — ${DG.DOORS[k].desc}`, cls: k === 'boss' || k === 'chief' ? 'warn' : k === 'rest' ? '' : 'pri', value: k })), { label: '굴에서 나오기', value: false }]);

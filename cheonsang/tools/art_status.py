@@ -20,10 +20,11 @@ HEAD = re.compile(r'^### (3\.\d+) (.+?) (\d+)장(.*?)— 우선순위 (.+)$')
 def have():
     pts = {p.stem for p in (ROOT / 'assets' / 'portraits').glob('*.webp')}
     cts = {p.stem for p in (ROOT / 'assets' / 'cities').glob('*.webp')}
+    scs = {'scene_' + p.stem for p in (ROOT / 'assets' / 'scenes').glob('*.webp')}   # 장면 그림 (v0.25)
     src = (ROOT / 'js' / 'data.js').read_text(encoding='utf-8')
     m = re.search(r'export const LEGEND_FORM = \{(.*?)\n\};', src, re.S)
     alt = {f'{t}_legend': a for t, a in re.findall(r"^  ([a-z_]+):\s*\{[^\n]*?art: '([a-z_]+)'", m.group(1), re.M)} if m else {}
-    return pts | cts | ({'map'} if (ROOT / 'assets' / 'map.webp').exists() else set()), alt
+    return pts | cts | scs | ({'map'} if (ROOT / 'assets' / 'map.webp').exists() else set()), alt
 
 
 def status(key, files, alt):
@@ -70,7 +71,7 @@ def main():
             out.append(L); i += 1; sub = ''; continue
         if L.startswith('## ') and sections:
             sections.append(None)          # 3장 그림 목록이 끝남
-        if re.fullmatch(r'\*\*[^*]+\*\*', L.strip()) and not L.startswith(('**⬜', '**✅', '**모두')):
+        if re.fullmatch(r'\*\*[^*]+\*\*', L.strip()) and not L.startswith(('**⬜', '**✅', '**모두', '**장면 공통')):
             sub = L.strip('* ')
         # 이미 정리된 표
         if L.startswith('<!-- art:table'):
@@ -146,6 +147,9 @@ def main():
         t.append(f'## {S[1]} — {len(S[6])}장 · 우선순위 {S[3]}\n')
         body = re.search(r'^### ' + re.escape(S[0]) + r' .*?(?=^### |^## |\Z)', text, re.S | re.M).group(0)
         pre = re.search(r'문구\(앞에 붙임\): `(.*?)`', body)
+        tail = re.search(r'\*\*장면 공통 문구\*\*\n\n```\n(.*?)\n```', body, re.S)
+        if tail:
+            t.append(f'각 프롬프트 **뒤에** 이 문구를 붙인다 (가로 16:9): `{tail.group(1)}`\n')
         if pre:
             t.append(f'각 프롬프트 **앞에** 이 문구를 붙인다: `{pre.group(1)}`\n')
         t.append('| | 파일 이름 | 이름 | 프롬프트 (앞부분) |\n|---|---|---|---|')

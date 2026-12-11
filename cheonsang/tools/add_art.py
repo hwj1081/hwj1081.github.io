@@ -5,7 +5,7 @@
     python3 tools/add_art.py --list                  넣을 수 있는 이름과 들어 있는 그림을 보여 준다
     python3 tools/add_art.py --scan                  assets/ 폴더를 보고 js/art-list.js, js/bgm-list.js, ART.md 표시, ART_TODO.md를 다시 쓴다
 
-이름이 도시면 1280x720 도시 배경, item_으로 시작하면 256x256 장비 아이콘(ITEM_ART.md), 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
+이름이 도시면 1280x720 도시 배경, scene_으로 시작하면 1280x720 장면 그림(assets/scenes/), item_으로 시작하면 256x256 장비 아이콘(ITEM_ART.md), 그 밖은 512x768 초상화로 가운데를 잘라 WebP로 저장한다.
 초상화는 얼굴이 잘리지 않도록 위쪽을 기준으로 자른다. Pillow가 필요하다 (pip install pillow).
 """
 import re
@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PT_DIR, CITY_DIR = ROOT / 'assets' / 'portraits', ROOT / 'assets' / 'cities'
 PT_SIZE, CITY_SIZE = (512, 768), (1280, 720)
 ITEM_DIR, ITEM_SIZE = ROOT / 'assets' / 'items', (256, 256)
+SCENE_DIR = ROOT / 'assets' / 'scenes'   # 장면 그림 (v0.25): 이름 scene_<키>, 저장은 <키>.webp, 1280x720
 
 
 def block_keys(src, name):
@@ -35,14 +36,21 @@ def known():
     return cities, units + heroes + enemies + tiers
 
 
+def scene_keys():
+    src = (ROOT / 'js' / 'scenes.js').read_text(encoding='utf-8')
+    m = re.search(r'export const SCENES = \{(.*?)\n\};', src, re.S)
+    return re.findall(r'^  ([a-z0-9_]+):', m.group(1), re.M) if m else []
+
+
 def scan():
     pts = sorted(p.stem for p in PT_DIR.glob('*.webp'))
     cts = sorted(p.stem for p in CITY_DIR.glob('*.webp'))
     its = sorted(p.stem for p in ITEM_DIR.glob('*.webp'))
+    scs = sorted(p.stem for p in SCENE_DIR.glob('*.webp'))
     fmt = lambda xs: '[' + ', '.join(f"'{x}'" for x in xs) + ']'
     (ROOT / 'js' / 'art-list.js').write_text(
         '// 들어 있는 그림 목록. tools/add_art.py가 assets/ 폴더를 보고 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
-        f'export const PORTRAITS = {fmt(pts)};\nexport const CITY_ARTS = {fmt(cts)};\nexport const ITEM_ARTS = {fmt(its)};\n', encoding='utf-8')
+        f'export const PORTRAITS = {fmt(pts)};\nexport const CITY_ARTS = {fmt(cts)};\nexport const ITEM_ARTS = {fmt(its)};\nexport const SCENE_ARTS = {fmt(scs)};\n', encoding='utf-8')
     bgm = sorted(p.stem for p in (ROOT / 'assets' / 'bgm').glob('*.mp3'))
     (ROOT / 'js' / 'bgm-list.js').write_text(
         '// 들어 있는 배경음 목록 (assets/bgm/*.mp3). tools/add_art.py --scan 이 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
@@ -84,6 +92,21 @@ def add(path, name):
                 break
         scan()
         print(f'장비 아이콘 {name} → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
+        return
+    if name.startswith('scene_'):   # 장면 그림: 가로 16:9
+        key = name[6:]
+        if key not in scene_keys():
+            sys.exit(f'모르는 장면 이름: {name}  (ART.md 「장면 그림」 표 참고)')
+        img = Image.open(path).convert('RGB')
+        out = fit(img, CITY_SIZE, top_bias=False)
+        dest = SCENE_DIR / f'{key}.webp'
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        for q in (82, 74, 66, 58):
+            out.save(dest, 'WEBP', quality=q, method=6)
+            if dest.stat().st_size <= 200_000:
+                break
+        scan()
+        print(f'장면 {name} → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
         return
     if name not in cities and name not in portraits:
         sys.exit(f'모르는 이름: {name}\n--list로 넣을 수 있는 이름을 확인하세요.')
