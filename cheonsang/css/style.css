@@ -1242,3 +1242,23 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 .exunit .pt { width: 64px; aspect-ratio: 2 / 3; border-radius: 8px; flex: none; }
 .exsight .row > b, .exev .row > b { flex: 1; }
 .exsight .tag, .exev .tag, .exhid .tag { flex: none; width: auto; }
+
+/* 이스터에그 (v0.30) */
+.hero .lanterns { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; justify-content: space-around; pointer-events: none; }
+.hero .lanterns i { width: 14px; height: 18px; margin-top: 10px; border-radius: 45%; background: radial-gradient(#ffcf7a, #d23b1f 70%); box-shadow: 0 0 12px #ff8a3c; position: relative; animation: lantsw 3s ease-in-out infinite alternate; transform-origin: 50% -10px; }
+.hero .lanterns i::before { content: ''; position: absolute; left: 6px; top: -10px; width: 1px; height: 10px; background: #2a1a0e; }
+.hero .lanterns i:nth-child(2n) { margin-top: 22px; animation-delay: -1.2s; }
+@keyframes lantsw { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.card.egg { border-left: 3px solid #c8553a; }
+.card.egg p { margin: 6px 0 8px; }
+.card.egg button { width: 100%; }
+.catbox { display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 8px 12px; width: calc(100% - 24px); border-radius: 12px; background: var(--bg2); border: 1px dashed #6b5230; color: var(--ink2); text-align: left; }
+.catbox b { font-family: serif; font-size: 22px; color: var(--gold); animation: catnap 4s ease-in-out infinite; }
+@keyframes catnap { 50% { transform: translateY(2px) scaleY(.92); } }
+.bt-banter { position: absolute; left: 10px; right: 10px; top: 46%; z-index: 30; display: grid; gap: 6px; pointer-events: none; }
+.bt-banter p { margin: 0; padding: 6px 10px; border-radius: 10px; background: #0b0806d9; border: 1px solid #6b5230; color: #f3e7cf; font-size: 13px; opacity: 0; animation: banter 3.6s ease forwards; }
+.bt-banter p:nth-child(2) { justify-self: end; text-align: right; }
+.bt-banter b { color: var(--gold); margin-right: 4px; }
+@keyframes banter { 10%, 85% { opacity: 1; } to { opacity: 0; } }
+.ghost-isle { animation: ghostisle 4.2s ease forwards; pointer-events: none; }
+@keyframes ghostisle { 0% { opacity: 0; } 30%, 60% { opacity: .85; } 100% { opacity: 0; } }

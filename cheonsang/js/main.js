@@ -15,6 +15,7 @@ import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
 import * as XP from './exploreview.js';
+import * as EG from './egg.js';
 import * as QU from './quest.js';
 import * as XV from './visual.js';
 import * as RD from './road.js';
@@ -35,6 +36,7 @@ let draft = null;
 let lastRumor = null;
 let lastTab = null;
 let traveling = false;
+let titleTaps = 0, titleTapAt = 0;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
 LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit(), openUnit: uid => openUnit(uid) });
@@ -43,7 +45,7 @@ XP.init({ getS: () => S, render: () => render(), runBattle, commit: () => commit
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
 const stars = r => `<span class="stars">${'★'.repeat(Math.max(1, r))}</span>`;
-const commit = () => { E.save(S); flushNotes(); };
+const commit = () => { E.save(S); flushNotes(); if (S?.eggNote) { const t = S.eggNote; S.eggNote = null; E.save(S); setTimeout(() => toast(t, 5000), 900); } };
 
 function flushNotes() {
   if (!S) return;
@@ -61,10 +63,10 @@ function showNews(list) {
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
-  music('title'); XV.setWeather('petal'); XV.resetMoney();
+  music('title'); XV.setWeather(sessionStorage.getItem('cheonsang.coinrain') ? 'coin' : 'petal'); XV.resetMoney();
   app.innerHTML = `<section class="title">
     ${cityArt('hangzhou')}
-    <h1>天商<small>천상 · 16세기 상단 RPG</small></h1>
+    <h1 data-act="egg-title">天商<small>천상 · 16세기 상단 RPG</small></h1>
     <p>조선·명·일본이 맞서는 난세. 장사로 큰돈을 벌고, 영웅과 요괴를 거느려라.</p>
     <div class="btns">
       ${S ? recCard(S) + `<button class="pri" data-act="continue">이어하기</button>` : ''}
@@ -154,7 +156,7 @@ function render() {
   E.tutorialTick(S);
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
-    <header class="hero">${cityArt(c)}
+    <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
         <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}${bellButton()}</div></div>
@@ -197,7 +199,9 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.29', html: `<h3>바뀐 곳 (v0.29) — 견문(見聞)</h3>
+const CHANGES = { v: '0.30', html: `<h3>바뀐 곳 (v0.30)</h3>
+  <p><b>숨겨진 것들</b> — 세상 곳곳에 작은 비밀을 숨겼다. 시작 화면, 지도의 바다, 주점의 밤, 명절, 노름판, 숨은 장소… 어디에 무엇이 있는지는 말하지 않는다. 숨은 업적은 얻기 전까지 「???」로 보인다.</p>
+  <h3>v0.29 — 견문(見聞)</h3>
   <p><b>도시 탐험</b> — 장터 › <b>견문</b>. 19개 도시마다 명소 둘, 도시 사건 하나, 숨은 장소 하나가 있다. 처음 온 도시에서는 소개 카드가 한 번 뜬다.</p>
   <p><b>명소</b> — 하루를 들여 둘러보고 두 갈래 중 하나를 고른다. 돈·재료·상자·공적·소문·체력 회복. 몇 곳은 상단 등급이나 관직이 있어야 열린다.</p>
   <p><b>도시 사건</b> — 명소를 보면 생긴다. 물건 바치기·돈·싸움·다른 도시 들르기 두 단계. 10개 나라마다 사건 하나를 끝내면 <b>견문 장수</b>(무예청 교련관·금의위 밀정·구라마 검술 사범 등 10명)가 합류한다.</p>
@@ -390,7 +394,10 @@ function renderTavern() {
         <div class="stat">필살기 「${SKILLS[T.skill].name}」 · 월급 ${won(T.wage)}</div></div>
       <button class="pri sm" data-act="hire" data-i="${i}">${won(E.hirePrice(o, S))}</button></div>`;
   }).join('');
-  return `<div class="sec">주모와 객주</div>
+  const fest = EG.festival(S), owl = EG.nightOwl(S);
+  const eggs = (fest && !EG.egg(S).fest[fest.key] ? `<div class="card egg"><b>${fest.name}</b><p class="serif">주모가 웃으며 떡 한 접시를 내온다. "오늘 같은 날은 그냥 드시오."</p><button class="pri" data-act="egg-tteok">떡을 나눠 먹는다</button></div>` : '')
+    + (owl ? `<div class="card egg"><b>잠 못 드는 거간꾼</b><p class="serif">"${esc(owl)}"</p></div>` : '');
+  return eggs + `<div class="sec">주모와 객주</div>
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
       <div class="row" style="margin-top:10px">
         ${free ? '<button class="pri sp" data-act="rumor" data-free="1">공짜 소문 듣기</button>' : ''}
@@ -519,7 +526,7 @@ function renderMap() {
       <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
       <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${MAP_LABELS.map(([t, x, y, sz, v, sea]) => `<text class="natl ${sea ? 'sea' : ''}" x="${x}" y="${y}" font-size="${sz}" text-anchor="middle">${v ? [...t].map((ch, i) => `<tspan x="${x}" dy="${i ? sz * 1.05 : 0}">${ch}</tspan>`).join('') : t}</text>`).join('')}
-      ${routes}${cities}</svg></div></div>
+      <circle class="egg-sea" cx="${EG.ISLE.x}" cy="${EG.ISLE.y}" r="18" fill="transparent"/>${routes}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 ${won(E.ferryFee(S))}).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
@@ -644,7 +651,8 @@ function renderCompany() {
   const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));
   const benchAll = S.units.length - party.length;
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
-  return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
+  const cat = S.player.egg?.cat ? `<button class="catbox" data-act="egg-cat" aria-label="고양이 쓰다듬기"><b>猫</b><span>길고양이 · 쓰다듬기</span></button>` : '';
+  return `${cat}<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
     <div class="autop"><span>자동 편성</span>${Object.entries(E.AUTO_MODES).map(([k, nm]) => `<button class="${(S.autoMode || 'bal') === k ? 'on' : ''}" data-act="autoparty" data-k="${k}">${nm}</button>`).join('')}</div>
     <div class="dim2 hint">자동 편성 기준 — 균형: 방패·의원·책사를 하나씩 두고 센 순서로. 최강: 역할 상관없이 센 순서로. 키우기: 방패·의원만 두고 레벨 낮은 용병부터 데려가 키운다. 약점: 이 도시 사냥터에 많은 무리(도적·해적·짐승·요괴)의 약점 역할을 먼저 넣는다. 지금 이 도시: ${esc(FAM_NAME[E.localFam(S)] || '사냥터 없음')}.</div>
     ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (동료 탭)</div>` : ''}
@@ -686,7 +694,7 @@ function renderRecord() {
   return `${ON.crestBanner(S)}${gradeCard()}${perkCard()}${XT.goalCard()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
-    <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
+    <div class="grid-ach">${ACHIEVEMENTS.filter(a => !a.hidden || S.player.ach[a.id] !== undefined).map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}${ACHIEVEMENTS.some(a => a.hidden && S.player.ach[a.id] === undefined) ? `<div class="ach"><b>???</b>숨은 업적 ${ACHIEVEMENTS.filter(a => a.hidden && S.player.ach[a.id] === undefined).length}개</div>` : ''}</div>
     ${codexSection()}${LV.renderLog()}`;
 }
 // v0.22: 설정은 명성 맨 아래에 묻혀 있어 찾기 어려웠다 → 관아 › 설정
@@ -907,6 +915,23 @@ try {
 } catch (e) { /* */ }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) onBack(); });
 
+// 지도의 빈 바다를 3초 누르면 안개 속 섬 (이스터에그)
+let seaHold = 0;
+document.addEventListener('pointerdown', ev => {
+  const el = ev.target.closest?.('.egg-sea'); if (!el || !S) return;
+  clearTimeout(seaHold);
+  seaHold = setTimeout(() => {
+    const svg = el.ownerSVGElement; if (!svg) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'ghost-isle');
+    const { x, y } = EG.ISLE;
+    g.innerHTML = `<ellipse cx="${x}" cy="${y}" rx="26" ry="11" fill="#3d4a3a"/><ellipse cx="${x - 6}" cy="${y - 6}" rx="12" ry="8" fill="#56664f"/><path d="M${x + 4} ${y - 8} l6 -14 l6 14z" fill="#6c7b63"/><ellipse cx="${x}" cy="${y}" rx="40" ry="18" fill="#dfe6e3" opacity=".35"/>`;
+    svg.appendChild(g); setTimeout(() => g.remove(), 4200);
+    const first = EG.seeIsle(S); commit(); sfx.gong();
+    toast(first ? '안개 속에 지도에 없는 섬이 보였다가… 사라졌다.' : '또 그 섬이다. 아무도 믿어 주지 않는다.', 4200);
+  }, 3000);
+}, true);
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(t, () => clearTimeout(seaHold), true);
+
 document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
@@ -919,13 +944,20 @@ document.addEventListener('click', async ev => {
   if (await ON.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
+    case 'egg-title': {   // 天商 글자를 일곱 번 누르면 엽전 비
+      const now = Date.now(); titleTaps = now - titleTapAt < 1500 ? titleTaps + 1 : 1; titleTapAt = now;
+      if (titleTaps === 7) { try { sessionStorage.setItem('cheonsang.coinrain', '1'); } catch (e) { /* */ } XV.setWeather('coin'); sfx.bigcoin(); coinShower(48); toast('하늘에서 엽전이 쏟아진다!'); }
+      break;
+    }
+    case 'egg-tteok': { const t = EG.tteok(S); if (t) { sfx.heal(); commit(); toast(t, 4000); render(); } break; }
+    case 'egg-cat': { const t = EG.petCat(S); if (t) { sfx.coin(); commit(); toast(t, 3500); render(); } break; }
     case 'title': renderTitle(); break;
     case 'new': draft = { name: '', nation: 'joseon', gender: 'm', job: 'sword', perk: 'haggle' }; renderCreate(); break;
     case 'draft': draft[el.dataset.k] = el.dataset.v; renderCreate(); break;
     case 'start':
       if (!draft.name) { toast('이름을 지어 주세요'); $('#nm').focus(); break; }
       if (S) E.save(S);   // 시즌 상단을 만들 때도 지금 기록은 저장해 둔다
-      S = E.newGame(draft); S.bornAt = Date.now(); if (ON.myUid()) { S.owner = ON.myUid(); S.ownerName = ON.accountName(); } setTab('market', 'market'); sfx.gong(); render();   // 여는 이야기는 1장 대화가 맡는다
+      S = E.newGame(draft); S.bornAt = Date.now(); { const eg = EG.nameEgg(S); if (eg) setTimeout(() => toast(eg, 4500), 1800); } if (ON.myUid()) { S.owner = ON.myUid(); S.ownerName = ON.accountName(); } setTab('market', 'market'); sfx.gong(); render();   // 여는 이야기는 1장 대화가 맡는다
       break;
     case 'tab': {   // 같은 탭을 다시 누르면 안의 작은 탭을 차례로 넘긴다 (v0.22)
       const t = el.dataset.t, ks = Object.keys(TABS[t]?.subs || {});

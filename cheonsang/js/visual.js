@@ -15,6 +15,7 @@ function spawn(k, w, h, anywhere) {
   if (k === 'maple') Object.assign(p, { vx: 6 + Math.random() * 12, vy: 18 + Math.random() * 14, r: 3 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4, c: ['#d9572b', '#e8862f', '#b8341f'][Math.floor(Math.random() * 3)] });
   if (k === 'snow') Object.assign(p, { vx: -4 + Math.random() * 8, vy: 10 + Math.random() * 14, r: 0.8 + Math.random() * 1.8, rot: 0, vr: 0, c: '#ffffff' });
   if (k === 'dust') Object.assign(p, { vx: 10 + Math.random() * 12, vy: -2 + Math.random() * 4, r: 0.6 + Math.random() * 1.2, rot: 0, vr: 0, c: '#e8cf9a', x: anywhere ? p.x : -10, y: Math.random() * h });
+  if (k === 'coin') Object.assign(p, { vx: -3 + Math.random() * 6, vy: 40 + Math.random() * 40, r: 2.6 + Math.random() * 2, rot: 0, vr: 0, c: Math.random() < 0.6 ? '#e8c35a' : '#f7dc8a' });
   if (k === 'glow') Object.assign(p, { vx: (Math.random() - 0.5) * 8, vy: -4 - Math.random() * 6, r: 1 + Math.random() * 1.6, rot: Math.random() * 6, vr: 1 + Math.random() * 2, c: '#ffe9a8', y: anywhere ? p.y : h + 5 });
   return p;
 }

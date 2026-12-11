@@ -825,6 +825,11 @@ export const ACHIEVEMENTS = [
   { id: 'ex_hidden5',   name: '숨은 길',       desc: '숨은 장소 5곳 탐사하기', title: '탐험가' },
   { id: 'ex_event10',   name: '해결사',       desc: '도시 사건 10개 해결하기', title: '해결사' },
   { id: 'ex_nat',       name: '나라를 알다',   desc: '한 나라의 명소를 모두 둘러보기', title: '견문 상인' },
+  // 숨은 업적 (이스터에그): 얻기 전에는 ??? 로 보인다
+  { id: 'egg_isle',     name: '안개 속의 섬', desc: '지도에 없는 섬을 보다', title: '뱃사람의 헛것', hidden: true },
+  { id: 'egg_regular',  name: '또 자네인가',  desc: '한 물건을 백 번 사고팔기', title: '단골', hidden: true },
+  { id: 'egg_sucker',   name: '노름판 손님',  desc: '윷에서 열 번 내리 지기', title: '호구', hidden: true },
+  { id: 'egg_cat',      name: '길고양이',     desc: '고양이가 따라오다', title: '고양이 집사', hidden: true },
   { id: 'monopoly',     name: '독점',         desc: '특산품 독점 허가 받기', title: '도고' },
   { id: 'tower30',      name: '탑의 주인',     desc: '시련의 탑 30층 오르기', title: '등천객' },
   { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },

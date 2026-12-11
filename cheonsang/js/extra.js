@@ -364,6 +364,7 @@ export async function handle(a, el) {
       const r = G.yut(s, bet, guess);
       if (fail(r.err)) break;
       last = r; H.render(); openGamble();
+      if (r.pity) setTimeout(() => toast(`옆자리 노름꾼이 혀를 찬다. "이 사람아, 오늘은 그만하게." — ${r.pity.toLocaleString()}냥을 돌려받았다.`, 5000), 600);
       if (r.win && r.delta >= 3000) jackpot(r.delta); else (r.win ? sfx.coin : sfx.hit)();
       break;
     }

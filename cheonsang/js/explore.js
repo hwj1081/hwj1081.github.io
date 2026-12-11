@@ -4,6 +4,7 @@ import { CITIES, GOODS, MATS, FACTIONS, UNITS } from './data.js';
 import * as E from './engine.js';
 import { INTRO, SIGHTS, EVENTS, HIDDEN, NATION_BONUS } from './explore-data.js';
 import { GRADES } from './grade.js';
+import { quitOnce } from './egg.js';
 
 export { INTRO, SIGHTS, EVENTS, HIDDEN, NATION_BONUS };
 export function ex(s) {
@@ -212,7 +213,7 @@ function nextStage(s) {
   if (hiddenDone(s) >= 5) E.unlock(s, 'ex_hidden5');
   return { end: true, fin: { say: fin.say, got, items: out.items } };
 }
-export const quitHidden = s => { ex(s).run = null; };
+export const quitHidden = s => { ex(s).run = null; return quitOnce(s); };
 
 // 이 도시에서 아직 할 것이 있나 (작은 탭 점)
 export function hasNew(s) {

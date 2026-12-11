@@ -22,6 +22,7 @@ export function changePerk(s, k) {
 }
 export const ferryFee = s => FERRY_FEE * costScale(gLv(s));
 import { NATION_BONUS } from './explore-data.js';
+import { traded } from './egg.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
@@ -514,7 +515,7 @@ export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
-export const cartCap = s => Math.round((CART[s.player.cartLv] + HOOK.cart(s)) * (1 + (perkVal(s, 'porter') + exB(s, 'cart')) / 100));
+export const cartCap = s => Math.round((CART[s.player.cartLv] + HOOK.cart(s)) * (1 + (perkVal(s, 'porter') + exB(s, 'cart')) / 100)) + (s.player.egg?.cart || 0);
 export const cartNext = s => s.player.cartLv < CART_COST.length ? { cap: CART[s.player.cartLv + 1], cost: CART_COST[s.player.cartLv] } : null;
 export function upgradeCart(s) {
   const n = cartNext(s);
@@ -582,6 +583,7 @@ export function quoteBuy(s, c, g, q) {
   let st = s.cities[c].stock[g], t = 0;
   let hg = 1 - perkVal(s, 'haggle') / 100;
   if (hasMonopoly(s, c, g)) hg *= MONOPOLY.discount;
+  if (s.player.egg?.reg?.[g]) hg *= 0.99;   // 단골
   for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st -= 1; }
   return t;
 }
@@ -621,6 +623,7 @@ export function buy(s, g, q) {
   if (it.here?.c !== c) it.here = { c, q: 0 };
   it.here.q += q;
   HOOK.trade(s, c, g, -q);
+  traded(s, g);
   tutorialEvent(s, 'buy');
   return { cost };
 }
@@ -637,6 +640,7 @@ export function sell(s, g, q, { supply = false } = {}) {
   s.player.gold += rev; it.q -= q;
   if (it.q <= 0) delete s.player.cargo[g];
   HOOK.profit(s, profit);
+  traded(s, g);
   if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
   if (profit >= 3000) unlock(s, 'big_profit');
   return { rev, profit, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };

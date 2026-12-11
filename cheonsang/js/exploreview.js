@@ -7,6 +7,7 @@ import { sfx } from './fx.js';
 import { esc, won, toast, modal } from './kit.js';
 import { itemsHtml } from './battleview.js';
 import { sceneArt } from './scenes.js';
+import * as EG from './egg.js';
 
 let H = null;   // { getS, render, runBattle, commit, showNews }
 export function init(h) { H = h; }
@@ -32,6 +33,8 @@ export function render() {
   const s = S(), c = s.player.city, x = X.ex(s);
   if (!X.SIGHTS[c]) return '<div class="empty">이 도시에는 볼거리가 없다.</div>';
   let h = `${art(c, CITIES[c].name, '견문')}<p class="serif exintro">${esc(X.INTRO[c])}</p>`;
+  // 임진년 사월 부산포 (한 번만)
+  if (EG.imjinOpen(s)) h += `<div class="card exev hot"><b>임진년 사월의 포구</b><p>수평선이 이상하게 하얗다. 포구 사람들이 술렁인다.</p><button class="pri" data-act="ex-imjin">바다를 본다</button></div>`;
   // 다른 도시 사건 중 여기서 마무리할 것
   for (const k of X.visitsHere(s, c)) {
     const st = X.eventState(s, k);
@@ -91,6 +94,14 @@ export async function handle(a, el) {
       sfx.coin?.(); H.commit(); toast(r.got.join(' · ')); H.render(); return true;
     }
     case 'ex-hid': await hidden(el.dataset.c); return true;
+    case 'ex-imjin': {
+      if (!EG.imjinOpen(s)) return true;
+      const help = await modal(`${art('busanpo', '임진년 사월의 포구', '부산포')}<p class="serif">수평선 가득 돛이 들어찬다. 셀 수 없이 많다. 늙은 어부가 그물을 떨어뜨렸다. "저게… 다 배란 말이오?"</p>`,
+        [{ label: '사람들을 뒷산으로 이끈다', cls: 'pri', value: true }, { label: '서둘러 짐을 꾸린다', value: false }]);
+      const t = EG.imjinDone(s, help); H.commit();
+      if (t) await modal(`<h3>임진년 사월</h3><p class="serif">${esc(t)}</p><p class="dim2">이날의 포구는 다시 볼 수 없다.</p>`);
+      H.render(); return true;
+    }
   }
   return false;
 }
@@ -158,7 +169,7 @@ async function hidden(c) {
     const g = X.stageOf(s); if (!g) break;
     const i = await modal(`<h3>${esc(hd.H.name)} <small class="dim2">${g.i + 1}/${g.n}</small></h3><p class="serif">${esc(g.text)}</p>`,
       [...g.gs.map((x, k) => ({ label: x.t, cls: k === 0 ? 'pri' : '', value: k })), { label: '물러나기', value: -1 }]);
-    if (i === -1) { X.quitHidden(s); H.commit(); toast('탐사를 접고 돌아왔다.'); break; }
+    if (i === -1) { const cat = X.quitHidden(s); H.commit(); toast('탐사를 접고 돌아왔다.'); if (cat) setTimeout(() => modal(`<h3>야옹</h3><p class="serif">${esc(cat)}</p>`), 500); break; }
     let r = X.chooseStage(s, i);
     if (r.err) { toast(r.err); break; }
     if (r.fight) {

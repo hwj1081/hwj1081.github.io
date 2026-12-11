@@ -9,6 +9,7 @@ import { skillTheme } from './visual.js';
 import { HUNTS, ENEMIES } from './data.js';
 import { sfx, levelUpFx } from './fx.js';
 import { itemIcon, gradeName } from './itemart.js';
+import { banter } from './egg.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
@@ -105,6 +106,13 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         ${host || mirror ? '' : '<button data-c="skip">건너뛰기</button>'}
       </div>`;
     root.hidden = false;
+    // 떠돌이 장수와 견문 장수가 함께면 가끔 한마디씩 (이스터에그)
+    const bt = !host && !mirror && Math.random() < 0.5 ? banter(b.allies.map(f => f.tid)) : null;
+    if (bt) {
+      const d = document.createElement('div'); d.className = 'bt-banter';
+      d.innerHTML = bt.map(([n, t], i) => `<p style="animation-delay:${i * 1.4}s"><b>${esc(n)}</b> ${esc(t)}</p>`).join('');
+      root.append(d); setTimeout(() => d.remove(), 5200);
+    }
     const els = {};
     const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
     for (const f of [...b.allies, ...b.enemies]) reg(f);
