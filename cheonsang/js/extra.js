@@ -404,6 +404,10 @@ export async function handle(a, el) {
       if (fail(E.startTravel(s, el.dataset.next))) break; closeSheet(); H.render(); break;
     }
     case 'q-hunt': H.goTab?.('map'); break;
+    case 'buy-need': {
+      if (fail(E.buy(s, el.dataset.g, +el.dataset.q).err)) break; sfx.coin?.();
+      toast(`${GOODS[el.dataset.g].name} ${el.dataset.q}개를 샀다.`); H.render(); break;
+    }
     case 'q-hand': if (fail(Q_.handIn(s, +el.dataset.id))) break; sfx.bigcoin(); toast('의뢰를 마쳤다!'); H.render(); break;
     case 'q-drop': {
       const ok = await modal('<h3>의뢰 포기</h3><p>포기하면 보상은 없다. 공적이 깎이지는 않는다.</p>', [{ label: '포기', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
@@ -567,6 +571,30 @@ function recommendHtml() {
     <div class="stat">${r.ga ? GOODS[r.ga].name : '빈 수레'} / ${r.gb ? GOODS[r.gb].name : '빈 수레'} · 하루 약 ${won(r.perDay)}</div></button>`).join('');
 }
 
+// ---------------- 미션 도우미 (v0.33.1): 모자란 물건 사기·더 싼 곳·길 안내를 알아서 붙인다 ----------------
+// g를 need개 가져야 하는 일: 모자라면 「여기서 사기」와 「더 싼 곳 길 안내」
+export function needHtml(g, need) {
+  const s = S(), here = s.player.city, have = s.player.cargo[g]?.q || 0;
+  if (have >= need || s.player.travel) return '';
+  const short = need - have, n = Math.min(short, E.maxBuy(s, here, g)), pHere = E.priceAt(s, here, g);
+  const K = knownPrices(s), cheap = Object.entries(K).filter(([c]) => c !== here).map(([c, v]) => ({ c, p: v.prices[g] })).filter(x => x.p && x.p < pHere * 0.85 && (routeTo(x.c)?.days ?? 99) <= 4).sort((a, b) => a.p - b.p)[0];
+  const buy = n >= short ? `<button class="sm pri" data-act="buy-need" data-g="${g}" data-q="${n}">${esc(GOODS[g].name)} ${n}개 여기서 사기 (${won(E.quoteBuy(s, here, g, n))})</button>`
+    : n > 0 ? `<button class="sm" data-act="buy-need" data-g="${g}" data-q="${n}">${n}개만 사기 (${won(E.quoteBuy(s, here, g, n))}) · ${E.cargoCount(s) + short > E.cartCap(s) ? '수레 자리 모자람' : '돈 모자람'}</button>`
+    : `<button class="sm" disabled>${E.cargoCount(s) >= E.cartCap(s) ? '수레가 가득 찼다' : '돈이 모자라 살 수 없다'}</button>`;
+  const alt = cheap ? `<button class="sm" data-act="dest" data-c="${cheap.c}">${esc(CITIES[cheap.c].name)}에서 더 싸다 (${won(cheap.p)}) · 길 안내</button>` : '';
+  return `<div class="needbox"><span class="dim2">${esc(GOODS[g].name)} ${short}개 모자람 · 여기 값 ${won(pHere)}</span><div class="pgo">${buy}${alt}</div></div>`;
+}
+// c로 가야 하는 일: 길 안내 켜기 → 켜져 있으면 다음 도시로 출발
+export function guideHtml(c, why = '') {
+  const s = S(), here = s.player.city;
+  if (!c || c === here || s.player.travel || !CITIES[c]) return '';
+  const r = routeTo(c);
+  if (!r) return `<div class="dim2">${esc(CITIES[c].name)}까지 지금은 길이 막혀 있다.</div>`;
+  const on = s.player.dest === c;
+  return `<div class="qguide"><span class="sp dim2">${why ? esc(why) + ' · ' : ''}${esc(CITIES[c].name)}까지 약 ${r.days}일 · ${r.hops.map(x => esc(CITIES[x].name)).join(' → ')}</span>
+    <button class="sm ${on ? '' : 'pri'}" data-act="q-guide" data-c="${c}" data-next="${r.next}">${on ? `${esc(ro(CITIES[r.next].name))} 출발` : '길 안내'}</button></div>`;
+}
+
 // ---------------- 의뢰 (주점) ----------------
 // 의뢰 길 안내: 목적지가 다른 도시면 안내 켜기/출발, 이 도시의 사냥터면 지도로
 function questGuide(s, q) {
@@ -585,7 +613,7 @@ export function questSection() {
   const kindTag = { deliver: '배달', letter: '서찰', supply: '납품', hunt: '토벌' };
   const active = Q.active.map(q => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[q.kind]}</span><b class="sp">${esc(q.title)}</b>
       ${Q_.canHandIn(s, q) ? `<button class="sm pri" data-act="q-hand" data-id="${q.id}">건네기</button>` : `<button class="sm" data-act="q-drop" data-id="${q.id}">포기</button>`}</div>
-      <div class="stat">${esc(Q_.progressText(s, q))} · 보상 ${won(q.reward)}, ${esc(FACTIONS_NAME(q.faction))} 공적 +${q.merit}</div>${questGuide(s, q)}</div>`).join('');
+      <div class="stat">${esc(Q_.progressText(s, q))} · 보상 ${won(q.reward)}, ${esc(FACTIONS_NAME(q.faction))} 공적 +${q.merit}</div>${q.kind === 'deliver' && c !== q.to ? needHtml(q.g, q.q) : ''}${questGuide(s, q)}</div>`).join('');
   const list = offers.map(o => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[o.kind]}</span><b class="sp">${esc(o.title)}</b>
       <button class="sm ${Q.active.length < Q_.QUEST_MAX ? 'pri' : ''}" data-act="q-take" data-id="${o.id}" ${Q.active.length < Q_.QUEST_MAX ? '' : 'disabled'}>맡기</button></div>
       <div class="stat">${esc(o.desc)}</div><div class="dim2">기한 ${o.days}일 · 보상 ${won(o.reward)}, 공적 +${o.merit}${o.mats ? ` · ${Object.entries(o.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}` : ''}</div></div>`).join('');

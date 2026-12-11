@@ -8,6 +8,7 @@ import { esc, won, toast, modal } from './kit.js';
 import { itemsHtml } from './battleview.js';
 import { sceneArt } from './scenes.js';
 import * as EG from './egg.js';
+import { needHtml, guideHtml } from './extra.js';
 
 let H = null;   // { getS, render, runBattle, commit, showNews }
 export function init(h) { H = h; }
@@ -28,6 +29,14 @@ export async function introCard() {
   if (go) { H.setTab('market', 'explore'); H.render(); }
 }
 
+// 사건 단계 도우미: 물건이 모자라면 사기, 가야 할 도시가 다르면 길 안내 (v0.33.1)
+function helpHtml(c, st) {
+  const s = S(), here = s.player.city;
+  if (!st || s.player.travel) return '';
+  if (st.k === 'visit') return guideHtml(st.c, '마무리하러');
+  const goods = st.k === 'goods' ? needHtml(st.g, st.q) : '';
+  return goods + (c !== here ? guideHtml(c, st.k === 'goods' ? '챙겨서 바치러' : st.k === 'fight' ? '싸우러' : st.k === 'gold' ? '돈을 보태러' : '') : '');
+}
 // ---------------- 장터 › 견문 ----------------
 export function render() {
   const s = S(), c = s.player.city, x = X.ex(s);
@@ -60,9 +69,14 @@ export function render() {
       const rw = ev.EV.r.unit ? `보상: 장수 「${UNITS[ev.EV.r.unit].name}」 합류` : '보상: 돈·상자·공적';
       h += `<div class="card exev"><div class="row"><b>${esc(ev.EV.name)}</b><small class="dim2">${ev.k + 1}/${ev.EV.steps.length}단계</small></div>
         <p>${esc(ev.step.text)}</p><div class="dim2">${esc(rw)}</div>
-        ${err ? `<button disabled>${esc(err)}</button>` : `<button class="pri" data-act="ex-step" data-c="${c}">${esc(X.stepLabel(s, ev.step))}</button>`}</div>`;
+        ${err ? `<button disabled>${esc(err)}</button>` : `<button class="pri" data-act="ex-step" data-c="${c}">${esc(X.stepLabel(s, ev.step))}</button>`}${helpHtml(c, ev.step)}</div>`;
     }
   }
+  // 다른 도시에서 진행 중인 사건: 어디로 가야 하는지·무엇을 챙길지
+  const away = Object.keys(X.EVENTS).filter(k => k !== c).map(k => ({ k, st: X.eventState(s, k) }))
+    .filter(({ st }) => st.opened && !st.done && !(st.step.k === 'visit' && st.step.c === c));
+  if (away.length) h += `<div class="sec">다른 도시 사건 ${away.length}</div>` + away.map(({ k, st }) => `<div class="card exev"><div class="row"><b>${esc(st.EV.name)}</b><small class="dim2">${esc(CITIES[k].name)} · ${st.k + 1}/${st.EV.steps.length}단계</small></div>
+      <div class="dim2">${esc(X.stepLabel(s, st.step))}</div>${helpHtml(k, st.step)}</div>`).join('');
   // 숨은 장소
   const hd = X.hiddenState(s, c);
   h += `<div class="sec">숨은 장소</div>`;
@@ -148,7 +162,9 @@ async function step(c) {
     const u = st.EV.r.unit;
     await modal(`${art(c, st.EV.name, '사건 해결')}${u ? `<div class="exunit">${portrait(u, UNITS[u])}<b>${esc(UNITS[u].name)}</b></div>` : ''}<p class="serif">${esc(r.say)}</p>${gotHtml(r.got, r.items)}`);
   } else {
-    await modal(`<h3>${esc(st.EV.name)}</h3><p class="dim2">${st.k + 1}단계를 마쳤다.</p><p class="serif">${esc(r.next.text)}</p>`);
+    const go = r.next.k === 'visit' && r.next.c !== s.player.city ? r.next.c : null;
+    if (go) { s.player.dest = go; H.commit(); }
+    await modal(`<h3>${esc(st.EV.name)}</h3><p class="dim2">${st.k + 1}단계를 마쳤다.</p><p class="serif">${esc(r.next.text)}</p>${go ? `<p class="gold">${esc(CITIES[go].name)}까지 길 안내를 켰다. 장터 위 안내 카드를 따라가면 된다.</p>` : ''}`);
   }
   H.render();
 }

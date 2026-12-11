@@ -1386,3 +1386,9 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .admform input, .admform select { min-width: 0; }
 .cmdel { min-height: 0; padding: 0 6px; font-size: 11px; border-radius: 6px; opacity: .6; margin-left: 4px; }
 .stl > * { flex-shrink: 0; }
+.needbox { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12px; }
+.needbox .pgo { display: flex; flex-wrap: wrap; gap: 6px; }
+.needbox .pgo button { min-height: 32px; font-size: 11.5px; padding: 0 9px; }
+.card.exev > button + .qguide, .card.exev > button + .needbox { margin-top: 8px; }
+.card.exev .qguide button, .card.exev .needbox button, .card.quest .needbox button { width: auto; flex-shrink: 0; }
+.card.exev .qguide .sp { min-width: 0; }
