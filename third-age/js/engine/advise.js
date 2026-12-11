@@ -76,8 +76,10 @@ export function adviseOrders(st, ids) {
   const fid = st.player, ctx = context(st, fid), out = {};
   let spend = ctx.spend, foodLeft = ctx.foodLeft;
   const free = new Set(ids.filter(id => !st.orders[id] && st.officers[id]?.status === 'serving'));
-  const devTaken = new Set(Object.entries(st.orders).filter(([, x]) => x.cmd === 'develop').map(([id]) => st.officers[id].city));
-  for (const c of Object.keys(st.devDone || {})) devTaken.add(c);
+  const devN = {}, devType = new Set();
+  for (const [id, x] of Object.entries(st.orders)) if (x.cmd === 'develop') { const c = st.officers[id].city; devN[c] = (devN[c] || 0) + 1; devType.add(c + ':' + x.type); }
+  for (const [k, v] of Object.entries(st.devDone || {})) if (!k.includes(':')) devN[k] = Math.max(devN[k] || 0, v); else devType.add(k);
+  const devBuf = Math.max(400, upkeep(st, fid).gold);
   const courted = new Set([...Object.values(st.orders).filter(x => x.cmd === 'court').map(x => x.target), ...Object.keys(st.courting || {})]);
   const patrolled = {};
   for (const [id, x] of Object.entries(st.orders)) if (x.cmd === 'patrol') patrolled[st.officers[id].city] = (patrolled[st.officers[id].city] || 0) + 1;
@@ -129,7 +131,8 @@ export function adviseOrders(st, ids) {
     const war = ctx.war[city], crisis = threatOf(st, city) >= CRISIS;
     const cap = troopCap(st, id), fx = cityFx(st, city);
     // 개발 — 도시마다 하나. 정치가 높을수록 싸므로 정치 높은 장수에게 간다
-    if (!devTaken.has(city)) for (const b of developOptions(st, id)) {
+    if ((devN[city] || 0) < 2) for (const b of developOptions(st, id)) {
+      if (devType.has(city + ':' + b.type)) continue;
       const cost = developCost(st, id, b.type);
       if (cost == null) continue;
       const w = buildWorth(st, city, b.type, ctx);
@@ -137,7 +140,7 @@ export function adviseOrders(st, ids) {
       const milB = b.type === 'wall' || b.type === 'barracks';
       if (crisis && !milB) continue; // 위태로운 성은 성벽·병영만
       const score = 38 * pay * (0.75 + s[3] / 200) * (danger.length && !crisis ? 0.7 : 1);
-      add(id, score, { cmd: 'develop', type: b.type, label: b.name }, `${crisis ? '위태로움 — ' : ''}${b.name} ${b.lv + 1}단계 · 금 ${cost} · 정치 ${s[3]}`, { cost, city, key: 'dev:' + city, urgent: crisis && o.troops >= cap * 0.9 });
+      add(id, score, { cmd: 'develop', type: b.type, label: b.name }, `${crisis ? '위태로움 — ' : ''}${b.name} ${b.lv + 1}단계 · 금 ${cost} · 정치 ${s[3]}`, { cost, city, key: 'dev:' + city + ':' + b.type, urgent: crisis && o.troops >= cap * 0.9 });
     }
     // 징병 — 병력이 빈 만큼, 싸움터일수록. 금·식량을 넘지 않게
     const amt = recruitAmount(st, id);
@@ -180,6 +183,12 @@ export function adviseOrders(st, ids) {
   for (const c of cand) {
     if (!free.has(c.id) || (c.key && usedKey.has(c.key))) continue;
     if (c.cost && c.cost > spend) continue;
+    if (c.order.cmd === 'develop') {
+      const n = devN[c.city] || 0;
+      if (n >= 2) continue;
+      if (n === 1 && (threatOf(st, c.city) >= CRISIS || spend - c.cost < devBuf)) continue; // 두 번째 개발은 돈이 넉넉할 때만
+      devN[c.city] = n + 1;
+    }
     if (c.food && foodLeft - c.food < upkeep(st, fid).food * 2) continue;
     spend -= c.cost; foodLeft -= c.food;
     free.delete(c.id);
