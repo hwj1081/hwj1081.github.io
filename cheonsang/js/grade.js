@@ -21,6 +21,7 @@ export function fameParts(s) {
     ['보스', Object.keys(HUNTS).filter(h => s.hunts?.[h]?.beaten).length * 12],
     ['시련의 탑', (s.tower?.best || 0) * 2],
     ['관직', topRank(s) * 40],
+    ['견문', (s.explore ? Object.keys(s.explore.seen || {}).length * 2 + Object.keys(s.explore.hid || {}).length * 6 + Object.keys(s.explore.nat || {}).length * 10 : 0)],
   ];
 }
 export const fame = s => fameParts(s).reduce((t, [, v]) => t + v, 0);

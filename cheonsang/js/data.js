@@ -1,5 +1,6 @@
 // 게임 데이터. 밸런스 조정은 이 파일에서 한다.
 
+import { EX_UNITS } from './explore-data.js';
 export const START_YEAR = 1588;
 
 export const FACTIONS = {
@@ -632,6 +633,9 @@ export const HERO_SPAWN = {};
 // 옛 저장에서 고용했던 영웅 → 그 인물이 된 일반 병종 (불러올 때 전설 단계로 바꿈)
 export const MIGRATE_HEROES = { yi_sunsin: 'joseon_archer', gwak_jaeu: 'joseon_militia', qi_jiguang: 'ming_shield' };
 // 떠돌이 장수: 주점이 새로 바뀔 때마다 이 확률로 한 명이 섞여 온다. 그 나라 도시라면 그 나라 장수가 더 잘 온다
+// 견문 장수 (v0.29): 도시 사건을 마치면 합류
+for (const [k, v] of Object.entries(EX_UNITS)) UNITS[k] = v;
+export const EX_TIDS = Object.keys(EX_UNITS);
 export const WANDERERS = ['baekun', 'lan_xu', 'mumyo', 'haedong', 'nodo', 'forte'];
 export const WANDER_CHANCE = 0.07;
 
@@ -816,6 +820,11 @@ export const ACHIEVEMENTS = [
   { id: 'plus10',       name: '극한 강화',     desc: '장비를 +10까지 강화', title: '쇠를 다루는 자' },
   { id: 'yut',          name: '모 잡았다',     desc: '윷놀이에서 윷이나 모 맞히기', title: '윷판 도사' },
   { id: 'frontier',     name: '팔방 유람',     desc: '모든 도시를 가 보기', title: '천하 행상' },
+  { id: 'ex_sight10',   name: '구경꾼',       desc: '명소 10곳 둘러보기', title: '유람객' },
+  { id: 'ex_sight_all', name: '천하 견문',     desc: '모든 도시의 명소를 둘러보기', title: '천하 견문가' },
+  { id: 'ex_hidden5',   name: '숨은 길',       desc: '숨은 장소 5곳 탐사하기', title: '탐험가' },
+  { id: 'ex_event10',   name: '해결사',       desc: '도시 사건 10개 해결하기', title: '해결사' },
+  { id: 'ex_nat',       name: '나라를 알다',   desc: '한 나라의 명소를 모두 둘러보기', title: '견문 상인' },
   { id: 'monopoly',     name: '독점',         desc: '특산품 독점 허가 받기', title: '도고' },
   { id: 'tower30',      name: '탑의 주인',     desc: '시련의 탑 30층 오르기', title: '등천객' },
   { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },

@@ -1,7 +1,7 @@
 // 화면과 조작
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
-  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS,
+  HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
   ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
 } from './data.js';
 import * as E from './engine.js';
@@ -14,6 +14,7 @@ import { $, esc, won, toast, modal, openSheet, closeSheet, backPress } from './k
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
+import * as XP from './exploreview.js';
 import * as QU from './quest.js';
 import * as XV from './visual.js';
 import * as RD from './road.js';
@@ -37,6 +38,7 @@ let traveling = false;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
 LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit(), openUnit: uid => openUnit(uid) });
+XP.init({ getS: () => S, render: () => render(), runBattle, commit: () => commit(), showNews: l => showNews(l), setTab: (t, sb) => setTab(t, sb) });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
@@ -195,7 +197,13 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.28', html: `<h3>바뀐 곳 (v0.28)</h3>
+const CHANGES = { v: '0.29', html: `<h3>바뀐 곳 (v0.29) — 견문(見聞)</h3>
+  <p><b>도시 탐험</b> — 장터 › <b>견문</b>. 19개 도시마다 명소 둘, 도시 사건 하나, 숨은 장소 하나가 있다. 처음 온 도시에서는 소개 카드가 한 번 뜬다.</p>
+  <p><b>명소</b> — 하루를 들여 둘러보고 두 갈래 중 하나를 고른다. 돈·재료·상자·공적·소문·체력 회복. 몇 곳은 상단 등급이나 관직이 있어야 열린다.</p>
+  <p><b>도시 사건</b> — 명소를 보면 생긴다. 물건 바치기·돈·싸움·다른 도시 들르기 두 단계. 10개 나라마다 사건 하나를 끝내면 <b>견문 장수</b>(무예청 교련관·금의위 밀정·구라마 검술 사범 등 10명)가 합류한다.</p>
+  <p><b>숨은 장소</b> — 명소·사건에서 단서를 얻으면 열린다. 세 갈림길을 골라 나아가며 보물·함정·싸움을 만난다.</p>
+  <p><b>나라 견문</b> — 한 나라의 명소를 모두 보면 그 나라 도시 세금 −1%p와 나라마다 다른 영구 보너스(체력·짐칸·공격·방어·풍랑·월급·소문값·유지비·치료비·판매값). 새 칭호 5개, 상단 명성에 「견문」이 더해진다.</p>
+  <h3>v0.28</h3>
   <p><b>그림 82장</b> — 손으로 그린 새 지도, 이야기·길 위·굴 장면 23장, 장비 아이콘 58장이 들어왔다.</p>
   <p><b>상인 특기 6종</b> — 흥정·발 빠름·소문통·무예를 고쳐 쓰고 <b>짐꾼</b>(수레 짐칸)·<b>인망</b>(용병값·월급)을 더했다. 모두 상단 등급이 오를수록 강해진다. 관아 › 명성에서 지금 특기와 효과를 보고, 돈을 내고 바꿀 수 있다.</p>
   <p><b>시세 등락</b> — 늘 0%로 나오던 「어제 대비」를 「지난번 본 값 대비」로 고쳤다. 처음 온 도시는 「처음」.</p>
@@ -215,7 +223,7 @@ const CHANGES = { v: '0.28', html: `<h3>바뀐 곳 (v0.28)</h3>
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
-  market: { icon: '市', name: '장터', subs: { market: ['시장', renderMarket], tavern: ['주점', renderTavern], house: ['상관', () => LV.renderHouse()] } },
+  market: { icon: '市', name: '장터', subs: { market: ['시장', renderMarket], tavern: ['주점', renderTavern], explore: ['견문', () => XP.render()], house: ['상관', () => LV.renderHouse()] } },
   map:    { icon: '圖', name: '지도', subs: { map: ['지도', renderMap], challenge: ['도전', () => LV.renderChallenges()] } },
   party:  { icon: '團', name: '일행', subs: { units: ['용병', renderCompany], smith: ['장비', () => XT.renderSmith()], heal: ['치료', renderTemple] } },
   friends:{ icon: '友', name: '동료', subs: { friends: ['동료', () => ON.render()] } },
@@ -238,7 +246,7 @@ function goTab(t) {
   if (a) setTab(a[0], a[1]); else setTab(t);
   render();
 }
-const subDot = k => (k === 'heal' && S.player.seals.length) || (k === 'units' && LV.companyAlert());
+const subDot = k => (k === 'heal' && S.player.seals.length) || (k === 'units' && LV.companyAlert()) || (k === 'explore' && XP.dot());
 function subBar() {
   const list = Object.entries(TABS[tab].subs);
   return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${nm}${subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
@@ -246,7 +254,7 @@ function subBar() {
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|특산품 독점|^대기 중|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
+const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -594,7 +602,7 @@ function bondSection(party) {
 }
 function codexSection() {
   const commons = Object.keys(UNITS).filter(t => UNITS[t].rarity === 1);
-  const others = [...WANDERERS, ...Object.keys(UNITS).filter(t => UNITS[t].rarity === 4)];
+  const others = [...WANDERERS, ...EX_TIDS, ...Object.keys(UNITS).filter(t => UNITS[t].rarity === 4)];
   const cx = S.codex || {};
   const filled = commons.reduce((n, t) => n + (cx[t] ?? -1) + 1, 0) + others.filter(t => S.collection[t]).length;
   const total = commons.length * 4 + others.length;
@@ -858,6 +866,7 @@ async function travelLoop() {
   toast(`${CITIES[S.player.city].name}에 도착했다.`);
   const wd = S.cities[S.player.city].tavern.find(o => o.wander);
   if (wd) setTimeout(() => toast(`주점에 떠돌이 장수 ${QU.josa(UNITS[wd.tid].name, '이', '가')} 들렀다는 소문이다!`), 900);
+  setTimeout(() => { if (!$('#battle')?.hidden || !$('#modal-wrap')?.hidden) return; XP.introCard(); }, 700);   // 처음 온 도시: 소개 카드
 }
 
 // 길 위의 사건: 선택지를 고르고, 싸움이 나면 전투까지 치른다
@@ -906,6 +915,7 @@ document.addEventListener('click', async ev => {
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };
   if (S && await XT.handle(a, el)) return;
   if (S && await LV.handle(a, el)) return;
+  if (S && await XP.handle(a, el)) return;
   if (await ON.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;

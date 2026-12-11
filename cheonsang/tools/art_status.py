@@ -173,6 +173,8 @@ def request(text, sections, files):
     scene_tail = re.search(r'\*\*장면 공통 문구\*\*\n\n```\n(.*?)\n```', text, re.S)
     scene_need = scene[6] if scene else []
     others = [S for S in sections if S[6] and S[1] != '지도' and not S[1].startswith('장면')]
+    style_pt = re.search(r'\*\*공통 스타일 문구 \(초상화\)\*\*\n\n```\n(.*?)\n```', text, re.S).group(1)
+    style_city = re.search(r'\*\*공통 스타일 문구 \(도시 배경\)\*\*\n\n```\n(.*?)\n```', text, re.S).group(1)
     n = int(map_need) + len(scene_need) + len(items_need) + sum(len(S[6]) for S in others)
     t = ['# 천상 그림 요청서 — 이 파일을 받은 GPT에게', '',
          '너는 지금부터 모바일 게임 「천상」(16세기 조선·명·일본·남방을 오가는 상단 RPG)의 그림을 그린다.',
@@ -186,7 +188,7 @@ def request(text, sections, files):
          '4. **이 대화에서 이미 완료한 번호는 다시 그리지 않는다.** 사용자가 「다시」라고 할 때만 방금 그 그림을 다시 그린다.',
          '5. 표의 **프롬프트(영어)를 그대로** 그림 생성에 쓴다. 문장을 빼거나 화풍을 바꾸지 않는다.',
          '6. 그림 안에 글자·지명·숫자·워터마크·서명·테두리를 넣지 않는다.',
-         '7. 비율을 지킨다: 지도는 세로 10:17, 장면은 가로 16:9, 장비 아이콘은 정사각형 1:1.',
+         '7. 비율을 지킨다: 지도는 세로 10:17, 장면은 가로 16:9, 장비 아이콘은 정사각형 1:1, 초상화는 세로 2:3.',
          '8. 그림 파일 이름은 표의 「파일 이름」 그대로 + .png (예: `scene_ch1.png`). 밑줄 두 개(`item_h__`)도 그대로 둔다.',
          '9. 지도(1번)는 사용자가 배치도 그림 `map_guide.png`를 함께 올렸을 때만 그린다. 안 올렸으면 지도는 건너뛰고 「지도는 map_guide.png를 올려 주면 그리겠다」고 한 번 말한 뒤 다음 번호로 간다.',
          '10. 모든 번호를 다 그리면 「전부 완료」라고 말하고 멈춘다.', '',
@@ -217,8 +219,11 @@ def request(text, sections, files):
         t.append('')
     for S in others:
         k += 1
-        t += [f'## {S[1]} — {len(S[6])}장 ({no[0]+1}~{no[0]+len(S[6])}번)', '', '프롬프트를 그대로 쓴다.', '', '| 번호 | 파일 이름 | 무엇 | 프롬프트 (앞부분) |', '|---|---|---|---|']
-        t += [f'| {num()} | `{a}` | {b} | {c} |' for a, b, c, _ in S[6]]
+        city = '도시' in S[1]
+        sty = style_city if city else style_pt
+        t += [f'## {S[1]} — {len(S[6])}장 ({no[0]+1}~{no[0]+len(S[6])}번, {"가로 16:9" if city else "세로 2:3 초상화"})', '',
+              '프롬프트를 그대로 쓴다 (뒤에 붙은 공통 화풍 문구까지).', '', '| 번호 | 파일 이름 | 무엇 | 프롬프트 (그대로 쓴다) |', '|---|---|---|---|']
+        t += [f'| {num()} | `{a}` | {b} | {c}, {sty} |' for a, b, c, _ in S[6]]
         t.append('')
     pts = sorted(p.stem for p in (ROOT / 'assets' / 'portraits').glob('*.webp'))
     cts = sorted(p.stem for p in (ROOT / 'assets' / 'cities').glob('*.webp'))

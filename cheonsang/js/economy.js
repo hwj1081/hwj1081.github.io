@@ -1,8 +1,8 @@
 // 점포·창고·위탁 판매, 교역대. DOM에 의존하지 않는다.
 import { CITIES, ROUTES, GOODS, SHOP, CARAVAN, FACTIONS, cvScale } from './data.js';
-import { DAILY, priceAt, taxRate, cargoCount, cartCap, log, unlock, unitById, rankOf, perkVal, ferryFee, gLv } from './engine.js';
+import { DAILY, priceAt, taxRate, cargoCount, cartCap, log, unlock, unitById, rankOf, perkVal, ferryFee, gLv, exB } from './engine.js';
 // 교역대 규모는 상단 등급에 비례 (비용·짐칸·유지비 함께)
-export const cvSize = s => { const k = cvScale(gLv(s)); return { cost: Math.round(CARAVAN.cost * k), cap: Math.round(CARAVAN.cap * k), upkeep: Math.round(CARAVAN.upkeep * k) }; };
+export const cvSize = s => { const k = cvScale(gLv(s)); return { cost: Math.round(CARAVAN.cost * k), cap: Math.round(CARAVAN.cap * k), upkeep: Math.round(CARAVAN.upkeep * k * (1 - exB(s, 'upkeep') / 100)) }; };
 
 const won = n => `${Math.round(n).toLocaleString()}냥`;
 

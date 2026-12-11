@@ -35,7 +35,7 @@ export const INTRO = {
 export const SIGHTS = {
   hanyang: [
     { id: 'hy_yukjo', name: '육조거리', text: '궁궐 앞 넓은 길에 관청이 늘어서 있다. 서리 하나가 상인 명부를 들고 서성인다.', ch: [
-      C('명부에 이름을 올린다', { merit: 8 }, '서리가 내 상단 이름을 또박또박 적었다. 관아에 이름이 알려졌다.', { gold: 300 }),
+      C('명부에 이름을 올린다', { merit: 15 }, '서리가 내 상단 이름을 또박또박 적었다. 관아에 이름이 알려졌다.', { gold: 300 }, { rank: 1 }),
       C('구경만 한다', { gold: 150 }, '구경꾼 틈에서 떨어진 엽전 꾸러미를 주웠다.')] },
     { id: 'hy_jongno', name: '종로 시전 뒷골목', text: '피맛골 주막에서 늙은 거간꾼이 "북악 아래 버려진 집에 옛 역관의 장부가 묻혔다"고 속삭인다.', ch: [
       C('술 한 상 내고 자세히 묻는다', { clue: 1 }, '거간꾼이 약도를 그려 주었다. (숨은 장소 단서)', { gold: 200 }),
@@ -66,7 +66,7 @@ export const SIGHTS = {
       C('정식 배를 탄 상인과 거래한다', { gold: 400 }, '명에서 온 상인과 작은 거래를 했다.')] },
   ],
   beijing: [
-    { id: 'bj_gate', name: '정양문 시장', text: '황성 남문 밖 큰 장. 조공 사신단이 짐을 푼다.', ch: [
+    { id: 'bj_gate', req: { grade: 2 }, name: '정양문 시장', text: '황성 남문 밖 큰 장. 조공 사신단이 짐을 푼다.', ch: [
       C('사신단 짐꾼을 돕는다', { merit: 8 }, '사신단 역관이 내 이름을 기억해 두겠다고 했다.', null),
       C('골동 가게를 뒤진다', { box: 1 }, '먼지 쌓인 상자 하나를 헐값에 샀다.', { gold: 400 })] },
     { id: 'bj_west', name: '서산 행궁 길', text: '황제의 사냥터로 가는 길. 폐쇄된 옛 절이 있다고 한다.', ch: [
@@ -106,7 +106,7 @@ export const SIGHTS = {
       C('종루에 올라 항구를 본다', { heal: 0.2 }, '탁 트인 바다에 일행이 숨을 돌렸다.')] },
   ],
   osaka: [
-    { id: 'os_dojima', name: '쌀 시장', text: '쌀 어음이 오가는 시장. 고함 소리가 끊이지 않는다.', ch: [
+    { id: 'os_dojima', req: { grade: 2 }, name: '쌀 시장', text: '쌀 어음이 오가는 시장. 고함 소리가 끊이지 않는다.', ch: [
       C('어음 한 장에 걸어 본다', { gold: 900 }, '시세가 올라 어음 값이 뛰었다!', { gold: 400 }),
       C('시세 흐름만 지켜본다', { rumor: 1 }, '쌀 상인들의 속내를 엿들었다.')] },
     { id: 'os_castle', name: '오사카 성 해자', text: '거대한 성벽. 성 밑에 비밀 통로가 있다는 말이 무사들 사이에 돈다.', ch: [
@@ -138,7 +138,7 @@ export const SIGHTS = {
       C('제사를 멀리서 본다', { heal: 0.2 }, '북소리에 마음이 차분해졌다.')] },
   ],
   naha: [
-    { id: 'nh_shuri', name: '슈리 성', text: '붉은 기와의 왕궁. 명과 일본의 사신이 같은 날 머문다.', ch: [
+    { id: 'nh_shuri', req: { grade: 3 }, name: '슈리 성', text: '붉은 기와의 왕궁. 명과 일본의 사신이 같은 날 머문다.', ch: [
       C('왕궁 상인에게 선물한다', { merit: 8, gold: 300 }, '중계무역 상인과 연줄이 닿았다.', { gold: 300 }),
       C('성문 앞 시장을 돈다', { gold: 250 }, '흑당을 싸게 샀다가 되팔았다.')] },
     { id: 'nh_utaki', name: '세화 우타키', text: '숲속 거대한 바위 사이 성소. 노로가 바다 쪽 동굴을 가리킨다.', ch: [
@@ -146,7 +146,7 @@ export const SIGHTS = {
       C('바위 그늘에서 쉰다', { heal: 0.4 }, '서늘한 그늘에서 일행이 쉬었다.')] },
   ],
   luzon: [
-    { id: 'lz_intramuros', name: '성벽 도시', text: '돌 성벽 안 교회와 관청. 갈레온선의 은이 창고로 들어간다.', ch: [
+    { id: 'lz_intramuros', req: { grade: 3 }, name: '성벽 도시', text: '돌 성벽 안 교회와 관청. 갈레온선의 은이 창고로 들어간다.', ch: [
       C('은 운반을 돕는다', { gold: 700 }, '운반 삯을 넉넉히 받았다.'),
       C('관청에 인사한다', { merit: 6, rumor: 1 }, '서기가 먼 바다 소식을 들려주었다.', { gold: 200 })] },
     { id: 'lz_parian', name: '파리안 화인 거리', text: '명나라 상인이 모여 사는 거리. 밀림 속 옛 왕의 보물 이야기가 돈다.', ch: [
@@ -154,7 +154,7 @@ export const SIGHTS = {
       C('비단을 팔아 본다', { gold: 400 }, '명 비단은 여기서도 잘 팔렸다.')] },
   ],
   macau: [
-    { id: 'mc_church', name: '성 바울 성당', text: '언덕 위 큰 성당. 신부가 천문 기구를 닦고 있다.', ch: [
+    { id: 'mc_church', req: { grade: 3 }, name: '성 바울 성당', text: '언덕 위 큰 성당. 신부가 천문 기구를 닦고 있다.', ch: [
       C('천문 기구를 구경한다', { spirit: 1, merit: 4 }, '신부가 별 보는 법을 알려 주었다.', { gold: 200 }),
       C('성당 앞 시장을 돈다', { gold: 300 }, '유리그릇을 싸게 샀다가 되팔았다.')] },
     { id: 'mc_fort', name: '몬테 요새', text: '대포가 늘어선 요새. 병사가 해안 동굴에 밀수꾼이 숨는다고 투덜댄다.', ch: [
@@ -170,7 +170,7 @@ export const SIGHTS = {
       C('등불을 사서 판다', { gold: 300 }, '등불 장사로 쏠쏠히 벌었다.')] },
   ],
   ayutthaya: [
-    { id: 'ay_wat', name: '금빛 사원', text: '거대한 탑이 늘어선 사원. 승려들이 아침 탁발을 돈다.', ch: [
+    { id: 'ay_wat', req: { grade: 3 }, name: '금빛 사원', text: '거대한 탑이 늘어선 사원. 승려들이 아침 탁발을 돈다.', ch: [
       C('공양을 올린다', { merit: 6, spirit: 1 }, '승려가 축복의 실을 손목에 매어 주었다.', { gold: 300 }),
       C('사원 앞 시장을 돈다', { gold: 300 }, '상아 세공품을 되팔았다.')] },
     { id: 'ay_elephant', name: '코끼리 조련장', text: '전투 코끼리를 길들이는 곳. 조련사가 밀림 속 버려진 왕궁 이야기를 한다.', ch: [
@@ -178,7 +178,7 @@ export const SIGHTS = {
       C('코끼리를 타 본다', { heal: 0.2, merit: 3 }, '구경꾼들이 박수를 쳤다.')] },
   ],
   banten: [
-    { id: 'bt_pasar', name: '후추 큰 장', text: '사방에서 온 배가 후추를 싣는다. 값이 날마다 출렁인다.', ch: [
+    { id: 'bt_pasar', req: { grade: 4 }, name: '후추 큰 장', text: '사방에서 온 배가 후추를 싣는다. 값이 날마다 출렁인다.', ch: [
       C('후추를 한 포 사서 되판다', { gold: 800 }, '시세가 올라 이문을 남겼다.', { gold: 300 }),
       C('술탄 관리에게 인사한다', { merit: 8 }, '관리가 항구 세금을 잘 봐주겠다고 했다.', { gold: 200 })] },
     { id: 'bt_mosque', name: '큰 모스크 탑', text: '하얀 탑 위에서 바다가 보인다. 어부가 불의 섬 기슭 동굴을 말한다.', ch: [
@@ -384,4 +384,18 @@ export const NATION_BONUS = {
   daiviet:  { tax: 1, upkeep: 10, text: '호이안 세금 −1%p · 교역대 유지비 −10%' },
   siam:     { tax: 1, heal: 20,  text: '아유타야 세금 −1%p · 치료비 −20%' },
   banten:   { tax: 1, sell: 1,   text: '반텐 세금 −1%p · 어디서나 팔 때 +1%' },
+};
+
+// ---------------- 견문 장수: 도시 사건을 마치면 합류. 그림이 오기 전에는 artAlt 그림을 빌려 쓴다 ----------------
+export const EX_UNITS = {
+  ex_joseon:   { name: '무예청 교련관', nation: 'joseon',   cls: 'inf', role: 'grd', rarity: 3, hp: 195, atk: 22, def: 13, spd: 10, skill: 'shieldbash', mark: '武', wage: 120, price: 5000, artAlt: 'joseon_infantry', ex: 'hanyang' },
+  ex_ming:     { name: '금의위 밀정',   nation: 'ming',     cls: 'inf', role: 'asl', rarity: 3, hp: 160, atk: 27, def: 8,  spd: 14, skill: 'smoke',      mark: '錦', wage: 125, price: 5200, artAlt: 'ming_strategist', ex: 'beijing' },
+  ex_japan:    { name: '구라마 검술 사범', nation: 'japan', cls: 'inf', role: 'asl', rarity: 3, hp: 170, atk: 28, def: 9,  spd: 13, skill: 'iai',        mark: '鞍', wage: 125, price: 5200, artAlt: 'ronin', ex: 'kyoto' },
+  ex_jurchen:  { name: '백두산 포수',   nation: 'jurchen',  cls: 'rng', role: 'sht', rarity: 3, hp: 150, atk: 28, def: 7,  spd: 10, skill: 'musket',     mark: '獵', wage: 120, price: 5000, artAlt: 'jurchen_rider', ex: 'geonju' },
+  ex_ryukyu:   { name: '삼선 악사',     nation: 'ryukyu',   cls: 'mag', role: 'med', rarity: 3, hp: 145, atk: 20, def: 7,  spd: 12, skill: 'utaki',      mark: '弦', wage: 115, price: 4800, artAlt: 'ryukyu_noro', ex: 'naha' },
+  ex_luzon:    { name: '갈레온 항해사', nation: 'luzon',    cls: 'rng', role: 'tac', rarity: 3, hp: 155, atk: 25, def: 8,  spd: 11, skill: 'rallycry',   mark: '航', wage: 120, price: 5000, artAlt: 'forte', ex: 'luzon' },
+  ex_portugal: { name: '예수회 천문가', nation: 'portugal', cls: 'mag', role: 'tac', rarity: 3, hp: 145, atk: 25, def: 7,  spd: 11, skill: 'starfall',   mark: '天', wage: 120, price: 5000, artAlt: 'lan_xu', ex: 'macau' },
+  ex_daiviet:  { name: '등불 무녀',     nation: 'daiviet',  cls: 'mag', role: 'med', rarity: 3, hp: 150, atk: 21, def: 8,  spd: 12, skill: 'bless',      mark: '燈', wage: 115, price: 4800, artAlt: 'maiden', ex: 'hoian' },
+  ex_siam:     { name: '아유타야 권사', nation: 'siam',     cls: 'inf', role: 'asl', rarity: 3, hp: 180, atk: 27, def: 10, spd: 14, skill: 'breach',     mark: '拳', wage: 125, price: 5200, artAlt: 'renegade', ex: 'ayutthaya' },
+  ex_banten:   { name: '크리스 장인',   nation: 'banten',   cls: 'inf', role: 'asl', rarity: 3, hp: 175, atk: 28, def: 9,  spd: 12, skill: 'kampilan',   mark: '劍', wage: 125, price: 5200, artAlt: 'luzon_kris', ex: 'banten' },
 };

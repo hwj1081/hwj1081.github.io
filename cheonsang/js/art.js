@@ -1,6 +1,6 @@
 // 그림. assets/에 그림 파일이 있으면 쓰고, 없으면 임시 SVG를 그린다.
 // 그림을 넣는 법: python3 tools/add_art.py <그림 파일> <이름> (ART.md 참고). 목록은 art-list.js에 자동으로 적힌다.
-import { CITIES, FACTIONS, LEGEND_FORM } from './data.js';
+import { CITIES, FACTIONS, LEGEND_FORM, UNITS } from './data.js';
 import { PORTRAITS, CITY_ARTS } from './art-list.js';
 
 const HAS_PT = new Set(PORTRAITS), HAS_CITY = new Set(CITY_ARTS);
@@ -15,6 +15,8 @@ const CLS_HAT = {
 
 // 초상화 HTML. key는 그림 파일 이름, info = {nation, cls, mark}
 export function portrait(key, info, cls = '') {
+  // 견문 장수처럼 그림이 아직 없으면 빌린 그림(artAlt)을 쓴다. 그림 파일이 들어오면 저절로 바뀐다
+  if (!HAS_PT.has(key) && HAS_PT.has(UNITS[key]?.artAlt)) key = UNITS[key].artAlt;
   if (HAS_PT.has(key)) return `<div class="pt ${cls}" style="background-image:url(assets/portraits/${key}.webp)"></div>`;
   return `<div class="pt ${cls}">${placeholder(info)}</div>`;
 }
