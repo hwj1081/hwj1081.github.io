@@ -1043,3 +1043,14 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 .crw.fr-sg { filter: drop-shadow(0 0 1px #ffb08a) drop-shadow(0 0 1px #a3402a) drop-shadow(0 0 3px rgba(255,120,80,.5)); }
 .ti.ot { display: flex; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); margin-bottom: 8px; }
 .ti.ot b, .ti.gift b { color: var(--gold); flex: none; font-family: var(--serif); }
+
+/* v0.22 전투 카드 크게: battleview fit()이 --fw(적)·--aw(아군) 너비를 화면에 맞춰 정한다 */
+#battle.fit .side.foes { flex-wrap: wrap; row-gap: 6px; }
+#battle.fit .side.foes .ft, #battle.fit .side.foes.many .ft, #battle.fit .side.foes .ft.boss, #battle.fit .side.foes.many .ft.boss { width: var(--fw); max-width: none; flex: none; }
+#battle.fit .side.allies .ft, #battle.fit .side.allies.rows .ft, #battle.fit .side.allies.two .ft { width: var(--aw); max-width: none; flex: none; }
+#battle.fit .ft .ftp, #battle.fit .side.allies.rows .ft .ftp, #battle.fit .side.allies.two .ft .ftp { aspect-ratio: 5 / 6; width: 100%; }
+#battle.fit .side.foes .ft .fnm { font-size: clamp(10px, calc(var(--fw) * .11), 14px); }
+#battle.fit .side.allies .ft .fnm { font-size: clamp(10px, calc(var(--aw) * .11), 14px); }
+#battle.fit .ft .flv, #battle.fit .ft .rowb, #battle.fit .fwk { font-size: 11px; }
+#battle.fit .side { flex-wrap: wrap; row-gap: 6px; margin-left: auto; margin-right: auto; width: 100%; }
+#battle.fit .bt-ctl button { min-height: 42px; }

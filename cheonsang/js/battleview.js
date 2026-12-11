@@ -82,9 +82,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
       ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
-        return F.length && Bk.length && b.allies.length > 4 ? `<div class="side allies rows"><div class="arow">${F.map(f => card(s, f)).join('')}</div><div class="arow">${Bk.map(f => card(s, f)).join('')}</div></div>`
-          : `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
-      <div class="hint">금빛 카드를 누르면 필살기! 2초 안에 이어 쓰면 <b>연계</b>로 더 세진다${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 적 카드의 「약」 표시 역할로 치면 1.3배' : ''}</div>
+        return `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
+      <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할로 치면 1.3배' : ''}</div>
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
         <button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>
@@ -95,6 +94,28 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
     for (const f of [...b.allies, ...b.enemies]) reg(f);
     const foesEl = root.querySelector('.side.foes'), shk = root.querySelector('.bt-shk');
+    // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
+    function fit() {
+      const W = root.clientWidth - 16, H = root.clientHeight, GAP = 6, INFO = 34, R = 1.2, MAXW = 160;
+      const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
+      const aEl = root.querySelector('.side.allies');
+      const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
+      const per = n => Math.min(MAXW, (W - GAP * (n - 1)) / Math.max(1, n));
+      let best = null;
+      // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝
+      for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aN, Math.ceil(aN / 2)])]) {
+        const fr = Math.ceil(fN / fp), ar = Math.ceil(aN / ap);
+        let wF = per(Math.max(fp, 2)), wA = per(Math.max(ap, 3));
+        const avail = H - fixed - GAP * (fr + ar), need = fr * (wF * R + INFO) + ar * (wA * R + INFO);
+        if (need > avail) { const k = Math.max(0.4, (avail - (fr + ar) * INFO) / ((fr * wF + ar * wA) * R)); wF *= k; wA *= k; }
+        const score = Math.min(wF, wA * 1.1) * 10 + (wF + wA) / 10;   // 작은 쪽이 가장 크게 (한쪽만 너무 작아지지 않게)
+        if (!best || score > best.score) best = { score, wF, wA, fp, ap };
+      }
+      root.style.setProperty('--fw', Math.floor(best.wF) + 'px'); root.style.setProperty('--aw', Math.floor(best.wA) + 'px');
+      foesEl.style.maxWidth = (Math.floor(best.wF) * best.fp + GAP * (best.fp - 1) + 2) + 'px';
+      aEl.style.maxWidth = (Math.floor(best.wA) * best.ap + GAP * (best.ap - 1) + 2) + 'px';
+      root.classList.add('fit');
+    }
     let theme = null, themeUntil = 0;
     const fxBox = root.querySelector('.bt-fx'), logEl = root.querySelector('.bt-log');
     { const bd = b.bond, parts = [];   // 인연 알림
@@ -125,7 +146,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         else if (e.type === 'spawn') {
           const f = b.enemies.find(x => x.id === e.id);
           foesEl.insertAdjacentHTML('beforeend', card(s, f)); reg(f);
-          foesEl.classList.toggle('many', b.enemies.length > 4);
+          foesEl.classList.toggle('many', b.enemies.length > 4); fit();
           els[e.id].el.classList.add('spawned'); logEl.textContent = `${f.name}이(가) 나타났다!`;
         }
         else if (e.type === 'buff' || e.type === 'tag') { float(e.id, e.text, 'heal'); if (e.type === 'buff' && b.t <= themeUntil) XV.hitFx(els[e.id].el, 'guard'); }
@@ -247,6 +268,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       await modal(html);
       resolve(out);
     }
+    fit(); setTimeout(fit, 60);
+    const onRz = () => { if (done) removeEventListener('resize', onRz); else fit(); }; addEventListener('resize', onRz);
     requestAnimationFrame(loop);
   });
 }
