@@ -76,7 +76,7 @@ function mkEnemy(e, id) {
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, role: roleOf(D), maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
-    atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
+    atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, fam: D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
     row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult, ...foeSub(D, !!UNITS[e.tid || e.eid]) });
 }
 // 적 장수(병종)는 아군과 같은 능력치, 도적·요괴는 역할 고유 능력치만
@@ -138,8 +138,12 @@ const alive = list => list.filter(f => f.hp > 0);
 const foesOf = (b, f) => f.side === 'a' ? b.enemies : b.allies;
 const friendsOf = (b, f) => f.side === 'a' ? b.allies : b.enemies;
 
-// 상성은 없앴다 (v0.13). 옛 호출 호환용으로 늘 1
-export function advantage() { return 1; }
+// 약점 (v0.21): 적 무리마다 약한 역할이 있다. 그 역할로 치면 1.3배 (옛 병종 상성은 v0.13에 없앴다)
+export const WEAK_OF = { thief: 'asl', pirate: 'sht', beast: 'sht', yokai: 'tac' };
+export const WEAK_MULT = 1.3;
+export function advantage(att, def) { return att?.side === 'a' && def?.fam && WEAK_OF[def.fam] === att.role ? WEAK_MULT : 1; }
+// 필살기 연계 (v0.21): 다른 아군의 필살기 뒤 2초 안에 쓰면 한 단계마다 +20% (최대 넷 연계 +60%)
+export const CHAIN_WIN = 2, CHAIN_STEP = 0.2, CHAIN_MAX = 3;
 const weak = (b, f) => b.t < (f.weakUntil || 0);
 
 // 격전: 싸움이 길어지면 서로 지쳐 피해는 커지고 회복은 줄어든다 (끝없는 버티기 방지)
@@ -236,9 +240,15 @@ export function useSkill(b, id) {
   const S = SKILLS[f.skill];
   f.sp = 0;
   ev.push({ type: 'skill', id: f.id, name: S.name, side: f.side });
+  let cm = 1;
+  if (f.side === 'a') {
+    b.chain = b.t - (b.chainT ?? -99) <= CHAIN_WIN && b.chainBy !== f.id ? Math.min(CHAIN_MAX, (b.chain || 0) + 1) : 0;
+    b.chainT = b.t; b.chainBy = f.id;
+    if (b.chain) { cm = 1 + CHAIN_STEP * b.chain; b.chains = (b.chains || 0) + 1; ev.push({ type: 'chain', id: f.id, n: b.chain + 1, pct: Math.round(CHAIN_STEP * b.chain * 100) }); }
+  }
   const foes = alive(foesOf(b, f)), friends = alive(friendsOf(b, f));
   const hitOne = (t, p) => {
-    const r = damage(b, f, t, p);
+    const r = damage(b, f, t, p * cm);
     ev.push({ type: 'hit', from: f.id, to: t.id, dmg: r.d, adv: r.adv, crit: r.crit, skill: true });
     if (t.hp <= 0) ev.push({ type: 'die', id: t.id });
   };
@@ -251,7 +261,7 @@ export function useSkill(b, id) {
   if (S.kind === 'single') { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'multi') for (let i = 0; i < S.n; i++) { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'heal' || S.heal) friends.forEach(t => {
-    const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal) / fatigue(b) ** 2);
+    const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal) * cm / fatigue(b) ** 2);
     f.healed = (f.healed || 0) + Math.min(h, t.maxHp - t.hp);   // 전투 기록: 실제로 채운 만큼
     t.hp = Math.min(t.maxHp, t.hp + h);
     ev.push({ type: 'heal', id: t.id, amt: h });

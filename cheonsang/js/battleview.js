@@ -1,7 +1,7 @@
 // 전투 화면
 import { FACTIONS } from './data.js';
 import { SKILLS, UNITS, MATS, ROLES } from './data.js';
-import { createBattle, step, useSkill, canSkill, runToEnd } from './battle.js';
+import { createBattle, step, useSkill, canSkill, runToEnd, WEAK_OF, CHAIN_WIN } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
 import { portrait, unitArtKey, cityArtUrl } from './art.js';
 import * as XV from './visual.js';
@@ -29,7 +29,7 @@ function card(s, f) {
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
-    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}</div>
+    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}${f.side === 'e' && WEAK_OF[f.fam] ? `<span class="fwk" title="${ROLES[WEAK_OF[f.fam]].name}에 약하다 (피해 1.3배)">약 ${ROLES[WEAK_OF[f.fam]].icon}</span>` : ''}</div>
     <div class="fti"><div class="fnm" title="${esc(f.name)}">${esc(f.side === 'a' ? f.name.replace(/^(각성 )?(정예 )?/, '') : f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
@@ -84,7 +84,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
         return F.length && Bk.length && b.allies.length > 4 ? `<div class="side allies rows"><div class="arow">${F.map(f => card(s, f)).join('')}</div><div class="arow">${Bk.map(f => card(s, f)).join('')}</div></div>`
           : `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
-      <div class="hint">금빛으로 빛나는 아군 카드를 누르면 필살기!</div>
+      <div class="hint">금빛 카드를 누르면 필살기! 2초 안에 이어 쓰면 <b>연계</b>로 더 세진다${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 적 카드의 「약」 표시 역할로 치면 1.3배' : ''}</div>
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
         <button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>
@@ -102,7 +102,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       for (const x of bd?.bonds || []) parts.push(`인연 「${x.name}」 ${x.desc}`);
       for (const F of b.forms || []) parts.push(`편성 「${F.name}」 ${F.desc}`);
       if (parts.length) logEl.innerHTML = parts.map(t => `<div class="bondline">${esc(t)}</div>`).join(''); }
-    let last = performance.now(), done = false, lastSound = 0;
+    let last = performance.now(), done = false, lastSound = 0, lastShake = 0, chainAt = -99, chainN = 0;
 
     const float = (id, text, cls) => {
       const d = document.createElement('div'); d.className = 'dmg ' + cls; d.textContent = text;
@@ -112,7 +112,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       for (const e of evs) {
         if (e.type === 'hit') {
           const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300);
-          float(e.to, e.crit ? `${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          float(e.to, e.crit ? `${e.adv > 1 ? '약점 ' : ''}${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.adv > 1 ? `약점 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '');
+          { const now = performance.now(); if ((e.crit || (e.skill && els[e.from].f.side === 'a')) && now - lastShake > 350) { XV.shake(shk, false); lastShake = now; } }
           if (e.skill && theme && b.t <= themeUntil) XV.hitFx(t.el, theme);
           else XV.slash(t.el, e.adv > 1 || e.crit);
           if (e.skill && els[e.from].f.side === 'e' && els[e.from].f.boss) XV.shake(shk, true);
@@ -142,8 +143,14 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${els[e.id].f.name}이(가) 분노했다`;
         }
         else if (e.type === 'die') { els[e.id].el.classList.add('dead'); if (!e.fled) XV.shake(shk, false); logEl.textContent = `${els[e.id].f.name} ${e.fled ? '달아남' : '쓰러짐'}`; }
+        else if (e.type === 'chain') {
+          chainN = e.n; root.classList.remove('chained'); void root.offsetWidth; root.classList.add('chained');
+          setTimeout(() => fxBox.insertAdjacentHTML('beforeend', `<div class="bt-chain">${e.n}연계! <small>+${e.pct}%</small></div>`), 0);
+          sfx.crit(); logEl.textContent = `${els[e.id].f.name} — ${e.n}연계! 필살기 +${e.pct}%`;
+        }
         else if (e.type === 'skill') {
           const F = els[e.id].f, SK = SKILLS[F.skill];
+          if (F.side === 'a') { if (b.t - chainAt > CHAIN_WIN) chainN = 0; chainAt = b.t; }
           theme = skillTheme(F.skill, SK); themeUntil = b.t + 0.05;
           sfx.theme(theme);
           XV.cutin(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
@@ -160,6 +167,9 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
         if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', f.side === 'a' && mine(f) && canSkill(f) && !b.over); }
       }
+      const cw = !b.over && b.t - chainAt <= CHAIN_WIN;   // 연계 창: 지금 쓰면 이어진다
+      root.classList.toggle('chainwin', cw);
+      if (cw) root.style.setProperty('--cw', Math.max(0, 1 - (b.t - chainAt) / CHAIN_WIN));
     };
     const loop = now => {
       if (done) return;

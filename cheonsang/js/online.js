@@ -3,11 +3,11 @@
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
-import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE } from './battle.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
+import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE, WEAK_OF } from './battle.js';
 import { setSaveHook, wipeSeason, localLoadSeason } from './storage.js';
 import { BOX, itemName } from './items.js';
-import { itemsHtml } from './battleview.js';
+import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
 
 const CFG = {
@@ -323,6 +323,83 @@ export function raidBattle(S, foe) {
   const b = createBattle(S, E.partyUnits(S), [foe]);
   for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['regen', 'flee', 'split'].includes(a));
   return b;
+}
+// ---------- 공동 납품 (v0.21): 한 주에 한 도시·한 상품을 모두 함께 채운다. 레이드 문서 모음에 'g주차'로 둔다 ----------
+let goal = null;
+const goalRef = () => raidRef('g' + weekKey());
+const GOAL_PER = 60;   // 한 사람 몫 (개)
+function makeGoal() {
+  const w = +weekKey().slice(1), cs = Object.keys(CITIES), city = cs[(w * 7) % cs.length];
+  const want = Object.keys(GOODS).filter(g => GOODS[g].base >= 40 && (PRICE_MULT[city]?.[g] || 1) >= 1.3);
+  const good = want.length ? want[w % want.length] : Object.keys(GOODS)[w % Object.keys(GOODS).length];
+  const act = members.filter(m => Date.now() - (m.at || 0) < 14 * 86400000).length;
+  return { city, good, need: Math.max(GOAL_PER, Math.max(1, act) * GOAL_PER), got: 0, by: {}, names: {}, claimed: {}, doneAt: null, at: Date.now() };
+}
+async function loadGoal() {
+  if (!guild) { goal = null; return; }
+  let snap = await fb.getDoc(goalRef());
+  if (!snap.exists()) { try { await fb.setDoc(goalRef(), makeGoal()); } catch (e) { /* 동시에 만들어졌으면 다시 읽기 */ } snap = await fb.getDoc(goalRef()); }
+  goal = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+export const goalInfo = () => goal;
+function goalReward(uid = user?.uid) {
+  const n = goal?.by?.[uid] || 0;
+  if (!n) return null;
+  const base = GOODS[goal.good].base;
+  return { gold: Math.round((3000 + n * base * 0.6) / 100) * 100, tok: 3 + Math.min(6, Math.floor(n / 20)), n };
+}
+// 납품: 그 도시에서 가진 만큼(남은 양까지) 세금 없이 시세의 1.15배로 넘기고, 모두의 막대를 채운다
+export async function goalDeliver() {
+  const S = ctx.getS();
+  if (!S || !goal || goal.got >= goal.need || S.player.city !== goal.city) return;
+  const have = S.player.cargo[goal.good]?.q || 0, q = Math.min(have, goal.need - goal.got);
+  if (q <= 0) { toast(`${GOODS[goal.good].name}이(가) 없다.`); return; }
+  let put = 0;
+  await run(async () => {
+    await fb.runTransaction(db, async tx => {
+      const r = await tx.get(goalRef()), d = r.data();
+      put = Math.min(q, Math.max(0, d.need - d.got));
+      if (!put) return;
+      const got = d.got + put;
+      tx.update(goalRef(), { got, [`by.${user.uid}`]: (d.by?.[user.uid] || 0) + put, [`names.${user.uid}`]: S.player.name, ...(got >= d.need && !d.doneAt ? { doneAt: Date.now() } : {}) });
+    });
+    await loadGoal();
+  });
+  if (!put) { ctx.full?.(); return; }
+  const r = E.sell(S, goal.good, put, { supply: true });
+  E.save(S);
+  toast(`${GOODS[goal.good].name} ${put}개를 납품했다 · ${won(r.rev)}`);
+  if (goal.got >= goal.need) news(`공동 납품 완수! ${CITIES[goal.city].name}에 ${GOODS[goal.good].name} ${goal.need}개를 모두 채웠다.`);
+  ctx.full?.();
+}
+export async function goalClaim() {
+  const S = ctx.getS(), rw = goalReward();
+  if (!S || !goal || goal.got < goal.need || !rw || goal.claimed?.[user.uid]) return;
+  await run(async () => {
+    await fb.updateDoc(goalRef(), { [`claimed.${user.uid}`]: true });
+    goal.claimed = { ...(goal.claimed || {}), [user.uid]: true };
+    S.player.gold += rw.gold; addTokens(S, rw.tok);
+    seasonAdd(S, 'quest', SEASON_PTS.quest * 4);
+    const out = {}; E.openBox(S, 2, out, { src: '공동 납품 상자' });
+    E.save(S);
+    await modal(`<h3>공동 납품 보상</h3><p>${GOODS[goal.good].name} ${rw.n}개를 보탰다.</p><p class="gold">${won(rw.gold)} · 인장 ${rw.tok}</p>${itemsHtml(out.items)}`);
+  });
+  ctx.full?.();
+}
+// 장터·함께 탭에 보이는 카드. here: 지금 도시가 목표 도시일 때만 (장터)
+export function goalCard(S, here) {
+  if (!goal || !S || (here && S.player.city !== goal.city)) return '';
+  const G = GOODS[goal.good], pct = Math.min(1, goal.got / goal.need), done = goal.got >= goal.need;
+  const mine = goal.by?.[user.uid] || 0, have = S.player.cargo[goal.good]?.q || 0, rw = goalReward(), got = goal.claimed?.[user.uid];
+  const top = Object.entries(goal.by || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `<div class="card goalc"><div class="row" style="align-items:center;gap:8px"><div class="gico">${G.icon}</div><div class="sp"><b>공동 납품</b> <span class="dim2">이번 주 · 모두 함께</span>
+      <div>${esc(CITIES[goal.city].name)}에 <b>${esc(G.name)}</b> ${goal.got.toLocaleString()} / ${goal.need.toLocaleString()}개</div></div></div>
+    <div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div>
+    <div class="dim2">${done ? '다 채웠다! 보탠 사람은 보상을 받는다.' : `납품하면 세금 없이 시세의 1.15배로 사 준다. 다 채우면 보탠 사람 모두 돈·인장·장비 상자.`}${mine ? ` · 내 몫 ${mine}개` : ''}</div>
+    ${top.length && !here ? `<div class="dim2">${top.map(([u, n]) => `${memberCrest(u)} ${esc(goal.names?.[u] || '?')} ${n}`).join(' · ')}</div>` : ''}
+    ${done ? (rw ? (got ? '<div class="dim2">보상을 받았다.</div>' : `<button class="pri" data-act="on-goal-claim">보상 받기 (${won(rw.gold)} · 인장 ${rw.tok})</button>`) : '')
+      : S.player.city === goal.city ? `<button class="pri" data-act="on-goal-give" ${have ? '' : 'disabled'}>${have ? `납품하기 (${Math.min(have, goal.need - goal.got)}개)` : `${esc(G.name)}을(를) 사 와야 한다`}</button>`
+      : `<div class="dim2">${esc(CITIES[goal.city].name)}에 가서 납품할 수 있다.${have ? ` (지금 ${have}개 실음)` : ''}</div>`}</div>`;
 }
 const triesLeft = () => { const t = raid?.tries?.[user.uid]; return t && t.d === today() ? Math.max(0, RAID_TRIES - t.n) : RAID_TRIES; };
 
@@ -693,6 +770,7 @@ export async function refresh(render = true) {
       const gs = await fb.getDocs(fb.query(fb.collection(db, 'guilds', WORLD, 'gifts'), fb.where('to', '==', user.uid)));
       gifts = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
       await loadRaid();
+      await loadGoal().catch(() => {});
       await loadSeason();
       try { watchRooms(); } catch (e) { /* */ }
       startSocial();
@@ -1026,9 +1104,21 @@ function seasonHtml(S) {
 const COOP_FULL = 3;   // 협동: 하루 온전한 보상 횟수
 const COOP_BONUS = { 1: 1, 2: 1.5, 3: 1.75, 4: 2 };
 // mult = 보상 배수, fit = 보스 세기 (v0.20: 같은 레벨 보스는 재생 때문에 여덟이 붙어도 못 이겼다 → 보스마다 맞춤)
-const DIFF = { 1: { name: '보통', mult: 1, fit: 0.7 }, 2: { name: '어려움', mult: 1.4, fit: 0.95 }, 3: { name: '지옥', mult: 2, fit: 1.1 } };
+const DIFF = { 1: { name: '보통', mult: 1, fit: 0.7 }, 2: { name: '어려움', mult: 1.4, fit: 1.0 }, 3: { name: '지옥', mult: 2, fit: 1.15 } };
 // 둘이 여덟 명으로 싸울 때 이길 확률이 반쯤 되는 세기 (Lv22·60 모의전 평균)
 const COOP_FIT = { heukryong: 0.36, daidara: 0.4, den_nanhai: 0.7, garuda: 0.57, den_macau: 0.8, eungryong: 0.5 };
+// 함께 사냥 (v0.21): 출전 용병 수만큼(난이도마다 하나씩 더, 여섯까지) 사냥터 무리가 나온다. 이기면 각자 내 용병이 경험치를 크게 받는다
+const HUNT_DIFF = { 1: { more: 0, mult: 1 }, 2: { more: 1, mult: 1.3 }, 3: { more: 2, mult: 1.7 } };
+const HUNT_EXP = 1.5;
+function coopHuntFoes(hid, nAllies, lv, diff) {
+  const H = HUNTS[hid], D = HUNT_DIFF[diff] || HUNT_DIFF[1];
+  const mult = D.mult * Math.max(0.55, Math.min(1.05, 1 - 0.006 * (lv - 30)));
+  const list = Array.from({ length: Math.min(6, Math.max(3, nAllies + D.more)) }, (_, k) => ({ eid: H.foes[k % H.foes.length], lv, mult }));
+  if (H.chief) list[0] = { eid: H.chief, lv, mult };
+  return list;
+}
+const famIcon = hid => { const f = ENEMIES[HUNTS[hid].foes[0]]?.fam, r = WEAK_OF[f]; return r ? ` <small class="dim2">약:${ROLE_ICON[r]}</small>` : ''; };
+const ROLE_ICON = { grd: '盾', asl: '突', sht: '射', tac: '策', med: '醫' };
 let room = null, roomId = null, roomOff = null, roomOpen = false, coopLive = null;
 let openRooms = {}, roomsOff = null;
 const R = (...p) => fb.dbRef(rtdb, ['rooms', WORLD, ...p].join('/'));
@@ -1048,12 +1138,13 @@ function watchRooms() {
     ctx.render();
   }, () => {});
 }
-function myUnitsSnap(S, n) {
+function myCoopUnits(S, n) {
   const ids = (S.online?.coop || []).filter(id => S.party.includes(id) || S.units.some(u => u.uid === id));
   let units = ids.map(id => S.units.find(u => u.uid === id)).filter(Boolean);
   if (!units.length) units = E.partyUnits(S);
-  return snapTeam(S, units.slice(0, n), artOf(S)).map(x => ({ ...x, owner: user.uid }));
+  return units.slice(0, n);
 }
+function myUnitsSnap(S, n) { return snapTeam(S, myCoopUnits(S, n), artOf(S)).map(x => ({ ...x, owner: user.uid })); }
 export async function openRoom() {
   const S = ctx.getS();
   if (!S || !guild) return;
@@ -1100,7 +1191,7 @@ function drawRoom(first) {
   if (!room) return;
   const ms = Object.entries(room.members || {}), n = ms.length, per = perHead(n);
   const isHost = room.host === user.uid, D = ENEMIES[room.foe?.eid];
-  const lv = coopLevel(room);
+  const lv = coopLevel(room), hunt = room.foe?.mode === 'hunt' && HUNTS[room.foe.hunt] ? room.foe.hunt : null;
   const html = `<div class="coop"><h3>함께 싸우기</h3><p class="dim2">방장 ${esc(room.hostName)} · ${n}/8명 · 한 사람당 ${per}명까지 출전 (모두 합쳐 8명)</p>
     <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div>${crestHtml(m.crest)} <b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
       <div class="dim2">${(m.units || []).slice(0, per).map(x => `${esc(x.name)} Lv${Math.round(x.lv)}`).join(', ') || '용병 없음'}</div></div>`).join('')}</div>
@@ -1108,10 +1199,12 @@ function drawRoom(first) {
     ${inviteRow(room)}
     <div class="sec">상대</div>
     <div class="card" style="display:grid;gap:6px">
-      <div><b>${esc(D?.name || '?')}</b> Lv${lv} · ${DIFF[room.foe?.diff || 1].name}</div>
-      ${isHost ? `<div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm ${room.foe?.eid === e ? 'pri' : ''}" data-act="on-coop-foe" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>
+      ${isHost ? `<div class="row" style="gap:4px"><button class="sm ${hunt ? '' : 'pri'}" data-act="on-coop-mode" data-m="boss">보스 토벌</button><button class="sm ${hunt ? 'pri' : ''}" data-act="on-coop-mode" data-m="hunt">함께 사냥</button></div>` : ''}
+      <div><b>${hunt ? `${esc(HUNTS[hunt].name)} 사냥` : esc(D?.name || '?')}</b> Lv${lv} · ${DIFF[room.foe?.diff || 1].name}${hunt ? ` · 적 ${coopHuntFoes(hunt, Math.min(8, coopAllies(room).length), lv, room.foe?.diff || 1).length}` : ''}</div>
+      ${isHost && hunt ? `<div class="row" style="gap:4px;flex-wrap:wrap">${Object.keys(HUNTS).map(h => `<button class="sm ${hunt === h ? 'pri' : ''}" data-act="on-coop-hunt" data-h="${h}">${esc(HUNTS[h].name)}${famIcon(h)}</button>`).join('')}</div>` : ''}
+      ${isHost ? `${hunt ? '' : `<div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm ${room.foe?.eid === e ? 'pri' : ''}" data-act="on-coop-foe" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>`}
         <div class="row" style="gap:4px">${Object.entries(DIFF).map(([k, d]) => `<button class="sm ${+room.foe?.diff === +k ? 'pri' : ''}" data-act="on-coop-diff" data-d="${k}">${d.name}</button>`).join('')}</div>` : '<div class="dim2">상대는 방장이 고른다.</div>'}
-      <div class="dim2">레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다. 지거나 끊겨도 잃는 것은 없다.</div>
+      <div class="dim2">${hunt ? `레벨은 출전 용병 평균. 이기면 각자 <b>출전한 내 용병이 경험치를 ${HUNT_EXP}배</b>로 받고, 돈·재료·장비를 나눠 받는다. 적의 「약」 표시 역할을 데려가면 1.3배로 친다.` : '레벨은 출전 용병 평균. 이기면 모두 돈·영석(어려움부터 천외운철)을 받는다.'} 지거나 끊겨도 잃는 것은 없다.</div>
     </div>
     <div class="two" style="margin-top:10px"><button data-act="on-coop-leave">${isHost ? '방 닫기' : '나가기'}</button>${isHost ? `<button class="pri" data-act="on-coop-start" ${n < 1 ? 'disabled' : ''}>싸움 시작</button>` : '<button disabled>방장이 시작하길 기다리는 중…</button>'}</div></div>`;
   if (first || !$('#sheet .coop')) openSheet(html); else $('#sheet').innerHTML = html;
@@ -1141,9 +1234,10 @@ export async function coopUnits() {
   E.save(S);
   await fb.dbUpdate(R(roomId, 'members', user.uid), { units: myUnitsSnap(S, per), at: Date.now() });
 }
-export async function coopFoe(eid, diff) {
+export async function coopFoe(eid, diff, mode, hunt) {
   if (!room || room.host !== user.uid) return;
-  await fb.dbUpdate(R(roomId, 'foe'), { ...(eid ? { eid } : {}), ...(diff ? { diff: +diff } : {}) });
+  const H = mode === 'hunt' && !room.foe?.hunt ? Object.keys(HUNTS)[0] : null;
+  await fb.dbUpdate(R(roomId, 'foe'), { ...(eid ? { eid } : {}), ...(diff ? { diff: +diff } : {}), ...(mode ? { mode } : {}), ...(hunt ? { hunt } : H ? { hunt: H } : {}) });
 }
 // 방장: 전투 준비 → setup을 올리고 시작
 export async function coopStart() {
@@ -1152,17 +1246,19 @@ export async function coopStart() {
   const allies = coopAllies(room).map((x, i) => ({ ...x }));
   const lv = coopLevel(room), d = DIFF[room.foe.diff || 1];
   const lvAdj = Math.max(0.6, Math.min(1.05, 1 - 0.0053 * (lv - 22)));   // 높은 레벨일수록 보스가 더 세게 커서 조금 덜어 준다
+  const hunt = room.foe.mode === 'hunt' && HUNTS[room.foe.hunt] ? room.foe.hunt : null;
   const foe = { eid: room.foe.eid, lv, mult: (COOP_FIT[room.foe.eid] || 0.5) * d.fit * lvAdj };
-  const b = createBattle({ ...S, guest: null }, [], [foe]);
+  const foes = hunt ? coopHuntFoes(hunt, allies.length, lv, room.foe.diff || 1) : [foe];
+  const b = createBattle({ ...S, guest: null }, [], foes);
   b.allies = fromSnap(allies, 'a', 'c').map((f, i) => ({ ...f, owner: allies[i].owner, name: allies[i].name }));
-  b.big = 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
+  b.big = hunt ? 1 : 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
   if (b.big > 1) for (const f of b.enemies) bigUp(f, b.big);
   for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['flee'].includes(a));
   const plain = f => JSON.parse(JSON.stringify(f));
   await fb.dbRemove(C(roomId)).catch(() => {});
   fb.onDisconnect(C(roomId)).remove();
-  await fb.dbUpdate(R(roomId), { state: 'battle', setup: { allies: b.allies.map(plain), enemies: b.enemies.map(plain), lv, diff: room.foe.diff || 1, eid: foe.eid } });
-  coopLive = { b, foe };
+  await fb.dbUpdate(R(roomId), { state: 'battle', setup: { allies: b.allies.map(plain), enemies: b.enemies.map(plain), lv, diff: room.foe.diff || 1, eid: foe.eid, ...(hunt ? { hunt, foes } : {}) } });
+  coopLive = { b, foe, hunt, foes };
   runCoop(true);
 }
 // 다른 사람: 방 상태가 battle이 되면 재생 시작
@@ -1178,7 +1274,8 @@ async function runCoop(isHost) {
   roomOpen = false; closeSheet();
   const setup = isHost ? null : room.setup;
   const lv = isHost ? coopLevel(room) : setup.lv, diff = isHost ? (room.foe.diff || 1) : setup.diff, eid = isHost ? room.foe.eid : setup.eid;
-  const title = `함께 싸우기 · ${ENEMIES[eid].name} (${DIFF[diff].name})`;
+  const hunt = isHost ? live.hunt : setup.hunt, foes = (isHost ? live.foes : setup.foes) || [{ eid, lv }];
+  const title = hunt ? `함께 사냥 · ${HUNTS[hunt].name} (${DIFF[diff].name})` : `함께 싸우기 · ${ENEMIES[eid].name} (${DIFF[diff].name})`;
   const queue = [], offs = [];
   let seq = 0, buf = [], lastSend = 0, gone = false;
   const inputs = [];
@@ -1206,7 +1303,7 @@ async function runCoop(isHost) {
     gone: () => gone,
   };
   await ctx.runBattle(S, {
-    title, enemies: [{ eid, lv }], ctx: { kind: 'coop', boss: true }, me: user.uid,
+    title, enemies: hunt ? foes : [{ eid, lv }], ctx: hunt ? { kind: 'coop', hunt } : { kind: 'coop', boss: true }, me: user.uid,
     crests: Object.fromEntries(Object.entries(room?.members || {}).map(([u, m]) => [u, crestHtml(m.crest)])),
     build: isHost ? () => live.b : undefined, host, mirror,
     custom: async win => {
@@ -1221,6 +1318,7 @@ async function runCoop(isHost) {
       // 하루(실제 날짜) 첫 3승은 온전히, 그 뒤로는 돈 30%·영석 1 (친구와 오래 놀아도 너무 많이 쌓이지 않게)
       const cd = ((S.online ??= {}).coopDay ??= { d: '', n: 0 }); if (cd.d !== today()) { cd.d = today(); cd.n = 0; } cd.n++;
       const full = cd.n <= COOP_FULL;
+      if (hunt) return huntReward(S, { hunt, foes, lv, diff, people, bonus, full, cd, mine: (isHost ? live.b.allies : setup.allies).filter(f => f.owner === user.uid).length, isHost });
       const gold = Math.round(o * 12 * 4 * 6 * k * bonus * (full ? 1 : 0.3) / 10) * 10, spirit = Math.round((full ? 1 + diff : 1) * bonus), star = full && diff >= 2 ? Math.round((diff - 1) * bonus) : 0;
       const tok = people >= 2 ? (full ? 1 + diff + people : 1) : 0; if (tok) addTokens(S, tok);
       S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
@@ -1234,14 +1332,34 @@ async function runCoop(isHost) {
   });
   ctx.render();
 }
+// 함께 사냥 보상: 내 용병 경험치(1.5배 × 인원 보너스), 돈, 재료, 장비 한 점 기회, 인장
+function huntReward(S, { hunt, foes, lv, diff, people, bonus, full, cd, mine, isHost }) {
+  const k = DIFF[diff].mult, cut = full ? 1 : 0.3;
+  const lvSum = foes.reduce((t, e) => t + toOldLv(e.lv) * (ENEMIES[e.eid]?.chief ? 2 : 1), 0);
+  const exp = Math.round(lvSum * 4 * HUNT_EXP * k * bonus * cut), gold = Math.round(lvSum * 12 * k * bonus * cut / 10) * 10;
+  const out = { ups: [], mats: {} };
+  for (const u of myCoopUnits(S, Math.max(1, mine))) { const up = E.expUp(S, u, exp); if (up) out.ups.push(up); }
+  S.player.gold += gold;
+  for (const e of foes) { const m = ENEMIES[e.eid]?.drop; if (m && Math.random() < (full ? 0.6 : 0.25)) { S.player.mats[m] = (S.player.mats[m] || 0) + 1; out.mats[m] = (out.mats[m] || 0) + 1; } }
+  for (const e of foes) if (ENEMIES[e.eid]) S.bestiary[e.eid] = (S.bestiary[e.eid] || 0) + 1;
+  if (full && Math.random() < 0.3 + 0.15 * diff) E.openBox(S, diff >= 3 ? 2 : 1, out, { ilv: lv, src: '사냥 전리품' });
+  const tok = people >= 2 ? (full ? diff + people - 1 : 1) : 0; if (tok) addTokens(S, tok);
+  seasonAdd(S, 'coop', SEASON_PTS.coop * 0.7 * cut * k);
+  E.save(S);
+  if (people >= 2 && isHost) news(`${people}명이 함께 ${HUNTS[hunt].name}(${DIFF[diff].name})을 휩쓸었다!`);
+  const mats = Object.entries(out.mats).map(([m, n]) => `${MATS[m]?.name || m} ${n}`).join(', ');
+  return { html: `<h3>사냥 성공!</h3><p>${esc(HUNTS[hunt].name)}(${DIFF[diff].name}) 무리를 물리쳤다.</p>${bonus > 1 ? `<p class="gold">${people}명이 함께 · 보상 ${bonus}배</p>` : '<p class="dim2">둘 이상 함께 이기면 보상 1.5~2배와 인장을 받는다.</p>'}
+    <p>내 용병 경험치 +${exp.toLocaleString()} · ${won(gold)}${mats ? ` · ${mats}` : ''}${tok ? ` · 인장 ${tok}` : ''}</p>${out.ups.length ? upsHtml(out.ups) : ''}${itemsHtml(out.items)}
+    <p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
+}
 function coopHtml() {
   if (!guild) return '';
   const list = Object.entries(openRooms);
   return `<div class="sec">함께 싸우기 (실시간)</div>
     <div class="card" style="display:grid;gap:6px">
       ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
-      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
-      <div class="dim2">둘이 함께 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배에 인장까지. 모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
+      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(r.foe?.mode === 'hunt' ? `${HUNTS[r.foe.hunt]?.name || ''} 사냥` : ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
+      <div class="dim2">보스 토벌 또는 <b>함께 사냥</b>(내 용병 경험치 1.5배). 둘이 함께 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배에 인장까지. 모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
     </div>`;
 }
 
@@ -1280,6 +1398,7 @@ export function render() {
   else if (ftab === 'together') body = `
     ${coopHtml()}
     ${seasonHtml(S)}
+    ${goalCard(S, false)}
     ${raidHtml()}
     <div class="sec">지원군</div>
     <div class="card" style="display:grid;gap:6px">
@@ -1357,12 +1476,16 @@ export async function handle(a, el) {
     case 'on-coop-units': await coopUnits(); return true;
     case 'on-coop-foe': await coopFoe(el.dataset.e, null); return true;
     case 'on-coop-diff': await coopFoe(null, el.dataset.d); return true;
+    case 'on-coop-mode': await coopFoe(null, null, el.dataset.m); return true;
+    case 'on-coop-hunt': await coopFoe(null, null, 'hunt', el.dataset.h); return true;
     case 'on-coop-start': await coopStart(); return true;
     case 'on-season-start': await startSeason(); return true;
     case 'on-season-claim': await claimSeason(); return true;
     case 'on-pvp': await pvp(el.dataset.uid, !!el.dataset.even); return true;
     case 'on-raid': await raidFight(); return true;
     case 'on-raid-claim': await raidClaim(); return true;
+    case 'on-goal-give': await goalDeliver(); return true;
+    case 'on-goal-claim': await goalClaim(); return true;
     case 'on-lend': await pickLend(); return true;
     case 'on-tok': await buyToken(el.dataset.k); return true;
     case 'on-guest-off': { const S = ctx.getS(); if (S?.guest) { S.guest.off = !S.guest.off; E.save(S); ctx.render(); } return true; }

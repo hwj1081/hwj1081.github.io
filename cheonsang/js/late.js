@@ -377,6 +377,8 @@ export function todos(s) {
     if (canCommand(s, E.mySide(x)) && orderReady(s, x)) L.push({ k: '작전', t: `${fname(E.mySide(x))} 작전 회의를 열 수 있다`, go: 'office' });
   }
   if (s.plannedWar?.known) L.push({ k: '소문', t: `${fname(s.plannedWar.att)}${josa(fname(s.plannedWar.att), '이', '가')} ${CITIES[s.plannedWar.city].name} 침공 준비 중 — 무기·화약을 미리 사 두자`, go: 'office' });
+  for (const e of E.jackpots(s)) { const g = Object.keys(e.goods)[0];
+    L.push({ k: e.jp === 'boom' ? '대박' : '헐값', t: `${e.text} — ${e.start > s.day ? `${e.start - s.day}일 뒤부터` : `지금! ${e.end - s.day}일 남음`}${e.jp === 'boom' && s.player.cargo[g] ? ` (수레에 ${s.player.cargo[g].q}개)` : ''}`, go: 'map' }); }
   for (const x of s.sightings.filter(x => x.known)) L.push({ k: '출몰', t: `${HUNTS[x.hunt].name}(${CITIES[HUNTS[x.hunt].city].name})에 ${E.foeName(x.boss)} · ${x.until - s.day}일 남음`, go: 'map' });
   if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
   if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }

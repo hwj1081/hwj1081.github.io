@@ -777,6 +777,9 @@ export function tick(s) {
   for (const e of s.events) if (e.start === s.day) log(s, `[소식] ${e.text}.`);
   s.events = s.events.filter(e => e.end > s.day);
   if (s.events.length < 4 && Math.random() < 0.08) scheduleEvent(s);
+  // 대박 기회 (v0.21): 보름~스무날마다 한 번, 미리 알려 주는 짧고 큰 시세 사건
+  s.jpNext ??= s.day + ri(6, 12);
+  if (s.day >= s.jpNext) { scheduleJackpot(s); s.jpNext = s.day + ri(14, 22); }
   // 요괴 출현
   s.sightings = s.sightings.filter(x => x.until > s.day);
   if (!s.sightings.length && Math.random() < 0.015) {
@@ -799,6 +802,21 @@ export function tick(s) {
   checkAchievements(s);
   return s.news.slice(0, s.news.length - before);
 }
+
+export const JACKPOT = { boom: 3.2, sale: 0.35 };
+export function scheduleJackpot(s) {
+  const here = s.player.city, cs = Object.keys(CITIES).filter(c => c !== here);
+  const sale = Math.random() < 0.4, c = pick(cs);
+  // 대박: 그 도시에서 원래 귀한 물건이 품귀 → 값이 세 배 넘게 / 헐값: 흔한 물건이 넘쳐 1/3 값
+  const pool = Object.keys(GOODS).filter(g => sale ? PRICE_MULT[c][g] < 1.1 : PRICE_MULT[c][g] >= 1);
+  const g = pick(pool); if (!g) return;
+  const start = s.day + ri(4, 7), end = start + ri(4, 6), C = CITIES[c].name, G = GOODS[g].name;
+  const text = sale ? `${C}에 ${G} 헐값 매물이 쏟아진다` : `${C}에 ${G} 품귀, 값이 세 배로 뛴다`;
+  s.events = s.events.filter(e => !(e.city === c && e.goods[g]));
+  s.events.push({ city: c, goods: { [g]: sale ? JACKPOT.sale : JACKPOT.boom }, start, end, text, known: true, jp: sale ? 'sale' : 'boom' });
+  log(s, `[대박 기회] ${text} — ${start - s.day}일 뒤부터 ${end - start}일 동안.`);
+}
+export const jackpots = s => s.events.filter(e => e.jp && e.end > s.day);
 
 function scheduleEvent(s) {
   const c = pick(Object.keys(CITIES));
@@ -996,6 +1014,16 @@ function battleDrops(s, ctx, enemies, out, kind) {
   gainItem(s, it, out, '전리품');
 }
 
+// 경험치를 주고, 레벨이 오르면 연출용 기록(오른 능력치·다음 목표)을 돌려준다 (v0.20, 협동 사냥에서도 씀)
+export function expUp(s, u, n) {
+  const b4 = unitStats(s, u), from = u.lv;
+  if (!gainExp(s, u, Math.round(n * (1 + b4.exp))).length) return null;
+  const af = unitStats(s, u), nx = nextStep(s, u);
+  u.hp = Math.max(u.hp, Math.round(af.hp * 0.5));
+  return { uid: u.uid, tid: u.tid, name: unitName(s, u), from, lv: u.lv, hero: isHero(u),
+    gain: { hp: af.hp - b4.hp, atk: af.atk - b4.atk, def: af.def - b4.def, spd: Math.round((af.spd - b4.spd) * 10) / 10 },
+    next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null };
+}
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
@@ -1017,18 +1045,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   out.exp = Math.round(lvSum * 4);
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12));
   s.player.gold += out.gold;
-  for (const u of partyUnits(s)) {
-    const b4 = unitStats(s, u), from = u.lv;
-    const ups = gainExp(s, u, Math.round(out.exp * (1 + b4.exp)));
-    if (ups.length) {
-      const af = unitStats(s, u), nx = nextStep(s, u);
-      // v0.20 레벨 업 연출용: 오른 능력치와 다음 목표
-      out.ups.push({ uid: u.uid, tid: u.tid, name: unitName(s, u), from, lv: u.lv, hero: isHero(u),
-        gain: { hp: af.hp - b4.hp, atk: af.atk - b4.atk, def: af.def - b4.def, spd: Math.round((af.spd - b4.spd) * 10) / 10 },
-        next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null });
-      u.hp = Math.max(u.hp, Math.round(af.hp * 0.5));
-    }
-  }
+  for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
   // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다
   if (out.exp) for (const u of s.units) if (!s.party.includes(u.uid)) {
     const ups = gainExp(s, u, Math.round(out.exp * BENCH_EXP * (1 + unitStats(s, u).exp)));

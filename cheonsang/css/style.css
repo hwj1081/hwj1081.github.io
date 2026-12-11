@@ -1010,3 +1010,22 @@ button.shopmini { display: block; width: calc(100% - 28px); text-align: left; ba
 g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 @keyframes guidehl { 0%, 100% { box-shadow: 0 0 0 2px rgba(241,207,122,.9), 0 0 0 0 rgba(241,207,122,.5); } 50% { box-shadow: 0 0 0 2px rgba(241,207,122,1), 0 0 0 9px rgba(241,207,122,0); } }
 @keyframes guidehlsvg { 0%, 100% { filter: drop-shadow(0 0 0 #f1cf7a); } 50% { filter: drop-shadow(0 0 6px #f1cf7a) drop-shadow(0 0 3px #fff3c4); } }
+/* v0.21 대박 기회 */
+.tag.jp { background: linear-gradient(#f1d27a, #c9972f); color: #2a1a06; font-weight: 800; animation: todo 2s ease-in-out infinite; }
+.jpm { fill: #f1cf7a; font-family: var(--serif); font-weight: 800; paint-order: stroke; stroke: #2a1a06; stroke-width: 3px; animation: jpm 1.4s ease-in-out infinite; }
+@keyframes jpm { 50% { fill: #fff3c4; } }
+
+/* v0.21 전투: 약점 표시, 필살기 연계 */
+.fwk { position: absolute; z-index: 1; right: 2px; bottom: 2px; font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 4px; background: #2a5d3a; color: #d8f5c8; border: 1px solid #7fc98f; font-weight: 700; }
+.bt-chain { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font-family: var(--serif); font-size: 26px; font-weight: 800; color: #ffe39a; text-shadow: 0 0 14px #ff9b3d, 0 2px 0 #6b2a00; white-space: nowrap; animation: chainpop 1s ease-out forwards; pointer-events: none; }
+.bt-chain small { font-size: 15px; color: #fff3cf; }
+@keyframes chainpop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 25% { transform: translateX(-50%) scale(1.25); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(-50%) translateY(-18px) scale(1); opacity: 0; } }
+#battle.chainwin .ft.a.ready { box-shadow: 0 0 calc(6px + 14px * var(--cw, 0)) #ffb347, inset 0 0 0 2px #ffd27a; }
+#battle.chainwin .ft.a.ready::after { content: '연계'; position: absolute; left: 50%; top: -8px; transform: translateX(-50%); font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: #ff9b3d; color: #2b1400; opacity: calc(.4 + .6 * var(--cw, 0)); }
+#battle.chained .bt-mid { animation: chainflash .5s ease-out; }
+@keyframes chainflash { 0% { background: rgba(255, 170, 60, .35); } 100% { background: transparent; } }
+.hint b { color: #ffb347; }
+.goalc { display: grid; gap: 6px; border-color: #8a6d3b; }
+.goalc .bar { flex: none; height: 10px; }
+.goalc .bar i { background: linear-gradient(90deg, #c9a35b, #ffd27a); }
+.goalc .gico { font-size: 22px; }

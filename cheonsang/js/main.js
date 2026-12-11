@@ -49,7 +49,11 @@ function flushNotes() {
   else if (got.length > 1) toast(`업적 ${got.length}개 달성 — ${got.map(a => `「${a.name}」`).join(' ')}`, 4200);
   S.pendingAch = [];
 }
-function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice(0, 3).forEach(n => toast(n.text, 4200)); }
+function showNews(list) {
+  const jp = list.find(n => n.text.startsWith('[대박 기회]'));
+  if (jp) { sfx.bigcoin(); bigText('대박 기회!', jp.text.replace('[대박 기회] ', '').split(' — ')[0]); }
+  list.filter(n => !n.text.startsWith('[업적]')).slice(0, 3).forEach(n => toast(n.text, 4200));
+}
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
@@ -179,14 +183,14 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.20', html: `<h3>바뀐 곳 (v0.20)</h3>
-  <p><b>동료 › 대화</b> — 지금 접속한 동료가 보이고, 세상 대화·신호(모여라·레이드 가자·도와줘…)·귓속말(이름을 누르면)을 쓸 수 있다. 명품·보스·탑·등급 같은 큰일은 소식으로 저절로 올라온다.</p>
-  <p><b>함께 싸우기</b> — 방에서 접속 중인 동료를 바로 초대. 둘이 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배. 보스가 너무 세던 것을 고쳐 「보통」은 넉넉히 이긴다.</p>
-  <p><b>인장(印)</b> — 함께할 때만 얻는 표. 협동 승리·레이드·지원군 감사·하루 첫 선물로 모아 동료 › 함께의 인장 상점에서 상자·재료·「동맹 테」 문장과 바꾼다.</p>
-  <p><b>레벨 업</b> — 크게 알리고, 오른 능력치와 다음 목표(전직 레벨)를 보여 준다.</p>
-  <p><b>상단 등급</b> — 재산·업적·용병·도감·보스·탑·관직이 모두 「명성」이 되어 봇짐장수부터 천상까지 열 단계로 오른다. 오를 때마다 포상 상자. 관아 › 명성에서 본다.</p>
-  <p><b>따라 하기</b> — 허 행수 안내의 「보여 줘」를 누르면 그 화면으로 가서 할 곳을 반짝여 준다.</p>
-  <p class="dim2">v0.19: 메뉴 다섯 개(장터·지도·일행·동료·관아), 상관, 알림 종, 재료 3종, 세트 3개 한 단계, 윷만, 참전 하나로.</p>` };
+const CHANGES = { v: '0.21', html: `<h3>바뀐 곳 (v0.21)</h3>
+  <p><b>대박 기회</b> — 열흘 남짓마다 「어느 도시에서 며칠 뒤 무엇이 세 배로 뛴다 / 헐값으로 쏟아진다」는 소식이 미리 온다. 지도에 大·廉, 장터에 대박·헐값 표시. 미리 싣고 가면 한몫 크게 잡는다.</p>
+  <p><b>길 위 사건</b> — 상단 행렬 따라가기(하루 단축), 역마(이틀 단축), 장날(길에서 팔기), 소식꾼, 불어난 강, 탈영병, 계절풍, 바다 장터, 암초 등 고르는 사건이 늘었다. 긴 길에선 두 번까지.</p>
+  <p><b>약점</b> — 도적·마적은 돌격, 해적·짐승은 사격, 요괴는 책사에 약하다. 적 카드의 「약」 표시 역할로 치면 1.3배.</p>
+  <p><b>필살기 연계</b> — 다른 용병의 필살기 뒤 2초 안에 이어 쓰면 연계! 단계마다 +20% (넷이면 +60%). 연계할 수 있을 때 카드가 주황으로 빛난다. 함께 싸우기에서 동료와도 이어진다.</p>
+  <p><b>함께 사냥</b> — 함께 싸우기 방에서 「함께 사냥」을 고르면 사냥터 무리와 싸우고, 내 용병이 경험치를 1.5배(인원 보너스까지)로 받는다.</p>
+  <p><b>공동 납품</b> — 한 주에 한 도시·한 상품을 모두 함께 채운다. 납품하면 세금 없이 1.15배로 사 주고, 다 채우면 보탠 사람 모두 돈·인장·장비 상자. 동료 › 함께와 그 도시 장터에 보인다.</p>
+  <p class="dim2">v0.20: 대화·신호·귓속말, 협동 보상 1.5~2배, 인장 상점, 레벨 업 연출, 상단 등급, 따라 하기.</p>` };
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
@@ -248,7 +252,7 @@ function goodTags(c, g) {
   else if (m >= 1.6) t += '<span class="tag rare">귀함</span>';
   if (WAR_BOOM[g] && E.warOf(S, S.cities[c].owner)) t += '<span class="tag war">전쟁특수</span>';
   const ev = S.events.find(e => e.city === c && e.goods[g] && e.start <= S.day && S.day < e.end);
-  if (ev) t += `<span class="tag ev">${ev.goods[g] > 1 ? '귀해짐' : '흔해짐'}</span>`;
+  if (ev) t += ev.jp ? `<span class="tag jp">${ev.jp === 'boom' ? '대박' : '헐값'}</span>` : `<span class="tag ev">${ev.goods[g] > 1 ? '귀해짐' : '흔해짐'}</span>`;
   return t;
 }
 function renderMarket() {
@@ -270,7 +274,7 @@ function renderMarket() {
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${XT.destCard()}
+    ${XT.destCard()}${ON.goalCard(S, true)}
     <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div>${rows}`;
 }
 
@@ -411,6 +415,7 @@ function renderMap() {
     return `<path class="${sea ? 'sea-route' : ''}" d="${d}" fill="none" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
   // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
+  const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
     return `<g class="city ${adj.includes(id) ? 'adj' : ''}" data-act="city" data-c="${id}">
@@ -423,6 +428,7 @@ function renderMap() {
       ${(() => { const nm = C.name + (adj.includes(id) ? dayOf(id) : ''), w = nm.replace(/ /g, '').length * 11.5 + (nm.includes('일') ? 2 : 6), west = C.lab === 'w', tx = west ? C.x - 13 : C.x, ty = west ? C.y + 4 : C.y + 23;
         return `<rect x="${west ? tx - w + 3 : tx - w / 2}" y="${ty - 11}" width="${w}" height="15" rx="4" fill="#0b0806" opacity=".55"/><text x="${tx}" y="${ty}" text-anchor="${west ? 'end' : 'middle'}" font-size="11.5" fill="#f3e7cf" stroke="#0b0806" stroke-width="2.5">${esc(C.name)}${nm !== C.name ? `<tspan fill="#f1cf7a" font-size="10">${esc(nm.slice(C.name.length))}</tspan>` : ''}</text>`; })()}
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
+      ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;
   }).join('');
   const nearHunt = Object.entries(HUNTS).filter(([, H]) => H.city === here);
@@ -1036,7 +1042,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 renderTitle();
 watchLeave(() => S);
 BV_HOOK.crest = s => ON.crestHtml(ON.crestOf(s));
-ON.init({ runBattle, getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'friends' && !S.player.travel && $('.main')) render(); } });
+ON.init({ runBattle, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);
