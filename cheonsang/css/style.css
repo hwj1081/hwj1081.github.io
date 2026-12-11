@@ -1404,3 +1404,9 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .arrive { width: max-content; max-width: 96vw; }
 .arrive b { white-space: nowrap; font-size: min(44px, 11vw); letter-spacing: min(8px, 1.6vw); }
 .arrive small { white-space: nowrap; }
+/* 큰 알림 글자 뒤에 어두운 바탕 (뒤 화면과 겹쳐도 읽히게) */
+.big { padding: 14px 20px 16px; border-radius: 16px; background: radial-gradient(ellipse at 50% 50%, rgba(12,9,6,.92) 55%, rgba(12,9,6,.82) 100%); box-shadow: 0 0 0 1px rgba(201,163,91,.35), 0 10px 40px rgba(0,0,0,.7), 0 0 80px 30px rgba(0,0,0,.45); }
+.big small { color: #f6e7c4; text-shadow: 0 1px 2px #000; }
+.arrive { padding: 10px 26px 12px; border-radius: 16px; background: radial-gradient(ellipse at 50% 50%, rgba(12,9,6,.88) 50%, rgba(12,9,6,.7) 100%); box-shadow: 0 0 60px 24px rgba(0,0,0,.45); }
+.arrive small { color: #f1cf7a; }
+.rankseal small, .stamp small { padding: 4px 14px; border-radius: 99px; background: rgba(12,9,6,.85); box-shadow: 0 0 0 1px rgba(201,163,91,.3), 0 6px 20px rgba(0,0,0,.6); white-space: nowrap; }
