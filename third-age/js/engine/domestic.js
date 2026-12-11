@@ -183,8 +183,9 @@ export function execute(st, oid, order, rnd = Math.random) {
       const type = order.type, cost = developCost(st, oid, type);
       if (cost == null) return null;
       st.devDone ||= {};
-      if (st.devDone[city]) return null; // 한 도시 한 달에 개발 한 번
-      st.devDone[city] = true;
+      const dk = city + ':' + type;
+      if ((st.devDone[city] || 0) >= 2 || st.devDone[dk]) return null; // 한 도시 한 달에 두 번, 같은 건물은 한 번
+      st.devDone[city] = (st.devDone[city] || 0) + 1; st.devDone[dk] = true;
       if (F.gold < cost) return `${cn} — ${j(o.name, '이/가')} 개발하려 했으나 금이 모자랐다.`;
       F.gold -= cost;
       const b = cs.buildings.find(x => x?.type === type);

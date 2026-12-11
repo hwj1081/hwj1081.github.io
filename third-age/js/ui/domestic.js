@@ -62,7 +62,7 @@ export function ordersTab(st, cityId, refresh) {
   const idle = list.filter(id => !st.orders[id]);
   return h('div', {}, policyBar, list.length ? h('div', { class: 'olist' }, rows) : h('p', { class: 'empty' }, '명령할 장수가 없습니다.'),
     idle.length ? h('button', { class: 'btn wide', onclick: () => recommendAll(st, idle, refresh) }, `남은 ${idle.length}명에게 추천 명령`) : null,
-    h('p', { class: 'note' }, '장수 한 명이 한 달에 명령 하나를 맡습니다. 개발은 한 도시에 한 달 한 번입니다. 명령은 턴을 끝낼 때 실행됩니다.'));
+    h('p', { class: 'note' }, '장수 한 명이 한 달에 명령 하나를 맡습니다. 개발은 한 도시에 한 달 두 번까지(같은 건물은 한 번)입니다. 명령은 턴을 끝낼 때 실행됩니다.'));
 }
 
 // 추천 명령: 나라 사정과 장수 능력을 보고 이번 달 명령만 채운다 (방침은 그대로 '직접'). 정한 까닭은 WHY에 둔다
@@ -126,19 +126,21 @@ export function recommendAll(st, ids, refresh, { onGo } = {}) {
 
 function chooseCommand(st, oid, refresh) {
   const o = officerById[oid], live = st.officers[oid];
-  const devTaken = Object.entries(st.orders).some(([id, x]) => x.cmd === 'develop' && st.officers[id].city === live.city);
+  // 개발은 한 도시에 한 달 두 번까지, 같은 건물은 한 번
+  const devTypes = Object.entries(st.orders).filter(([id, x]) => id !== oid && x.cmd === 'develop' && st.officers[id].city === live.city).map(([, x]) => x.type);
+  const devTaken = devTypes.length >= 2;
   const taken = new Set(Object.entries(st.orders).filter(([id, x]) => x.cmd === 'court' && id !== oid).map(([, x]) => x.target));
   let close;
   const pick = order => { st.orders[oid] = order; close(); refresh(); };
   const items = Object.entries(COMMANDS).map(([k, c]) => {
     let disabled = false, sub = preview(st, oid, k);
-    if (k === 'develop') { disabled = devTaken || !developOptions(st, oid).length; sub = devTaken ? '이번 달 이 도시의 개발은 이미 정했다' : '건물을 고른다'; }
+    if (k === 'develop') { disabled = devTaken || !developOptions(st, oid).length; sub = devTaken ? '이번 달 이 도시의 개발 두 번을 이미 정했다' : devTypes.length ? '건물을 고른다 (이 도시 두 번째 개발)' : '건물을 고른다'; }
     if (k === 'move') { disabled = !moveTargets(st, oid).length; sub = disabled ? '이웃한 아군 도시가 없다' : '갈 곳을 고른다'; }
     if (k === 'recruit' && sub.startsWith('병력이')) disabled = true;
     if (k === 'court') { const n = courtTargets(st, oid).filter(t => !taken.has(t)).length; disabled = !n; sub = n ? `재야 인재 ${n}명 — 누구를 찾아갈지 고른다` : '이 도시에 알려진 재야 인재가 없다 (탐색으로 찾는다)'; }
     const stat = c.stat != null ? `${STAT_NAMES[c.stat]} ${live.s[c.stat]}` : '';
     return h('button', { class: 'cmd', disabled, onclick: () => {
-      if (k === 'develop') return chooseBuilding(st, oid, b => pick({ cmd: 'develop', type: b.type, label: b.name }));
+      if (k === 'develop') return chooseBuilding(st, oid, devTypes, b => pick({ cmd: 'develop', type: b.type, label: b.name }));
       if (k === 'move') return chooseMove(st, oid, to => pick({ cmd: 'move', to }));
       if (k === 'court') return chooseCourt(st, oid, taken, target => pick({ cmd: 'court', target }));
       pick({ cmd: k });
@@ -192,13 +194,13 @@ function chooseCourt(st, oid, taken, done) {
     h('p', { class: 'note' }, '매력이 높을수록, 같은 진영일수록 잘 따라온다. 거절당해도 다시 찾아가면 조금씩 쉬워진다.')));
 }
 
-function chooseBuilding(st, oid, done) {
+function chooseBuilding(st, oid, taken, done) {
   const F = st.factions[st.player];
   let close;
   const opts = developOptions(st, oid);
   close = modal(h('div', { class: 'build-pick' }, h('h2', {}, '무엇을 지을까'),
-    opts.map(b => h('button', { class: 'cmd', disabled: b.cost > F.gold, onclick: () => { close(); done(b); } },
-      h('span', { class: 'cn' }, b.name, ' ', h('em', {}, b.lv ? `${b.lv}→${b.lv + 1}단계` : '새로 짓기')),
+    opts.map(b => h('button', { class: 'cmd', disabled: b.cost > F.gold || taken.includes(b.type), onclick: () => { close(); done(b); } },
+      h('span', { class: 'cn' }, b.name, ' ', h('em', {}, taken.includes(b.type) ? '이번 달 이미 정함' : b.lv ? `${b.lv}→${b.lv + 1}단계` : '새로 짓기')),
       h('span', { class: 'cs' }, icon('gold', 14), fmt(b.cost)),
       h('small', {}, b.desc))),
     h('p', { class: 'note' }, `가진 금 ${fmt(F.gold)}. 금은 턴이 끝날 때 빠져나갑니다.`)));
