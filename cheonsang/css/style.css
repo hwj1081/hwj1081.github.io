@@ -920,7 +920,9 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 
 /* v0.17 UI 정리 */
 .stl { flex-wrap: nowrap; }
-#toast { top: calc(var(--sat, 0px) + 8px); bottom: auto; gap: 4px; }
+/* v0.28.1: 알림은 아래 메뉴 바로 위에 (머리줄을 가리지 않게). 아래 창·전투 중에는 위로 */
+#toast { top: auto; bottom: calc(var(--sab, 0px) + 74px); gap: 4px; }
+body:has(#sheet-wrap:not([hidden])) #toast, body:has(#battle:not([hidden])) #toast { top: calc(var(--sat, 0px) + 8px); bottom: auto; }
 #toast div { padding: 7px 11px; font-size: 12.5px; line-height: 1.35; }
 .good small .besthint { display: block; font-style: normal; color: #9fd3a8; font-size: 11px; margin-top: 1px; }
 .cart > .dim2 { font-size: 11px; white-space: nowrap; }
