@@ -1,11 +1,12 @@
-// v0.11 화면: 상단 › 본거지(본거지·무역선·투자·특훈), 지도의 도전(탑·강적·신화), 기록, 자동 사냥, 관청의 전쟁 작전
+// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·강적·신화), 기록, 자동 사냥, 관청의 전쟁 작전
 import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS } from './data.js';
 import * as E from './engine.js';
 import * as L from './late.js';
 import { portrait } from './art.js';
 import { sfx, bigText, coinShower } from './fx.js';
 import { esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
-import { rankHtml } from './battleview.js';
+import { rankHtml, itemsHtml } from './battleview.js';
+import * as XT from './extra.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -14,19 +15,19 @@ const fname = f => FACTIONS[f]?.name || f;
 const matTxt = o => Object.entries(o).filter(([, n]) => n).map(([m, n]) => m === 'gold' ? won(n) : `${MATS[m].name} ${n}`).join(', ');
 
 // ---------------- 할 일 ----------------
-export function todoButton() {
-  const n = L.todos(S()).length;
-  return n ? `<button class="todo-btn" data-act="todo">할 일 ${n}</button>` : '';
-}
+export const todoCount = () => L.todos(S()).length;
+export const todoHtml = () => todoList(L.todos(S()));
 function todoList(list) {
   return list.length ? `<div class="todo-list">${list.map(x => `<button class="ti" data-act="todo-go" data-t="${x.go}"><b>${esc(x.k)}</b><span>${esc(x.t)}</span></button>`).join('')}</div>` : '<div class="empty">지금 급한 일은 없다.</div>';
 }
 
-// ---------------- 본거지 탭 ----------------
-export function renderBase() {
+// ---------------- 장터 › 상관: 점포·도시 투자·교역대·본거지·수레와 배 (v0.19에 한곳으로) ----------------
+export function renderHouse() {
   const s = L.ensure(S()), here = s.player.city;
-  return `${baseSection(s, here)}${shipSection(s)}${investSection(s, here)}${trainSection(s)}`;
+  return `<div class="sec">${esc(CITIES[here].name)} 점포</div>${XT.shopCard(true)}${investSection(s, here)}
+    ${XT.caravanSection()}${XT.shopsSection()}${baseSection(s, here)}${shipSection(s)}`;
 }
+export const renderTrain = () => trainSection(L.ensure(S()));
 export const renderChallenges = () => challengeSection(L.ensure(S()));
 export const renderLog = () => logSection(S());
 // 아래 탭 '상단'에 붉은 점: 전직할 용병이나 풀 봉인석이 있을 때
@@ -77,7 +78,10 @@ const QJ = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 
 
 function shipSection(s) {
   const cur = L.SHIPS[s.player.ship || 0], next = L.SHIPS[(s.player.ship || 0) + 1];
-  return `<div class="sec">무역선</div><div class="card">
+  const n = E.cartNext(s);
+  return `<div class="sec">수레와 배</div><div class="card">
+    <div class="row"><span class="sp"><b>수레</b> <span class="dim2">${E.cargoCount(s)}/${E.cartCap(s)}칸</span></span>${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : '<span class="gold">가장 큰 수레</span>'}</div>
+    <div class="row" style="margin-top:8px"><b class="sp">무역선</b></div>
     <div class="stat">${cur ? `<b>${esc(cur.name)}</b> · 뱃길 짐칸 +${cur.hold} · 뱃길 ${Math.round((1 - cur.speed) * 100)}% 빠름 · 뱃삯 없음 · 풍랑 ${Math.round((1 - cur.storm) * 100)}% 덜 만남` : '배가 없어 나룻배를 탄다 (뱃삯 40냥).'}</div>
     <div class="dim2">배의 짐칸은 바닷가 도시와 뱃길에서만 쓴다. 짐이 수레보다 많으면 육로로는 못 간다.${(s.player.ship || 0) >= 2 ? ' 전쟁으로 봉쇄된 항구도 뚫고 간다.' : ' 대형 정크부터는 봉쇄된 항구도 뚫는다.'}</div>
     ${next ? `<button style="width:100%;margin-top:8px" class="${L.atBase(s) && L.bLv(s, 'dock') > (s.player.ship || 0) ? 'pri' : ''}" data-act="ship">「${esc(next.name)}」 짓기 ${won(next.cost)}<small style="display:block">짐칸 +${next.hold} · 본거지 조선소 ${(s.player.ship || 0) + 1}단계 필요</small></button>` : '<div class="gold" style="margin-top:6px">가장 큰 배를 가졌다.</div>'}</div>`;
@@ -85,7 +89,7 @@ function shipSection(s) {
 
 function investSection(s, here) {
   const v = s.invest[here] || 0, list = Object.entries(s.invest);
-  return `<div class="sec">도시 투자 · ${esc(CITIES[here].name)}</div><div class="card">
+  return `<div class="card"><b>도시 투자</b>
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
     <div class="dim2">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
     <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
@@ -102,7 +106,7 @@ function trainSection(s) {
 function logSection(s) {
   const lg = s.battleLog || [];
   if (!lg.length) return '';
-  return `<div class="sec">지난 전투</div>${lg.map(r => `<div class="card"><div class="row"><b class="sp">${esc(r.title)}</b><span class="${r.win ? 'gold' : 'up'}">${r.win ? '승리' : '패배'}</span></div><div class="dim2">${E.dateText(r.day)}</div>${rankHtml(r)}</div>`).join('')}`;
+  return `<div class="sec">지난 전투</div>${lg.slice(0, 3).map(r => `<div class="card"><div class="row"><b class="sp">${esc(r.title)}</b><span class="${r.win ? 'gold' : 'up'}">${r.win ? '승리' : '패배'}</span></div><div class="dim2">${E.dateText(r.day)}</div>${rankHtml(r)}</div>`).join('')}`;
 }
 
 // ---------------- 지도 탭: 강적·신화 카드, 자동 사냥 ----------------
@@ -123,24 +127,23 @@ export function huntExtras(h) {
 }
 
 // ---------------- 관청: 출정 건의, 작전, 용병 계약, 큰 전투 ----------------
-export function warCard(w, owner) {
+export const mercButton = (w, owner) => `<button data-act="merc" data-w="${w.id}">용병 계약<small>계약금 ${won(L.MERC.upfront)}, 이길 때마다 ${won(L.MERC.perWin)} · 상대 나라와 덜 틀어짐</small></button>`;
+// 결전 준비: 높은 관직(장수)의 작전 회의 — 보급로 강화·기습
+export function warPlan(w, owner) {
   const s = S();
-  if (!w.side) return `<button style="width:100%;margin-top:6px" data-act="merc" data-w="${w.id}">${esc(fname(owner))}와 용병 계약<small style="display:block">계약금 ${won(L.MERC.upfront)}, 이길 때마다 ${won(L.MERC.perWin)} · 상대 나라와 사이가 덜 나빠진다</small></button>`;
-  if (E.mySide(w) !== owner) return '';
-  let html = '';
-  if (w.merc) html += `<div class="dim2" style="margin-top:6px">용병 계약 중 · 이길 때마다 ${won(L.MERC.perWin)}</div>`;
-  if (!w.bigDone) html += `<button class="warn" style="width:100%;margin-top:8px" data-act="bigwar" data-w="${w.id}" ${w.warMerit >= L.BIG.merit ? '' : 'disabled'}>큰 전투: 대회전${w.warMerit >= L.BIG.merit ? '' : ` (이번 전쟁 공적 ${L.BIG.merit} 필요)`}<small style="display:block">출전 파티, 이어서 대기 용병들이 다섯씩 차례로 세 판. 이긴 판마다 전세가 크게 기운다</small></button>`;
-  if (L.canCommand(s, owner)) {
-    const ready = L.orderReady(s, w);
-    html += `<div class="dim2" style="margin-top:8px">작전 회의 (장수 · 열흘에 한 번${ready ? '' : ` · ${L.GENERAL.orderGap - (s.day - w.orderDay)}일 뒤`})</div>
-      <div class="two"><button data-act="w-supply" data-w="${w.id}" ${ready ? '' : 'disabled'}>보급로 강화<small>${won(L.GENERAL.supply)} · 전세 +10</small></button>
-      <button data-act="w-raid" data-w="${w.id}" ${ready ? '' : 'disabled'}>기습<small>전투 · 이기면 전세 +20</small></button></div>`;
-  }
-  return html;
+  if (!L.canCommand(s, owner)) return '';
+  const ready = L.orderReady(s, w);
+  return `<div class="dim2" style="margin-top:8px">결전 준비 · 작전 회의 (장수 · 열흘에 한 번${ready ? '' : ` · ${L.GENERAL.orderGap - (s.day - w.orderDay)}일 뒤`})</div>
+    <div class="two"><button data-act="w-supply" data-w="${w.id}" ${ready ? '' : 'disabled'}>보급로 강화<small>${won(L.GENERAL.supply)} · 전세 +10</small></button>
+    <button data-act="w-raid" data-w="${w.id}" ${ready ? '' : 'disabled'}>기습<small>전투 · 이기면 전세 +20</small></button></div>`;
+}
+export function bigButton(w) {
+  if (w.bigDone) return '';
+  return `<button class="warn" style="width:100%;margin-top:8px" data-act="bigwar" data-w="${w.id}" ${w.warMerit >= L.BIG.merit ? '' : 'disabled'}>큰 전투: 대회전${w.warMerit >= L.BIG.merit ? '' : ` (이번 전쟁 공적 ${L.BIG.merit} 필요)`}<small style="display:block">출전 파티, 이어서 대기 용병들이 다섯씩 차례로 세 판. 이긴 판마다 전세가 크게 기운다</small></button>`;
 }
 export function officeExtra(owner) {
   const s = S();
-  if (!L.canCommand(s, owner)) return FACTIONS[owner].neutral ? '' : `<div class="dim2" style="margin:6px 12px">관직이 「${esc(RANKS[owner][L.GENERAL.rank])}」에 오르면 이 나라의 장수로 출정을 건의하고 작전 회의를 연다.</div>`;
+  if (!L.canCommand(s, owner)) return FACTIONS[owner].neutral ? '' : `<div class="dim2" style="margin:6px 12px">관직이 「${esc(RANKS[owner][L.GENERAL.rank])}」에 오르면 장수의 특권: 출정 건의와 결전 전 작전 회의.</div>`;
   if (s.wars.length || s.plannedWar) return '';
   const t = L.warTargets(s, owner);
   return `<div class="card"><h4>장수 · 출정 건의</h4><div class="dim2">${esc(fname(owner))}의 장수로 이웃 나라 도시를 치자고 건의한다. 공적 ${L.GENERAL.merit}, 군자금 ${won(L.GENERAL.gold)}. 이레 뒤 출정하고 저절로 참전한다.</div>
@@ -215,7 +218,7 @@ export async function handle(a, el) {
       const ups = Object.entries(r.ups);
       await modal(`<h3>자동 사냥 · ${esc(HUNTS[h].name)}</h3><p>${r.fights}번 싸워 ${r.wins}번 이김 · 경험치 +${r.exp} · ${won(r.gold)}</p>
         ${Object.keys(r.mats).length ? `<p>재료: ${matTxt(r.mats)}</p>` : ''}${r.healCost ? `<p class="dim2">치료비 ${won(r.healCost)}</p>` : ''}
-        ${ups.length ? `<p>${ups.map(([nm, lv]) => `${esc(nm)} Lv${lv}`).join(', ')}</p>` : ''}${r.stop ? `<p class="up">${esc(r.stop)}${r.lost ? ` · 노자 ${won(r.lost)}을 잃었다` : ''}</p>` : ''}${r.boss ? `<p class="up">${HUNTS[h]?.den ? '두령' : '보스'}가 나타났다! 지도의 사냥터 카드에서 도전할 수 있다.</p>` : ''}`);
+        ${ups.length ? `<p>${ups.map(([nm, lv]) => `${esc(nm)} Lv${lv}`).join(', ')}</p>` : ''}${itemsHtml(r.items)}${r.stop ? `<p class="up">${esc(r.stop)}${r.lost ? ` · 노자 ${won(r.lost)}을 잃었다` : ''}</p>` : ''}${r.boss ? `<p class="up">${HUNTS[h]?.den ? '두령' : '보스'}가 나타났다! 지도의 사냥터 카드에서 도전할 수 있다.</p>` : ''}`);
       return true;
     }
     case 'merc': { const w = s.wars.find(x => x.id === +el.dataset.w); if (fail(L.mercJoin(s, w, s.cities[s.player.city].owner))) return true; sfx.coin(); H.render(); return true; }

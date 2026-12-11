@@ -1,7 +1,8 @@
 // 의뢰(배달·서찰·토벌·납품)와 역사 연표 소식, 영웅 사연.
 // 역사는 배경으로만 쓴다: 연표 소식은 시세와 나라 사이 관계에만 영향을 주고, 전쟁을 강제로 일으키지 않는다.
 import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT } from './data.js';
-import { DAILY, BATTLE_HOOKS, log, dateOf, unitById } from './engine.js';
+import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox } from './engine.js';
+import { itemName } from './items.js';
 import { path } from './economy.js';
 
 export const QUEST_MAX = 3;
@@ -39,12 +40,12 @@ function makeOffer(s, from) {
       title: `${CITIES[to].name}에 서찰 전하기`, desc: `${client}의 서찰을 ${CITIES[to].name}까지 전한다. 도착하면 끝난다.` };
   }
   if (kind === 'supply') {
-    const m = pick(['iron', 'hide']), n = ri(4, 9);
+    const m = 'iron', n = ri(5, 12);
     return { id, kind, from, to: from, m, n, client, days: 40, reward: Math.round(MATS[m].price * n * 2.2), merit: ri(3, 5),
       title: `${MATS[m].name} ${n}개 납품`, desc: `${client}에게 ${MATS[m].name} ${n}개를 가져다준다. 대장간에서 사거나 사냥에서 모은다. 이 도시 주점에서 건넨다.` };
   }
   const h = pick(Object.keys(HUNTS)), H = HUNTS[h], n = ri(2, 3);
-  return { id, kind: 'hunt', from, to: H.city, hunt: h, n, prog: 0, client, days: 45, reward: 300 + H.lv0 * 90 * n, merit: ri(4, 8), mats: H.lv0 >= 10 ? { hide: 2 } : { iron: 2 },
+  return { id, kind: 'hunt', from, to: H.city, hunt: h, n, prog: 0, client, days: 45, reward: 300 + H.lv0 * 90 * n, merit: ri(4, 8), mats: { iron: H.lv0 >= 10 ? 3 : 2 },
     title: `${H.name} ${H.den ? '도적' : '요괴·짐승'} ${n}번 토벌`, desc: `${H.name}(${CITIES[H.city].name} 근처)에서 사냥을 ${n}번 이기면 된다. 끝내면 바로 보상을 받는다.` };
 }
 
@@ -81,6 +82,10 @@ function reward(s, q, notes) {
   s.quests.active = s.quests.active.filter(x => x.id !== q.id);
   const text = `의뢰 완료: ${q.title} · ${q.reward.toLocaleString()}냥, 공적 +${q.merit}`;
   log(s, text); notes.push(text);
+  if (Math.random() < 0.25) {   // 의뢰인이 덤으로 나무 상자 (v0.18)
+    const o = {}; const it = openBox(s, 1, o, { src: '의뢰 덤' });
+    notes.push(`의뢰인이 나무 상자를 덤으로 주었다: ${itemName(it)}${o.items?.[0]?.how === 'bag' ? '' : ' (분해됨)'}`);
+  }
 }
 
 // 지금 할 수 있는 의뢰를 마친다. 끝낸 의뢰 문구 목록을 돌려준다.

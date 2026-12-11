@@ -6,10 +6,12 @@ import {
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
-import { runBattle, BV_HOOK } from './battleview.js';
-import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
+import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
+import { claimDaily, dailyHtml } from './daily.js';
+import * as GR from './grade.js';
+import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
-import { watchLeave, connectCloud, wipeSeason } from './storage.js';
+import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
 import * as QU from './quest.js';
@@ -19,6 +21,7 @@ import { cityArtUrl } from './art.js';
 import { traitOf, defaultRow } from './battle.js';
 import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
+import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
 import { TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
@@ -30,7 +33,7 @@ let lastRumor = null;
 let lastTab = null;
 let traveling = false;
 const app = $('#app');
-XT.init({ getS: () => S, render: () => render() });
+XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
 LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit() });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
@@ -46,7 +49,11 @@ function flushNotes() {
   else if (got.length > 1) toast(`업적 ${got.length}개 달성 — ${got.map(a => `「${a.name}」`).join(' ')}`, 4200);
   S.pendingAch = [];
 }
-function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice(0, 3).forEach(n => toast(n.text, 4200)); }
+function showNews(list) {
+  const jp = list.find(n => n.text.startsWith('[대박 기회]'));
+  if (jp) { sfx.bigcoin(); bigText('대박 기회!', jp.text.replace('[대박 기회] ', '').split(' — ')[0]); }
+  list.filter(n => !n.text.startsWith('[업적]')).slice(0, 3).forEach(n => toast(n.text, 4200));
+}
 
 // ---------------- 타이틀 ----------------
 function renderTitle() {
@@ -57,7 +64,6 @@ function renderTitle() {
     <p>조선·명·일본이 맞서는 난세. 장사로 큰돈을 벌고, 영웅과 요괴를 거느려라.</p>
     <div class="btns">
       ${S ? recCard(S) + `<button class="pri" data-act="continue">이어하기</button>` : ''}
-      ${(() => { const o = S?.season ? E.load() : E.loadSeason(); return o ? `<button data-act="title-swap">${o.season ? `시즌 ${o.season.n} 이어하기` : '혼자 하기 이어하기'} <span class="dim2">(${esc(o.player.name)}, ${E.dateText(o.day)})</span></button>` : ''; })()}
       <button class="${S ? '' : 'pri'}" data-act="new">새 게임</button>
       <button data-act="import">백업 코드로 불러오기</button>
       ${ON.signedIn() ? `<span class="dim2"><b class="ok-t">●</b> ${esc(ON.accountName())} 계정으로 로그인됨</span>` : '<button data-act="on-login">구글 로그인 (다른 기기 기록 불러오기)</button>'}
@@ -71,7 +77,7 @@ function recCard(s) {
   const own = st === 'off' ? (s.ownerName ? `주인 ${esc(s.ownerName)} 계정 · 로그인하면 이어서 저장` : '로그인하지 않은 기록')
     : st === 'other' ? `<b class="warn-t">⚠ 다른 계정(${esc(s.ownerName || '알 수 없음')})의 기록 — 지금 계정(${esc(ON.accountName())})으로는 저장되지 않음</b>`
     : `<b class="ok-t">●</b> ${esc(ON.accountName())} 계정의 기록`;
-  return `<div class="card reccard"><div class="row" style="gap:10px;align-items:center">${ON.crestHtml(ON.crestOf(s), true)}<div class="sp" style="text-align:left"><b class="serif" style="font-size:18px">${esc(s.player.name)} 상단</b>${s.season ? ` <span class="tag">${esc(ON.seasonBadge(s))}</span>` : ''}
+  return `<div class="card reccard"><div class="row" style="gap:10px;align-items:center">${ON.crestHtml(ON.crestOf(s), true)}<div class="sp" style="text-align:left"><b class="serif" style="font-size:18px">${esc(s.player.name)} 상단</b>${ON.seasonBadge() ? ` <span class="tag">${esc(ON.seasonBadge())}</span>` : ''}
     <div class="dim2">${FACTIONS[s.player.nation]?.name || ''} · ${E.dateText(s.day)} · ${won(s.player.gold)} · 용병 ${s.units.length}명</div>
     <div class="dim2">${own}</div><div class="dim2">마지막 저장 ${s.savedAt ? new Date(s.savedAt).toLocaleString() : '-'}</div></div></div></div>`;
 }
@@ -82,8 +88,7 @@ function renderCreate() {
   const opt = (key, val, title, sub = '') => `<button class="opt ${d[key] === val ? 'on' : ''}" data-act="draft" data-k="${key}" data-v="${val}"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
   const startCity = { joseon: '한양', ming: '북경', japan: '교토' };
   app.innerHTML = `<section class="create">
-    <h2>${d.season ? `시즌 ${d.season.n} 상단 만들기` : '상단주 만들기'}</h2>
-    ${d.season ? '<p class="dim2">혼자 하던 기록은 그대로 남는다. 모두가 같은 날 시작해 1년 동안 겨룬다.</p>' : ''}
+    <h2>상단주 만들기</h2>
     <h3>이름</h3>
     <input id="nm" maxlength="8" value="${esc(d.name)}" placeholder="이름 (8자까지)" autocomplete="off">
     <h3>출신 나라</h3>
@@ -110,6 +115,26 @@ function idChip() {
   return `<span class="idchip ${st}" data-act="go-friends" title="${esc(tip)}">${ON.crestHtml(ON.crestOf(S))}<b>${esc(S.player.name)}</b>${ic ? `<i>${ic}</i>` : ''}</span>`;
 }
 
+// 따라 하기: 할 곳을 반짝이고(접혀 있으면 펼치고), scroll이면 그 자리로 굴려 준다
+function guideHl(sel, scroll) {
+  let el = null; try { el = document.querySelector('.main ' + sel); } catch (e) { return; }
+  if (!el) { if (scroll) toast('허 행수: "지금 이 화면엔 할 곳이 없네. 조건을 먼저 채워 보게."'); return; }
+  const fold = el.closest('details.fold'); if (fold && !fold.open) fold.open = true;
+  el.classList.add('guide-hl');
+  if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+// 알림 종: 할 일 + 받을 선물 + 최근 소식을 한곳에
+function bellButton() {
+  const n = LV.todoCount() + (ON.giftCount() ? 1 : 0);
+  return `<button class="todo-btn bell ${n ? 'on' : ''}" data-act="bell" aria-label="알림">鐘${n ? ` <b>${n}</b>` : ''}</button>`;
+}
+function openBell() {
+  const g = ON.giftCount();
+  openSheet(`<h3>알림</h3>${g ? `<button class="ti gift" data-act="go-friends"><b>선물</b><span>받을 선물 ${g}개 — 동료 탭</span></button>` : ''}
+    ${LV.todoHtml()}
+    <div class="sec" style="margin:14px 0 4px">최근 소식</div><div class="news">${S.news.slice(0, 12).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('') || '<div class="dim2">아직 없다.</div>'}</div>`);
+}
+
 // 도시 배경음: 조선·명·일본·북방(여진)·남방(류큐·남양·포르투갈)
 const cityMusic = f => 'city_' + ({ joseon: 'joseon', ming: 'ming', japan: 'japan', jurchen: 'north' }[f] || 'south');
 
@@ -128,49 +153,79 @@ function render() {
     <header class="hero">${cityArt(c)}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${S.season ? `<span class="tag" data-act="tab" data-t="company" style="cursor:pointer">${esc(ON.seasonBadge(S))}</span>` : ''}${payChip()}${LV.todoButton()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}${bellButton()}</div></div>
     </header>
-    ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
-    <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
-    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${k === 'company' && (LV.companyAlert() || ON.giftCount()) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
+    ${tut ? `<div class="mentor"><b>허 행수<small>${S.player.tutorial + 1}/${E.TUTORIAL.length}</small></b><span>${esc(tut.text)}${tut.go ? ` <button class="sm pri tutgo" data-act="tut-show">보여 줘</button>` : ''}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
+    <div class="main" data-tab="${tab}${sub}">${subBar()}${TABS[tab].subs[sub][1]()}</div>
+    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main'));
   $('.main').scrollTop = prevScroll;
+  if (tut?.go && tab === tut.go[0] && sub === tut.go[1]) guideHl(tut.go[2], false);
   if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
-  if (S.season) ON.seasonTick(S); else XT.checkEnding();
+  XT.checkEnding();
+  // 업데이트 뒤 처음 켤 때 한 번: 바뀐 곳 안내 (새로 시작한 상단은 건너뛴다)
+  if (!S.player.travel && !$('#modal-wrap:not([hidden])') && seenVer() !== CHANGES.v) {
+    try { localStorage.setItem('cheonsang.seenVer', CHANGES.v); } catch (e) { /* */ }
+    if (S.day > 1) { setTimeout(() => modal(CHANGES.html).then(() => render()), 300); return; }   // 출석·포상은 닫은 뒤에
+  }
+  // 출석 도장: 하루 첫 화면에서 한 번
+  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); setTimeout(() => modal(dailyHtml(S, got)), 400); } }
+  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) {   // 관직 승진 포상 (v0.18)
+    const rr = E.rankRewards(S);
+    const gr = rr.length ? [] : GR.gradeRewards(S);   // 상단 등급이 오르면 큰 연출 (v0.20)
+    if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); setTimeout(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
+      setTimeout(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${gr.map(x => itemsHtml(x.items)).join('')}
+        ${G.next ? `<p class="dim2">다음 등급 「${esc(G.nextName)}」까지 명성 ${G.next - G.fame}. 재산·업적·용병 레벨·도감·보스·탑·관직이 모두 명성이 된다.</p>` : ''}`), 1400); }, 500); }
+    if (rr.length) { E.save(S); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`), 600); }
+  }
 }
 
+const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
+const CHANGES = { v: '0.21', html: `<h3>바뀐 곳 (v0.21)</h3>
+  <p><b>대박 기회</b> — 열흘 남짓마다 「어느 도시에서 며칠 뒤 무엇이 세 배로 뛴다 / 헐값으로 쏟아진다」는 소식이 미리 온다. 지도에 大·廉, 장터에 대박·헐값 표시. 미리 싣고 가면 한몫 크게 잡는다.</p>
+  <p><b>길 위 사건</b> — 상단 행렬 따라가기(하루 단축), 역마(이틀 단축), 장날(길에서 팔기), 소식꾼, 불어난 강, 탈영병, 계절풍, 바다 장터, 암초 등 고르는 사건이 늘었다. 긴 길에선 두 번까지.</p>
+  <p><b>약점</b> — 도적·마적은 돌격, 해적·짐승은 사격, 요괴는 책사에 약하다. 적 카드의 「약」 표시 역할로 치면 1.3배.</p>
+  <p><b>필살기 연계</b> — 다른 용병의 필살기 뒤 2초 안에 이어 쓰면 연계! 단계마다 +20% (넷이면 +60%). 연계할 수 있을 때 카드가 주황으로 빛난다. 함께 싸우기에서 동료와도 이어진다.</p>
+  <p><b>함께 사냥</b> — 함께 싸우기 방에서 「함께 사냥」을 고르면 사냥터 무리와 싸우고, 내 용병이 경험치를 1.5배(인원 보너스까지)로 받는다.</p>
+  <p><b>공동 납품</b> — 한 주에 한 도시·한 상품을 모두 함께 채운다. 납품하면 세금 없이 1.15배로 사 주고, 다 채우면 보탠 사람 모두 돈·인장·장비 상자. 동료 › 함께와 그 도시 장터에 보인다.</p>
+  <p class="dim2">v0.20: 대화·신호·귓속말, 협동 보상 1.5~2배, 인장 상점, 레벨 업 연출, 상단 등급, 따라 하기.</p>` };
+
+// v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
-  market: { icon: '市', name: '시장', render: renderMarket },
-  tavern: { icon: '酒', name: '주점', render: renderTavern },
-  map:    { icon: '圖', name: '지도', render: renderMap },
-  company:{ icon: '團', name: '상단', render: () => SUBS[sub].render() },
-  office: { icon: '官', name: '관청', render: renderOffice },
+  market: { icon: '市', name: '장터', subs: { market: ['시장', renderMarket], tavern: ['주점', renderTavern], house: ['상관', () => LV.renderHouse()] } },
+  map:    { icon: '圖', name: '지도', subs: { map: ['지도', renderMap], challenge: ['도전', () => LV.renderChallenges()] } },
+  party:  { icon: '團', name: '일행', subs: { units: ['용병', renderCompany], smith: ['장비', () => XT.renderSmith()], heal: ['치료', renderTemple] } },
+  friends:{ icon: '友', name: '동료', subs: { friends: ['동료', () => ON.render()] } },
+  office: { icon: '官', name: '관아', subs: { office: ['관청', renderOffice], fame: ['명성', renderRecord] } },
 };
-// 상단 안의 작은 탭
-const SUBS = {
-  units:  { name: '용병', render: renderCompany },
-  smith:  { name: '대장간', render: () => XT.renderSmith() },
-  base:   { name: '본거지', render: () => ON.crestBanner(S) + LV.renderBase() },
-  heal:   { name: '치료', render: renderTemple },
-  record: { name: '기록', render: renderRecord },
-  friends:{ name: '동료', render: () => ON.render() },
-};
-let sub = 'units';
+const subs = {};   // 탭마다 마지막으로 본 작은 탭
+for (const [k, t] of Object.entries(TABS)) subs[k] = Object.keys(t.subs)[0];
+let sub = 'market';
 // 예전 탭 이름도 받아 준다 (할 일 알림 등)
-const ALIAS = { smith: ['company', 'smith'], temple: ['company', 'heal'], heal: ['company', 'heal'], base: ['company', 'base'], record: ['company', 'record'] };
+const ALIAS = { tavern: ['market', 'tavern'], house: ['market', 'house'], shop: ['market', 'house'], base: ['market', 'house'],
+  challenge: ['map', 'challenge'], company: ['party', 'units'], units: ['party', 'units'], smith: ['party', 'smith'], temple: ['party', 'heal'], heal: ['party', 'heal'],
+  record: ['office', 'fame'], fame: ['office', 'fame'], friends: ['friends', 'friends'] };
+function setTab(t, sb) {
+  if (!TABS[t]) return;
+  tab = t; sub = sb && TABS[t].subs[sb] ? sb : subs[t]; subs[t] = sub;
+  if (t !== 'friends') ON.leaveTalk();
+}
 function goTab(t) {
   const a = ALIAS[t];
-  if (a) { tab = a[0]; sub = a[1]; } else if (TABS[t]) tab = t;
+  if (a) setTab(a[0], a[1]); else setTab(t);
   render();
 }
+const subDot = k => (k === 'heal' && S.player.seals.length) || (k === 'units' && LV.companyAlert());
 function subBar() {
-  return `<div class="subtabs">${Object.entries(SUBS).map(([k, x]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${x.name}${(k === 'heal' && S.player.seals.length) || (k === 'friends' && ON.giftCount()) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
+  const list = Object.entries(TABS[tab].subs);
+  return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${nm}${subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
+const tabDot = k => (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge()));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|점포|장비 가방/;
+const FOLD_SHUT = /나라별 관계|특산품 독점|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -197,7 +252,7 @@ function goodTags(c, g) {
   else if (m >= 1.6) t += '<span class="tag rare">귀함</span>';
   if (WAR_BOOM[g] && E.warOf(S, S.cities[c].owner)) t += '<span class="tag war">전쟁특수</span>';
   const ev = S.events.find(e => e.city === c && e.goods[g] && e.start <= S.day && S.day < e.end);
-  if (ev) t += `<span class="tag ev">${ev.goods[g] > 1 ? '귀해짐' : '흔해짐'}</span>`;
+  if (ev) t += ev.jp ? `<span class="tag jp">${ev.jp === 'boom' ? '대박' : '헐값'}</span>` : `<span class="tag ev">${ev.goods[g] > 1 ? '귀해짐' : '흔해짐'}</span>`;
   return t;
 }
 function renderMarket() {
@@ -219,7 +274,7 @@ function renderMarket() {
   return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${XT.destCard()}
+    ${XT.destCard()}${ON.goalCard(S, true)}
     <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">어제 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div>${rows}`;
 }
 
@@ -274,7 +329,7 @@ function renderTavern() {
         ${free ? '<button class="pri sp" data-act="rumor" data-free="1">공짜 소문 듣기</button>' : ''}
         <button class="${free ? '' : 'pri'} sp" data-act="rumor">소문 사기 ${won(E.rumorCost(S))}</button></div>
       <div class="dim2" style="margin-top:6px">소문은 앞으로 터질 시세 변동, 요괴 출현, 전쟁 소식을 먼저 알려 준다.</div></div>
-    ${rivalsHere.length ? `<div class="sec">같은 주막의 상단</div>${rivalsHere.map(R => `<div class="card"><b>${esc(R.name)}</b> ${fTag(R.nation)}<div class="muted">"${esc(R.lines[S.day % R.lines.length])}"</div></div>`).join('')}` : ''}
+    ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
     <div class="dim2" style="margin:4px 12px">어느 주점에나 드물게 떠돌이 장수가 들른다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
@@ -301,17 +356,21 @@ function renderOffice() {
       <div class="row dim2"><span class="sp">${esc(FACTIONS[w.att].name)} (공격)</span><span>${esc(FACTIONS[w.def].name)} (수비)</span></div>
       <div class="prog"><i style="left:0;width:${attP}%;background:${factionColor(w.att)}"></i><i style="left:${attP}%;right:0;background:${factionColor(w.def)}"></i></div>
       <div class="dim2">${S.day - w.start}일째 · 가운데 선을 넘어 끝까지 밀면 승리. 무기·화약·쌀·약재 값이 뛰었다.</div>`;
+    // v0.19 참전 하나로: 고르기(정식 참전·용병 계약) → 임무 → 결전 준비(작전) → 결전
     if (!w.side && (w.att === owner || w.def === owner)) {
       const enemy = w.att === owner ? w.def : w.att;
-      html += `<button class="pri" style="width:100%;margin-top:10px" data-act="join" data-w="${w.id}">${esc(FACTIONS[owner].name)} 편에 참전</button>
-        <div class="dim2" style="margin-top:4px">참전하면 ${esc(FACTIONS[enemy].name)} 도시의 세금이 무거워진다.</div>`;
+      html += `<div class="dim2" style="margin-top:10px">참전 방식을 고른다</div><div class="two">
+        <button class="pri" data-act="join" data-w="${w.id}">정식 참전<small>공적이 크다 · ${esc(FACTIONS[enemy].name)} 세금이 무거워짐</small></button>
+        ${LV.mercButton(w, owner)}</div>`;
     } else if (w.side && E.mySide(w) === owner) {
-      html += `<div class="muted" style="margin-top:8px">참전 중 · 이번 전쟁 공적 ${w.warMerit}</div>
+      html += `<div class="muted" style="margin-top:8px">${w.merc ? '용병 계약으로 ' : ''}참전 중 · 이번 전쟁 공적 ${w.warMerit}</div>
         <div class="two"><button data-act="mission" data-w="${w.id}">전투 임무<small>하루 · 공적 +12</small></button>
         <button data-act="supply" data-w="${w.id}">군수품 납품<small>시세보다 15% 비싸게</small></button></div>
-        ${!w.siegeDone ? `<button class="warn" style="width:100%;margin-top:8px" data-act="siege" data-w="${w.id}" ${w.warMerit < 20 ? 'disabled' : ''}>${w.side === 'att' ? '공성전' : '수성전'}: 적장과 결전${w.warMerit < 20 ? ' (공적 20 필요)' : ''}</button>` : ''}`;
+        ${LV.warPlan(w, owner)}
+        ${!w.siegeDone ? `<button class="warn" style="width:100%;margin-top:8px" data-act="siege" data-w="${w.id}" ${w.warMerit < 20 ? 'disabled' : ''}>${w.side === 'att' ? '공성전' : '수성전'}: 적장과 결전${w.warMerit < 20 ? ' (공적 20 필요)' : ''}</button>` : ''}
+        ${LV.bigButton(w)}`;
     } else if (w.side) html += `<div class="muted" style="margin-top:8px">${esc(FACTIONS[E.mySide(w)].name)} 편으로 참전 중. 그 나라 관청에서 임무를 받는다.</div>`;
-    html += LV.warCard(w, owner) + '</div>';
+    html += '</div>';
   }
   const pw = S.plannedWar;
   if (pw && pw.known) html += `<div class="card war"><b>소문</b> · ${esc(jo(FACTIONS[pw.att].name, '이', '가'))} ${esc(CITIES[pw.city].name)} 침공을 준비 중. 무기와 화약을 미리 사 두면 큰돈이 된다.</div>`;
@@ -356,9 +415,10 @@ function renderMap() {
     return `<path class="${sea ? 'sea-route' : ''}" d="${d}" fill="none" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
   // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
+  const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
-    return `<g class="city" data-act="city" data-c="${id}">
+    return `<g class="city ${adj.includes(id) ? 'adj' : ''}" data-act="city" data-c="${id}">
       <circle cx="${C.x}" cy="${C.y}" r="22" fill="transparent"/>
       ${id === here ? `<circle class="here-ring" cx="${C.x}" cy="${C.y}" r="12" fill="none" stroke="#f1cf7a" stroke-width="2"/><circle cx="${C.x}" cy="${C.y}" r="15" fill="none" stroke="#f1cf7a" stroke-width="3" filter="url(#glow)"/>` : ''}
       ${adj.includes(id) ? `<circle cx="${C.x}" cy="${C.y}" r="14" fill="none" stroke="#f1cf7a" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
@@ -368,6 +428,7 @@ function renderMap() {
       ${(() => { const nm = C.name + (adj.includes(id) ? dayOf(id) : ''), w = nm.replace(/ /g, '').length * 11.5 + (nm.includes('일') ? 2 : 6), west = C.lab === 'w', tx = west ? C.x - 13 : C.x, ty = west ? C.y + 4 : C.y + 23;
         return `<rect x="${west ? tx - w + 3 : tx - w / 2}" y="${ty - 11}" width="${w}" height="15" rx="4" fill="#0b0806" opacity=".55"/><text x="${tx}" y="${ty}" text-anchor="${west ? 'end' : 'middle'}" font-size="11.5" fill="#f3e7cf" stroke="#0b0806" stroke-width="2.5">${esc(C.name)}${nm !== C.name ? `<tspan fill="#f1cf7a" font-size="10">${esc(nm.slice(C.name.length))}</tspan>` : ''}</text>`; })()}
       ${w ? `<text x="${C.x + 14}" y="${C.y - 10}" font-size="15">⚔</text>` : ''}
+      ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;
   }).join('');
   const nearHunt = Object.entries(HUNTS).filter(([, H]) => H.city === here);
@@ -393,8 +454,7 @@ function renderMap() {
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
-    ${LV.renderChallenges()}
-    <div class="sec">최근 소식</div><div class="news">${S.news.slice(0, 10).map(n => `<div><small>${E.dateText(n.day)}</small>${esc(n.text)}</div>`).join('')}</div>`;
+    <div class="dim2" style="margin:8px 12px">시련의 탑·주간 강적·신화 보스는 위의 「도전」에 있다.</div>`;
 }
 
 function openCity(id) {
@@ -482,6 +542,7 @@ function codexSection() {
   const oth = others.map(t => `<div class="ucard r${UNITS[t].rarity} ${S.collection[t] ? '' : 'no'}">${portrait(t, UNITS[t])}<div class="cap" style="font-size:10px">${esc(S.collection[t] ? UNITS[t].name : '???')}</div></div>`).join('');
   return `<div class="sec">용병 도감 ${filled}/${total}</div>
     <div class="dim2" style="margin:0 12px 6px">병종마다 일반 · 정예 · 영웅 · 전설 네 칸. 전설 5명이면 「열전」, 모두 채우면 「천하 인물지」 업적.</div>
+    <a class="btnlink" style="margin:0 12px 8px" href="gallery.html" target="_blank" rel="noopener">장수 그림첩 열기 (그림·능력치 모아 보기)</a>
     <div class="codex">${rows}</div><div class="sec" style="font-size:13px">떠돌이 장수와 전설 요괴</div><div class="col-grid">${oth}</div>
     ${bestiarySection()}`;
 }
@@ -515,7 +576,7 @@ function renderCompany() {
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
   return `<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${roleBar(party)}
     <div class="row" style="margin:0 12px 6px;gap:6px"><span class="dim2 sp">센 용병을 방패·의원·책사부터 고르게 채운다</span><button class="sm" data-act="autoparty">자동 편성</button></div>
-    ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (상단 › 동료)</div>` : ''}
+    ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (동료 탭)</div>` : ''}
     <div class="presets">${Object.entries(E.PRESETS).map(([k, nm]) => { const p = S.presets?.[k];
       return `<div class="pre"><b>${nm} <span class="dim2">${p ? `${p.length}명` : '빈 칸'}</span></b><div class="prb"><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>적용</button><button class="sm" data-act="pre-save" data-k="${k}">저장</button></div></div>`; }).join('')}</div>${unitGrid(party)}
     ${bondSection(party)}
@@ -523,21 +584,28 @@ function renderCompany() {
       <div class="chips">정렬 ${chips(SORTS, listSort, 'lsort')}</div><div class="chips">보기 ${chips(FILTERS, listFilter, 'lfilter')}</div>
       ${bench.length ? unitGrid(bench) : '<div class="empty">조건에 맞는 용병이 없다.</div>'}` : ''}
     <div class="dim2" style="margin:6px 12px">카드를 누르면 출전 교체, 전직, 내보내기. 월 급료 합계 ${won(E.monthlyWage(S))} (매달 1일).</div>
-    ${XT.caravanSection()}${XT.shopsSection()}`;
+    ${LV.renderTrain()}`;
+}
+function gradeCard() {
+  const G = GR.gradeOf(S), parts = GR.fameParts(S);
+  return `<div class="card grade"><div class="row"><span class="sp"><span class="dim2">상단 등급 ${G.g + 1}/${GR.GRADES.length}</span><br><b class="serif" style="font-size:19px">${esc(G.name)}</b></span><span class="num gold">명성 ${G.fame.toLocaleString()}</span></div>
+    <div class="bar" style="margin-top:6px"><i style="width:${Math.round(G.pct * 100)}%"></i></div>
+    <div class="dim2" style="margin-top:4px">${G.next ? `다음 「${esc(G.nextName)}」까지 ${(G.next - G.fame).toLocaleString()} · 오를 때마다 포상 상자` : '가장 높은 등급이다.'}</div>
+    <div class="gparts">${parts.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div></div>`;
 }
 function renderRecord() {
   const rank = E.ranking(S);
-  return `${XT.goalCard()}${LV.renderLog()}
+  const nAch = ACHIEVEMENTS.filter(a => S.player.ach[a.id] !== undefined).length;
+  return `${ON.crestBanner(S)}${gradeCard()}${XT.goalCard()}
     <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
-    ${codexSection()}
-    <div class="sec">업적과 칭호</div>
+    <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
     <div class="grid-ach">${ACHIEVEMENTS.map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}</div>
+    ${codexSection()}${LV.renderLog()}
     <div class="sec">설정</div>
     <div class="card" style="display:grid;gap:8px">
       <div class="two" style="margin:0"><button data-act="bgm">배경음 ${bgmOn() ? '켜짐' : '꺼짐'}</button><button data-act="mute">효과음 ${isMuted() ? '꺼짐' : '켜짐'}</button></div>
       <button data-act="fullscreen">전체 화면 ${fsWanted() ? '항상 켜짐' : '꺼짐'}</button>
       ${fsSupported() ? '' : '<div class="dim2">이 브라우저는 전체 화면을 지원하지 않는다. 아이폰은 공유 → 홈 화면에 추가로 설치해 열면 주소창 없이 실행된다.</div>'}
-      <a class="btnlink" href="gallery.html" target="_blank" rel="noopener">장수 도감 열기 (그림·능력치 모아 보기)</a>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
       <button class="warn" data-act="reset">처음부터 새로 하기</button>
@@ -611,8 +679,8 @@ function openUnit(uid) {
       <div class="upbox"><div class="uplab">필살기 「${SKILLS[sk].name}」</div>${skillText(sk)}</div>
       <div class="upbox"><div class="uplab">특성 「${TRAITS[tk].name}」${tr ? '' : ` <span class="dim2">Lv${TRAIT_LEVEL}에 깨우침</span>`}</div>${TRAITS[tk].desc}</div>
       <div class="upbox"><div class="uplab">이 역할이 여는 부대 편성</div>${myForms.map(F => `<div class="stat"><b>${F.name}</b> (${Object.entries(F.need).map(([k, n]) => `${ROLES[k].name} ${n}`).join('·')}) — ${F.desc}</div>`).join('')}</div>`,
-    gear: () => `${['w', 'a', 'r'].map(k => { const it = u.eq?.[k], ax = SM.affixLine(u, k);
-        return `<div class="upbox"><div class="uplab">${{ w: '무기', a: '갑옷', r: '장신구' }[k]}</div><b>${esc(SM.eqName(u, k))}</b>
+    gear: () => `${['w', 'h', 'a', 'r'].map(k => { const it = u.eq?.[k], ax = SM.affixLine(u, k);
+        return `<div class="upbox"><div class="uplab">${{ w: '무기', h: '투구', a: '갑옷', r: '장신구' }[k]}</div><div class="row">${itemIcon(it ? { slot: k, ...it } : null, 'sm')}<b>${it ? gradeName({ slot: k, ...it }) : esc(SM.eqName(u, k))}</b></div>
         ${it ? `<div class="stat">${SM.bonusText(u, k)}</div>${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}` : '<div class="dim2">비어 있음</div>'}</div>`; }).join('')}
       ${XT.setCard(u)}`,
     story: () => `${(() => { const tl = (u.legend && LEGEND_FORM[u.tid]?.tale) || QU.taleFor(u.tid); return tl ? `<div class="upbox tale">${esc(tl)}</div>` : path ? '' : '<div class="dim2">전해지는 이야기가 없다.</div>'; })()}${path}`,
@@ -689,7 +757,7 @@ async function travelLoop() {
     if (res.arrived) break;
   }
   traveling = false;
-  tab = 'market';
+  setTab('market', 'market');
   render();
   toast(`${CITIES[S.player.city].name}에 도착했다.`);
   const wd = S.cities[S.player.city].tavern.find(o => o.wander);
@@ -729,19 +797,19 @@ document.addEventListener('click', async ev => {
   if (await ON.handle(a, el)) return;
   switch (a) {
     case 'continue': render(); break;
-    case 'title-swap': { if (S) E.save(S); S = S?.season ? E.load() : E.loadSeason(); tab = 'market'; render(); break; }
     case 'title': renderTitle(); break;
     case 'new': draft = { name: '', nation: 'joseon', gender: 'm', job: 'sword', perk: 'haggle' }; renderCreate(); break;
     case 'draft': draft[el.dataset.k] = el.dataset.v; renderCreate(); break;
     case 'start':
       if (!draft.name) { toast('이름을 지어 주세요'); $('#nm').focus(); break; }
       if (S) E.save(S);   // 시즌 상단을 만들 때도 지금 기록은 저장해 둔다
-      S = E.newGame(draft); S.bornAt = Date.now(); if (ON.myUid()) { S.owner = ON.myUid(); S.ownerName = ON.accountName(); } if (draft.season) { S.season = draft.season; E.save(S); ON.flush(); } tab = 'market'; sfx.gong(); render();
+      S = E.newGame(draft); S.bornAt = Date.now(); if (ON.myUid()) { S.owner = ON.myUid(); S.ownerName = ON.accountName(); } setTab('market', 'market'); sfx.gong(); render();
       await modal(`<h3>상단을 열다</h3><p>${E.dateText(0)}, ${esc(jo(draft.name, '은', '는'))} ${esc(CITIES[S.player.city].name)}에서 3,000냥과 용병 한 명으로 상단을 열었다.</p><p class="muted">스승 허 행수가 처음 몇 걸음을 안내해 준다.</p>`);
       break;
-    case 'tab': tab = el.dataset.t; sfx.tap(); render(); break;
-    case 'go-friends': tab = 'company'; sub = 'friends'; sfx.tap(); render(); ON.onOpen(); break;
-    case 'sub': sub = el.dataset.k; sfx.tap(); render(); if (sub === 'friends') ON.onOpen(); break;
+    case 'tab': setTab(el.dataset.t); sfx.tap(); render(); if (tab === 'friends') ON.onOpen(); break;
+    case 'bell': sfx.tap(); openBell(); break;
+    case 'go-friends': closeSheet(); setTab('friends'); sfx.tap(); render(); ON.onOpen(); break;
+    case 'sub': setTab(tab, el.dataset.k); sfx.tap(); render(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
     case 'q': {
@@ -829,6 +897,7 @@ document.addEventListener('click', async ev => {
     case 'foe': openFoe(el.dataset.e); break;
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
     case 'payinfo': { const w = E.monthlyWage(S); toast(`${E.paydayIn(S)}일 뒤 용병 급료 ${jo(won(w), "이", "가")} 나간다.${S.player.gold < w ? ` ${won(w - S.player.gold)} 모자란다. 모자라면 용병들이 투덜댄다.` : ''}`); break; }
+    case 'tut-show': { const t = E.TUTORIAL[S.player.tutorial]; if (!t?.go) break; sfx.tap(); setTab(t.go[0], t.go[1]); render(); guideHl(t.go[2], true); break; }
     case 'tut-end': S.player.tutorial = E.TUTORIAL.length; sfx.tap(); commit(); render(); toast('허 행수: "그럼 이제 혼자 해 보게."'); break;
     case 'utab': uTab = el.dataset.t; sfx.tap(); openUnit(+el.dataset.u); break;
     case 'row': {
@@ -897,7 +966,7 @@ document.addEventListener('click', async ev => {
       const u = E.unitById(S, +el.dataset.u);
       const ok = await modal(`<h3>내보내기</h3><p>${esc(jo(E.unitName(S, u), '을', '를'))} 내보낼까? 되돌릴 수 없다. 끼고 있던 장비는 가방으로 온다.</p>`, [{ label: '내보낸다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
       if (!ok) break;
-      const hadEq = ['w', 'a', 'r'].some(k => u.eq?.[k]);
+      const hadEq = ['w', 'h', 'a', 'r'].some(k => u.eq?.[k]);
       const lost = E.dismiss(S, u.uid); closeSheet(); render();
       if (hadEq) toast(lost ? `가방이 가득 차 장비 ${lost}개를 잃었다.` : '장비는 대장간 가방에 넣어 두었다.');
       break;
@@ -918,13 +987,12 @@ document.addEventListener('click', async ev => {
       const ta = $('#code'); let val = '';
       ta.oninput = () => { val = ta.value; };
       if (await p !== 'go') break;
-      try { S = E.importCode(val); tab = 'market'; E.save(S); render(); toast('불러왔다.'); } catch (e) { toast('코드가 올바르지 않다.'); }
+      try { S = E.importCode(val); setTab('market', 'market'); E.save(S); render(); toast('불러왔다.'); } catch (e) { toast('코드가 올바르지 않다.'); }
       break;
     }
     case 'reset': {
       const ok = await modal('<h3>처음부터</h3><p>지금 게임이 지워진다. 백업 코드를 먼저 만들어 두는 것이 좋다.</p>', [{ label: '지우고 새로 하기', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
       if (!ok) break;
-      if (S?.season) { wipeSeason(); S = E.load(); toast('시즌 기록을 지웠다. 혼자 하기 기록으로 돌아왔다.'); if (S) render(); else renderTitle(); break; }
       E.wipe(); S = null; renderTitle(); break;
     }
   }
@@ -974,7 +1042,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 renderTitle();
 watchLeave(() => S);
 BV_HOOK.crest = s => ON.crestHtml(ON.crestOf(s));
-ON.init({ runBattle, newSeasonChar: season => { if (S) E.save(S); draft = { name: S?.player.name || '', nation: 'joseon', gender: S?.player.gender || 'm', job: 'sword', perk: 'haggle', season }; renderCreate(); }, getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
+ON.init({ runBattle, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

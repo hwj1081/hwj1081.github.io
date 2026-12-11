@@ -2,9 +2,9 @@
 // rollRoad(s)가 사건을 고르고, 화면이 선택지를 보여 준 뒤 choose(s, ev, i)로 결과를 얻는다.
 // 결과: { text, fight?: 적 목록, title?, after?(s, win) → 글 }
 import { GOODS, CITIES, toOldLv } from './data.js';
-import { partyUnits, unitStats, avgLevel, cargoCount, cartCap, log, regionFoes } from './engine.js';
+import { partyUnits, unitStats, avgLevel, cargoCount, cartCap, log, regionFoes, buyRumor, unitName } from './engine.js';
 
-export const ROAD_CHANCE = 0.15;   // 사건이 없던 날 하루마다 이 확률, 한 번 길에 한 번까지
+export const ROAD_CHANCE = 0.2;    // 사건이 없던 날 하루마다 이 확률. 한 길에 한 번, 닷새 넘는 길은 두 번까지 (v0.21)
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -105,11 +105,89 @@ const LAND = [
     choices: [
       { label: () => '굴로 들어간다',
         run: s => ({ text: '굴의 주인이 으르렁거리며 일어섰다!', title: '짐승 굴', fight: regionFoes(s, 'beast', ri(2, 3), 1),
-          after: (s, win) => { if (!win) return ''; s.player.mats.hide = (s.player.mats.hide || 0) + 2; const g = 300 + lvl(s) * 40; s.player.gold += g; return `보따리에서 ${won(g)}을 찾고, 가죽 2장도 얻었다.`; } }) },
+          after: (s, win) => { if (!win) return ''; s.player.mats.iron = (s.player.mats.iron || 0) + 2; const g = 300 + lvl(s) * 40; s.player.gold += g; return `보따리에서 ${won(g)}을 찾고, 쇠가죽 2장도 얻었다.`; } }) },
       { label: () => '돌아간다', run: () => ({ text: '발자국을 피해 멀찍이 돌아갔다.' }) },
     ],
   },
 ];
+
+// v0.21 새 사건: 길을 줄이는 선택, 길 위의 장사, 소식
+LAND.push(
+  {
+    id: 'convoy', title: '큰 상단 행렬',
+    text: () => '노새 수십 마리를 끄는 큰 상단이 같은 길을 간다. 길잡이가 "삯을 내면 지름길로 함께 가자"고 한다.',
+    ok: s => s.player.travel.left >= 2,
+    choices: [
+      { label: () => '삯을 내고 따라간다 (150냥, 하루 단축)', ok: s => s.player.gold >= 150,
+        run: s => { s.player.gold -= 150; s.player.travel.left--; return { text: '길잡이를 따라 샛길로 빠져 하루를 벌었다. 덩치 큰 행렬이라 도적도 얼씬 못 했다.' }; } },
+      { label: () => '우리 걸음대로 간다', run: () => ({ text: '행렬은 먼지를 일으키며 앞서 나갔다.' }) },
+    ],
+  },
+  {
+    id: 'posthorse', title: '역참',
+    text: s => `역참에 빠른 말이 남아 있다. 역졸이 웃돈을 주면 짐째 실어 나르겠다고 한다. (${won(postFee(s))})`,
+    ok: s => s.player.travel.left >= 3,
+    choices: [
+      { label: s => `말을 빌린다 (${won(postFee(s))}, 이틀 단축)`, ok: s => s.player.gold >= postFee(s),
+        run: s => { s.player.gold -= postFee(s); s.player.travel.left -= 2; return { text: '역마를 갈아타며 내달려 이틀을 줄였다.' }; } },
+      { label: () => '그냥 걷는다', run: () => ({ text: '역참 우물에서 물만 한 바가지 얻어 마셨다.' }) },
+    ],
+  },
+  {
+    id: 'marketday', title: '고을 장날',
+    text: s => { const g = s._roadGood; return `지나는 고을에 장이 섰다. 장꾼이 수레의 ${GOODS[g].name}을 보고 "개당 ${won(s._roadPrice)}에 사겠소" 한다.`; },
+    ok: s => Object.keys(s.player.cargo).some(g => s.player.cargo[g].q > 0),
+    prep: s => { const gs = Object.keys(s.player.cargo).filter(g => s.player.cargo[g].q > 0); const g = gs.reduce((a, b) => GOODS[b].base > GOODS[a].base ? b : a); s._roadGood = g;
+      s._roadPrice = Math.round(Math.max(GOODS[g].base * 1.15, s.player.cargo[g].cost * 1.12)); },
+    choices: [
+      { label: s => `${Math.min(10, s.player.cargo[s._roadGood].q)}개 판다 (${won(s._roadPrice * Math.min(10, s.player.cargo[s._roadGood].q))})`,
+        run: s => { const it = s.player.cargo[s._roadGood], q = Math.min(10, it.q); it.q -= q; if (!it.q) delete s.player.cargo[s._roadGood]; s.player.gold += s._roadPrice * q;
+          return { text: `장꾼에게 ${q}개를 넘기고 ${won(s._roadPrice * q)}을 받았다.` }; } },
+      { label: () => '도착해서 판다', run: () => ({ text: '장 구경만 하고 지나갔다.' }) },
+    ],
+  },
+  {
+    id: 'informant', title: '객주 소식꾼',
+    text: () => '주막 마루에 앉은 소식꾼이 귓속말을 건넨다. "요즘 장삿길에 큰 소문이 있는데, 술 한 상만 내시구려."',
+    choices: [
+      { label: () => '술상을 낸다 (80냥)', ok: s => s.player.gold >= 80,
+        run: s => { s.player.gold -= 80; const r = buyRumor(s, true); return { text: `소식꾼: "${r.text}"` }; } },
+      { label: () => '됐소', run: () => ({ text: '소식꾼은 다른 손님을 찾아 자리를 옮겼다.' }) },
+    ],
+  },
+  {
+    id: 'flood', title: '불어난 강',
+    text: () => '밤새 비가 와 강물이 불었다. 사공이 "웃돈을 주면 지금 건네 드리리다, 짐이 젖을 수는 있소" 한다.',
+    choices: [
+      { label: () => '물이 빠질 때까지 기다린다 (하루 늦어짐)', run: s => { s.player.travel.left++; return { text: '하루를 강가에서 쉬었다. 일행이 푹 쉬었다.' + (healAll(s, 0.3), '') }; } },
+      { label: () => '웃돈을 주고 건넌다 (120냥)', ok: s => s.player.gold >= 120,
+        run: s => { s.player.gold -= 120; const gs = Object.keys(s.player.cargo).filter(g => s.player.cargo[g].q > 0);
+          if (gs.length && Math.random() < 0.35) { const g = pick(gs), it = s.player.cargo[g], q = Math.max(1, Math.round(it.q * 0.15)); it.q -= q; if (!it.q) delete s.player.cargo[g]; return { text: `건너다 배가 기우뚱해 ${GOODS[g].name} ${q}개가 떠내려갔다.` }; }
+          return { text: '사공이 솜씨 좋게 물살을 타 무사히 건넜다.' }; } },
+    ],
+  },
+  {
+    id: 'deserters', title: '탈영병',
+    text: () => '굶주린 탈영병 몇이 길을 막고 "먹을 것만 주면 해치지 않겠다"고 한다.',
+    choices: [
+      { label: () => '양식을 나눠 준다 (200냥)', ok: s => s.player.gold >= 200,
+        run: s => { s.player.gold -= 200; merit(s, 10); return { text: '탈영병들은 고개를 숙이고 고향으로 돌아가겠다고 했다. 소문이 관아에 닿았다. (공적 +10)' }; } },
+      { label: () => '물리친다',
+        run: s => ({ text: '"그럼 가진 걸 다 내놓아라!"', title: '탈영병', fight: regionFoes(s, 'thief', Math.min(4, s.party.length), 0),
+          after: (s, win) => win ? (s.player.mats.iron = (s.player.mats.iron || 0) + 2, '버리고 간 갑옷에서 쇠가죽 2장을 벗겨 냈다.') : '' }) },
+    ],
+  },
+  {
+    id: 'monk', title: '탁발승',
+    text: () => '고갯길에서 탁발승이 목탁을 두드린다. "시주하시면 길이 편안하리다."',
+    choices: [
+      { label: () => '시주한다 (50냥)', ok: s => s.player.gold >= 50,
+        run: s => { s.player.gold -= 50; healAll(s, 0.5); const u = partyUnits(s)[0]; return { text: `스님이 ${u ? unitName(s, u) : '일행'}의 어깨를 두드리며 염불을 외웠다. 몸이 한결 가볍다. (일행 체력 회복)` }; } },
+      { label: () => '합장만 한다', run: () => ({ text: '스님은 웃으며 길을 비켜 주었다.' }) },
+    ],
+  },
+);
+const postFee = s => Math.max(200, Math.round(avgLevel(s) * 12 / 10) * 10 + 150);
 
 const SEA = [
   {
@@ -165,12 +243,46 @@ const SEA = [
   },
 ];
 
+SEA.push(
+  {
+    id: 'monsoon', title: '계절풍',
+    text: () => '등 뒤에서 센 바람이 분다. 사공들이 노를 더 저으면 하루를 벌 수 있다며 품삯을 청한다.',
+    ok: s => s.player.travel.left >= 2,
+    choices: [
+      { label: () => '품삯을 준다 (180냥, 하루 단축)', ok: s => s.player.gold >= 180, run: s => { s.player.gold -= 180; s.player.travel.left--; return { text: '사공들이 신나게 노를 저어 하루 일찍 닿게 되었다.' }; } },
+      { label: () => '바람에 맡긴다', run: () => ({ text: '돛만으로도 배는 순조롭게 나아갔다.' }) },
+    ],
+  },
+  {
+    id: 'seamarket', title: '바다 위 장터',
+    text: s => `작은 배들이 모여 물건을 사고판다. ${GOODS[s._roadGood].name}을 개당 ${won(s._roadPrice)}에 판다는 배가 있다.`,
+    prep: s => { const g = pick(Object.keys(GOODS).filter(x => GOODS[x].base >= 40)); s._roadGood = g; s._roadPrice = Math.max(1, Math.round(GOODS[g].base * 0.75)); },
+    choices: [
+      { label: s => `10개 산다 (${won(s._roadPrice * 10)})`, ok: s => room(s) >= 10 && s.player.gold >= s._roadPrice * 10,
+        run: s => { s.player.gold -= s._roadPrice * 10; addCargo(s, s._roadGood, 10, s._roadPrice); return { text: `${GOODS[s._roadGood].name} 10개를 실었다.` }; } },
+      { label: () => '지나간다', run: () => ({ text: '장터 배들이 뒤로 멀어졌다.' }) },
+    ],
+  },
+  {
+    id: 'reef', title: '암초 지대',
+    text: () => '물길이 좁아지고 바위가 이빨처럼 솟아 있다. 바깥으로 돌면 하루가 더 걸린다.',
+    choices: [
+      { label: () => '바깥으로 돈다 (하루 늦어짐)', run: s => { s.player.travel.left++; return { text: '돌아가는 길이었지만 배는 무사했다.' }; } },
+      { label: () => '사이로 빠져나간다',
+        run: s => { if (Math.random() < 0.3) { const l = Math.min(s.player.gold, Math.round(s.player.gold * 0.04 / 10) * 10 + 100); s.player.gold -= l; return { text: `배 밑이 긁혀 수리비로 ${won(l)}이 들었다.` }; } return { text: '사공의 솜씨로 바위 사이를 미끄러지듯 빠져나갔다.' }; } },
+    ],
+  },
+);
+
 export function rollRoad(s) {
   const t = s.player.travel;
-  if (!t || t.ev || t.left <= 0 || Math.random() >= ROAD_CHANCE) return null;
-  const pool = (t.sea ? SEA : LAND).filter(e => !e.ok || e.ok(s));
+  const cap = t?.total >= 5 ? 2 : 1, n = t?.evs || (t?.ev ? 1 : 0);
+  if (!t || n >= cap || t.left <= 0 || Math.random() >= ROAD_CHANCE) return null;
+  const seen = t.seen || [];
+  const pool = (t.sea ? SEA : LAND).filter(e => !seen.includes(e.id) && (!e.ok || e.ok(s)));
+  if (!pool.length) return null;
   const ev = pick(pool);
-  t.ev = ev.id;
+  t.ev = ev.id; t.evs = n + 1; t.seen = [...seen, ev.id];
   ev.prep?.(s);
   return ev;
 }

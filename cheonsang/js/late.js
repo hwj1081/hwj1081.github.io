@@ -5,6 +5,7 @@
 // - 편의: 자동 반복 사냥, 할 일 알림판
 import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, shiftLv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT } from './data.js';
 import * as E from './engine.js';
+import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
 import { ensureQuests } from './quest.js';
 
@@ -69,6 +70,7 @@ function towerAfter(s, win, out) {
     const R = towerReward(n); T.claimed = n;
     s.player.gold += R.gold; addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
     (out.notes ??= []).push(`${n}층 첫 돌파 보상: ${won(R.gold)}, 영석 ${R.spirit}${R.star ? `, 천외운철 ${R.star}` : ''}`);
+    E.openBox(s, n >= 50 ? 3 : 2, out, { src: `${n}층 보상 상자` });
   }
   if (n >= 30) E.unlock(s, 'tower30');
 }
@@ -115,6 +117,7 @@ function weeklyAfter(s, win, ctx, out) {
     const R = weeklyReward(W, W.got); W.got++;
     s.player.gold += R.gold; if (R.spirit) addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
     notes.push(`${WEEKLY.tiers[W.got - 1]}% 보상: ${won(R.gold)}${R.spirit ? `, 영석 ${R.spirit}` : ''}${R.star ? `, 천외운철 ${R.star}` : ''}`);
+    if (W.got >= 3) E.openBox(s, W.got === 4 ? 3 : 2, out, { ilv: W.lv, src: `강적 ${WEEKLY.tiers[W.got - 1]}% 상자` });
   }
   if (win) E.unlock(s, 'weekly');
 }
@@ -145,14 +148,18 @@ function mythicAfter(s, k, out) {
     addMat(s, 'star', 3); s.player.gold += 50000; out.gold += 50000;
     notes.push(`${ENEMIES[k].name}${josa(ENEMIES[k].name, '을', '를')} 처음 쓰러뜨렸다! 50,000냥, 천외운철 3개.`);
     if (ck && E.toBag(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`신화 장신구 「${CHARMS[ck].name}」을 얻었다!`);
-  } else { addMat(s, 'star', 1); s.player.gold += 10000; out.gold += 10000; notes.push('천외운철 1개와 10,000냥을 얻었다.'); }
+    if (UNIQUE_BY_BOSS[k]) E.gainItem(s, makeItem({ uq: UNIQUE_BY_BOSS[k], ilv: MYTHIC[k].lv, nat: '_' }), out, '신화의 명품');
+  } else {
+    addMat(s, 'star', 1); s.player.gold += 20000; out.gold += 20000; notes.push('천외운철 1개와 20,000냥을 얻었다.');
+    E.openBox(s, 3, out, { ilv: MYTHIC[k].lv, uqFrom: k, src: '신화의 금 상자' });
+  }
   E.unlock(s, 'mythic');
   if (Object.keys(MYTHIC).every(x => s.mythic[x])) E.unlock(s, 'mythic_all');
 }
 
 // 전설 장비 세트 업적
 function checkLegendSet(s) {
-  if (s.units.some(u => u.eq?.w?.tier >= 4 && u.eq?.a?.tier >= 4 && CHARMS[u.eq?.r?.kind]?.legend)) E.unlock(s, 'legend_set');
+  if (s.units.some(u => (u.eq?.w?.g ?? u.eq?.w?.tier) >= 4 && (u.eq?.a?.g ?? u.eq?.a?.tier) >= 4 && CHARMS[u.eq?.r?.kind]?.legend)) E.unlock(s, 'legend_set');
 }
 
 // ======================= 본거지 =======================
@@ -345,6 +352,7 @@ export function autoHunt(s, h, n, { heal = true } = {}) {
     if (!win) { r.stop = `${i + 1}번째 싸움에서 졌다`; r.lost = out.lost; break; }
     r.wins++; r.exp += out.exp; r.gold += out.gold;
     for (const [m, k] of Object.entries(out.mats || {})) r.mats[m] = (r.mats[m] || 0) + k;
+    if (out.items) (r.items ??= []).push(...out.items);
     for (const u of out.ups) r.ups[u.name] = u.lv;
     // 보스가 나타나도 멈추지 않고 남은 판을 다 싸운다. 끝난 뒤 알려 준다
     if (E.bossAvailable(s, h)) r.boss = true;
@@ -357,11 +365,11 @@ export function todos(s) {
   ensure(s);
   const L = [], here = s.player.city;
   const ready = s.units.filter(u => E.nextStep(s, u)?.ready);
-  if (ready.length) L.push({ k: '전직', t: `${ready.map(u => E.unitName(s, u)).slice(0, 3).join(', ')}${ready.length > 3 ? ` 외 ${ready.length - 3}명` : ''} — ${ready.length === 1 ? E.nextStep(s, ready[0]).to : '전직·각성'} 가능`, go: 'company' });
-  if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (상단 › 치료)`, go: 'temple' });
+  if (ready.length) L.push({ k: '전직', t: `${ready.map(u => E.unitName(s, u)).slice(0, 3).join(', ')}${ready.length > 3 ? ` 외 ${ready.length - 3}명` : ''} — ${ready.length === 1 ? E.nextStep(s, ready[0]).to : '전직·각성'} 가능`, go: 'units' });
+  if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (일행 › 치료)`, go: 'temple' });
   const Q = ensureQuests(s);
   for (const q of Q.active.filter(q => q.deadline - s.day <= 7)) L.push({ k: '의뢰', t: `${q.title} — ${Math.max(0, q.deadline - s.day)}일 남음`, go: 'tavern' });
-  for (const cv of s.caravans || []) if (cv.note && /기다리는|빼앗/.test(cv.note)) L.push({ k: '교역대', t: `${CITIES[cv.a].name}↔${CITIES[cv.b].name}: ${cv.note}`, go: 'company' });
+  for (const cv of s.caravans || []) if (cv.note && /기다리는|빼앗/.test(cv.note)) L.push({ k: '교역대', t: `${CITIES[cv.a].name}↔${CITIES[cv.b].name}: ${cv.note}`, go: 'house' });
   const w = E.warOf(s, s.cities[here].owner);
   if (w && !w.side) L.push({ k: '전쟁', t: `${CITIES[w.city].name}에서 전쟁 중. 이 나라 관청에서 참전하거나 용병 계약을 맺을 수 있다`, go: 'office' });
   for (const x of s.wars.filter(x => x.side)) {
@@ -369,11 +377,13 @@ export function todos(s) {
     if (canCommand(s, E.mySide(x)) && orderReady(s, x)) L.push({ k: '작전', t: `${fname(E.mySide(x))} 작전 회의를 열 수 있다`, go: 'office' });
   }
   if (s.plannedWar?.known) L.push({ k: '소문', t: `${fname(s.plannedWar.att)}${josa(fname(s.plannedWar.att), '이', '가')} ${CITIES[s.plannedWar.city].name} 침공 준비 중 — 무기·화약을 미리 사 두자`, go: 'office' });
+  for (const e of E.jackpots(s)) { const g = Object.keys(e.goods)[0];
+    L.push({ k: e.jp === 'boom' ? '대박' : '헐값', t: `${e.text} — ${e.start > s.day ? `${e.start - s.day}일 뒤부터` : `지금! ${e.end - s.day}일 남음`}${e.jp === 'boom' && s.player.cargo[g] ? ` (수레에 ${s.player.cargo[g].q}개)` : ''}`, go: 'map' }); }
   for (const x of s.sightings.filter(x => x.known)) L.push({ k: '출몰', t: `${HUNTS[x.hunt].name}(${CITIES[HUNTS[x.hunt].city].name})에 ${E.foeName(x.boss)} · ${x.until - s.day}일 남음`, go: 'map' });
   if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
   if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
-  if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'company' });
+  if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'units' });
   return L;
 }
 
