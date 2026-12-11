@@ -372,6 +372,7 @@ export async function raidClaim() {
   await run(async () => {
     await fb.updateDoc(raidRef(raid.id), { [`claimed.${user.uid}`]: true });
     raid.claimed = { ...(raid.claimed || {}), [user.uid]: true };
+    (S.player.crestUnlock ??= {}).raid = true;
     S.player.gold += rw.gold; S.player.mats.star = (S.player.mats.star || 0) + rw.star; S.player.mats.spirit = (S.player.mats.spirit || 0) + rw.spirit;
     E.save(S);
     toast(`레이드 보상: ${won(rw.gold)}, ${MATS.star.name} ${rw.star}, ${MATS.spirit.name} ${rw.spirit}`, 4200);
@@ -391,7 +392,7 @@ function raidHtml() {
           <span class="dim2">${dead ? '처치했다! 다음 주 월요일에 새 보스가 온다.' : `남은 체력 ${Math.round(raid.hp).toLocaleString()} / ${raid.maxHp.toLocaleString()}`}</span></div></div>
       ${dead ? (rw ? (got ? '<div class="dim2">보상을 받았다.</div>' : `<button class="pri" data-act="on-raid-claim">보상 받기 (${won(rw.gold)} · 천외운철 ${rw.star} · 영석 ${rw.spirit})</button>`) : '<div class="dim2">이번 주에는 피해를 주지 못해 보상이 없다.</div>')
         : `<button class="pri" data-act="on-raid" ${left ? '' : 'disabled'}>도전하기 (오늘 ${left}/${RAID_TRIES})</button>`}
-      ${rows.length ? `<div style="display:grid;gap:2px">${rows.map(([u, d], i) => `<div class="row"><span class="sp">${i + 1}. ${esc(raid.names?.[u] || '?')}</span><span class="num">${d.toLocaleString()} (${(d / raid.maxHp * 100).toFixed(1)}%)</span></div>`).join('')}</div>` : ''}
+      ${rows.length ? `<div style="display:grid;gap:2px">${rows.map(([u, d], i) => `<div class="row" style="align-items:center;gap:6px"><span class="sp">${i + 1}. ${memberCrest(u)} ${esc(raid.names?.[u] || '?')}</span><span class="num">${d.toLocaleString()} (${(d / raid.maxHp * 100).toFixed(1)}%)</span></div>`).join('')}</div>` : ''}
       <div class="dim2">모두의 피해가 쌓여 보스 체력을 깎는다. 지금 출전 파티로 싸우며, 부상·경험치 변화는 없다. 처치하면 피해 몫에 따라 돈·천외운철·영석.</div>
     </div>`;
 }
@@ -430,16 +431,48 @@ async function loadWorld() {
 export const isAdmin = () => !!(user && guild?.admin && guild.admin === user.uid);
 const isBanned = () => !!(user && guild?.banned?.includes(user.uid));
 
-// ---------- 내 상단 문장(紋章)과 색 ----------
-export const CREST_ICONS = ['商', '龍', '虎', '鶴', '松', '月', '星', '舟', '金', '玉', '山', '風', '雲', '花', '劍', '福'];
-export const CREST_COLORS = ['#b8432f', '#c9a23a', '#3f7a5a', '#2f5f8a', '#6b4a8a', '#8a5a2f', '#4a4a4a', '#a33a6b'];
+// ---------- 내 상단 문장(紋章) ----------
+// 문장 = 글자(i) + 바탕색(c) + 모양(s) + 무늬(p) + 글자색(t) + 테(f). 일부는 업적·레이드·시즌으로 열리고, 관리자 전용도 있다.
+export const CREST_ICONS = ['商', '龍', '虎', '鶴', '松', '月', '星', '舟', '金', '玉', '山', '風', '雲', '花', '劍', '福', '義', '信', '天', '海'];
+export const CREST_COLORS = ['#b8432f', '#c9a23a', '#3f7a5a', '#2f5f8a', '#6b4a8a', '#8a5a2f', '#4a4a4a', '#a33a6b', '#1f6f73', '#7a2424'];
+// 열어야 하는 것들. need(s) → 열렸으면 true. 관리자 전용은 admin: true
+const ACH = s => Object.keys(s?.player?.ach || {}).length;
+const MEDALS = s => s?.player?.seasonMedals || [];
+const UNLOCK = {
+  ach5:    { text: '업적 5개', need: s => ACH(s) >= 5 },
+  ach10:   { text: '업적 10개', need: s => ACH(s) >= 10 },
+  ach20:   { text: '업적 20개', need: s => ACH(s) >= 20 },
+  raid:    { text: '레이드 보상 받기', need: s => !!s?.player?.crestUnlock?.raid },
+  season:  { text: '시즌 참가 상금 받기', need: s => MEDALS(s).length > 0 },
+  top3:    { text: '시즌 3위 안', need: s => MEDALS(s).some(m => m.rank <= 3) },
+  admin:   { text: '관리자 전용', need: () => isAdmin(), admin: true },
+};
+export const CREST_SHAPES = { sq: { name: '네모' }, ci: { name: '원' }, sh: { name: '방패' }, oc: { name: '팔각' }, di: { name: '마름모' }, fa: { name: '부채' },
+  st: { name: '별', lock: 'season' }, se: { name: '옥새', lock: 'admin' } };
+export const CREST_PATTERNS = { no: { name: '민무늬' }, ri: { name: '겹테' }, sl: { name: '빗살' }, wa: { name: '물결' }, ch: { name: '바둑' },
+  sc: { name: '용비늘', lock: 'raid' }, gl: { name: '금박', lock: 'top3' }, ad: { name: '서기(瑞氣)', lock: 'admin' } };
+export const CREST_TEXT = { w: { name: '흰 글자' }, k: { name: '먹 글자' }, g: { name: '금 글자', lock: 'ach10' } };
+export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, ro: { name: '어보 테', lock: 'admin' } };
+const SPECIAL_COLORS = [{ c: 'linear-gradient(135deg,#f1d27a,#b8862f)', lock: 'top3', name: '황금' }, { c: 'linear-gradient(135deg,#5a2a7a,#c9a23a)', lock: 'admin', name: '자금(紫金)' }];
+
 const hashOf = t => [...String(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const firstChar = t => { const x = String(t || '').trim(); if (!x) return ''; try { return [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(x)][0].segment; } catch (e) { return [...x][0]; } };
 export function crestOf(s) {
   const P = s?.player || {};
-  if (P.crest?.i) return P.crest;
-  return { i: (P.name || '商')[0], c: CREST_COLORS[hashOf(P.name) % CREST_COLORS.length] };
+  const base = { i: firstChar(P.name) || '商', c: CREST_COLORS[hashOf(P.name) % CREST_COLORS.length], s: 'sq', p: 'no', t: 'w', f: 'no' };
+  return P.crest?.i ? { ...base, ...P.crest } : base;
 }
-export const crestHtml = (c, big) => c ? `<span class="crest${big ? ' lg' : ''}" style="--c:${esc(c.c || '#b8432f')}">${esc(c.i || '商')}</span>` : '';
+const cls = (map, k, d) => map[k] ? k : d;
+export const crestHtml = (c, big) => {
+  if (!c) return '';
+  const k = `crest sh-${cls(CREST_SHAPES, c.s, 'sq')} pt-${cls(CREST_PATTERNS, c.p, 'no')} tx-${cls(CREST_TEXT, c.t, 'w')}${big ? ' lg' : ''}`;
+  return `<span class="crw fr-${cls(CREST_FRAMES, c.f, 'no')}${big ? ' lg' : ''}"><span class="${k}" style="--c:${esc(c.c || '#b8432f')}"><b>${esc(c.i || '商')}</b></span></span>`;
+};
+const memberCrest = uid => { const m = members.find(x => x.uid === uid); return m?.crest ? crestHtml(m.crest) : ''; };
+export function crestBanner(s) {
+  if (!s) return '';
+  return `<div class="crest-banner">${crestHtml(crestOf(s), true)}<div class="sp"><b class="serif">${esc(s.player.name)} 상단</b><div class="dim2">${esc(FACTIONS[s.player.nation]?.name || '')} 출신 · 업적 ${ACH(s)}개${MEDALS(s).length ? ` · 시즌 메달 ${MEDALS(s).length}` : ''}</div></div><button class="sm" data-act="on-crest">문장</button></div>`;
+}
 // 클라우드 상태: off(로그인 안 함) · other(다른 계정 기록) · err(올리기 실패) · ok
 export function cloudState(s) {
   if (!user) return 'off';
@@ -452,34 +485,56 @@ export async function pickCrest() {
   const S = ctx.getS();
   if (!S) return;
   const name = S.player.name || '';
-  let sel = { ...crestOf(S) };
-  const icons = [...new Set([name[0], ...CREST_ICONS].filter(Boolean))];
-  const pv = () => { const el = $('#crest-pv'); if (el) el.innerHTML = `${crestHtml(sel, true)} <b class="serif" style="font-size:18px">${esc(name)} 상단</b>`; };
+  const sel = { ...crestOf(S) };
+  const open = lock => !lock || UNLOCK[lock]?.need(S);
+  const lockTag = lock => open(lock) ? '' : ` 🔒`;
+  const icons = [...new Set([firstChar(name), ...CREST_ICONS].filter(Boolean))];
+  const opt = (k, v, label, lock, extra = '') => `<button class="sm cr-opt ${sel[k] === v ? 'pri' : ''} ${open(lock) ? '' : 'locked'}" data-ck="${k}" data-cv="${esc(v)}" ${open(lock) ? '' : `data-lock="${esc(UNLOCK[lock].text)}"`} ${extra}>${label}${lockTag(lock)}</button>`;
+  const row = (title, html) => `<div class="cr-sec">${title}</div><div class="cr-row">${html}</div>`;
+  const draw = () => {
+    const pv = $('#crest-pv');
+    if (pv) pv.innerHTML = `${crestHtml(sel, true)}<span class="sp"><b class="serif" style="font-size:18px">${esc(name)} 상단</b><br><span class="dim2">머리줄·순위·레이드·시즌·협동·전투·본거지에 보인다</span></span>${crestHtml(sel)}`;
+    document.querySelectorAll('#modal [data-ck]').forEach(x => x.classList.toggle('pri', sel[x.dataset.ck] === x.dataset.cv));
+  };
   const pick = e => {
-    const b = e.target.closest('[data-ci],[data-cc]');
+    const b = e.target.closest('[data-ck]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    if (b.dataset.ci) sel.i = b.dataset.ci; else sel.c = b.dataset.cc;
-    document.querySelectorAll('#modal [data-ci],#modal [data-cc]').forEach(x => x.classList.toggle('pri', x.dataset.ci === sel.i || x.dataset.cc === sel.c));
-    pv();
+    if (b.dataset.lock) { toast(`잠김 — ${b.dataset.lock}`); return; }
+    sel[b.dataset.ck] = b.dataset.cv;
+    const inp = $('#crest-ch'); if (b.dataset.ck === 'i' && inp) inp.value = '';
+    draw();
   };
+  const typed = e => { if (e.target?.id === 'crest-ch') { const ch = firstChar(e.target.value); if (ch) { sel.i = ch; draw(); } } };
   document.addEventListener('click', pick, true);
-  setTimeout(pv, 0);
-  const ok = await modal(`<h3>상단 문장</h3><p class="dim2">머리줄·동료 순위·시작 화면에 함께 보여 내 상단을 한눈에 알아볼 수 있다.</p>
-    <div id="crest-pv" class="row" style="gap:10px;align-items:center;margin:6px 0 10px"></div>
-    <div class="row" style="gap:5px;flex-wrap:wrap">${icons.map(i => `<button class="sm ${i === sel.i ? 'pri' : ''}" data-ci="${esc(i)}" style="min-width:38px;font-size:17px">${esc(i)}</button>`).join('')}</div>
-    <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:8px">${CREST_COLORS.map(c => `<button class="sm ${c === sel.c ? 'pri' : ''}" data-cc="${c}" style="min-width:38px"><span class="crest" style="--c:${c}">　</span></button>`).join('')}</div>`,
+  document.addEventListener('input', typed, true);
+  setTimeout(draw, 0);
+  const colorBtn = (c, lock, label) => opt('c', c, `<span class="crest" style="--c:${c}"><b>　</b></span>${label ? ` ${label}` : ''}`, lock);
+  const ok = await modal(`<h3>상단 문장</h3>
+    <div id="crest-pv" class="row" style="gap:10px;align-items:center;margin:4px 0 8px"></div>
+    <div class="crest-edit">
+    ${row('글자', icons.map(i => opt('i', i, `<span style="font-size:17px">${esc(i)}</span>`)).join('') + `<input id="crest-ch" maxlength="2" placeholder="직접" autocomplete="off" style="width:64px;text-align:center;font-size:16px">`)}
+    ${row('바탕색', CREST_COLORS.map(c => colorBtn(c)).join('') + SPECIAL_COLORS.map(x => colorBtn(x.c, x.lock, x.name)).join(''))}
+    ${row('모양', Object.entries(CREST_SHAPES).map(([k, x]) => opt('s', k, x.name, x.lock)).join(''))}
+    ${row('무늬', Object.entries(CREST_PATTERNS).map(([k, x]) => opt('p', k, x.name, x.lock)).join(''))}
+    ${row('글자색', Object.entries(CREST_TEXT).map(([k, x]) => opt('t', k, x.name, x.lock)).join(''))}
+    ${row('테', Object.entries(CREST_FRAMES).map(([k, x]) => opt('f', k, x.name, x.lock)).join(''))}
+    <div class="dim2" style="margin-top:6px">🔒 표시는 업적·레이드·시즌으로 열린다. 눌러 보면 조건이 보인다.</div>
+    </div>`,
     [{ label: '취소', value: false }, { label: '저장', cls: 'pri', value: true }]);
   document.removeEventListener('click', pick, true);
+  document.removeEventListener('input', typed, true);
   if (!ok) return;
   S.player.crest = sel;
   E.save(S);
+  toast('문장을 바꿨다.');
+  if (user) flush().then(() => refresh(true)).catch(() => {});
   ctx.render();
 }
 
 // ---------- 관리자 ----------
 // 관리자 한 명(이 세상을 연 사람). 처음 한 번 「관리자 등록」을 누른 계정이 관리자가 된다.
-let adminOpen = false;
+let ftab = 'rank';   // 동료 탭 안의 작은 탭: rank · together · gift · admin
 const form = {};
 const grab = e => { const f = e.target?.dataset?.f; if (f) form[f] = e.target.value; };
 document.addEventListener('input', grab, true);
@@ -492,7 +547,7 @@ async function claimAdmin() {
   await run(async () => {
     await fb.setDoc(worldRef(), { admin: user.uid, adminName: accountName(), banned: [], notice: null, createdAt: Date.now() });
     await loadWorld();
-    adminOpen = true;
+    ftab = 'admin';
     toast('관리자로 등록했다. 동료 탭의 「관리」에서 쓸 수 있다.');
   });
 }
@@ -865,7 +920,7 @@ function seasonHtml(S) {
   }
   return `<div class="sec">시즌 (공유 세상)</div>
     <div class="card" style="display:grid;gap:6px">${body}
-      ${st.length ? `<div style="display:grid;gap:2px">${st.map((r, i) => `<div class="row"><span class="sp">${i + 1}. ${esc(r.name)}${r.final ? ' <span class="tag">결산</span>' : r.day != null ? ` <span class="dim2">${r.day}일째</span>` : ''}</span><span class="num">${won(r.worth)}</span></div>`).join('')}</div>` : ''}
+      ${st.length ? `<div style="display:grid;gap:2px">${st.map((r, i) => `<div class="row" style="align-items:center"><span class="sp">${i + 1}. ${memberCrest(r.uid)} ${esc(r.name)}${r.final ? ' <span class="tag">결산</span>' : r.day != null ? ` <span class="dim2">${r.day}일째</span>` : ''}</span><span class="num">${won(r.worth)}</span></div>`).join('')}</div>` : ''}
       ${feed.length ? `<div class="dim2">동료 거래 소식</div>${feed.map(x => `<div class="dim2">· ${esc(x.text)}</div>`).join('')}` : ''}
       <div class="dim2">순위는 게임 날짜 ${SEASON_DAYS}일째 재산(아직이면 지금 재산). 시즌이 끝나면 1·2·3위 ${SEASON_PRIZE.map(won).join('·')}, 참가 ${won(SEASON_JOIN)}을 혼자 하기 기록으로 받는다.</div>
     </div>`;
@@ -907,7 +962,7 @@ export async function openRoom() {
     const ref = fb.dbPush(R());
     roomId = ref.key;
     await fb.dbSet(ref, { host: user.uid, hostName: S.player.name, state: 'lobby', at: Date.now(), foe: { eid: RAID_BOSSES[0], diff: 1 },
-      members: { [user.uid]: { name: S.player.name, units: myUnitsSnap(S, 4), at: Date.now() } } });
+      hostCrest: crestOf(S), members: { [user.uid]: { name: S.player.name, crest: crestOf(S), units: myUnitsSnap(S, 4), at: Date.now() } } });
     fb.onDisconnect(ref).remove();
     watchRooms();
   });
@@ -922,7 +977,7 @@ export async function joinRoom(id) {
   roomId = id;
   await run(async () => {
     const mref = R(id, 'members', user.uid);
-    await fb.dbSet(mref, { name: S.player.name, units: myUnitsSnap(S, 4), at: Date.now() });
+    await fb.dbSet(mref, { name: S.player.name, crest: crestOf(S), units: myUnitsSnap(S, 4), at: Date.now() });
     fb.onDisconnect(mref).remove();
   });
   showRoom();
@@ -947,7 +1002,7 @@ function drawRoom(first) {
   const isHost = room.host === user.uid, D = ENEMIES[room.foe?.eid];
   const lv = coopLevel(room);
   const html = `<div class="coop"><h3>함께 싸우기</h3><p class="dim2">방장 ${esc(room.hostName)} · ${n}/8명 · 한 사람당 ${per}명까지 출전 (모두 합쳐 8명)</p>
-    <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div><b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
+    <div class="card" style="display:grid;gap:6px">${ms.map(([uid, m]) => `<div>${crestHtml(m.crest)} <b>${esc(m.name)}</b>${uid === room.host ? ' <span class="tag">방장</span>' : ''}
       <div class="dim2">${(m.units || []).slice(0, per).map(x => `${esc(x.name)} Lv${Math.round(x.lv)}`).join(', ') || '용병 없음'}</div></div>`).join('')}</div>
     <div class="row" style="gap:6px;margin:8px 0"><button class="sm" data-act="on-coop-units">내 출전 용병 고르기</button></div>
     <div class="sec">상대</div>
@@ -1046,6 +1101,7 @@ async function runCoop(isHost) {
   };
   await ctx.runBattle(S, {
     title, enemies: [{ eid, lv }], ctx: { kind: 'coop', boss: true }, me: user.uid,
+    crests: Object.fromEntries(Object.entries(room?.members || {}).map(([u, m]) => [u, crestHtml(m.crest)])),
     build: isHost ? () => live.b : undefined, host, mirror,
     custom: async win => {
       for (const o of offs) try { o(); } catch (e) { /* */ }
@@ -1067,7 +1123,7 @@ function coopHtml() {
   return `<div class="sec">함께 싸우기 (실시간)</div>
     <div class="card" style="display:grid;gap:6px">
       ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
-      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp"><b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
+      ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
       <div class="dim2">모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
     </div>`;
 }
@@ -1089,15 +1145,20 @@ export function render() {
     <div class="card" style="display:grid;gap:6px">
       <div class="row" style="gap:10px;align-items:center">${S ? crestHtml(crestOf(S), true) : ''}<span class="sp"><b class="serif" style="font-size:17px">${esc(S?.player.name || '')} 상단</b>${S?.season ? ` <span class="tag">${esc(seasonBadge(S))}</span>` : ''}<br>
         <span class="dim2">계정 <b>${esc(accountName())}</b>${isAdmin() ? ' <span class="tag">관리자</span>' : ''} · ${st === 'ok' ? `<b class="ok-t">●</b> 클라우드 저장 중${lastPushed ? ` (${new Date(lastPushed).toLocaleTimeString()})` : ''}` : st === 'other' ? '⚠ 이 기록은 다른 계정의 것 — 올라가지 않음' : '⚠ 올리기 실패'}</span></span></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="sm" data-act="on-crest">문장 바꾸기</button><button class="sm" data-act="on-refresh" ${busy ? 'disabled' : ''}>새로고침</button>${isAdmin() ? `<button class="sm ${adminOpen ? 'pri' : ''}" data-act="on-admin">관리</button>` : ''}<button class="sm" data-act="on-logout">로그아웃</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="sm" data-act="on-crest">문장 바꾸기</button><button class="sm" data-act="on-refresh" ${busy ? 'disabled' : ''}>새로고침</button><button class="sm" data-act="on-logout">로그아웃</button></div>
     </div>
     ${lastErr ? `<div class="card dim2">${esc(lastErr)}</div>` : ''}
     ${guild?.notice?.text ? `<div class="card" style="border-left:3px solid var(--gold)"><b>공지</b> <span style="white-space:pre-wrap">${esc(guild.notice.text)}</span></div>` : ''}`;
   if (!loaded) return head + '<div class="empty">불러오는 중…</div>';
   if (isBanned()) return head + '<div class="card">관리자가 이 계정을 동료 활동에서 내보냈다. 혼자 하기와 클라우드 저장은 그대로 쓸 수 있다.</div>';
   const list = [...members].sort((a, b) => b.worth - a.worth);
-  return head + (adminOpen && isAdmin() ? adminHtml() : '') + `
-    ${gifts.length ? `<div class="sec">받은 선물 ${gifts.length}</div><div class="card" style="display:grid;gap:6px">${gifts.map(g => `<div class="row" style="align-items:center;gap:6px"><span class="sp"><b>${esc(g.fromName)}</b> → ${esc(giftText(g))}</span><button class="sm pri" data-act="on-claim" data-id="${esc(g.id)}">받기</button></div>`).join('')}</div>` : ''}
+  if (ftab === 'admin' && !isAdmin()) ftab = 'rank';
+  const nRooms = Object.keys(openRooms || {}).length, raidReady = raid && raid.hp <= 0 && raidReward() && !raid.claimed?.[user.uid];
+  const tabs = [['rank', '순위', 0], ['together', '함께', nRooms + (raidReady ? 1 : 0)], ['gift', '선물', gifts.length], ...(isAdmin() ? [['admin', '관리', 0]] : [])];
+  const bar = `<div class="ftabs">${tabs.map(([k, t, n]) => `<button class="${k === ftab ? 'on' : ''}" data-act="on-ftab" data-k="${k}">${t}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
+  let body;
+  if (ftab === 'admin') body = adminHtml();
+  else if (ftab === 'together') body = `
     ${coopHtml()}
     ${seasonHtml(S)}
     ${raidHtml()}
@@ -1107,6 +1168,14 @@ export function render() {
       <div class="row" style="gap:6px;align-items:center"><span class="sp">내가 빌려줄 용병: <b>${esc(lendUnit(S) ? `${E.unitName(S, lendUnit(S))} Lv${Math.round(lendUnit(S).lv)}` : '없음')}</b></span><button class="sm" data-act="on-lend">바꾸기</button></div>
       <div class="dim2">지원군은 ${GUEST_DAYS}일 동안 모든 전투에 한 자리 더 끼어 싸운다(내 최고 레벨+5까지로 맞춰짐). 경험치·부상은 없다.</div>
     </div>
+`;
+  else if (ftab === 'gift') body = `
+    ${gifts.length ? `<div class="sec">받은 선물 ${gifts.length}</div><div class="card" style="display:grid;gap:6px">${gifts.map(g => `<div class="row" style="align-items:center;gap:6px"><span class="sp"><b>${esc(g.fromName)}</b> → ${esc(giftText(g))}</span><button class="sm pri" data-act="on-claim" data-id="${esc(g.id)}">받기</button></div>`).join('')}</div>` : ''}
+    ${!gifts.length ? '<div class="empty">받은 선물이 없다.</div>' : ''}
+    <div class="sec">선물 보내기</div>
+    <div class="card" style="display:grid;gap:4px">${list.filter(m => m.uid !== user.uid).map(m => `<div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${ago(m.at)}</span></span><button class="sm" data-act="on-gift" data-uid="${esc(m.uid)}">선물</button></div>`).join('') || '<div class="dim2">아직 다른 동료가 없다.</div>'}
+      <div class="dim2">돈(1천·1만·10만냥), 재료, 수레의 물건을 보낼 수 있다. 받는 사람은 이 탭에서 받는다.</div></div>`;
+  else body = `
     <div class="sec">동료 순위 (재산) · ${list.length}명</div>
     <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
         <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
@@ -1116,6 +1185,7 @@ export function render() {
       <div class="dim2">상대가 마지막으로 저장한 출전 파티와 자동으로 싸운다. 맞춤 대전은 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로 겨룬다.</div></div>
     <div class="dim2" style="margin:6px 12px">이름을 누르면 그 상단의 파티와 본거지를 구경하고 선물을 보낼 수 있다. 내 정보는 저장할 때마다 동료에게 올라간다.</div>
     ${!guild?.admin ? '<div style="margin:10px 12px"><span class="dim2">아직 관리자가 없다. 게임을 만든 사람이 한 번 눌러 등록하세요.</span> <button class="sm" data-act="on-adm-claim">관리자 등록</button></div>' : ''}`;
+  return head + bar + body;
 }
 
 export function view(uid) {
@@ -1143,7 +1213,9 @@ export async function handle(a, el) {
     case 'on-logout': await logout(); return true;
     case 'on-refresh': await run(() => refresh(false)); return true;
     case 'on-crest': await pickCrest(); return true;
-    case 'on-admin': adminOpen = !adminOpen; ctx.render(); return true;
+    case 'on-admin': ftab = 'admin'; ctx.render(); return true;
+    case 'on-ftab': ftab = el.dataset.k; ctx.render(); return true;
+    case 'on-gift': await sendGift(el.dataset.uid); return true;
     case 'on-adm-claim': await claimAdmin(); return true;
     case 'on-adm-notice': if (isAdmin()) await adminNotice(!!el.dataset.clear); return true;
     case 'on-adm-gift': if (isAdmin()) await adminGift(); return true;

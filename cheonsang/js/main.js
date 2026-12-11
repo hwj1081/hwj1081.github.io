@@ -6,7 +6,7 @@ import {
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
-import { runBattle } from './battleview.js';
+import { runBattle, BV_HOOK } from './battleview.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud, wipeSeason } from './storage.js';
@@ -40,10 +40,10 @@ const commit = () => { E.save(S); flushNotes(); };
 
 function flushNotes() {
   if (!S) return;
-  for (const id of S.pendingAch || []) {
-    const a = ACHIEVEMENTS.find(x => x.id === id);
-    toast(`업적 「${a.name}」 — 칭호 「${a.title}」`, 3600);
-  }
+  const got = (S.pendingAch || []).map(id => ACHIEVEMENTS.find(x => x.id === id)).filter(Boolean);
+  // 여러 개를 한꺼번에 얻으면 알림 하나로 묶는다 (화면을 가리지 않게)
+  if (got.length === 1) toast(`업적 「${got[0].name}」 — 칭호 「${got[0].title}」`, 3600);
+  else if (got.length > 1) toast(`업적 ${got.length}개 달성 — ${got.map(a => `「${a.name}」`).join(' ')}`, 4200);
   S.pendingAch = [];
 }
 function showNews(list) { list.filter(n => !n.text.startsWith('[업적]')).slice(0, 3).forEach(n => toast(n.text, 4200)); }
@@ -128,11 +128,11 @@ function render() {
     <header class="hero">${cityArt(c)}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>세금 <b>${Math.round(E.taxRate(S, c) * 100)}%</b></span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${S.season ? `<span class="tag" data-act="tab" data-t="company" style="cursor:pointer">${esc(ON.seasonBadge(S))}</span>` : ''}${payChip()}${LV.todoButton()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span><span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${S.season ? `<span class="tag" data-act="tab" data-t="company" style="cursor:pointer">${esc(ON.seasonBadge(S))}</span>` : ''}${payChip()}${LV.todoButton()}</div></div>
     </header>
     ${tut ? `<div class="mentor"><b>허 행수</b><span>${esc(tut.text)}</span><button class="sm mclose" data-act="tut-end" aria-label="안내 끝내기">✕</button></div>` : ''}
     <div class="main" data-tab="${tab}${sub}">${tab === 'company' ? subBar() : ''}${tab === 'company' ? SUBS[sub].render() : TABS[tab].render()}</div>
-    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${k === 'company' && LV.companyAlert() ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
+    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${k === 'company' && (LV.companyAlert() || ON.giftCount()) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main'));
   $('.main').scrollTop = prevScroll;
   if (lastTab !== tab + sub) { $('.main').classList.add('enter'); setTimeout(() => $('.main')?.classList.remove('enter'), 600); lastTab = tab + sub; }
@@ -152,7 +152,7 @@ const TABS = {
 const SUBS = {
   units:  { name: '용병', render: renderCompany },
   smith:  { name: '대장간', render: () => XT.renderSmith() },
-  base:   { name: '본거지', render: () => LV.renderBase() },
+  base:   { name: '본거지', render: () => ON.crestBanner(S) + LV.renderBase() },
   heal:   { name: '치료', render: renderTemple },
   record: { name: '기록', render: renderRecord },
   friends:{ name: '동료', render: () => ON.render() },
@@ -206,13 +206,17 @@ function renderMarket() {
   const rows = Object.keys(GOODS).map(g => {
     const p = E.priceAt(S, c, g), prev = C.prev[g] || p, d = Math.round((p - prev) / prev * 100);
     const own = S.player.cargo[g];
+    // 기억하는 다른 도시 중 가장 비싸게 팔리는 곳 (여기보다 15% 넘게 비쌀 때만)
+    let best = null;
+    for (const [k, m] of Object.entries(S.memory || {})) { const v = m?.prices?.[g]; if (k !== c && v && (!best || v > best.v)) best = { k, v }; }
+    const hint = best && best.v > p * 1.15 ? `<em class="besthint">→ ${esc(CITIES[best.k]?.name || '')} ${won(best.v)}</em>` : '';
     return `<button class="good" data-act="good" data-g="${g}">
       <div class="gico">${GOODS[g].icon}</div>
-      <div class="gname"><b>${GOODS[g].name}</b>${goodTags(c, g)}<small>${own ? `보유 ${own.q}개 · 평균 ${won(own.cost)}` : `재고 ${Math.round(C.stock[g])}`}</small></div>
+      <div class="gname"><b>${GOODS[g].name}</b>${goodTags(c, g)}<small>${own ? `보유 ${own.q}개 · 평균 ${won(own.cost)}` : `재고 ${Math.round(C.stock[g])}`}${hint}</small></div>
       <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d > 0 ? '▲' : d < 0 ? '▼' : '–'} ${Math.abs(d)}%</small></div>
     </button>`;
   }).join('');
-  return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span>
+  return `<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}
@@ -969,6 +973,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 // 시작
 renderTitle();
 watchLeave(() => S);
+BV_HOOK.crest = s => ON.crestHtml(ON.crestOf(s));
 ON.init({ runBattle, newSeasonChar: season => { if (S) E.save(S); draft = { name: S?.player.name || '', nation: 'joseon', gender: S?.player.gender || 'm', job: 'sword', perk: 'haggle', season }; renderCreate(); }, getS: () => S, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'company' && sub === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;

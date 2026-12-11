@@ -15,12 +15,15 @@ let pref = { speed: 1, auto: false };
 try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') || '{}') }; } catch (e) { /* */ }
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
+// 문장 표시: 제목 옆에 내 상단 문장, 협동에서는 카드마다 주인의 문장 (main.js가 BV_HOOK.crest를 채움)
+export const BV_HOOK = { crest: null };
+let CRESTS = {};
 function card(s, f) {
   const key = f.art || (f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid);
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
-    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}</div>
+    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}</div>
     <div class="fti"><div class="fnm" title="${esc(f.name)}">${esc(f.side === 'a' ? f.name.replace(/^(각성 )?(정예 )?/, '') : f.name)}</div><div class="hp"><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
@@ -46,7 +49,8 @@ export function rankHtml(rec) {
 }
 
 // 실시간 협동: host = 방장(계산하고 사건을 보냄), mirror = 다른 사람(받은 사건을 재생). me = 내 uid (내 용병만 누를 수 있다)
-export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me }) {
+export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests }) {
+  CRESTS = crests || {};
   const k = ctx?.kind;
   music(k === 'tower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
     : (k === 'weekly' || ctx?.boss || enemies.some(e => ENEMIES[e.eid]?.boss || UNITS[e.tid || e.eid]?.rarity === 4)) ? 'battle_boss' : 'battle');
@@ -59,7 +63,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
     const bgUrl = cityArtUrl(bgCity);
     root.innerHTML = `<div class="bt-shk">${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}</div>
-      <div class="bt-top"><span class="ttl">${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '방패 · 돌격 · 사격 · 책사 · 의원'}</span></div>
+      <div class="bt-top"><span class="ttl">${BV_HOOK.crest ? BV_HOOK.crest(s) + ' ' : ''}${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '방패 · 돌격 · 사격 · 책사 · 의원'}</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
       ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
