@@ -105,7 +105,7 @@ const LAND = [
     choices: [
       { label: () => '굴로 들어간다',
         run: s => ({ text: '굴의 주인이 으르렁거리며 일어섰다!', title: '짐승 굴', fight: regionFoes(s, 'beast', ri(2, 3), 1),
-          after: (s, win) => { if (!win) return ''; s.player.mats.hide = (s.player.mats.hide || 0) + 2; const g = 300 + lvl(s) * 40; s.player.gold += g; return `보따리에서 ${won(g)}을 찾고, 가죽 2장도 얻었다.`; } }) },
+          after: (s, win) => { if (!win) return ''; s.player.mats.iron = (s.player.mats.iron || 0) + 2; const g = 300 + lvl(s) * 40; s.player.gold += g; return `보따리에서 ${won(g)}을 찾고, 쇠가죽 2장도 얻었다.`; } }) },
       { label: () => '돌아간다', run: () => ({ text: '발자국을 피해 멀찍이 돌아갔다.' }) },
     ],
   },

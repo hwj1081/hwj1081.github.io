@@ -1,7 +1,7 @@
 // 대장간: 재료 사기, 장비 제작과 강화 (실패 없음)
 import { EQUIP, MATS, UNITS, WEAPON_NAME, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, charmEnhance, BAG_MAX } from './data.js';
 import { unitById, unitStats, unlock, charmStats, toBag } from './engine.js';
-import { weaponName, roleGearBonus, ROLE_STAT, STAT_FMT, rollAffixes, affixText, REROLL, SETS, itemSet, defaultSet, setBonus } from './gear.js';
+import { weaponName, roleGearBonus, ROLE_STAT, STAT_FMT, rollAffixes, affixText, SETS, itemSet, defaultSet, setBonus } from './gear.js';
 import { roleOf } from './data.js';
 import { SLOTS, GRADES, UNIQUE, gradeOf, pwOf, makeItem, canWear, salvageOf, sellOf, enhMat, rollAx, wkOf, natOf, effText, itemName as baseItemName } from './items.js';
 
@@ -116,26 +116,9 @@ export function bonusText(u, slot) {
   return t;
 }
 export const affixLine = (u, slot) => { const it = u.eq?.[slot]; return it?.ax?.length ? axText(it, UNITS[u.tid]) : ''; };
-// 부가 옵션 다시 뽑기
-export function rerollInfo(u, slot) {
-  const it = u.eq?.[slot];
-  if (slot === 'r' || !it || gradeOf(it) < 1) return null;
-  const g = Math.max(1, gradeOf(it));
-  return { cost: REROLL.cost(g), mat: REROLL.mat(g) };
-}
-export function reroll(s, uid, slot) {
-  const u = unitById(s, uid), info = u && rerollInfo(u, slot);
-  if (!info) return '다시 뽑을 장비가 없습니다';
-  if (s.player.gold < info.cost) return '돈이 모자랍니다';
-  if ((s.player.mats[info.mat] || 0) < 1) return `${MATS[info.mat].name}이 모자랍니다`;
-  s.player.gold -= info.cost; s.player.mats[info.mat]--;
-  const it = u.eq[slot];
-  keepHp(s, u, () => { it.ax = it.g != null ? rollAx(gradeOf(it), pwOf(it), slot, it.role || roleOf(UNITS[u.tid])) : rollAffixes(UNITS[u.tid], it.tier); });
-  return null;
-}
 export function setLines(u) {
   const { n } = setBonus(u.eq);
-  return Object.entries(n).map(([k, c]) => ({ k, c, S: SETS[k], on2: c >= 2, on3: c >= 3 }));
+  return Object.entries(n).map(([k, c]) => ({ k, c, S: SETS[k], on: c >= 3 }));
 }
 
 // ---------- 장신구 제작 ----------

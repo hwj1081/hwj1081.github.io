@@ -365,11 +365,11 @@ export function todos(s) {
   ensure(s);
   const L = [], here = s.player.city;
   const ready = s.units.filter(u => E.nextStep(s, u)?.ready);
-  if (ready.length) L.push({ k: '전직', t: `${ready.map(u => E.unitName(s, u)).slice(0, 3).join(', ')}${ready.length > 3 ? ` 외 ${ready.length - 3}명` : ''} — ${ready.length === 1 ? E.nextStep(s, ready[0]).to : '전직·각성'} 가능`, go: 'company' });
-  if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (상단 › 치료)`, go: 'temple' });
+  if (ready.length) L.push({ k: '전직', t: `${ready.map(u => E.unitName(s, u)).slice(0, 3).join(', ')}${ready.length > 3 ? ` 외 ${ready.length - 3}명` : ''} — ${ready.length === 1 ? E.nextStep(s, ready[0]).to : '전직·각성'} 가능`, go: 'units' });
+  if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (일행 › 치료)`, go: 'temple' });
   const Q = ensureQuests(s);
   for (const q of Q.active.filter(q => q.deadline - s.day <= 7)) L.push({ k: '의뢰', t: `${q.title} — ${Math.max(0, q.deadline - s.day)}일 남음`, go: 'tavern' });
-  for (const cv of s.caravans || []) if (cv.note && /기다리는|빼앗/.test(cv.note)) L.push({ k: '교역대', t: `${CITIES[cv.a].name}↔${CITIES[cv.b].name}: ${cv.note}`, go: 'company' });
+  for (const cv of s.caravans || []) if (cv.note && /기다리는|빼앗/.test(cv.note)) L.push({ k: '교역대', t: `${CITIES[cv.a].name}↔${CITIES[cv.b].name}: ${cv.note}`, go: 'house' });
   const w = E.warOf(s, s.cities[here].owner);
   if (w && !w.side) L.push({ k: '전쟁', t: `${CITIES[w.city].name}에서 전쟁 중. 이 나라 관청에서 참전하거나 용병 계약을 맺을 수 있다`, go: 'office' });
   for (const x of s.wars.filter(x => x.side)) {
@@ -381,7 +381,7 @@ export function todos(s) {
   if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
   if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
-  if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'company' });
+  if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'units' });
   return L;
 }
 

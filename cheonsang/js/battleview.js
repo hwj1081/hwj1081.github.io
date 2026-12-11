@@ -36,7 +36,7 @@ function card(s, f) {
 // 공격한 카드는 테두리만 빛나고, 맞은 카드는 붉게 번쩍인다 (자리는 그대로)
 function blink(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el['_' + cls]); el['_' + cls] = setTimeout(() => el.classList.remove(cls), ms); }
 
-// 전투 기록: 최근 다섯 판의 피해량 (상단 탭 '지난 전투')
+// 전투 기록: 최근 다섯 판의 피해량 (관아 › 명성 '지난 전투')
 export function recordBattle(s, title, win, b) {
   const rec = { title, day: s.day, win, allies: b.allies.map(f => ({ name: f.name, role: f.role, dealt: Math.round(f.dealt || 0), taken: Math.round(f.taken || 0), healed: Math.round(f.healed || 0) })) };
   s.battleLog = [rec, ...(s.battleLog || [])].slice(0, 5);
@@ -217,7 +217,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');
         html += itemsHtml(out.items);
         html += rankHtml(rec);
-        if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 상단 › 치료에서 해봉하면 용병이 된다.</p>`;
+        if (out.seal) html += `<p class="gold">「${esc(UNITS[out.seal].name)}의 봉인석」을 얻었다! 일행 › 치료에서 해봉하면 용병이 된다.</p>`;
       } else {
         html = `<h3>패배</h3><p>일행이 부상을 입고 물러났다.${out.lost ? ` 노자 ${won(out.lost)}을 잃었다.` : ''}</p><p class="muted">의원이나 여관에서 몸을 추스르자.</p>`;
         if (out.notes?.length) html += out.notes.map(n => `<p class="gold">${esc(n)}</p>`).join('');

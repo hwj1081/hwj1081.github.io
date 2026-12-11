@@ -40,12 +40,12 @@ function makeOffer(s, from) {
       title: `${CITIES[to].name}에 서찰 전하기`, desc: `${client}의 서찰을 ${CITIES[to].name}까지 전한다. 도착하면 끝난다.` };
   }
   if (kind === 'supply') {
-    const m = pick(['iron', 'hide']), n = ri(4, 9);
+    const m = 'iron', n = ri(5, 12);
     return { id, kind, from, to: from, m, n, client, days: 40, reward: Math.round(MATS[m].price * n * 2.2), merit: ri(3, 5),
       title: `${MATS[m].name} ${n}개 납품`, desc: `${client}에게 ${MATS[m].name} ${n}개를 가져다준다. 대장간에서 사거나 사냥에서 모은다. 이 도시 주점에서 건넨다.` };
   }
   const h = pick(Object.keys(HUNTS)), H = HUNTS[h], n = ri(2, 3);
-  return { id, kind: 'hunt', from, to: H.city, hunt: h, n, prog: 0, client, days: 45, reward: 300 + H.lv0 * 90 * n, merit: ri(4, 8), mats: H.lv0 >= 10 ? { hide: 2 } : { iron: 2 },
+  return { id, kind: 'hunt', from, to: H.city, hunt: h, n, prog: 0, client, days: 45, reward: 300 + H.lv0 * 90 * n, merit: ri(4, 8), mats: { iron: H.lv0 >= 10 ? 3 : 2 },
     title: `${H.name} ${H.den ? '도적' : '요괴·짐승'} ${n}번 토벌`, desc: `${H.name}(${CITIES[H.city].name} 근처)에서 사냥을 ${n}번 이기면 된다. 끝내면 바로 보상을 받는다.` };
 }
 

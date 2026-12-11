@@ -50,7 +50,7 @@ export function weaponName(T) {
 export const roleGearBonus = (T, tier) => tier * ROLE_STAT[roleOf(T)].per;
 
 // ---------- 부가 옵션 ----------
-// 제작할 때 1~2개가 붙는다. 값은 등급에 비례. 대장간에서 다시 뽑을 수 있다.
+// 제작할 때 1~2개가 붙는다. 값은 등급에 비례. (v0.19부터 다시 뽑기 없음)
 export const AFFIX = {
   hp:   { name: '체력',   per: 0.03,  fmt: v => `체력 +${Math.round(v * 100)}%` },
   atk:  { name: '공격',   per: 0.025, fmt: v => `공격 +${Math.round(v * 100)}%` },
@@ -75,14 +75,13 @@ export function rollAffixes(T, tier, rnd = Math.random) {
   }
   return out;
 }
-export const REROLL = { cost: tier => 200 * tier, mat: tier => tier >= 3 ? 'spirit' : 'hide' };
 
 // ---------- 세트 ----------
 // 무기·갑옷은 만들 때 계열을 고르고, 장신구는 종류마다 계열이 정해져 있다. 같은 계열 2개·3개에 효과
 export const SETS = {
-  tiger:  { name: '맹호', icon: '虎', two: { atk: 0.06 }, three: { crit: 0.08, cdmg: 0.2 }, desc2: '공격 +6%', desc3: '치명 +8%, 치명피해 +0.2' },
-  turtle: { name: '현무', icon: '龜', two: { def: 0.08 }, three: { hp: 0.1, ward: 0.06 }, desc2: '방어 +8%', desc3: '체력 +10%, 받는 피해 −6%' },
-  crane:  { name: '청학', icon: '鶴', two: { spd: 0.06 }, three: { sp: 0.2, eva: 0.05 }, desc2: '속도 +6%', desc3: '필살 게이지 +20%, 회피 +5%' },
+  tiger:  { name: '맹호', icon: '虎', three: { atk: 0.06, crit: 0.08, cdmg: 0.2 }, desc: '공격 +6%, 치명 +8%, 치명피해 +0.2' },
+  turtle: { name: '현무', icon: '龜', three: { def: 0.08, hp: 0.1, ward: 0.06 }, desc: '방어 +8%, 체력 +10%, 받는 피해 −6%' },
+  crane:  { name: '청학', icon: '鶴', three: { spd: 0.06, sp: 0.2, eva: 0.05 }, desc: '속도 +6%, 필살 게이지 +20%, 회피 +5%' },
 };
 export const SET_ORDER = ['tiger', 'turtle', 'crane'];
 const CHARM_SET = {
@@ -103,9 +102,9 @@ export function setCount(eq) {
 export function setBonus(eq) {
   const n = setCount(eq), o = {}, on = [];
   for (const [k, c] of Object.entries(n)) {
-    if (c < 2) continue;
+    if (c < 3) continue;   // v0.19: 세트 효과는 3개 한 단계
     const S = SETS[k]; on.push({ k, c });
-    for (const part of c >= 3 ? [S.two, S.three] : [S.two]) for (const [x, v] of Object.entries(part)) o[x] = (o[x] || 0) + v;
+    for (const [x, v] of Object.entries(S.three)) o[x] = (o[x] || 0) + v;
   }
   return { o, on, n };
 }

@@ -260,9 +260,6 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .form { display: grid; gap: 8px; margin-top: 8px; }
 .form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink2); }
 select { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; }
-.tj { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; margin: 10px 0; }
-.tj b { display: block; margin-top: 4px; color: var(--gold); }
-.tcard { display: inline-grid; place-items: center; width: 40px; height: 64px; margin: 4px 3px 0; border-radius: 6px; background: #efe2c4; color: #3a1d12; font: 800 22px var(--serif); border: 2px solid #8a6a3a; animation: flip .35s ease-out; }
 .sticks { display: flex; justify-content: center; gap: 10px; margin: 14px 0 6px; }
 .sticks i { width: 14px; height: 70px; border-radius: 7px; background: #6b4a2a; border: 2px solid #3a2616; animation: flip .4s ease-out; }
 .sticks i.flat { background: #e8d3a8; }
@@ -963,3 +960,11 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 .gname { font-weight: 700; }
 .loot { display: grid; gap: 4px; margin: 8px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); max-height: 40vh; overflow: auto; }
 .lootrow { display: flex; align-items: center; gap: 8px; text-align: left; }
+
+/* v0.19 알림 종, 시장의 점포 한 줄 */
+.stl .todo-btn.bell { animation: none; background: rgba(20,14,9,.6); color: var(--gold); border-color: var(--gold2, #b8924a); font-family: var(--serif); }
+.stl .todo-btn.bell.on { background: linear-gradient(#d9b467, #b48a3f); color: #1a120a; border-color: #f1cf7a; animation: todo 2.4s ease-in-out infinite; }
+.stl .todo-btn.bell b { font-family: var(--sans, inherit); }
+button.shopmini { display: block; width: calc(100% - 28px); text-align: left; background: rgba(255,255,255,.03); border: 1px dashed var(--line); border-radius: 10px; padding: 6px 10px; min-height: 0; }
+.ti.gift { display: flex; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; background: rgba(240,189,69,.08); border: 1px solid var(--gold2, #b8924a); margin-bottom: 8px; }
+.ti.gift b { color: var(--gold); font-family: var(--serif); }

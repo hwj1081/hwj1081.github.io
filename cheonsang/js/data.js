@@ -622,13 +622,13 @@ export const ENEMIES = {
   // 도적
   bandit:        { name: '산적',       fam: 'thief', cls: 'inf', hp: 70,  atk: 11, def: 4, spd: 9,  mark: '賊', drop: 'iron', ab: ['flee'] },
   bandit_bow:    { name: '산적 궁수',   fam: 'thief', cls: 'rng', hp: 55,  atk: 12, def: 2, spd: 9,  mark: '弓', drop: 'iron', ab: ['flee'] },
-  bandit_horse:  { name: '마적',       fam: 'thief', cls: 'cav', hp: 75,  atk: 12, def: 4, spd: 12, mark: '馬', drop: 'hide', ab: ['flee'] },
+  bandit_horse:  { name: '마적',       fam: 'thief', cls: 'cav', hp: 75,  atk: 12, def: 4, spd: 12, mark: '馬', drop: 'iron', ab: ['flee'] },
   hwajeok:       { name: '화적',       fam: 'thief', cls: 'inf', hp: 80,  atk: 13, def: 4, spd: 9,  mark: '火', skill: 'torch', drop: 'iron', ab: ['flee'] },
   greenwood:     { name: '녹림 도적',   fam: 'thief', cls: 'inf', hp: 75,  atk: 12, def: 5, spd: 10, mark: '林', skill: 'yari', drop: 'iron', ab: ['flee'] },
   greenwood_bow: { name: '녹림 노수',   fam: 'thief', cls: 'rng', hp: 55,  atk: 14, def: 2, spd: 8,  mark: '弩', skill: 'bolt', drop: 'iron', ab: ['poison'] },
   nobushi:       { name: '노부시',     fam: 'thief', cls: 'inf', hp: 85,  atk: 14, def: 5, spd: 10, mark: '野', skill: 'cut', drop: 'iron', ab: ['flee'] },
   nobushi_gun:   { name: '노부시 철포', fam: 'thief', cls: 'rng', hp: 55,  atk: 16, def: 2, spd: 7,  mark: '砲', skill: 'snipe', drop: 'iron' },
-  mazeok_archer: { name: '마적 궁기병', fam: 'thief', cls: 'cav', hp: 70,  atk: 13, def: 3, spd: 13, mark: '騎', skill: 'shoot2', drop: 'hide' },
+  mazeok_archer: { name: '마적 궁기병', fam: 'thief', cls: 'cav', hp: 70,  atk: 13, def: 3, spd: 13, mark: '騎', skill: 'shoot2', drop: 'iron' },
   ronin:         { name: '낭인',       fam: 'thief', cls: 'inf', hp: 90,  atk: 16, def: 5, spd: 10, mark: '浪', skill: 'slash', drop: 'iron' },
   bandit_chief:  { name: '산적 두목',   fam: 'thief', cls: 'inf', hp: 140, atk: 18, def: 7, spd: 10, mark: '頭', skill: 'plunder', drop: 'iron', chief: true, ab: ['summon'], summon: 'bandit' },
   // 해적
@@ -638,17 +638,17 @@ export const ENEMIES = {
   renegade:      { name: '탈영 용병',   fam: 'pirate', cls: 'rng', hp: 70, atk: 17, def: 3, spd: 8, mark: '逃', skill: 'snipe', drop: 'iron', ab: ['flee'] },
   pirate_chief:  { name: '해적 선장',   fam: 'pirate', cls: 'inf', hp: 150, atk: 19, def: 7, spd: 10, mark: '船', skill: 'plunder', drop: 'iron', chief: true, ab: ['summon'], summon: 'wako' },
   // 짐승
-  wolf:          { name: '늑대',       fam: 'beast', cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼', drop: 'hide' },
-  tiger:         { name: '호랑이',     fam: 'beast', cls: 'cav', hp: 120, atk: 17, def: 5, spd: 11, mark: '虎', skill: 'claw', drop: 'hide' },
-  bear:          { name: '곰',         fam: 'beast', cls: 'inf', hp: 150, atk: 16, def: 7, spd: 7,  mark: '熊', skill: 'maul', drop: 'hide', ab: ['regen'] },
-  boar:          { name: '멧돼지',     fam: 'beast', cls: 'cav', hp: 95,  atk: 14, def: 6, spd: 10, mark: '猪', skill: 'gore', drop: 'hide' },
-  python:        { name: '구렁이',     fam: 'beast', cls: 'mag', hp: 90,  atk: 14, def: 4, spd: 9,  mark: '蛇', skill: 'coil', drop: 'hide' },
-  habu:          { name: '하부 독사',   fam: 'beast', cls: 'rng', hp: 50,  atk: 14, def: 2, spd: 14, mark: '毒', drop: 'hide', ab: ['poison'] },
-  croc:          { name: '악어',       fam: 'beast', cls: 'inf', hp: 130, atk: 17, def: 8, spd: 7,  mark: '鰐', skill: 'maul', drop: 'hide' },
-  wild_elephant: { name: '들코끼리',   fam: 'beast', cls: 'inf', hp: 220, atk: 20, def: 9, spd: 6,  mark: '象', skill: 'trample', drop: 'hide' },
-  cobra:         { name: '코브라',     fam: 'beast', cls: 'rng', hp: 55,  atk: 16, def: 2, spd: 14, mark: '蝮', drop: 'hide', ab: ['poison'] },
-  leopard:       { name: '표범',       fam: 'beast', cls: 'cav', hp: 85,  atk: 17, def: 3, spd: 15, mark: '豹', skill: 'claw', drop: 'hide', ab: ['evade'] },
-  monkey:        { name: '원숭이 떼',   fam: 'beast', cls: 'cav', hp: 50,  atk: 10, def: 2, spd: 15, mark: '猿', skill: 'pester', drop: 'hide', ab: ['evade'] },
+  wolf:          { name: '늑대',       fam: 'beast', cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼', drop: 'iron' },
+  tiger:         { name: '호랑이',     fam: 'beast', cls: 'cav', hp: 120, atk: 17, def: 5, spd: 11, mark: '虎', skill: 'claw', drop: 'iron' },
+  bear:          { name: '곰',         fam: 'beast', cls: 'inf', hp: 150, atk: 16, def: 7, spd: 7,  mark: '熊', skill: 'maul', drop: 'iron', ab: ['regen'] },
+  boar:          { name: '멧돼지',     fam: 'beast', cls: 'cav', hp: 95,  atk: 14, def: 6, spd: 10, mark: '猪', skill: 'gore', drop: 'iron' },
+  python:        { name: '구렁이',     fam: 'beast', cls: 'mag', hp: 90,  atk: 14, def: 4, spd: 9,  mark: '蛇', skill: 'coil', drop: 'iron' },
+  habu:          { name: '하부 독사',   fam: 'beast', cls: 'rng', hp: 50,  atk: 14, def: 2, spd: 14, mark: '毒', drop: 'iron', ab: ['poison'] },
+  croc:          { name: '악어',       fam: 'beast', cls: 'inf', hp: 130, atk: 17, def: 8, spd: 7,  mark: '鰐', skill: 'maul', drop: 'iron' },
+  wild_elephant: { name: '들코끼리',   fam: 'beast', cls: 'inf', hp: 220, atk: 20, def: 9, spd: 6,  mark: '象', skill: 'trample', drop: 'iron' },
+  cobra:         { name: '코브라',     fam: 'beast', cls: 'rng', hp: 55,  atk: 16, def: 2, spd: 14, mark: '蝮', drop: 'iron', ab: ['poison'] },
+  leopard:       { name: '표범',       fam: 'beast', cls: 'cav', hp: 85,  atk: 17, def: 3, spd: 15, mark: '豹', skill: 'claw', drop: 'iron', ab: ['evade'] },
+  monkey:        { name: '원숭이 떼',   fam: 'beast', cls: 'cav', hp: 50,  atk: 10, def: 2, spd: 15, mark: '猿', skill: 'pester', drop: 'iron', ab: ['evade'] },
   // 요괴
   ghost:         { name: '잡귀',       fam: 'yokai', cls: 'mag', hp: 60,  atk: 13, def: 2, spd: 10, mark: '鬼', drop: 'spirit' },
   imp:           { name: '꼬마 도깨비', fam: 'yokai', cls: 'inf', hp: 75,  atk: 13, def: 5, spd: 11, mark: '角', skill: 'bonk', drop: 'spirit' },
@@ -666,10 +666,10 @@ export const ENEMIES = {
   phi_pop:       { name: '피 폽',       fam: 'yokai', cls: 'mag', hp: 80,  atk: 17, def: 3, spd: 11, mark: '魄', skill: 'leech', drop: 'spirit', ab: ['regen'] },
   kuntilanak:    { name: '쿤틸라낙',   fam: 'yokai', cls: 'mag', hp: 80,  atk: 18, def: 3, spd: 12, mark: '哭', skill: 'wail', drop: 'spirit', ab: ['evade'] },
   wisp:          { name: '도깨비 불덩이', fam: 'yokai', cls: 'mag', hp: 45, atk: 15, def: 1, spd: 14, mark: '燐', drop: 'spirit', ab: ['evade'] },
-  spiderling:    { name: '새끼 거미',   fam: 'yokai', cls: 'cav', hp: 50,  atk: 13, def: 2, spd: 14, mark: '蛛', drop: 'hide', ab: ['poison'] },
+  spiderling:    { name: '새끼 거미',   fam: 'yokai', cls: 'cav', hp: 50,  atk: 13, def: 2, spd: 14, mark: '蛛', drop: 'iron', ab: ['poison'] },
   mana_upper:    { name: '마나낭갈 상체', fam: 'yokai', cls: 'mag', hp: 40, atk: 15, def: 1, spd: 16, mark: '翼', drop: 'spirit' },
   // 산채 두령 (지어낸 인물, 쓰러뜨리면 현상금)
-  den_yalu:      { name: '압록 철기 두령', fam: 'thief', cls: 'cav', hp: 680, atk: 27, def: 12, spd: 13, mark: '鴨', skill: 'raid', drop: 'hide', boss: true, bounty: 8000, ab: ['summon'], summon: 'mazeok_archer' },
+  den_yalu:      { name: '압록 철기 두령', fam: 'thief', cls: 'cav', hp: 680, atk: 27, def: 12, spd: 13, mark: '鴨', skill: 'raid', drop: 'iron', boss: true, bounty: 8000, ab: ['summon'], summon: 'mazeok_archer' },
   den_nanhai:    { name: '남해 해적왕', fam: 'pirate', cls: 'inf', hp: 720, atk: 28, def: 12, spd: 11, mark: '帆', skill: 'whirl', drop: 'iron', boss: true, bounty: 12000, ab: ['summon'], summon: 'wako' },
   // 신화 보스: 전설 요괴 보스를 여럿 쓰러뜨리면 나타난다 (late.js의 MYTHIC)
   heukryong:     { name: '천지 흑룡',   fam: 'yokai', cls: 'mag', hp: 760, atk: 29, def: 15, spd: 11, mark: '龍', skill: 'dragonstorm', drop: 'spirit', boss: true, mythic: true, ab: ['regen', 'summon'], summon: 'wisp' },
@@ -679,7 +679,7 @@ export const ENEMIES = {
   den_macau:     { name: '흑선 밀수왕', fam: 'pirate', cls: 'rng', hp: 700, atk: 30, def: 10, spd: 10, mark: '黑', skill: 'broadside', drop: 'iron', boss: true, bounty: 18000, ab: ['summon'], summon: 'renegade' },
   den_jiri:      { name: '흑호 두령',   fam: 'thief', cls: 'inf', hp: 600, atk: 22, def: 11, spd: 10, mark: '黑', skill: 'den_fire', drop: 'iron', boss: true, bounty: 2500, ab: ['summon'], summon: 'hwajeok' },
   den_taihu:     { name: '태호 수적왕', fam: 'pirate', cls: 'inf', hp: 620, atk: 23, def: 10, spd: 11, mark: '湖', skill: 'whirl', drop: 'iron', boss: true, bounty: 3500, ab: ['summon'], summon: 'water_bandit' },
-  den_mazeok:    { name: '장백 마적왕', fam: 'thief', cls: 'cav', hp: 640, atk: 25, def: 10, spd: 13, mark: '狼', skill: 'raid', drop: 'hide', boss: true, bounty: 5000, ab: ['summon'], summon: 'mazeok_archer' },
+  den_mazeok:    { name: '장백 마적왕', fam: 'thief', cls: 'cav', hp: 640, atk: 25, def: 10, spd: 13, mark: '狼', skill: 'raid', drop: 'iron', boss: true, bounty: 5000, ab: ['summon'], summon: 'mazeok_archer' },
 };
 export const FOE_FAMS = { thief: '도적', pirate: '해적', beast: '짐승', yokai: '요괴' };
 export const AB_NAMES = { flee: '도주', poison: '독', regen: '재생', evade: '회피', split: '분열', summon: '부하 부르기' };
@@ -803,8 +803,7 @@ export const ACHIEVEMENTS = [
 
 // ---------- 장비 ----------
 export const MATS = {
-  iron:   { name: '철',   icon: '鐵', price: 40 },
-  hide:   { name: '가죽', icon: '革', price: 60 },
+  iron:   { name: '쇠가죽', icon: '鐵', price: 50 },   // v0.19: 철·가죽을 하나로
   spirit: { name: '영석', icon: '靈', price: 0 },   // 사서 구할 수 없음: 요괴에게서만
   star:   { name: '천외운철', icon: '隕', price: 0, note: '시련의 탑·주간 강적·신화 보스' },   // 전설 장비 재료
 };
@@ -812,8 +811,8 @@ export const MATS = {
 export const EQUIP = {
   tiers: [null,
     { name: '철제', cost: 300,  mats: { iron: 3 } },
-    { name: '강철', cost: 1200, mats: { iron: 6, hide: 3 } },
-    { name: '명품', cost: 4000, mats: { iron: 6, hide: 4, spirit: 3 } },
+    { name: '강철', cost: 1200, mats: { iron: 9 } },
+    { name: '명품', cost: 4000, mats: { iron: 10, spirit: 3 } },
     { name: '전설', cost: 30000, mats: { iron: 10, spirit: 6, star: 3 } },
   ],
   set: { atk: 0.08, sp: 0.15 },   // 전설 무기+갑옷: 공격·방어 +8%, 전설 장신구까지: 필살 게이지 +15%
@@ -822,7 +821,7 @@ export const EQUIP = {
   helm:   { def: 0.05, hp: 0.05, plus: 0.015 },  // 투구(v0.18): 방어·체력 +%
   maxPlus: 10,
   enhanceCost: (tier, plus) => 150 * tier * (plus + 1),
-  enhanceMat: { 1: 'iron', 2: 'hide', 3: 'spirit', 4: 'spirit' },
+  enhanceMat: { 1: 'iron', 2: 'iron', 3: 'spirit', 4: 'spirit' },
 };
 export const WEAPON_NAME = { inf: '칼', cav: '창', rng: '활', mag: '부채' };
 
@@ -866,9 +865,9 @@ export const CHARMS = {
   giant_stone: { name: '거인의 조약돌', icon: '岩', legend: 'daidara', base: { ward: 0.16, drain: 0.06 }, plus: { ward: 0.012, drain: 0.008 } },
   garuda_quill:{ name: '금시조 깃촉', icon: '鵬', legend: 'garuda',   base: { crit: 0.22, sp: 0.20 }, plus: { crit: 0.015, sp: 0.03 } },
 };
-export const CHARM_CRAFT = { cost: 800, mats: { hide: 2, spirit: 1 } };
+export const CHARM_CRAFT = { cost: 800, mats: { iron: 2, spirit: 1 } };
 export const CHARM_MAX = 5;
-export const charmEnhance = (legend, plus) => ({ cost: 300 * (plus + 1) * (legend ? 2 : 1), mat: legend ? 'spirit' : 'hide' });
+export const charmEnhance = (legend, plus) => ({ cost: 300 * (plus + 1) * (legend ? 2 : 1), mat: legend ? 'spirit' : 'iron' });
 export const CRIT_MULT = 1.6;
 export const BAG_MAX = 60;
 export const LEGEND_CHARM_DROP = 0.35;

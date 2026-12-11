@@ -73,7 +73,10 @@ export function migrate(s) {
     P.rankFloor = {}; P.rankMarks ??= {};
     for (const f in FACTIONS) { let r = 0; OLD_RANK_MERIT.forEach((m, i) => { if (P.merit[f] >= m) r = i; }); if (r) P.rankFloor[f] = r; }
   }
-  P.mats ??= { iron: 0, hide: 0, spirit: 0 };
+  P.mats ??= { iron: 0, spirit: 0 };
+  // v0.19: 가죽은 쇠가죽(철)으로 합친다
+  if (P.mats.hide != null) { P.mats.iron = (P.mats.iron || 0) + P.mats.hide; delete P.mats.hide; }
+  for (const q of s.quests?.active || []) { if (q.m === 'hide') q.m = 'iron'; if (q.mats?.hide) { q.mats.iron = (q.mats.iron || 0) + q.mats.hide; delete q.mats.hide; } }
   P.bag ??= [];
   for (const u of s.units) { u.eq ??= { w: null, a: null }; u.eq.r ??= null; }
   // 옛 저장: 주점에서 고용한 이순신·곽재우·척계광 → 그 인물이 되는 병종의 전설로 (이미 그 인물이 있으면 영웅 단계까지)
@@ -650,8 +653,6 @@ export function travelDay(s) {
     tutorialEvent(s, 'arrive');
     s.player.visited[t.to] = true;
     if (Object.keys(CITIES).every(c => s.player.visited[c])) unlock(s, 'frontier');
-    const met = s.rivals.filter(r => r.city === t.to && !r.travel);
-    for (const r of met) { const R = RIVALS.find(x => x.id === r.id); log(s, `${R.name}: "${pick(R.lines)}"`); }
     return { arrived: true, encounter: enc?.foes, encTitle: enc?.title, news };
   }
   return { encounter: enc?.foes, encTitle: enc?.title, storm, news };
@@ -1100,7 +1101,7 @@ export const TUTORIAL = [
   { ev: 'buy',    text: '먼저 시장에서 이 고장 특산품을 사 보게. 「특산」이라 붙은 물건이 싸다네. 다른 나라에 가져가면 값이 훨씬 뛰지.' },
   { ev: 'arrive', text: '이제 지도 탭에서 이웃 도시로 떠나 보게. 가는 길엔 도적이 나올 수도 있네.' },
   { ev: 'profit', text: '도착했으면 시장에서 산 물건을 팔아 이문을 남겨 보게.' },
-  { ev: 'hire',   text: '이문이 남았으면 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
+  { ev: 'hire',   text: '이문이 남았으면 장터 › 주점에서 용병을 하나 더 고용하게. 길이 험하다네.' },
   { ev: 'win',    text: '마지막으로 사냥터에서 한 번 싸워 보게. 어느 도시든 지도 탭 아래에 그 고장 사냥터가 있다네. 처음엔 한양 북한산처럼 적 레벨이 낮은 곳부터 가 보게.' },
 ];
 // 안내는 30일이 지나면 저절로 끝난다 (한 단계를 건너뛰어도 계속 남지 않게)

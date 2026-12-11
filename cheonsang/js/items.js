@@ -76,7 +76,7 @@ const newId = () => Date.now().toString(36) + (idSeq++).toString(36) + Math.floo
 // 부가 옵션: 등급마다 개수, 값은 힘(pw)에 비례. 역할 옵션은 무기에만 (역할이 정해져 있으니 값을 바로 적는다)
 export function rollAx(g, pw, slot, role, rnd = R) {
   const keys = Object.keys(AFFIX).filter(k => k !== 'role' || (slot === 'w' && role));
-  const n = GRADES[g].ax + (g >= 1 && g < 4 && rnd() < 0.25 ? 1 : 0), out = [];
+  const n = GRADES[g].ax, out = [];   // v0.19: 등급마다 옵션 수 고정
   while (out.length < Math.min(n, keys.length)) {
     const k = keys[Math.floor(rnd() * keys.length)];
     if (out.some(x => x[0] === k)) continue;
@@ -135,11 +135,11 @@ export function rollItem({ w, ilv, roles = [], nat = '_', uqFrom, uqChance = 0 }
 }
 
 // ---------- 분해·팔기 ----------
-const ENH_MAT = { 0: 'iron', 1: 'iron', 2: 'hide', 3: 'spirit', 4: 'spirit' };
+const ENH_MAT = { 0: 'iron', 1: 'iron', 2: 'iron', 3: 'spirit', 4: 'spirit' };
 export function salvageOf(it) {
-  if (it.slot === 'r' || it.kind) return CHARMS[it.kind]?.legend ? { spirit: 5 } : { hide: 1 + Math.floor((it.plus || 0) / 2), spirit: (it.plus || 0) >= 3 ? 1 : 0 };
+  if (it.slot === 'r' || it.kind) return CHARMS[it.kind]?.legend ? { spirit: 5 } : { iron: 1 + Math.floor((it.plus || 0) / 2), spirit: (it.plus || 0) >= 3 ? 1 : 0 };
   const g = gradeOf(it);
-  const out = [{ iron: 1 }, { iron: 2, hide: 1 }, { iron: 2, hide: 2 }, { hide: 2, spirit: 1 }, { spirit: 3, star: 1 }][g];
+  const out = [{ iron: 1 }, { iron: 3 }, { iron: 4 }, { iron: 2, spirit: 1 }, { spirit: 3, star: 1 }][g];
   const o = { ...out }, m = ENH_MAT[g];
   if (it.plus) o[m] = (o[m] || 0) + Math.floor(it.plus / 2);
   return o;

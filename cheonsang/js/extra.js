@@ -19,10 +19,11 @@ let H = null;   // main.js가 넘겨주는 { getS, render }
 export function init(h) { H = h; }
 const S = () => H.getS();
 
-// ---------------- 점포 (시장 탭 위) ----------------
-export function shopCard() {
+// ---------------- 점포 (장터 › 상관, 시장에는 한 줄) ----------------
+export function shopCard(full) {
   const s = S(), c = s.player.city, sh = X.shopAt(s, c);
-  // 돈이 모자랄 땐 한 줄로 작게 (처음엔 장사에 집중)
+  // 시장에서는 점포가 있을 때 한 줄만 (창고 열기). 열기·관리는 장터 › 상관
+  if (!full) return sh ? `<button class="shopmini dim2" data-act="shop-open">내 점포 ${sh.lv}단계 · 창고 ${X.storeCount(sh)}/${SHOP.store[sh.lv]} — 열기 ›</button>` : '';
   if (!sh && s.player.gold < SHOP.price[c]) return `<div class="shopmini dim2">점포 열기 ${won(SHOP.price[c])} — 매달 수입·창고·위탁 판매</div>`;
   if (!sh) return `<div class="card shopbar"><div class="row"><div class="sp"><b>점포 열기</b><div class="stat">매달 수입 ${won(SHOP.rent[1])}, 창고 ${SHOP.store[1]}칸, 맡긴 물건 자동 판매</div></div>
     <button class="sm pri" data-act="shop-buy">${won(SHOP.price[c])}</button></div></div>`;
@@ -79,7 +80,7 @@ export function renderSmith() {
   const as = P.autoSalv ?? -1;
   const bulk = [0, 1, 2].map(g => { const n = M.bulkTargets(s, g).length; return `<button class="sm" data-act="bulk-salv" data-g="${g}" ${n ? '' : 'disabled'}>${GRADES[g].name}${g ? '까지' : ''} 분해 ${n}</button>`; }).join('');
   return `<div class="sec">재료</div><div class="card">${mats}</div>
-    <div class="dim2" style="margin:0 12px 6px">철·가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·강적·신화 보스와 전설 장비 분해에서 얻는다.</div>
+    <div class="dim2" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·강적·신화 보스와 전설 장비 분해에서 얻는다.</div>
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
     <div class="card">
       <div class="chips">${SLOT_TABS.map(([k, n]) => `<button class="sm ${bagF === k ? 'pri' : ''}" data-act="bag-f" data-f="${k}">${n}</button>`).join('')}
@@ -150,7 +151,7 @@ export function openEquip(uid) {
     .map(({ it, sc }) => `<div class="bagit">${itemIcon(it, 'sm')}<div class="sp">${gradeName(it)} ${scoreTag(sc)}<div class="pv">${previewText(s, u, k, strip(it))}</div></div>
       <button class="sm pri" data-act="bag-eq" data-u="${uid}" data-id="${it.id}">끼우기</button></div>`).join('');
   const slot = k => {
-    const it = u.eq?.[k], en = M.enhanceInfo(u, k), rr = M.rerollInfo(u, k);
+    const it = u.eq?.[k], en = M.enhanceInfo(u, k);
     const cg = craftG[uid + k] ?? Math.min(4, Math.max(1, gradeOf(it) + 1));
     const cr = k === 'r' ? null : M.craftInfo(u, k, cg);
     const cs = craftSet[uid + k] || it?.set || defaultSet(T);
@@ -161,7 +162,7 @@ export function openEquip(uid) {
       setPick = `<div class="setpick"><span class="dim2">등급</span>${[1, 2, 3, 4].map(g => `<button class="sm ${g === cg ? 'pri' : ''}" style="${g === cg ? '' : `color:${GRADES[g].color}`}" data-act="cg" data-u="${uid}" data-k="${k}" data-g="${g}">${GRADES[g].name}</button>`).join('')}</div>
         <div class="setpick"><span class="dim2">계열</span>${SET_ORDER.map(x => `<button class="sm ${x === cs ? 'pri' : ''}" data-act="cset" data-u="${uid}" data-k="${k}" data-s="${x}">${SETS[x].icon} ${SETS[x].name}</button>`).join('')}</div>`;
       const after = ['w', 'h', 'a', 'r'].filter(sl => sl === k || itemSet(u.eq?.[sl], sl) === cs).length, S2 = SETS[cs];
-      setPick += `<div class="setinfo"><b>${S2.icon} ${S2.name}</b> <span class="${after >= 2 ? 'gold' : ''}">2개: ${S2.desc2}</span> · <span class="${after >= 3 ? 'gold' : ''}">3개: ${S2.desc3}</span><br><span class="dim2">이걸로 만들면 ${S2.name} ${after}개${after >= 2 ? ' — 효과가 켜진다' : ''}</span></div>`;
+      setPick += `<div class="setinfo"><b>${S2.icon} ${S2.name}</b> <span class="${after >= 3 ? 'gold' : ''}">3개: ${S2.desc}</span><br><span class="dim2">이걸로 만들면 ${S2.name} ${after}개${after >= 3 ? ' — 효과가 켜진다' : ` — ${3 - after}개 더`}</span></div>`;
     }
     const enhBtn = `<button class="pri" data-act="enh" data-u="${uid}" data-k="${k}" ${en ? '' : 'disabled'}>${en ? `+${en.next} 강화<small>${won(en.cost)} · ${MATS[en.mat].name} 1</small>` : (it ? '최대 강화' : '장비 없음')}</button>`;
     const pv = (cr ? `<div class="pv">만들면 ${previewText(s, u, k, { ...M.craftItem(u, k, cg, cs), ax: [] })} <span class="dim2">(부가 옵션 빼고. 옵션은 만들 때 붙는다)</span></div>` : '')
@@ -172,7 +173,6 @@ export function openEquip(uid) {
         <div class="stat">${M.bonusText(u, k) || '보너스 없음'}</div></div>${it ? `<button class="sm" data-act="unequip" data-u="${uid}" data-k="${k}">빼기</button>` : ''}</div>
       ${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}
       ${it?.uq ? `<div class="dim2">${esc(UNIQUE[it.uq].tale)}</div>` : ''}
-      ${rr ? `<button class="sm" style="margin:4px 0" data-act="reroll" data-u="${uid}" data-k="${k}">옵션 다시 뽑기 · ${won(rr.cost)} · ${MATS[rr.mat].name} 1</button>` : ''}
       ${k === 'r' ? charmMaker(s, u) : setPick}
       <div class="${k === 'r' ? '' : 'two'}">${craftBtn}${enhBtn}</div>${pv}
       ${sw ? `<div class="dim2" style="margin-top:8px">가방에서 바꾸기 (좋은 순)</div>${sw}` : ''}</div>`;
@@ -189,11 +189,11 @@ export function openEquip(uid) {
     <div class="sec" style="margin:12px 0 0">장신구</div>${slot('r')}
     <div class="dim2">만들면 이 용병 레벨(Lv${u.lv})에 맞춘 장비가 나오고, 지금 것은 가방으로 간다. 싸움·상자에서 얻는 장비는 운에 따라 더 세거나 이름 있는 명품일 수도 있다. +${EQUIP.maxPlus}까지 강화(장신구 +${CHARM_MAX}), 실패하지 않는다.</div>`);
 }
-// 세트 현황: 같은 계열 2개·3개에 효과 (무기·투구·갑옷·장신구 네 칸)
+// 세트 현황: 같은 계열 3개에 효과 (무기·투구·갑옷·장신구 네 칸)
 export function setCard(u) {
   const L = M.setLines(u);
   const rows = SET_ORDER.map(k => { const c = L.find(x => x.k === k)?.c || 0, S2 = SETS[k];
-    return `<div class="setrow ${c >= 2 ? 'on' : ''}"><b>${S2.icon} ${S2.name} ${c}개</b><span class="${c >= 2 ? 'gold' : 'dim2'}">2개: ${S2.desc2}</span><span class="${c >= 3 ? 'gold' : 'dim2'}">3개: ${S2.desc3}</span></div>`; }).join('');
+    return `<div class="setrow ${c >= 3 ? 'on' : ''}"><b>${S2.icon} ${S2.name} ${c}/3</b><span class="${c >= 3 ? 'gold' : 'dim2'}">3개: ${S2.desc}</span></div>`; }).join('');
   return `<div class="card setcard">${rows}<div class="dim2" style="font-size:11px">무기·투구·갑옷은 만들 때 계열을 고르고, 얻은 장비는 계열이 정해져 있다. 장신구는 종류마다 계열이 있다.</div></div>`;
 }
 function charmMaker(s, u) {
@@ -207,37 +207,28 @@ export function equipLines(u) {
   return `<div class="stat">장비: ${['w', 'h', 'a', 'r'].filter(k => u.eq?.[k]).map(k => `${esc(M.eqName(u, k))} (${M.bonusText(u, k)})`).join(' · ') || '없음'}</div>`;
 }
 
-// ---------------- 도박장 (주점 탭 안) ----------------
-let bet = 100, game = null, last = null, guess = 'gae';
+// ---------------- 도박장 (장터 › 주점) ----------------
+let bet = 100, last = null, guess = 'gae';
 export function gambleCard() {
   return `<div class="sec">도박판</div><div class="card"><div class="row">
-    <div class="sp"><b>투전과 윷놀이</b><div class="stat">판돈 10~${G.BET_MAX.toLocaleString()}냥. 집이 조금 유리하다.</div></div>
-    <button class="sm" data-act="gamble" data-g="tujeon">투전</button><button class="sm" data-act="gamble" data-g="yut">윷놀이</button></div></div>`;
+    <div class="sp"><b>윷놀이</b><div class="stat">윷가락 넷의 결과를 맞힌다. 판돈 10~${G.BET_MAX.toLocaleString()}냥. 집이 조금 유리하다.</div></div>
+    <button class="sm" data-act="gamble">윷 던지러</button></div></div>`;
 }
-const cardSvg = n => `<span class="tcard">${n}</span>`;
 const sticks = arr => `<div class="sticks">${arr.map(f => `<i class="${f ? 'flat' : ''}"></i>`).join('')}</div>`;
-export function openGamble(kind) {
-  if (kind) { game = kind; last = null; }
+export function openGamble(fresh) {
+  if (fresh) last = null;
   const s = S();
   const bets = [100, 500, 1000, 2000].map(b => `<button class="sm ${bet === b ? 'pri' : ''}" data-act="bet" data-b="${b}">${b.toLocaleString()}</button>`).join('');
-  let body = '';
-  if (game === 'tujeon') {
-    body = `<p class="muted">패 두 장씩. 같은 숫자(땡)가 가장 세고, 아니면 두 장 합의 끝자리(끗)가 높으면 이긴다. 비기면 집이 이긴다. 이기면 판돈만큼 번다.</p>
-      ${last ? `<div class="tj"><div><div class="dim2">집</div>${last.house.c.map(cardSvg).join('')}<b>${last.house.label}</b></div><div><div class="dim2">나</div>${last.me.c.map(cardSvg).join('')}<b>${last.me.label}</b></div></div>
-      <p class="${last.win ? 'gold' : 'up'}" style="text-align:center;font-weight:700">${last.win ? `이겼다! +${won(last.delta)}` : `졌다. ${won(-last.delta)}을 잃었다`}</p>` : ''}
-      <button class="pri" style="width:100%" data-act="tj-play">패 받기 (${won(bet)})</button>`;
-  } else {
-    const opts = Object.entries(G.YUT).map(([k, y]) => `<button class="sm ${guess === k ? 'pri' : ''}" data-act="guess" data-k="${k}">${y.name} ×${y.pay}</button>`).join('');
-    body = `<p class="muted">윷가락 넷을 던져 나올 결과를 맞힌다. 맞히면 판돈의 배당만큼 받는다.</p>
+  const opts = Object.entries(G.YUT).map(([k, y]) => `<button class="sm ${guess === k ? 'pri' : ''}" data-act="guess" data-k="${k}">${y.name} ×${y.pay}</button>`).join('');
+  const body = `<p class="muted">윷가락 넷을 던져 나올 결과를 맞힌다. 맞히면 판돈의 배당만큼 받는다.</p>
       <div class="row" style="flex-wrap:wrap;gap:6px">${opts}</div>
       ${last ? `${sticks(last.sticks)}<p class="${last.win ? 'gold' : 'up'}" style="text-align:center;font-weight:700">${G.YUT[last.result].name}! ${last.win ? `맞혔다 +${won(last.delta)}` : `틀렸다 ${won(-last.delta)}`}</p>` : ''}
       <button class="pri" style="width:100%;margin-top:10px" data-act="yut-play">던지기 (${won(bet)}, ${G.YUT[guess].name})</button>`;
-  }
-  openSheet(`<h3>${game === 'tujeon' ? '투전' : '윷놀이'}</h3><div class="stat">가진 돈 ${won(s.player.gold)}</div>
+  openSheet(`<h3>윷놀이</h3><div class="stat">가진 돈 ${won(s.player.gold)}</div>
     <div class="row" style="margin:10px 0;gap:6px"><span class="dim2">판돈</span>${bets}</div>${body}`);
 }
 
-// ---------------- 교역대 (상단 탭 안) ----------------
+// ---------------- 교역대 (장터 › 상관) ----------------
 export function caravanSection() {
   const s = S();
   const list = s.caravans.map(cv => {
@@ -358,10 +349,6 @@ export async function handle(a, el) {
     }
     case 'cg': craftG[el.dataset.u + el.dataset.k] = +el.dataset.g; sfx.tap(); openEquip(+el.dataset.u); break;
     case 'cset': craftSet[el.dataset.u + el.dataset.k] = el.dataset.s; sfx.tap(); openEquip(+el.dataset.u); break;
-    case 'reroll': {
-      const uid = +el.dataset.u, k = el.dataset.k; if (fail(M.reroll(s, uid, k))) break;
-      sfx.skill(); H.render(); openEquip(uid); toast(`새 옵션: ${M.affixLine(E.unitById(s, uid), k)}`); break;
-    }
     case 'craft': case 'enh': {
       const uid = +el.dataset.u, k = el.dataset.k;
       if (fail(a === 'craft' ? M.craft(s, uid, k, el.dataset.s, +el.dataset.g) : M.enhance(s, uid, k))) break;
@@ -370,11 +357,11 @@ export async function handle(a, el) {
       toast(`${M.eqName(u, k)} 완성!`);
       break;
     }
-    case 'gamble': openGamble(el.dataset.g); break;
+    case 'gamble': openGamble(true); break;
     case 'bet': bet = +el.dataset.b; openGamble(); break;
     case 'guess': guess = el.dataset.k; openGamble(); break;
-    case 'tj-play': case 'yut-play': {
-      const r = a === 'tj-play' ? G.tujeon(s, bet) : G.yut(s, bet, guess);
+    case 'yut-play': {
+      const r = G.yut(s, bet, guess);
       if (fail(r.err)) break;
       last = r; H.render(); openGamble();
       if (r.win && r.delta >= 3000) jackpot(r.delta); else (r.win ? sfx.coin : sfx.hit)();
