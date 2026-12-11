@@ -36,7 +36,7 @@ let draft = null;
 let lastRumor = null;
 let lastTab = null;
 let traveling = false;
-let titleTaps = 0, titleTapAt = 0;
+let titleTaps = 0, titleTapAt = 0, nameTaps = 0, nameTapAt = 0;
 const app = $('#app');
 XT.init({ getS: () => S, render: () => render(), giftItem: id => ON.giftItem(id) });
 LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t), commit: () => commit(), openUnit: uid => openUnit(uid) });
@@ -199,7 +199,9 @@ function render() {
 }
 
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
-const CHANGES = { v: '0.30', html: `<h3>바뀐 곳 (v0.30)</h3>
+const CHANGES = { v: '0.31', html: `<h3>바뀐 곳 (v0.31)</h3>
+  <p><b>숨겨진 것들 더</b> — 비밀이 열 가지 더 늘었다. 시장 바닥, 보름달, 성문, 빈 주머니, 내 이름, 낯선 상인, 오랜만의 귀환, 윷판, 주모의 기억, 흔들리는 수레… 직접 찾아보자.</p>
+  <h3>v0.30</h3>
   <p><b>숨겨진 것들</b> — 세상 곳곳에 작은 비밀을 숨겼다. 시작 화면, 지도의 바다, 주점의 밤, 명절, 노름판, 숨은 장소… 어디에 무엇이 있는지는 말하지 않는다. 숨은 업적은 얻기 전까지 「???」로 보인다.</p>
   <h3>v0.29 — 견문(見聞)</h3>
   <p><b>도시 탐험</b> — 장터 › <b>견문</b>. 19개 도시마다 명소 둘, 도시 사건 하나, 숨은 장소 하나가 있다. 처음 온 도시에서는 소개 카드가 한 번 뜬다.</p>
@@ -320,7 +322,7 @@ function renderMarket() {
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}${ON.goalCard(S, true)}${ON.siegeHtml(S, true)}
-    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>`;
+    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>${EG.coinHere(S) ? '<button class="dropcoin" data-act="egg-coin" aria-label="엽전"></button>' : ''}`;
 }
 
 // ---------------- 장(章) 이야기 · 지금 할 일 (v0.23) ----------------
@@ -396,7 +398,8 @@ function renderTavern() {
   }).join('');
   const fest = EG.festival(S), owl = EG.nightOwl(S);
   const eggs = (fest && !EG.egg(S).fest[fest.key] ? `<div class="card egg"><b>${fest.name}</b><p class="serif">주모가 웃으며 떡 한 접시를 내온다. "오늘 같은 날은 그냥 드시오."</p><button class="pri" data-act="egg-tteok">떡을 나눠 먹는다</button></div>` : '')
-    + (owl ? `<div class="card egg"><b>잠 못 드는 거간꾼</b><p class="serif">"${esc(owl)}"</p></div>` : '');
+    + (owl ? `<div class="card egg"><b>잠 못 드는 거간꾼</b><p class="serif">"${esc(owl)}"</p></div>` : '')
+    + (EG.potatoHere(S) ? `<div class="card egg"><b>옷차림이 이상한 상인</b><p class="serif">"이 감자란 것을 사겠소? 아직 이 땅에는 없는 물건이오."${S.player.egg?.potato ? ` <span class="dim2">(가진 감자 ${S.player.egg.potato}개)</span>` : ''}</p><button data-act="egg-potato">감자 사기 (100냥)</button></div>` : '');
   return eggs + `<div class="sec">주모와 객주</div>
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
       <div class="row" style="margin-top:10px">
@@ -692,7 +695,7 @@ function renderRecord() {
   const rank = E.ranking(S);
   const nAch = ACHIEVEMENTS.filter(a => S.player.ach[a.id] !== undefined).length;
   return `${ON.crestBanner(S)}${gradeCard()}${perkCard()}${XT.goalCard()}
-    <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}"><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
+    <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}" ${x.me ? 'data-act="egg-name"' : ''}><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
     <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
     <div class="grid-ach">${ACHIEVEMENTS.filter(a => !a.hidden || S.player.ach[a.id] !== undefined).map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}${ACHIEVEMENTS.some(a => a.hidden && S.player.ach[a.id] === undefined) ? `<div class="ach"><b>???</b>숨은 업적 ${ACHIEVEMENTS.filter(a => a.hidden && S.player.ach[a.id] === undefined).length}개</div>` : ''}</div>
     ${codexSection()}${LV.renderLog()}`;
@@ -866,7 +869,8 @@ async function travelLoop() {
       const ev = RD.rollRoad(S);
       if (ev) await roadEvent(ev);
     }
-    if (res.arrived) break;
+    if (!res.arrived && !res.encounter && S.player.travel) { const mo = EG.moonSinger(S, S.player.travel.sea); if (mo) { commit(); await modal(`<h3>보름달 바다</h3><p class="serif">${esc(mo)}</p>`); } }
+    if (res.arrived) { EG.arrived(S, S.player.city); commit(); break; }
   }
   traveling = false;
   setTab('market', 'market');
@@ -915,6 +919,15 @@ try {
 } catch (e) { /* */ }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) onBack(); });
 
+// 휴대폰을 세게 흔들면 가끔 수레에서 짐 하나가 떨어진다 (이스터에그)
+let shakeAt = 0;
+addEventListener('devicemotion', ev => {
+  const a = ev.accelerationIncludingGravity; if (!a || !S || $('.title')) return;
+  const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+  if (g < 28 || Date.now() - shakeAt < 15000) return;
+  shakeAt = Date.now();
+  const t = EG.shakeDrop(S); if (t) { sfx.hit(); commit(); toast(t, 3500); render(); }
+});
 // 지도의 빈 바다를 3초 누르면 안개 속 섬 (이스터에그)
 let seaHold = 0;
 document.addEventListener('pointerdown', ev => {
@@ -943,7 +956,20 @@ document.addEventListener('click', async ev => {
   if (S && await XP.handle(a, el)) return;
   if (await ON.handle(a, el)) return;
   switch (a) {
-    case 'continue': render(); break;
+    case 'continue': {
+      const away = EG.longAway(S);
+      render();
+      if (away) { const go = async () => { if (!$('#modal-wrap').hidden) return setTimeout(go, 1500); const out = {}; E.openBox(S, 1, out, { src: '반가운 선물' }); commit(); sfx.coin(); await modal(`<h3>어디 갔다 왔소!</h3><p class="serif">일행이 우르르 몰려와 반긴다. "한참을 기다렸소. 이거라도 받으시오."</p>${itemsHtml(out.items)}`); render(); }; setTimeout(go, 3000); }
+      break;
+    }
+    case 'egg-coin': { const t = EG.pickCoin(S); if (t) { sfx.coin(); commit(); toast(t); render(); } break; }
+    case 'egg-potato': { const r = EG.buyPotato(S); if (fail(r.err)) break; sfx.coin(); commit(); toast(r.text, 4500); render(); break; }
+    case 'egg-name': {
+      const now = Date.now(); nameTaps = now - nameTapAt < 1500 ? nameTaps + 1 : 1; nameTapAt = now;
+      if (nameTaps === 10) { nameTaps = 0; const L = EG.nicknames(S, E.partyUnits(S).filter(u => !E.isHero(u)).map(u => E.unitName(S, u)));
+        modal(`<h3>일행이 붙인 별명</h3>${L.length ? L.map(([n, k]) => `<p><b>${esc(n)}</b>: "우리 행수? 「<b class="gold">${esc(k)}</b>」라고들 부르지."</p>`).join('') : '<p>아직 별명을 붙여 줄 동료가 없다.</p>'}`); }
+      break;
+    }
     case 'egg-title': {   // 天商 글자를 일곱 번 누르면 엽전 비
       const now = Date.now(); titleTaps = now - titleTapAt < 1500 ? titleTaps + 1 : 1; titleTapAt = now;
       if (titleTaps === 7) { try { sessionStorage.setItem('cheonsang.coinrain', '1'); } catch (e) { /* */ } XV.setWeather('coin'); sfx.bigcoin(); coinShower(48); toast('하늘에서 엽전이 쏟아진다!'); }
@@ -999,6 +1025,7 @@ document.addEventListener('click', async ev => {
       const r = E.buyRumor(S, free);
       if (fail(r.err)) break;
       if (free) S.player.freeRumor[S.player.city] = S.day;
+      if (!free && r.text === lastRumor) { S.player.gold += E.rumorCost(S); commit(); toast('주모: "아까 한 얘기잖소. 돈은 도로 가져가시오."', 4000); }
       lastRumor = r.text; sfx.tap(); render(); break;
     }
     case 'hire': {

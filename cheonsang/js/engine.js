@@ -22,7 +22,7 @@ export function changePerk(s, k) {
 }
 export const ferryFee = s => FERRY_FEE * costScale(gLv(s));
 import { NATION_BONUS } from './explore-data.js';
-import { traded } from './egg.js';
+import { traded, broke } from './egg.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
 import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
@@ -575,7 +575,7 @@ export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 export function taxRate(s, c) {
   const f = s.cities[c].owner;
   if (hostile(s, f)) return Math.max(0, 0.15 - HOOK.tax(s, c) - exTax(s, f));
-  return Math.max(0, 0.05 - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f));
+  return Math.max(0, 0.05 - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - (s.player.egg?.gate?.[c] ? 0.005 : 0));
 }
 
 // 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
@@ -836,6 +836,7 @@ export function buyRumor(s, free = false) {
 
 // ---------- 세계 진행 (하루) ----------
 export function tick(s) {
+  broke(s);   // 이스터에그: 0냥으로 하루를 넘기면 국밥
   s.day++;
   const before = s.news.length;
   // 시세 흐름

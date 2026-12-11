@@ -24,8 +24,8 @@
 | 전설 전직(역사 인물) | 33 | 33 | 0 | 3 |
 | 적 | 55 | 55 | 0 | 4 (선택) |
 | 장면 그림 | 23 | 23 | 0 | 5 |
-| 견문 장수 | 10 | 0 | 10 | 2 |
-| **합계** | **268** | **258** | **10** | |
+| 견문 장수 | 10 | 10 | 0 | 2 |
+| **합계** | **268** | **268** | **0** | |
 
 받는 방법: 파일 이름을 아래 표대로 맞춰 대화창에 한꺼번에 올리면 Claude가 규격에 맞게 잘라 넣고, 지도는 그림을 보면서 도시 위치를 다시 잡는다.
 
@@ -572,20 +572,26 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 지어낸 인물. 도시 사건(견문)을 끝까지 해결하면 합류한다. 그림이 오기 전에는 비슷한 병종 그림을 빌려 쓴다.
 
 <!-- art:table 장수 -->
-**⬜ 그려야 할 그림 10장**
+**모두 들어 있음 — 이 표는 그리지 않는다**
 
-| 할 일 | 파일 이름 | 장수 | 프롬프트 (앞부분) |
+**✅ 이미 있음 — 다시 그리지 말 것 (10장):** `ex_banten`, `ex_siam`, `ex_daiviet`, `ex_portugal`, `ex_luzon`, `ex_ryukyu`, `ex_jurchen`, `ex_japan`, `ex_ming`, `ex_joseon`
+
+<details><summary>이미 있는 그림의 프롬프트 보기 (참고용, 그리지 말 것)</summary>
+
+| 상태 | 파일 이름 | 장수 | 프롬프트 (앞부분) |
 |---|---|---|---|
-| ⬜ 그리기 | `ex_joseon` | 무예청 교련관 | stern Korean Joseon royal martial drill instructor, red military robe over lamellar armor, black wide-brim hat with feather, round shield and hwando sword, palace courtyard |
-| ⬜ 그리기 | `ex_ming` | 금의위 밀정 | Ming dynasty Embroidered Uniform Guard secret agent, embroidered flying-fish robe in crimson and gold, black gauze hat, slim curved saber, shadowed alley |
-| ⬜ 그리기 | `ex_japan` | 구라마 검술 사범 | Japanese mountain sword master of Kurama, white and indigo hakama, long hair tied, wooden practice sword on the back and katana in hand, cedar forest and crows |
-| ⬜ 그리기 | `ex_jurchen` | 백두산 포수 | Jurchen mountain hunter of Paektu, thick fur coat and fur hat, matchlock musket on the shoulder, tiger-claw necklace, snowy pine forest |
-| ⬜ 그리기 | `ex_ryukyu` | 삼선 악사 | Ryukyu sanshin musician, bright bingata patterned robe, red headwrap, three-stringed snakeskin sanshin, gentle smile, tropical shore at dusk |
-| ⬜ 그리기 | `ex_luzon` | 갈레온 항해사 | Manila galleon navigator, weathered leather coat, wide hat, brass astrolabe and rolled sea chart, ship rigging behind |
-| ⬜ 그리기 | `ex_portugal` | 예수회 천문가 | Jesuit astronomer in Macau, black cassock, round spectacles, holding a brass armillary sphere, star chart scroll, candlelit observatory |
-| ⬜ 그리기 | `ex_daiviet` | 등불 무녀 | Dai Viet lantern shrine maiden of Hoi An, flowing ao robe in saffron and teal, holding a glowing silk lantern, floating lanterns on a dark river |
-| ⬜ 그리기 | `ex_siam` | 아유타야 권사 | Ayutthaya Muay Boran boxer, bare chest with sacred tattoos, rope-bound fists, mongkol headband, golden temple spires behind |
-| ⬜ 그리기 | `ex_banten` | 크리스 장인 | Bantenese kris smith warrior, batik headcloth and sarong, wavy-bladed kris in hand, glowing forge sparks, volcano behind |
+| ✅ 있음 | `ex_banten` | 크리스 장인 | Bantenese kris smith warrior, batik headcloth and sarong, wavy-bladed kris in hand, glowing forge sparks, volcano behind |
+| ✅ 있음 | `ex_siam` | 아유타야 권사 | Ayutthaya Muay Boran boxer, bare chest with sacred tattoos, rope-bound fists, mongkol headband, golden temple spires behind |
+| ✅ 있음 | `ex_daiviet` | 등불 무녀 | Dai Viet lantern shrine maiden of Hoi An, flowing ao robe in saffron and teal, holding a glowing silk lantern, floating lanterns on a dark river |
+| ✅ 있음 | `ex_portugal` | 예수회 천문가 | Jesuit astronomer in Macau, black cassock, round spectacles, holding a brass armillary sphere, star chart scroll, candlelit observatory |
+| ✅ 있음 | `ex_luzon` | 갈레온 항해사 | Manila galleon navigator, weathered leather coat, wide hat, brass astrolabe and rolled sea chart, ship rigging behind |
+| ✅ 있음 | `ex_ryukyu` | 삼선 악사 | Ryukyu sanshin musician, bright bingata patterned robe, red headwrap, three-stringed snakeskin sanshin, gentle smile, tropical shore at dusk |
+| ✅ 있음 | `ex_jurchen` | 백두산 포수 | Jurchen mountain hunter of Paektu, thick fur coat and fur hat, matchlock musket on the shoulder, tiger-claw necklace, snowy pine forest |
+| ✅ 있음 | `ex_japan` | 구라마 검술 사범 | Japanese mountain sword master of Kurama, white and indigo hakama, long hair tied, wooden practice sword on the back and katana in hand, cedar forest and crows |
+| ✅ 있음 | `ex_ming` | 금의위 밀정 | Ming dynasty Embroidered Uniform Guard secret agent, embroidered flying-fish robe in crimson and gold, black gauze hat, slim curved saber, shadowed alley |
+| ✅ 있음 | `ex_joseon` | 무예청 교련관 | stern Korean Joseon royal martial drill instructor, red military robe over lamellar armor, black wide-brim hat with feather, round shield and hwando sword, palace courtyard |
+
+</details>
 <!-- /art:table -->
 
 ## 4. 완성 프롬프트 예시

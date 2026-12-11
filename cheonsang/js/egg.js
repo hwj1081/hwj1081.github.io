@@ -123,3 +123,74 @@ export function banter(tids) {
   return [[an, al], [bn, bl]];
 }
 export const cityName = c => CITIES[c]?.name || c;
+
+// ================= v0.31 이스터에그 10종 더 =================
+const hash = (...a) => { let h = 2166136261; for (const ch of a.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+
+// 1. 시장 목록 맨 아래에 가끔 떨어진 1냥
+export const coinHere = s => !s.player.travel && egg(s).coinDay !== s.day && hash('coin', s.day, s.player.city) < 0.2;
+export function pickCoin(s) { if (!coinHere(s)) return null; egg(s).coinDay = s.day; s.player.gold += 1; return '땅에 떨어진 엽전 한 닢을 주웠다. (+1냥)'; }
+
+// 2. 보름(15일) 바닷길에서 노래만 하고 가는 요괴
+export function moonSinger(s, sea) {
+  const { y, m, d } = dateOf(s.day), e = egg(s), key = `${y}-${m}`;
+  if (!sea || d !== 15 || e.moon === key || Math.random() > 0.35) return null;
+  e.moon = key; unlock(s, 'egg_moon');
+  return '달빛이 물 위에 길을 낸다. 뱃전에 머리칼 긴 무언가가 걸터앉아 낮게 노래한다. 아무도 다치지 않았다. 노래가 끝나자 물보라만 남았다.';
+}
+
+// 3. 같은 도시에 100번 도착하면 성문지기가 알아본다 (그 도시 세금 −0.5%p)
+export function arrived(s, c) {
+  const e = egg(s); e.arr ??= {}; e.gate ??= {};
+  e.arr[c] = (e.arr[c] || 0) + 1;
+  if (e.arr[c] >= 100 && !e.gate[c]) { e.gate[c] = s.day || 1; note(s, `${CITIES[c].name} 성문지기: "또 오셨소, ${s.player.name} 나리." 이 도시 세금이 영구히 0.5%p 내려간다.`); }
+}
+
+// 4. 돈 0냥으로 하루를 넘기면 주모의 국밥 (30일에 한 번)
+export function broke(s) {
+  const e = egg(s);
+  if (s.player.gold > 0 || s.player.travel || (e.broke && s.day - e.broke < 30)) return;
+  e.broke = s.day || 1;
+  for (const u of partyUnits(s)) { const mx = unitStats(s, u).hp; u.hp = Math.min(mx, u.hp + Math.round(mx * 0.2)); }
+  unlock(s, 'egg_broke');
+  note(s, '주모가 말없이 국밥 한 그릇을 내려놓는다. "돈은 됐소. 다음에 잘되면 갚으시오." 일행이 기운을 차렸다.');
+}
+
+// 5. 순위표의 내 이름을 10번 누르면 용병들이 별명을 붙여 준다
+const NICK = ['엽전 귀신', '장부 도깨비', '흥정의 신', '짐 많은 사람', '길치 대장', '국밥 단골', '반값 사냥꾼', '밤샘 상인', '돈 냄새 개코', '구두쇠 나리', '큰손', '소문 수집가', '수레 바퀴', '잠꾸러기 행수', '배고픈 대방'];
+export function nicknames(s, names) {
+  return names.map((n, i) => [n, NICK[Math.floor(hash('nick', s.player.name, n, i) * NICK.length)]]);
+}
+
+// 6. 아주 드물게 주점에 시간을 잘못 찾아온 상인 (감자)
+export const potatoHere = s => !s.player.travel && hash('potato', s.day, s.player.city) < 0.04;
+export function buyPotato(s) {
+  if (s.player.gold < 100) return { err: '돈이 모자랍니다' };
+  const e = egg(s); s.player.gold -= 100; e.potato = (e.potato || 0) + 1;
+  if (e.potato === 1) unlock(s, 'egg_potato');
+  return { text: e.potato === 1 ? '「감자」라는 흙덩이를 샀다. 상인은 "몇십 년 뒤에 고마워할 거요"라며 사라졌다.' : `감자를 또 샀다. (가진 감자 ${e.potato}개 — 아무 데도 쓸 데가 없다)` };
+}
+
+// 7. 7일 넘게 안 들어왔다가 돌아오면 일행이 반긴다
+export const ABSENT = 7 * 24 * 3600 * 1000;
+export const longAway = (s, now = Date.now()) => s.savedAt && now - s.savedAt > ABSENT;
+
+// 8. 윷에서 모가 세 번 내리 나오면 윷의 신
+export function yutRoll(s, result) {
+  const e = egg(s);
+  e.mo = result === 'mo' ? (e.mo || 0) + 1 : 0;
+  if (e.mo >= 3) { e.mo = 0; unlock(s, 'egg_yutgod'); return true; }
+  return false;
+}
+
+// 9. 같은 소문을 연달아 사면 주모가 돈을 돌려준다 (화면에서 처리)
+
+// 10. 휴대폰을 세게 흔들면 가끔 수레에서 짐 하나가 떨어진다
+export function shakeDrop(s) {
+  const keys = Object.keys(s.player.cargo).filter(g => s.player.cargo[g].q > 0);
+  if (!keys.length || s.player.travel || Math.random() > 0.3) return null;
+  const g = keys[Math.floor(Math.random() * keys.length)], it = s.player.cargo[g];
+  it.q -= 1; if (it.here) it.here.q = Math.max(0, Math.min(it.here.q, it.q));
+  if (it.q <= 0) delete s.player.cargo[g];
+  return `수레가 덜컹! ${jo(GOODS[g].name, '이', '가')} 하나 굴러떨어졌다.`;
+}

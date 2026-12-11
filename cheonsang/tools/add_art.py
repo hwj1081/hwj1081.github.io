@@ -30,6 +30,8 @@ def known():
     cities = block_keys(src, 'CITIES')
     jobs = block_keys(src, 'JOBS')
     units = [u for u in block_keys(src, 'UNITS') if not u.startswith('hero_')]
+    ex = (ROOT / 'js' / 'explore-data.js').read_text(encoding='utf-8')   # 견문 장수 (v0.29)
+    units += block_keys(ex, 'EX_UNITS')
     enemies = block_keys(src, 'ENEMIES')
     heroes = [f'hero_{g}_{j}{t}' for g in 'mf' for j in jobs for t in ('', '_elite', '_hero', '_legend')]   # 주인공: 성별×직업×전직 단계
     elites = [f'{u}_elite' for u in units if re.search(r'^  ' + u + r':.*rarity: 1,', src, re.M)]

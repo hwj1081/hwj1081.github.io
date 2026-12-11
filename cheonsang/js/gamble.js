@@ -1,6 +1,6 @@
 // 도박장: 윷놀이 (v0.19에 투전은 뺐다). 집(도박장)이 조금 유리하다.
 import { unlock } from './engine.js';
-import { gambled } from './egg.js';
+import { gambled, yutRoll } from './egg.js';
 
 export const BET_MAX = 2000;
 export function betOk(s, bet) {
@@ -27,6 +27,6 @@ export function yut(s, bet, guess) {
   const delta = win ? Math.round(bet * YUT[guess].pay) - bet : -bet;
   s.player.gold += delta;
   if (win && (guess === 'yut' || guess === 'mo')) unlock(s, 'yut');
-  const pity = gambled(s, win, bet);
-  return { sticks, result, win, delta, pity };
+  const pity = gambled(s, win, bet), god = yutRoll(s, result);
+  return { sticks, result, win, delta, pity, god };
 }
