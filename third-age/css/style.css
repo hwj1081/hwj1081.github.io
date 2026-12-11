@@ -920,3 +920,24 @@ small.gd { color: var(--ink3); font-size: 11px; }
 .rec-levy-row em { font-style: normal; color: #bcd8f5; font-size: 13px; }
 .rec-levy .btn { align-self: flex-end; } .rec-levy > small.note { font-size: 11px; }
 .rec-levy-row em, .rec-levy-row span { white-space: nowrap; }
+
+/* 추천 미리 보기 (명령 탭) */
+.orow.pre { border-style: dashed; }
+.orow .pre-o { color: var(--gold2); }
+.orow .pre-w { font-size: 11px; opacity: .75; white-space: normal; }
+.orow .obtns { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.orow .obtns .btn { min-width: 58px; }
+/* 추천 적용 알림 막대 (팝업 대신) */
+.rec-bar { position: fixed; left: 10px; right: 10px; bottom: calc(var(--safe-b) + 92px); z-index: 55; padding: 8px 10px; border-radius: 10px;
+  background: rgba(24,18,10,.96); border: 1px solid rgba(214,178,94,.6); box-shadow: 0 6px 24px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px;
+  animation: rbIn .25s ease-out; transition: opacity .25s, transform .25s; }
+.rec-bar.out { opacity: 0; transform: translateY(12px); }
+@keyframes rbIn { from { opacity: 0; transform: translateY(16px); } }
+.rb-top { display: flex; align-items: center; gap: 8px; }
+.rb-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .rb-t b { color: var(--gold2); font-size: 14px; } .rb-t small { color: var(--ink2); font-size: 12px; }
+.rb-x { appearance: none; border: 0; background: none; color: var(--ink2); font-size: 22px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.rb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.rb-chip { appearance: none; border-radius: 14px; padding: 5px 10px; font: 13px var(--serif); cursor: pointer; border: 1px solid; background: rgba(0,0,0,.3); }
+.rb-chip.atk { border-color: rgba(220,80,60,.6); color: #ffb39a; }
+.rb-chip.levy { border-color: rgba(120,170,230,.6); color: #bcd8f5; }
+.rb-chip.done { border-color: rgba(120,200,120,.5); color: #a8e0a0; cursor: default; }
