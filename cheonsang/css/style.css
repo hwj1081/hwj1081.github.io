@@ -1176,6 +1176,17 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 #battle.lost .side.allies .ft { filter: grayscale(.6) brightness(.8); transition: filter .6s; }
 @media (prefers-reduced-motion: reduce) { #battle .ft, #battle .ft .ftp { animation: none !important; } }
 /* v0.25 큰 화면 구성 (태블릿·PC): 가운데 판을 넓히고, 양옆엔 지금 도시 그림을 흐리게 */
+/* 상단 연맹 (v0.26) */
+.tag.gold { background: #4a3a1a; color: #f1d27a; }
+.unhead { display: grid; gap: 6px; }
+.unnote { white-space: pre-wrap; border-left: 3px solid var(--gold); padding: 4px 8px; background: rgba(201,163,91,.06); border-radius: 4px; }
+.unlog { height: 30vh; }
+.unrank { display: grid; gap: 3px; margin-top: 4px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 13px; }
+.unrank .row.me { color: var(--gold); }
+.unlogs { display: grid; gap: 3px; font-size: 12.5px; max-height: 220px; overflow-y: auto; }
+.untag { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--gold); margin-left: 4px; white-space: nowrap; }
+.untag .crw { transform: scale(.8); }
+
 @media (min-width: 760px) {
   #app, #sheet { max-width: 720px; }
   #battle { max-width: 1060px; }

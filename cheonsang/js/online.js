@@ -10,6 +10,7 @@ import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
 import * as SG from './siege.js';
+import * as UN from './union.js';
 
 const CFG = {
   apiKey: 'AIzaSyCauaVgX4eUhSQjXCPDj495IAr3PQy8jvk',
@@ -53,6 +54,12 @@ export function init(c) {
   // v0.19: 시즌은 따로 기록을 두지 않는다. 남아 있던 시즌 기록은 정리 (상금은 결산 때 지금 기록으로)
   try { if (localLoadSeason()) wipeSeason(); } catch (e) { /* */ }
   try { const u = new URL(location.href); if (u.searchParams.has('join')) { u.searchParams.delete('join'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { /* */ }
+  UN.init({
+    get fb() { return fb; }, get db() { return db; }, rtdb: () => getRtdb(), uid: () => user?.uid, ctx,
+    members: () => members, crestHtml: (c, big) => crestHtml(c, big), view: uid => view(uid), flush: () => flush().then(() => pushProfile(ctx.getS())).catch(() => {}),
+    addTokens: (S, n, kind) => addTokens(S, n, kind), run: fn => run(fn), dot: uid => SO?.dot(uid) || '', news: t => news(t), badge: () => navBadge(),
+    CREST: { ICONS: CREST_ICONS, COLORS: CREST_COLORS, SHAPES: CREST_SHAPES, PATTERNS: CREST_PATTERNS, TEXT: CREST_TEXT },
+  });
   setSaveHook((json, now) => now ? (clearTimeout(pushTimer), pushNow(json)) : schedulePush(json));
   if (ls.get(K_ON) === '1') boot().then(() => { if (user) afterLogin(false); }).catch(() => {});
 }
@@ -203,7 +210,7 @@ function profileOf(s) {
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
     top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
-    city: P.city, at: Date.now(), grade: gradeOf(s).name,
+    city: P.city, at: Date.now(), grade: gradeOf(s).name, union: UN.profileTag(s),
     ...battleInfo(s),
   };
 }
@@ -554,6 +561,7 @@ export function siegeHtml(S, here) {
       ${stages}${supplyRow}
       ${done ? '' : `<div class="two"><button class="pri" data-act="on-siege" ${left ? '' : 'disabled'}>공격하기 (오늘 ${left}/${SG.SIEGE_TRIES})</button><button data-act="on-siege-room">함께 공성 방 열기</button></div>`}
       ${top.length ? `<div class="dim2">${top.map(([u, v], i) => `${i + 1}. ${memberCrest(u)} ${esc(siege.names?.[u] || '?')} ${v.toFixed(1)}`).join(' · ')}</div>` : ''}
+      ${UN.siegeRankHtml(siege, members)}
       <div class="dim2">이기든 지든 깎은 만큼 보탠다(이기면 ×1.25). 함께 공성하면 인원 보너스(1.5~2배)가 붙는다. 단계가 깨지면 보탠 사람마다 돈·인장·장비 상자, 본진을 깨면 금 상자와 「성곽 테」.</div>
     </div>`;
 }
@@ -777,7 +785,7 @@ export async function pickCrest() {
 let ftab = 'talk';   // 동료 탭 안의 작은 탭: talk · rank · together · gift · admin
 // 아래 동료 탭을 다시 누르면 안의 탭을 차례로 (로그인해서 탭이 보일 때만)
 export function setFtab(k) { ftab = k; }
-export function nextFtab() { if (!user || !guild) return false; const ks = ['talk', 'rank', 'together', 'gift', ...(isAdmin() ? ['admin'] : [])]; ftab = ks[(ks.indexOf(ftab) + 1) % ks.length]; return true; }
+export function nextFtab() { if (!user || !guild) return false; const ks = ['talk', 'rank', 'together', 'union', 'gift', ...(isAdmin() ? ['admin'] : [])]; ftab = ks[(ks.indexOf(ftab) + 1) % ks.length]; return true; }
 const form = {};
 const grab = e => { const f = e.target?.dataset?.f; if (f) form[f] = e.target.value; };
 document.addEventListener('input', grab, true);
@@ -932,6 +940,7 @@ export async function refresh(render = true) {
       await loadRaid();
       await loadGoal().catch(() => {});
       await loadSiege().catch(() => {});
+      await UN.load().catch(() => {}); UN.checkAsk().catch(() => {});
       await loadSeason();
       try { watchRooms(); } catch (e) { /* */ }
       startSocial();
@@ -959,7 +968,7 @@ function navBadge() {
   const b = document.querySelector('.nav [data-t=friends]'); if (!b) return;
   if (chatBadge() && !b.querySelector('.dot')) b.insertAdjacentHTML('beforeend', '<em class="dot"></em>');
 }
-export const chatBadge = () => SO?.badge?.() || 0;
+export const chatBadge = () => (SO?.badge?.() || 0) + UN.badge();
 export const news = t => SO?.news(t);
 export const leaveTalk = () => SO?.leaveView?.();
 const today_ = () => new Date().toISOString().slice(0, 10);
@@ -1563,11 +1572,13 @@ export function render() {
   if (ftab === 'admin' && !isAdmin()) ftab = 'rank';
   const nRooms = Object.keys(openRooms || {}).length, raidReady = raid && raid.hp <= 0 && raidReward() && !raid.claimed?.[user.uid];
   if (ftab !== 'talk') SO?.leaveView();
-  const tabs = [['talk', '대화', ftab === 'talk' ? 0 : chatBadge()], ['rank', '순위', 0], ['together', '함께', nRooms + (raidReady ? 1 : 0)], ['gift', '선물', gifts.length], ...(isAdmin() ? [['admin', '관리', 0]] : [])];
+  if (ftab !== 'union') UN.leaveView();
+  const tabs = [['talk', '대화', ftab === 'talk' ? 0 : chatBadge()], ['rank', '순위', 0], ['together', '함께', nRooms + (raidReady ? 1 : 0)], ['union', '연맹', ftab === 'union' ? 0 : UN.badge()], ['gift', '선물', gifts.length], ...(isAdmin() ? [['admin', '관리', 0]] : [])];
   const bar = `<div class="ftabs">${tabs.map(([k, t, n]) => `<button class="${k === ftab ? 'on' : ''}" data-act="on-ftab" data-k="${k}">${t}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
   let body;
   if (ftab === 'admin') body = adminHtml();
   else if (ftab === 'talk') body = SO?.chatHtml() || '<div class="empty">대화 연결 중…</div>';
+  else if (ftab === 'union') body = UN.html(S, siege, members);
   else if (ftab === 'together') body = `
     ${coopHtml()}
     ${seasonHtml(S)}
@@ -1591,7 +1602,7 @@ export function render() {
   else body = `
     <div class="sec">동료 순위 (재산) · ${list.length}명</div>
     <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
-        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
+        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''}${unTag(m)} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
       return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
@@ -1601,12 +1612,14 @@ export function render() {
   return head + bar + body;
 }
 
+const unTag = m => m?.union?.n ? ` <span class="untag">${crestHtml(m.union.c)}${esc(m.union.n)}</span>` : '';
 export function view(uid) {
   const m = members.find(x => x.uid === uid);
   if (!m) return;
   const mine = uid === user?.uid;
   const party = (m.party || []).map(p => `<div class="cx on">${portrait(unitArtKey({ player: { gender: m.gender } }, p.tid, p.tier), UNITS[p.tid] || {})}<small>${esc(p.name)} Lv${p.lv}</small></div>`).join('');
   const html = `<h3>${crestHtml(m.crest)} ${esc(m.name)} 상단 ${SO?.isOnline(uid) ? '<span class="tag ok-t">접속 중</span>' : ''}</h3>
+    ${m.union ? `<p>${unTag(m)} 연맹</p>` : ''}
     <p class="dim2">${esc(FACTIONS[m.nation]?.name || '')} 출신 ${esc(JOBS[m.job]?.name || '')} · ${esc(m.rank || '')} · ${esc(E.dateText(m.day))} · 지금 ${esc(CITIES[m.city]?.name || '')}</p>
     <div class="card" style="display:grid;gap:4px">
       <div>재산 <b>${won(m.worth)}</b> (현금 ${won(m.gold)})</div>
@@ -1622,6 +1635,7 @@ export function view(uid) {
 // main.js의 버튼 처리에서 부른다. 처리했으면 true.
 export async function handle(a, el) {
   if (a.startsWith('so-')) return SO ? SO.handle(a, el) : true;
+  if (a.startsWith('un-')) return user ? UN.handle(a, el) : true;
   switch (a) {
     case 'on-login': await login(); return true;
     case 'on-logout': await logout(); return true;
