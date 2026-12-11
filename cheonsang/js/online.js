@@ -277,8 +277,16 @@ export async function pvp(uid, even) {
       const o = (S.online ??= {}); o.pvp ??= { w: 0, l: 0 }; o.vs ??= {};
       const v = (o.vs[uid] ??= { w: 0, l: 0 });
       win ? (o.pvp.w++, v.w++) : (o.pvp.l++, v.l++);
+      // 하루(실제 날짜) 첫 승에만 작은 보상
+      let prize = '';
+      if (win && o.pvpDay !== today()) {
+        o.pvpDay = today();
+        const g = Math.round((300 + toOldLv(myTop(S)) * 100) / 10) * 10;
+        S.player.gold += g; S.player.mats.spirit = (S.player.mats.spirit || 0) + 1;
+        prize = `<p class="gold">오늘 첫 대전 승리 보상: ${won(g)} · 영석 1</p>`;
+      }
       E.save(S);
-      return { html: `<h3>${win ? '승리' : '패배'}</h3><p>${esc(m.name)} 상단과의 ${even ? '레벨 맞춤 ' : ''}대전. 상대 전적 ${v.w}승 ${v.l}패 · 내 전체 ${o.pvp.w}승 ${o.pvp.l}패</p><p class="dim2">대전은 부상·경험치·돈 변화가 없다.</p>` };
+      return { html: `<h3>${win ? '승리' : '패배'}</h3><p>${esc(m.name)} 상단과의 ${even ? '레벨 맞춤 ' : ''}대전. 상대 전적 ${v.w}승 ${v.l}패 · 내 전체 ${o.pvp.w}승 ${o.pvp.l}패</p>${prize}<p class="dim2">대전은 부상·경험치 변화가 없다.${!prize ? ' 하루 첫 승에는 작은 보상이 있다.' : ''}</p>` };
     },
   });
   ctx.render();
@@ -362,7 +370,8 @@ export function raidReward(r = raid, uid = user?.uid) {
   if (!d) return null;
   const n = Math.max(1, Object.keys(r.dmg).length), share = d / r.maxHp;
   const k = Math.max(0.3, Math.min(1.5, share * n));
-  return { gold: Math.round(150 * r.lv * r.lv * k / 10) * 10, star: share * n >= 0.6 ? 2 : 1, spirit: 3 };
+  // v0.17: 예전(150·Lv²)은 다른 보상의 수십 배였다 → 주간 강적 한 주 보상의 1.5배쯤 (Lv60·제 몫이면 약 7만 냥)
+  return { gold: Math.round(r.lv * 1200 * k / 10) * 10, star: share * n >= 0.6 ? 2 : 1, spirit: 3 };
 }
 export async function raidClaim() {
   const S = ctx.getS();
@@ -928,6 +937,7 @@ function seasonHtml(S) {
 
 // ---------- 4단계: 실시간 협동 전투 (Realtime Database) ----------
 // 방장 폰이 전투를 계산하고, 사건과 체력을 rooms/{모임}/{방}/frames로 보낸다. 다른 사람은 같은 화면을 재생하고 자기 용병 필살기만 누른다.
+const COOP_FULL = 3;   // 협동: 하루 온전한 보상 횟수
 const DIFF = { 1: { name: '보통', mult: 1 }, 2: { name: '어려움', mult: 1.4 }, 3: { name: '지옥', mult: 2 } };
 let room = null, roomId = null, roomOff = null, roomOpen = false, coopLive = null;
 let openRooms = {}, roomsOff = null;
@@ -1109,10 +1119,13 @@ async function runCoop(isHost) {
       coopLive = null; room = null; roomId = null;
       if (!win) return { html: `<h3>패배</h3><p>${gone && !isHost ? '방장과 연결이 끊겼다. ' : ''}함께 싸운 용병들이 물러났다. 잃은 것은 없다.</p>` };
       const o = toOldLv(lv), k = DIFF[diff].mult;
-      const gold = Math.round(o * 12 * 4 * 3 * k / 10) * 10, spirit = 1 + diff, star = diff >= 2 ? diff - 1 : 0;
+      // 하루(실제 날짜) 첫 3승은 온전히, 그 뒤로는 돈 30%·영석 1 (친구와 오래 놀아도 너무 많이 쌓이지 않게)
+      const cd = ((S.online ??= {}).coopDay ??= { d: '', n: 0 }); if (cd.d !== today()) { cd.d = today(); cd.n = 0; } cd.n++;
+      const full = cd.n <= COOP_FULL;
+      const gold = Math.round(o * 12 * 4 * 6 * k * (full ? 1 : 0.3) / 10) * 10, spirit = full ? 1 + diff : 1, star = full && diff >= 2 ? diff - 1 : 0;
       S.player.gold += gold; S.player.mats.spirit = (S.player.mats.spirit || 0) + spirit; if (star) S.player.mats.star = (S.player.mats.star || 0) + star;
       E.save(S);
-      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p>` };
+      return { html: `<h3>함께 승리!</h3><p>${ENEMIES[eid].name}(${DIFF[diff].name})를 물리쳤다.</p><p>${won(gold)} · 영석 ${spirit}${star ? ` · 천외운철 ${star}` : ''}</p><p class="dim2">${full ? `오늘 ${cd.n}/${COOP_FULL}번째 온전한 보상` : `오늘 온전한 보상(${COOP_FULL}번)을 다 받아 줄어든 보상`}</p>` };
     },
   });
   ctx.render();

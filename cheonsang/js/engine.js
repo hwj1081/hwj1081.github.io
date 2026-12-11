@@ -987,7 +987,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     }
     const owned = s.units.some(u => u.tid === bossId) || s.player.seals.includes(bossId);
     if (!owned) { s.player.seals.push(bossId); out.seal = bossId; }
-    else { s.player.gold += 3000; out.gold += 3000; }
+    else { const g = Math.max(3000, Math.round((1000 + toOldLv(HUNTS[ctx.hunt].bossLv) * 100) / 100) * 100); s.player.gold += g; out.gold += g; (out.notes ??= []).push(`이미 거느린 우두머리라 대신 ${g.toLocaleString()}냥을 받았다.`); }
     const ck = Object.keys(CHARMS).find(k => CHARMS[k].legend === bossId);
     const have = ck && (s.player.bag.some(i => i.kind === ck) || s.units.some(x => x.eq?.r?.kind === ck));
     if (ck && !have && Math.random() < LEGEND_CHARM_DROP && toBag(s, { slot: 'r', kind: ck, plus: 0 })) {

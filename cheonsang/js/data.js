@@ -788,6 +788,7 @@ export const ACHIEVEMENTS = [
   { id: 'frontier',     name: '팔방 유람',     desc: '모든 도시를 가 보기', title: '천하 행상' },
   { id: 'monopoly',     name: '독점',         desc: '특산품 독점 허가 받기', title: '도고' },
   { id: 'tower30',      name: '탑의 주인',     desc: '시련의 탑 30층 오르기', title: '등천객' },
+  { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },
   { id: 'weekly',       name: '강적 사냥',     desc: '주간 강적을 끝까지 쓰러뜨리기', title: '강적 사냥꾼' },
   { id: 'mythic',       name: '신화를 베다',   desc: '신화 보스 하나 쓰러뜨리기', title: '신화의 적수' },
   { id: 'mythic_all',   name: '사방 신수',     desc: '신화 보스 넷 모두 쓰러뜨리기', title: '천하무쌍' },

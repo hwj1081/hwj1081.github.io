@@ -145,7 +145,7 @@ function mythicAfter(s, k, out) {
     addMat(s, 'star', 3); s.player.gold += 50000; out.gold += 50000;
     notes.push(`${ENEMIES[k].name}${josa(ENEMIES[k].name, '을', '를')} 처음 쓰러뜨렸다! 50,000냥, 천외운철 3개.`);
     if (ck && E.toBag(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`신화 장신구 「${CHARMS[ck].name}」을 얻었다!`);
-  } else { addMat(s, 'star', 1); s.player.gold += 10000; out.gold += 10000; notes.push('천외운철 1개와 10,000냥을 얻었다.'); }
+  } else { addMat(s, 'star', 1); s.player.gold += 20000; out.gold += 20000; notes.push('천외운철 1개와 20,000냥을 얻었다.'); }
   E.unlock(s, 'mythic');
   if (Object.keys(MYTHIC).every(x => s.mythic[x])) E.unlock(s, 'mythic_all');
 }

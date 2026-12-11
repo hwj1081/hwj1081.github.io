@@ -932,3 +932,11 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 .ftabs button { flex: 1; min-height: 36px; padding: 4px 2px; font-size: 13px; border: 0; background: none; border-radius: 8px; color: var(--ink2); position: relative; }
 .ftabs button.on { background: linear-gradient(#3a2c1c, #2a2016); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(201,163,91,.4); }
 .ftabs button .n { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 3px; border-radius: 99px; background: #b8432f; color: #fff; font-size: 10.5px; line-height: 16px; }
+/* 출석 도장 */
+.dgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0; }
+.dd { position: relative; display: grid; gap: 1px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; text-align: center; font-size: 11px; color: var(--ink2); background: rgba(0,0,0,.25); }
+.dd b { color: var(--ink); font-size: 12px; }
+.dd.got { opacity: .55; }
+.dd.on { border-color: var(--gold); box-shadow: 0 0 10px rgba(241,207,122,.35); opacity: 1; }
+.dd i { position: absolute; top: 2px; right: 5px; font-style: normal; color: #9fd3a8; }
+.dd:last-child { grid-column: span 2; }

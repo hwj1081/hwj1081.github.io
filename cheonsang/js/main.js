@@ -7,6 +7,7 @@ import {
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
 import { runBattle, BV_HOOK } from './battleview.js';
+import { claimDaily, dailyHtml } from './daily.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import { watchLeave, connectCloud, wipeSeason } from './storage.js';
@@ -139,6 +140,8 @@ function render() {
   XV.setWeather(XV.CITY_WEATHER[c] || null); XV.keepDrift(); XV.money($('.money'), S.player.gold);
   commit();
   if (S.season) ON.seasonTick(S); else XT.checkEnding();
+  // 출석 도장: 하루 첫 화면에서 한 번 (시즌 기록은 제외)
+  if (!S.season && !S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); setTimeout(() => modal(dailyHtml(S, got)), 400); } }
 }
 
 const TABS = {
