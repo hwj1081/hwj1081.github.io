@@ -819,7 +819,7 @@ for (const [id, city, name, lv, fam, bname, mark, base] of FIELD_HUNTS) {
   const foes = [...new Set([...R[fam].slice(0, 3), R[other][0]])];
   const bossLv = Math.min(95, lv + 12), fb = 'fb_' + id;
   ENEMIES[fb] = { ...B, name: bname, mark, hp: Math.round(B.hp * 4.5), atk: Math.round(B.atk * 1.3), def: Math.round(B.def * 1.5),
-    boss: true, fb: true, chief: false, bounty: Math.max(800, Math.round(bossLv * 100 / 100) * 100), ab: [...new Set([...(B.ab || []), 'summon'])], summon: base };
+    boss: true, fb: true, chief: false, artAlt: base, bounty: Math.max(800, Math.round(bossLv * 100 / 100) * 100), ab: [...new Set([...(B.ab || []), 'summon'])], summon: base };
   HUNTS[id] = { name, city, lv, foes, boss: fb, bossLv, field: true, chief: lv >= 26 ? R.chief : undefined };
 }
 // 사냥터 레벨은 옛 눈금으로 적어 두고 새 눈금으로 바꿔 쓴다 (lv0: 옛 눈금, 보상 계산용)
