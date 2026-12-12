@@ -1512,3 +1512,15 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .vboss .vstamp { position: absolute; right: -10px; top: 70px; width: 66px; height: 66px; border: 4px solid #c0261e; border-radius: 8px; color: #c0261e; font: 900 46px/58px serif; font-style: normal; background: #f4ecd8cc; animation: tvst .7s .2s cubic-bezier(.2,.9,.3,1.3) both; }
 .vboss b { display: block; margin-top: 6px; color: #f1cf7a; font: 800 16px serif; }
 @keyframes tvst { 0% { transform: scale(3) rotate(-25deg); opacity: 0 } 100% { transform: rotate(-12deg); opacity: 1 } }
+
+/* v0.35.1 화면 점검: 상단 정보 줄이 옆으로 숨지 않게 두 줄로 접는다, 신호 단추도 접기 */
+.stl { flex-wrap: wrap; overflow: visible; row-gap: 5px; }
+.sigs { flex-wrap: wrap; overflow: visible; }
+.scart { margin-left: 0; margin-right: 0; }
+.hero .mwrap { display: flex; align-items: center; gap: 6px; }
+.hero .mwrap .todo-btn.bell { position: static; min-height: 32px; min-width: 34px; padding: 3px 9px; font-size: 13px; font-weight: 700; border-radius: 99px; animation: none; background: rgba(20,14,9,.7); color: var(--gold); border: 1px solid var(--gold2, #b8924a); font-family: var(--serif); }
+.hero .mwrap .todo-btn.bell.on { background: linear-gradient(#d9b467, #b48a3f); color: #1a120a; border-color: #f1cf7a; animation: todo 2.4s ease-in-out infinite; }
+.hero .mwrap .todo-btn.bell b { font-family: var(--sans, inherit); }
+/* 한글이 단어 가운데서 끊기지 않게 ("쉬/기", "키우/기") */
+body { word-break: keep-all; overflow-wrap: break-word; }
+.autop button { white-space: nowrap; padding-left: 8px; padding-right: 8px; }

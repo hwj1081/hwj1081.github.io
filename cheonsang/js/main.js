@@ -54,8 +54,7 @@ function flushNotes() {
   const got = (S.pendingAch || []).map(id => ACHIEVEMENTS.find(x => x.id === id)).filter(Boolean);
   // 여러 개를 한꺼번에 얻으면 알림 하나로 묶는다 (화면을 가리지 않게)
   if (got.length) achFx(got.length === 1 ? got[0].name : `업적 ${got.length}개`, got.length === 1 ? `칭호 「${got[0].title}」` : got.map(a => a.name).join(' · '));
-  if (got.length === 1) toast(`업적 「${got[0].name}」 — 칭호 「${got[0].title}」`, 3600);
-  else if (got.length > 1) toast(`업적 ${got.length}개 달성 — ${got.map(a => `「${a.name}」`).join(' ')}`, 4200);
+  // 같은 내용을 아래 알림으로 또 띄우면 겹쳐 보여서 띠 하나로만 알린다 (v0.35.1)
   S.pendingAch = [];
 }
 function showNews(list) {
@@ -202,8 +201,8 @@ function render() {
   app.innerHTML = `
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
-        <div class="mwrap"><div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}${bellButton()}</div></div>
+        <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;

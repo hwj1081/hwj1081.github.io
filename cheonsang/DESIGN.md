@@ -395,3 +395,9 @@ v0.13 — 역할 편성, 큰 파티, 관직, 연결선
 - 타격감: lunge(공격자 움찔), inkDots·claw·shot(화살·불)·stampAt(斬·止), 큰 숫자, hitStop.
 - 우두머리: .bt-intro 이름(글자 크기를 이름 길이·화면 폭에 맞춰 한 줄), 등장 동안 1.7초 멈춤, enrage → #battle.rage 붉은 테두리, charging 맥박, 마지막 일격 느리게(slowUntil·zoomk). 우두머리 카드는 크기는 같고 금·적 테두리·「首」 표시.
 - 필살기: brushCut(.bcut 붓 띠 컷인, 그림은 좌우만 흐림) — 기존 XV.cutin·.bt-chain은 #battle 안에서 숨김. 연계는 chainBig(.bt-chainbig). 죽음은 inkOut(.tfx.inkout, .ft.inkfade). 승리 창에 쓰러진 우두머리와 「討」(.vboss).
+
+### v0.35.1 화면 점검
+- 상단 정보 줄(.stl)은 옆으로 스크롤되어 오른쪽 칸이 숨던 것을 두 줄로 접게(flex-wrap) 바꿨다. 알림 종(鐘)은 돈 옆(.mwrap)으로 옮겼다.
+- 신호 단추(.sigs)도 접기, 견문 그림(.scart) 가로 넘침 제거, 자동 편성 단추 한 줄.
+- body에 word-break: keep-all — 한글이 단어 가운데서 끊기지 않게.
+- 업적은 띠(achFx) 하나로만 알린다(같은 내용 알림이 겹쳐 보이던 것).
