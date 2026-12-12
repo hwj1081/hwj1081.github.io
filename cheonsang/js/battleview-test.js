@@ -132,7 +132,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       d.innerHTML = bt.map(([n, t], i) => `<p style="animation-delay:${i * 1.4}s"><b>${esc(n)}</b> ${esc(t)}</p>`).join('');
       root.append(d); setTimeout(() => d.remove(), 5200);
     }
-    { const bf = b.enemies.find(f => f.boss); if (bf && !mirror) { const d = document.createElement('div'); d.className = 'bt-intro'; d.innerHTML = `<b>${esc(bf.name)}</b><small>${esc(title)}</small>`; root.append(d); setTimeout(() => d.remove(), 2100); } }
+    { const bf = b.enemies.find(f => f.boss); if (bf && !mirror) { const d = document.createElement('div'); d.className = 'bt-intro'; d.innerHTML = `<b>${esc(bf.name)}</b><small>${esc(title)}</small>`; d.firstChild.style.fontSize = Math.min(52, (root.clientWidth || 360) * .88 / (bf.name.length * 1.15)) + 'px'; root.append(d); setTimeout(() => d.remove(), 2100); } }
     const els = {};
     const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpg: el.querySelector('.hpg'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
     for (const f of [...b.allies, ...b.enemies]) reg(f);
@@ -140,23 +140,24 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
     function fit() {
       // v0.32.1: 아군은 그림 전체(2:3), 적은 5:6. 적 카드는 아군보다 크지 않게 (보스 하나일 때만 조금 크게)
-      const W = root.clientWidth - 16, H = root.clientHeight, GAP = 6, INFO = 34, RF = 1.2, RA = 1.5, MAXW = W > 700 ? 230 : 160;   // 큰 화면에서는 카드를 더 크게 (v0.25)
+      const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25, MAXW = W > 700 ? 300 : W * .5;   // 시험: 좌우를 넓게, 아군은 아래를 잘라 4:5   // 큰 화면에서는 카드를 더 크게 (v0.25)
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
+      const BX = b.enemies.some(f => f.boss) ? .25 : 0;   // 우두머리 카드는 25% 더 크게
       const per = n => Math.min(MAXW, (W - GAP * (n - 1)) / Math.max(1, n));
       let best = null;
       // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝
       for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aN, Math.ceil(aN / 2)])]) {
         const fr = Math.ceil(fN / fp), ar = Math.ceil(aN / ap);
-        let wA = per(Math.max(ap, 3)), wF = Math.min(per(Math.max(fp, 2)), wA * (fN === 1 ? 1.25 : 0.92));
+        let wA = per(Math.max(ap, 2)), wF = Math.min((W - GAP * (Math.max(fp, 2) - 1)) / (Math.max(fp, 2) + BX), MAXW, wA * (fN === 1 ? 1.15 : 1));
         const avail = H - fixed - GAP * (fr + ar), need = fr * (wF * RF + INFO) + ar * (wA * RA + INFO);
         if (need > avail) { const k = Math.max(0.35, (avail - (fr + ar) * INFO) / (fr * wF * RF + ar * wA * RA)); wF *= k; wA *= k; }
         const score = Math.min(wF * 1.1, wA) * 10 + (wF + wA) / 10;   // 작은 쪽이 가장 크게 (아군 우선)
         if (!best || score > best.score) best = { score, wF, wA, fp, ap };
       }
       root.style.setProperty('--fw', Math.floor(best.wF) + 'px'); root.style.setProperty('--aw', Math.floor(best.wA) + 'px');
-      foesEl.style.maxWidth = (Math.floor(best.wF) * best.fp + GAP * (best.fp - 1) + 2) + 'px';
+      foesEl.style.maxWidth = (Math.floor(best.wF) * (best.fp + BX) + GAP * (best.fp - 1) + 4) + 'px';
       aEl.style.maxWidth = (Math.floor(best.wA) * best.ap + GAP * (best.ap - 1) + 2) + 'px';
       root.classList.add('fit');
       // 계산이 어긋나 아래 버튼이 화면 밖으로 밀리면 카드를 조금씩 줄인다
@@ -164,7 +165,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       for (let i = 0, wF = best.wF, wA = best.wA; i < 10 && ctl && ctl.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom - 2; i++) {
         wF *= 0.93; wA *= 0.93;
         root.style.setProperty('--fw', Math.floor(wF) + 'px'); root.style.setProperty('--aw', Math.floor(wA) + 'px');
-        foesEl.style.maxWidth = (Math.floor(wF) * best.fp + GAP * (best.fp - 1) + 2) + 'px';
+        foesEl.style.maxWidth = (Math.floor(wF) * (best.fp + BX) + GAP * (best.fp - 1) + 4) + 'px';
         aEl.style.maxWidth = (Math.floor(wA) * best.ap + GAP * (best.ap - 1) + 2) + 'px';
       }
     }
