@@ -174,10 +174,18 @@ function guideHl(sel, scroll) {
 }
 // 알림 종: 할 일 + 받을 선물 + 최근 소식을 한곳에
 function bellButton() {
-  const n = LV.todoCount() + (ON.giftCount() ? 1 : 0) + ON.claimables().length;
+  const n = LV.todoItems().filter(x => !bellSeen().has(bellKey(x))).length + (ON.giftCount() ? 1 : 0) + ON.claimables().length;   // 알림 창에서 이미 본 할 일은 세지 않는다
   return `<button class="todo-btn bell ${n ? 'on' : ''}" data-act="bell" aria-label="알림"><svg class="bellic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1.6 1.6 0 0 1 1.6 1.6v.5A6 6 0 0 1 18 11v3.6l1.7 2.3a.7.7 0 0 1-.6 1.1H4.9a.7.7 0 0 1-.6-1.1L6 14.6V11a6 6 0 0 1 4.4-5.9v-.5A1.6 1.6 0 0 1 12 3Zm-2.3 16h4.6a2.3 2.3 0 0 1-4.6 0Z" fill="currentColor"/></svg>${n ? ` <b>${n}</b>` : ''}</button>`;
 }
+// 알림 종 숫자: 본 할 일은 기억해 두고 새 할 일만 센다 (남은 날짜 같은 숫자는 바뀌어도 같은 일로 본다)
+const bellKey = x => x.k + ':' + x.t.replace(/\d+/g, '#');
+const bellSeen = () => { try { return new Set(JSON.parse(localStorage.getItem('cheonsang.bellSeen') || '[]')); } catch (e) { return new Set(); } };
+function markBellSeen() {
+  try { localStorage.setItem('cheonsang.bellSeen', JSON.stringify(LV.todoItems().map(bellKey).slice(0, 80))); } catch (e) { /* */ }
+  const b = $('.mwrap .bell'); if (b) b.outerHTML = bellButton();
+}
 function openBell() {
+  markBellSeen();
   const g = ON.giftCount();
   openSheet(`<h3>알림</h3>${g ? `<button class="ti gift" data-act="go-friends"><b>선물</b><span>받을 선물 ${g}개 — 동료 탭</span></button>` : ''}
     ${ON.onlineTodos().map(x => `<button class="ti ${x.hot ? 'gift' : 'ot'}" data-act="go-together"><b>${esc(x.k)}</b><span>${esc(x.t)}</span></button>`).join('')}

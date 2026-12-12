@@ -18,6 +18,7 @@ const matTxt = o => Object.entries(o).filter(([, n]) => n).map(([m, n]) => m ===
 
 // ---------------- 할 일 ----------------
 export const todoCount = () => L.todos(S()).length;
+export const todoItems = () => L.todos(S());
 export const todoHtml = () => todoList(L.todos(S()));
 function todoList(list) {
   return list.length ? `<div class="todo-list">${list.map(x => `<button class="ti" data-act="todo-go" data-t="${x.go}"><b>${esc(x.k)}</b><span>${esc(x.t)}</span></button>`).join('')}</div>` : '<div class="empty">지금 급한 일은 없다.</div>';
