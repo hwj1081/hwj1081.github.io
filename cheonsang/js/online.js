@@ -118,7 +118,7 @@ export function init(c) {
     addTokens: (S, n, kind) => addTokens(S, n, kind), run: fn => run(fn), dot: uid => SO?.dot(uid) || '', news: t => news(t), badge: () => navBadge(),
     CREST: { ICONS: CREST_ICONS, COLORS: CREST_COLORS, SHAPES: CREST_SHAPES, PATTERNS: CREST_PATTERNS, TEXT: CREST_TEXT },
   });
-  setSaveHook((json, now) => now ? (clearTimeout(pushTimer), pushNow(json)) : schedulePush(json));
+  setSaveHook((json, now) => now ? (clearTimeout(pushTimer), leavePush(json), pushNow(json)) : schedulePush(json));
   if (ls.get(K_ON) === '1') boot().then(() => { if (user) afterLogin(false); }).catch(() => {});
 }
 
@@ -219,7 +219,7 @@ async function afterLogin(announce) {
     if (S) { S.owner = uid; S.ownerName = acct; if (cur === S) E.save(S); await pushNow(JSON.stringify(S)); }
     { const c2 = ctx.getS(); if (c2 && c2.owner === uid && c2.ownerName !== acct) { c2.ownerName = acct; E.save(c2); } }
     await loadWorld();
-    loaded = true;
+    loaded = true; refreshTok(true);
     if (announce) toast(`${user.displayName || '상단주'}님, 클라우드 저장이 켜졌다.`);
     await refresh(false);
   } catch (e) { lastErr = errText(e); toast('클라우드 연결 실패: ' + lastErr); }
@@ -229,8 +229,8 @@ async function afterLogin(announce) {
 function schedulePush(json) {
   if (!user || !db) return;
   clearTimeout(pushTimer);
-  // 너무 자주 올리지 않는다: 마지막 업로드 뒤 최소 20초
-  const wait = Math.max(3000, 20000 - (Date.now() - lastPushed));
+  // 너무 자주 올리지 않는다: 마지막 업로드 뒤 최소 8초 (v0.37: 20초 → 8초, 갑자기 꺼져도 잃는 것이 적게)
+  const wait = Math.max(2000, 8000 - (Date.now() - lastPushed));
   pushTimer = setTimeout(() => pushNow(json), wait);
 }
 export async function flush() {
@@ -238,6 +238,24 @@ export async function flush() {
   if (!user || !db || !S) return;
   clearTimeout(pushTimer);
   await pushNow(JSON.stringify(S));
+}
+// v0.37 나갈 때 저장: 화면을 닫는 순간에는 보통 업로드가 끝나기 전에 페이지가 사라지므로,
+// 페이지가 닫혀도 끝까지 보내지는 요청(keepalive)으로 클라우드 기록을 한 번 더 올린다. 로그인 토큰은 미리 받아 둔다.
+let idTok = null, idTokAt = 0;
+async function refreshTok(force) {
+  if (!user || (!force && idTok && Date.now() - idTokAt < 30 * 60000)) return;
+  try { idTok = await user.getIdToken(); idTokAt = Date.now(); } catch (e) { /* */ }
+}
+function leavePush(json) {
+  try {
+    if (!user || !idTok || Date.now() - idTokAt > 55 * 60000) return;
+    const s = JSON.parse(json);
+    if (s.owner !== user.uid) return;
+    const body = JSON.stringify({ fields: { json: { stringValue: json }, savedAt: { integerValue: String(s.savedAt || Date.now()) } } });
+    if (new Blob([body]).size > 60000) return;   // keepalive 요청은 64KB까지
+    fetch(`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents/users/${user.uid}?updateMask.fieldPaths=json&updateMask.fieldPaths=savedAt`,
+      { method: 'PATCH', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idTok }, body }).catch(() => {});
+  } catch (e) { /* 보통 업로드가 따로 돈다 */ }
 }
 async function pushNow(json) {
   if (!user || !db) return;
@@ -248,7 +266,7 @@ async function pushNow(json) {
     // 주인이 이 계정인 기록만 올린다 (친구 기기에서 로그인해도 남의 기록이 섞이지 않게)
     if (s.owner === user.uid) {
       await fb.setDoc(userRef(), { json, savedAt: s.savedAt || Date.now(), name: s.player.name, acct: user.displayName || '' }, { merge: true });
-      lastPushed = Date.now();
+      lastPushed = Date.now(); refreshTok();
       await pushProfile(s);
       if (seasonActive()) await pushFlow(s);
       if (Date.now() - lastBkCheck > 3600000) { lastBkCheck = Date.now(); backupDaily(json); }

@@ -57,6 +57,9 @@ export function watchLeave(current) {
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
   window.addEventListener('pagehide', flush);
+  // v0.37: 탭 닫기·새로고침(beforeunload), 백그라운드에서 멈출 때(freeze)도 한 번 더
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('freeze', flush);
 }
 
 // Claude 링크로 열었으면 클라우드 저장소에 연결하고, 더 새로운 저장을 돌려준다
