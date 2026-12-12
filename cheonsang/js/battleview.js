@@ -23,7 +23,7 @@ const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.str
 const jo = (w, a, b) => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
 export function itemsHtml(items) {
   if (!items?.length) return '';
-  return `<div class="loot">${items.map(({ it, how, src }, i) => `<div class="lootrow g${it.box ? 0 : Math.max(0, gradeOf(it))}${it.uq ? ' uq' : ''}" style="--i:${Math.min(i, 12)}">${itemIcon(it, 'sm')}<span class="sp">${gradeName(it)}${src ? ` <small class="dim2">${esc(src)}</small>` : ''}</span>${how === 'bag' ? '' : `<small class="dim2">${how === 'full' ? '가방이 차서 분해' : '자동 분해'}</small>`}</div>`).join('')}</div>`;
+  return `<div class="loot">${items.map(({ it, how, src, who }, i) => `<div class="lootrow g${it.box ? 0 : Math.max(0, gradeOf(it))}${it.uq ? ' uq' : ''}" style="--i:${Math.min(i, 12)}">${itemIcon(it, 'sm')}<span class="sp">${gradeName(it)}${src ? ` <small class="dim2">${esc(src)}</small>` : ''}</span>${how === 'bag' ? '' : how === 'worn' ? `<small class="ok-w">${esc(who || '')} 착용</small>` : `<small class="dim2">${how === 'full' ? '가방이 차서 분해' : '자동 분해'}</small>`}</div>`).join('')}</div>`;
 }
 export const BV_HOOK = { crest: null };
 // ── v0.35 타격감 도우미 ──

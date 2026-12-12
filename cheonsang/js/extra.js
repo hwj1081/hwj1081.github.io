@@ -93,7 +93,10 @@ export function renderSmith() {
       <div class="chips">${[[-1, '끔'], [0, '흔함'], [1, '좋음까지'], [2, '희귀까지']].map(([g, n]) => `<button class="sm ${as === g ? 'pri' : ''}" data-act="auto-salv" data-g="${g}">${n}</button>`).join('')}</div>
     </div>
     <div class="dim2 hint" style="margin:0 12px 6px">아이콘을 누르면 자세히 보고, 누구에게 끼우면 얼마나 세지는지 비교해 끼울 수 있다. 무기는 역할이 맞는 용병만, 장비 레벨 −${LV_GAP}부터 낀다.</div>
-    <div class="sec">용병 장비 · 실패 없는 강화</div>${rows}`;
+    <div class="sec">용병 장비 · 실패 없는 강화</div>
+    <div class="card"><div class="chips"><button class="pri" data-act="auto-gear">알아서 입히기</button><span class="sp"></span>
+      <button class="sm ${P.autoGear ? 'pri' : ''}" data-act="auto-gear-tog">새 장비 자동 끼우기 ${P.autoGear ? '켬' : '끔'}</button></div>
+      <div class="dim2" style="margin-top:6px">주인공 → 출전 파티 → 대기 장수 순으로, 가방과 장수들이 낀 장비를 모아 가장 세지는 조합으로 다시 나눈다. 세트·장신구도 따진다. 잠긴 장비는 움직이지 않는다.</div></div>${rows}`;
 }
 
 const diff = (a, b, label) => a === b ? '' : `<span class="${b > a ? 'up' : 'down'}">${label} ${a}→${b}</span>`;
@@ -342,6 +345,27 @@ export async function handle(a, el) {
     case 'bag-f': bagF = el.dataset.f; sfx.tap(); H.render(); break;
     case 'bag-s': bagSort = { g: 'lv', lv: 'new', new: 'g' }[bagSort]; sfx.tap(); H.render(); break;
     case 'auto-salv': M.setAutoSalv(s, +el.dataset.g); sfx.tap(); H.render(); toast(+el.dataset.g < 0 ? '자동 분해를 껐다.' : `${GRADES[+el.dataset.g].name}${+el.dataset.g ? ' 이하' : ''} 장비는 얻자마자 분해한다. (명품 제외)`); break;
+    case 'auto-gear-tog': s.player.autoGear = !s.player.autoGear; sfx.tap(); H.render(); toast(s.player.autoGear ? '새 장비를 얻으면 가장 세지는 장수에게 바로 끼운다. (출전 파티 먼저)' : '새 장비 자동 끼우기를 껐다.'); break;
+    case 'auto-gear': {
+      const plan = M.planGear(s);
+      if (!plan.changed.length) { toast('지금이 가장 좋은 조합이다. 바꿀 것이 없다.'); break; }
+      const SN = { w: '무기', a: '갑옷', h: '투구', r: '장신구' };
+      const nm = it => it ? `<b style="color:${(GRADES[gradeOf(it)] || GRADES[0]).color}">${esc(M.itemName(it))}</b>` : '<span class="dim2">없음</span>';
+      const who = uid => { const o = s.units.find(x => x.uid === uid); return o ? E.unitName(s, o) : ''; };
+      const body = plan.changed.map(r => {
+        const pct = Math.round((r.after / r.before - 1) * 1000) / 10;
+        return `<div class="agrow"><b>${esc(E.unitName(s, r.u))}</b> <span class="dim2">Lv${r.u.lv}${s.party.includes(r.u.uid) || E.isHero(r.u) ? ' · 출전' : ''}</span>
+          <span class="${pct >= 0 ? 'up' : 'down'}" style="float:right">${pct >= 0 ? '+' : ''}${pct}%</span>
+          ${r.ch.map(c => `<div class="dim2">${SN[c.k]}: ${nm(c.from)} → ${nm(c.to)}${c.to && c.src && c.src !== r.u.uid ? ` <small>(${esc(who(c.src))}에게서)</small>` : c.to && !c.src ? ' <small>(가방)</small>' : ''}</div>`).join('')}</div>`;
+      }).join('');
+      const over = plan.bag.length > BAG_MAX && plan.bag.length > s.player.bag.length;
+      const ok = await modal(`<h3>알아서 입히기</h3><div class="dim2">장수 ${plan.changed.length}명의 장비가 바뀐다. 남는 장비는 가방으로 간다 (가방 ${s.player.bag.length} → ${plan.bag.length}/${BAG_MAX}).</div>
+        <div class="aglist">${body}</div>${over ? '<div class="down">가방이 넘쳐 적용할 수 없다. 가방을 조금 비워 주자.</div>' : ''}`,
+        [{ label: '취소', value: false }, { label: '적용', cls: 'pri', value: true }]);
+      if (!ok) break;
+      if (fail(M.applyGear(s, plan))) break;
+      sfx.levelup?.(); H.render(); toast(`장수 ${plan.changed.length}명에게 장비를 다시 나눠 끼웠다.`); break;
+    }
     case 'bulk-salv': {
       const g = +el.dataset.g, n = M.bulkTargets(s, g).length; if (!n) break;
       const ok = await modal(`<h3>한꺼번에 분해</h3><p>${GRADES[g].name}${g ? ' 이하' : ''} 장비 ${n}개를 분해할까? (잠금·명품·장신구 제외)</p>`, [{ label: '분해한다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);

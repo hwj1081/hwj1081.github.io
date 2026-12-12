@@ -175,6 +175,7 @@ export function migrate(s) {
   }
   s.player.bag = (s.player.bag || []).map(it => (it.slot === 'w' || it.slot === 'a') && it.g == null ? migrateItem(it, it.slot, null, '_') : it);
   s.player.autoSalv ??= -1;
+  s.player.autoGear ??= false;
   delete s.season;   // v0.19: 시즌은 따로 기록을 두지 않는다
   for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
@@ -1102,6 +1103,14 @@ const NO_TICK = { tower: 1, auto: 1, big: 1, dungeon: 1 };               // 한 
 // ---------- 장비 얻기 (v0.18) ----------
 // 자동 분해 등급 이하(명품 제외)는 바로 재료로. 가방이 차도 재료로 바꾼다.
 export function gainItem(s, it, out, src) {
+  // v0.37 알아서 입히기가 켜져 있으면, 더 세지는 장수에게 먼저 끼운다 (자동 분해보다 먼저)
+  const wore = HOOK.autoWear?.(s, it);
+  if (wore) {
+    if (it.uq) (s.player.uqSeen ??= {})[it.uq] = 1;
+    s.player.itemsGot = (s.player.itemsGot || 0) + 1;
+    if (out) (out.items ??= []).push({ it, how: 'worn', src, who: unitName(s, wore) });
+    return 'worn';
+  }
   const keep = it.uq || gradeOf(it) > (s.player.autoSalv ?? -1);
   let how = 'bag';
   if (!keep || !toBag(s, it)) {

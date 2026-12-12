@@ -1,6 +1,6 @@
 // 대장간: 재료 사기, 장비 제작과 강화 (실패 없음)
 import { EQUIP, MATS, UNITS, WEAPON_NAME, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, charmEnhance, BAG_MAX } from './data.js';
-import { unitById, unitStats, unlock, charmStats, toBag } from './engine.js';
+import { unitById, unitStats, unlock, charmStats, toBag, partyUnits, isHero, HOOK } from './engine.js';
 import { weaponName, roleGearBonus, ROLE_STAT, STAT_FMT, rollAffixes, affixText, SETS, itemSet, defaultSet, setBonus } from './gear.js';
 import { roleOf } from './data.js';
 import { SLOTS, GRADES, UNIQUE, gradeOf, pwOf, makeItem, canWear, salvageOf, sellOf, enhMat, rollAx, wkOf, natOf, effText, itemName as baseItemName } from './items.js';
@@ -206,3 +206,86 @@ export function gainScore(s, u, slot, item) {
   const { now, next } = preview(s, u, slot, item);
   return Math.round(((next.hp / now.hp + next.atk / now.atk + next.def / now.def) / 3 - 1) * 1000) / 10;
 }
+
+
+// ---------- v0.37 알아서 입히기 ----------
+// 역할에 맞춰 장수가 얼마나 센지 (세트·장신구·부가 옵션까지 unitStats로 계산한 값을 역할별로 묶는다)
+export function gearScore(s, u, eq = u.eq) {
+  const st = unitStats(s, { ...u, eq }), role = roleOf(UNITS[u.tid]);
+  const crit = 1 + Math.min(0.9, st.crit || 0) * Math.max(0, (st.cdmg || 1.5) - 1);
+  const surv = Math.sqrt(st.hp * (1 + st.def / 40)) * (1 + (st.eva || 0)) * (1 + (st.ward || 0));
+  const tempo = Math.sqrt(st.spd || 1) * (1 + (st.sp || 0));
+  let v;
+  if (role === 'grd') v = st.hp * (1 + st.def / 30) * (1 + (st.block || 0) * 1.5) * (1 + (st.ward || 0)) * (1 + (st.eva || 0)) * Math.pow(Math.max(1, st.atk), 0.3) * tempo;
+  else if (role === 'med') v = st.atk * (1 + (st.heal || 0)) * surv * tempo;
+  else if (role === 'tac') v = st.atk * (1 + (st.weak || 0) * 3) * crit * surv * tempo;
+  else if (role === 'asl') v = st.atk * (1 + (st.pierce || 0)) * crit * surv * tempo;
+  else v = st.atk * crit * surv * tempo;
+  return v * (1 + (st.drain || 0));
+}
+const G_SLOTS = ['w', 'a', 'h', 'r'];
+const slotOf = it => it.slot || (it.kind ? 'r' : null);
+// 우선순위: 주인공 → 출전 파티 → 대기 장수(레벨 높은 순)
+function gearOrder(s) {
+  const party = partyUnits(s), hero = s.units.find(isHero);
+  const L = [...(hero ? [hero] : []), ...party.filter(u => u !== hero)];
+  return [...L, ...s.units.filter(u => !L.includes(u)).sort((a, b) => b.lv - a.lv)];
+}
+const strip = it => { if (!it) return null; const { slot, lock, ...rest } = it; return rest; };
+// 계획만 세운다 (바꾸지 않음). 가방(잠금 제외)과 모두가 낀 장비를 한데 모아 우선순위대로 가장 센 조합을 고른다
+export function planGear(s) {
+  ensureIds(s);
+  for (const u of s.units) for (const k of G_SLOTS) if (u.eq?.[k]) u.eq[k].id ??= Math.random().toString(36).slice(2, 10);
+  const pool = [];
+  for (const it of s.player.bag) if (!it.lock && slotOf(it)) pool.push({ it: { ...it, slot: slotOf(it) }, from: null, taken: false });
+  for (const u of s.units) for (const k of G_SLOTS) if (u.eq?.[k]) pool.push({ it: { slot: k, ...u.eq[k] }, from: u.uid, taken: false });
+  const toEq = P => Object.fromEntries(G_SLOTS.map(k => [k, strip(P[k]?.it)]));
+  const res = [];
+  for (const u of gearOrder(s)) {
+    const P = { w: null, a: null, h: null, r: null };
+    for (let pass = 0; pass < 2; pass++) for (const k of G_SLOTS) {
+      const cur = P[k]; if (cur) cur.taken = false;
+      let best = null, bestV = gearScore(s, u, toEq({ ...P, [k]: null }));
+      for (const p of pool) {
+        if (p.taken || p.it.slot !== k || canWear(u, p.it)) continue;
+        const v = gearScore(s, u, toEq({ ...P, [k]: p }));
+        // 거의 같으면 지금 낀 것을 그대로 (괜히 바꾸지 않게)
+        if (v > bestV * 1.002 || (v > bestV * 0.998 && p.from === u.uid && best?.from !== u.uid)) { bestV = v; best = p; }
+      }
+      P[k] = best; if (best) best.taken = true;
+    }
+    const before = gearScore(s, u), after = gearScore(s, u, toEq(P));
+    const ch = G_SLOTS.filter(k => (u.eq?.[k]?.id || null) !== (P[k]?.it.id || null))
+      .map(k => ({ k, from: u.eq?.[k] ? { slot: k, ...u.eq[k] } : null, to: P[k]?.it || null, src: P[k]?.from ?? null }));
+    res.push({ u, P, ch, before, after });
+  }
+  const left = pool.filter(p => !p.taken);
+  const bag = [...s.player.bag.filter(it => it.lock || !slotOf(it)), ...left.map(p => p.it)];
+  return { units: res, bag, changed: res.filter(r => r.ch.length) };
+}
+export function applyGear(s, plan) {
+  if (plan.bag.length > BAG_MAX && plan.bag.length > s.player.bag.length) return `가방이 넘친다 (${BAG_MAX}칸). 가방을 조금 비우고 다시 해 보자`;
+  for (const r of plan.units) keepHp(s, r.u, () => { r.u.eq = Object.fromEntries(G_SLOTS.map(k => [k, strip(r.P[k]?.it)])); });
+  s.player.bag = plan.bag;
+  ensureIds(s);
+  return null;
+}
+// 새 장비를 얻었을 때: 가장 크게 세지는 장수에게 바로 끼운다 (출전 파티 먼저). 낀 사람 이름을 돌려준다
+export function autoWear(s, it) {
+  const k = slotOf(it); if (!k) return null;
+  const order = gearOrder(s), nParty = 1 + partyUnits(s).length;
+  let best = null, bestG = 1.01;
+  for (const [i, u] of order.entries()) {
+    if (i >= nParty && best) break;   // 출전 파티에서 쓸 사람이 있으면 대기 장수는 보지 않는다
+    if (canWear(u, { ...it, slot: k })) continue;
+    const g = gearScore(s, u, { ...u.eq, [k]: strip(it) }) / gearScore(s, u);
+    if (g > bestG) { bestG = g; best = u; }
+  }
+  if (!best) return null;
+  const old = best.eq?.[k];
+  keepHp(s, best, () => { best.eq = { ...best.eq, [k]: strip(it) }; });
+  if (old && !toBag(s, { slot: k, ...old })) for (const [m, n] of Object.entries(salvageOf({ slot: k, ...old }))) if (n) s.player.mats[m] = (s.player.mats[m] || 0) + n;
+  ensureIds(s);
+  return best;
+}
+HOOK.autoWear = (s, it) => s.player.autoGear ? autoWear(s, it) : null;
