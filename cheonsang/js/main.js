@@ -703,9 +703,7 @@ function renderCompany() {
   const chips = (obj, cur, act) => Object.entries(obj).map(([k, v]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="${act}" data-k="${k}">${v}</button>`).join('');
   const cat = S.player.egg?.cat ? `<button class="catbox" data-act="egg-cat" aria-label="고양이 쓰다듬기"><b>猫</b><span>길고양이 · 쓰다듬기</span></button>` : '';
   const pn = E.partyNext(S);
-  const pnHtml = pn ? `<div class="pnext"><b>출전 ${pn.next}명으로 늘리기</b> — 어느 나라든 관직 ${pn.need}단계가 되면 된다. 가장 가까운 곳: ${esc(pn.fname)} ${esc(pn.rank)}
-    ${pn.steps.length ? `<div class="dim2">남은 것: ${pn.steps.map(esc).join(' · ')}</div>` : ''}
-    <div class="dim2">공적은 그 나라 도시의 의뢰, 전쟁 참전, 견문 사건, 길 위 사건으로 쌓인다. 관직 ${E.PARTY_MAX - E.PARTY_BASE + 1}단계면 최대 ${E.PARTY_MAX}명.</div></div>` : '';
+  const pnHtml = `<div class="dim2 hint"><b>출전 인원 늘리기</b> — 처음 ${E.PARTY_BASE}명, 어느 나라든 관직 2·3·4단계가 되면 6·7·8명까지 출전한다.${pn ? `<br>다음 ${pn.next}명: 관직 ${pn.need}단계 필요. 가장 가까운 곳은 ${esc(pn.fname)} ${esc(pn.rank)}${pn.steps.length ? `<br>남은 것: ${pn.steps.map(esc).join(' · ')}` : ''}` : `<br>이미 최대 ${E.PARTY_MAX}명이다.`}<br>공적은 그 나라 도시의 의뢰, 전쟁 참전, 견문 사건, 길 위 사건으로 쌓인다.</div>`;
   return `${cat}<div class="sec">출전 파티 ${party.length}/${E.partyCap(S)}</div>${pnHtml}${roleBar(party)}
     <div class="autop"><span>자동 편성</span>${Object.entries(E.AUTO_MODES).map(([k, nm]) => `<button class="${(S.autoMode || 'bal') === k ? 'on' : ''}" data-act="autoparty" data-k="${k}">${nm}</button>`).join('')}</div>
     <div class="dim2 hint">자동 편성 기준 — 균형: 방패·의원·책사를 하나씩 두고 센 순서로. 최강: 역할 상관없이 센 순서로. 키우기: 방패·의원만 두고 레벨 낮은 용병부터 데려가 키운다. 약점: 이 도시 사냥터에 많은 무리(도적·해적·짐승·요괴)의 약점 역할을 먼저 넣는다. 지금 이 도시: ${esc(FAM_NAME[E.localFam(S)] || '사냥터 없음')}.</div>

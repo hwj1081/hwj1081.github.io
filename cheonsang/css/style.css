@@ -1528,6 +1528,3 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 #battle.fit .side.allies.rows2, #battle .side.allies.rows2 { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 4px; }
 #battle .side.allies.rows2 .arow { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; }
 
-/* v0.36.1 출전 인원 늘리기 안내 */
-.pnext { margin: 0 12px 8px; padding: 8px 10px; border: 1px dashed var(--line, #c9bfa8); border-radius: 8px; font-size: 12px; line-height: 1.5; }
-.pnext .dim2 { margin-top: 2px; }
