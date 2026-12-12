@@ -408,10 +408,14 @@ export async function askLivePvp(uid) {
     off = fb.onValue(C(id), snap => {
       const v = snap.val();
       if (!v) ans = 'gone'; else if (v.state === 'go' && v.tb) ans = v; else if (v.state === 'no' || v.state === 'busy') ans = v.state;
+      if (v?.seen) { const st = $('#pvst'); if (st && !st.dataset.seen) { st.dataset.seen = '1'; st.textContent = '상대 화면에 신청 창이 떴다. 대답을 기다리는 중…'; st.style.color = '#9fd3a8'; } }
       if (ans) closeTop('pvwait');
     });
     timer = setTimeout(() => { ans ??= 'late'; closeTop('pvwait'); }, PV_WAIT);
-    await modal(`<h3 id="pvwait">대전 신청</h3><p><b>${esc(m.name)}</b>님의 대답을 기다린다… <span class="dim2">(30초)</span></p>`, [{ label: '신청 거두기', value: false }]);
+    const t0 = Date.now(), tick = setInterval(() => { const el = $('#pvleft'); if (el) el.textContent = Math.max(0, Math.ceil((PV_WAIT - (Date.now() - t0)) / 1000)); else clearInterval(tick); }, 250);
+    await modal(`<h3 id="pvwait">대전 신청</h3><p><b>${esc(m.name)}</b>님에게 신청을 보냈다. <span class="dim2">(<b id="pvleft">30</b>초)</span></p>
+      <p id="pvst" class="dim2">상대 화면에 전하는 중…</p><p class="dim2" style="font-size:11px">상대가 게임을 켜 두고 있어야 받는다. 상대가 옛 버전이면 새로고침이 필요하다.</p>`, [{ label: '신청 거두기', value: false }]);
+    clearInterval(tick);
   } catch (e) { ans = 'err'; }
   clearTimeout(timer); try { off?.(); } catch (e) { /* */ }
   if (!ans || typeof ans === 'string') {
@@ -428,18 +432,20 @@ function listenPvp() {
   try {
     pvOff = fb.onChildAdded(pvReq(user.uid), snap => {
       const v = snap.val(); fb.dbRemove(snap.ref).catch(() => {});
-      if (v && Date.now() - v.t < PV_WAIT) answerPvp(v);
+      if (v && Math.abs(Date.now() - v.t) < 2 * 60000) answerPvp(v);   // 기기 시계가 조금 달라도 받는다 (남은 시간은 받은 때부터 셈)
     });
   } catch (e) { /* 대전 신청 없이도 나머지는 된다 */ }
 }
 async function answerPvp(v) {
-  const S = ctx.getS();
+  const S = ctx.getS(), got = Date.now(), leftS = () => Math.max(0, Math.ceil((PV_WAIT - 2000 - (Date.now() - got)) / 1000));
   if (!S || pvBusy()) { fb.dbUpdate(C(v.id), { state: 'busy' }).catch(() => {}); return; }
-  const timer = setTimeout(() => closeTop('pvask'), Math.max(1000, PV_WAIT - (Date.now() - v.t)));
-  const ok = await modal(`<h3 id="pvask">실시간 대전 신청</h3><p><b>${esc(v.n)}</b>님이 ${v.even ? `Lv${EVEN_LV} 맞춤 ` : ''}대전을 신청했다.</p>
+  const atick = setInterval(() => { const el = $('#pvaleft'); if (el) el.textContent = leftS(); }, 250);
+  fb.dbUpdate(C(v.id), { seen: true }).catch(() => {});   // 신청한 사람 화면에 「창이 떴다」 표시
+  const timer = setTimeout(() => closeTop('pvask'), PV_WAIT - 2000);
+  const ok = await modal(`<h3 id="pvask">실시간 대전 신청</h3><p><b>${esc(v.n)}</b>님이 ${v.even ? `Lv${EVEN_LV} 맞춤 ` : ''}대전을 신청했다. <span class="dim2">(<b id="pvaleft">${leftS()}</b>초)</span></p>
     <p class="dim2">받아들이면 둘이 같은 싸움을 실시간으로 함께 본다. 내 지금 출전 파티로 싸우고, 필살기는 자동이다. 부상·경험치 변화는 없다.</p>`,
     [{ label: '거절', value: false }, { label: '받아들이기', cls: 'pri', value: true }]);
-  clearTimeout(timer);
+  clearTimeout(timer); clearInterval(atick);
   const cur = (await fb.dbGet(C(v.id)).catch(() => null))?.val?.();
   if (!ok) { if (cur?.state === 'ask') fb.dbUpdate(C(v.id), { state: 'no' }).catch(() => {}); return; }
   if (!cur || cur.state !== 'ask') { toast('신청이 이미 거두어졌다.'); return; }
@@ -2014,7 +2020,7 @@ export function render() {
         <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''}${unTag(m)} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
-      return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" ${canLivePvp(m.uid) ? `<button class="sm pri" data-act="on-livepvp" data-uid="${esc(m.uid)}">실시간</button>` : ''}data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
+      return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `${canLivePvp(m.uid) ? `<button class="sm pri" data-act="on-livepvp" data-uid="${esc(m.uid)}">실시간</button>` : ''}<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
       <div class="dim2">「대전」은 상대가 마지막으로 저장한 출전 파티와 자동으로 싸운다. 「실시간」은 접속 중인 상대에게 신청해, 받아들이면 둘이 같은 싸움을 함께 본다. 맞춤 대전은 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로 겨룬다.</div></div>
     <div class="dim2" style="margin:6px 12px">이름을 누르면 그 상단의 파티와 본거지를 구경하고 선물을 보낼 수 있다. 내 정보는 저장할 때마다 동료에게 올라간다.</div>
     ${!guild?.admin ? '<div style="margin:10px 12px"><span class="dim2">아직 관리자가 없다. 게임을 만든 사람이 한 번 눌러 등록하세요.</span> <button class="sm" data-act="on-adm-claim">관리자 등록</button></div>' : ''}`;
