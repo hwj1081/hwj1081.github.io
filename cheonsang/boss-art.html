@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>천상 — 우두머리 그림 요청서 받기</title>
+<style>body{font-family:sans-serif;max-width:480px;margin:40px auto;padding:0 20px;line-height:1.6;background:#f4ecd8;color:#2a2118}
+a.b{display:block;text-align:center;padding:16px;margin:14px 0;background:#2a2118;color:#f4ecd8;border-radius:10px;text-decoration:none;font-size:18px}
+small{color:#6a5a48}</style></head>
+<body><h2>사냥터 우두머리 그림 요청서</h2>
+<a class="b" href="BOSS_ART.md" download="BOSS_ART.md">BOSS_ART.md 내려받기</a>
+<a class="b" href="#" id="cp">내용 전체 복사하기</a>
+<small id="msg">내려받기가 안 되면 「복사하기」를 누른 뒤 GPT 대화창에 붙여 넣으세요.</small>
+<script>
+document.getElementById('cp').onclick=async e=>{e.preventDefault();const m=document.getElementById('msg');
+try{const t=await (await fetch('BOSS_ART.md',{cache:'no-store'})).text();await navigator.clipboard.writeText(t);m.textContent='복사했습니다 ('+t.length+'자). GPT 대화창에 붙여 넣으세요.';}
+catch(x){m.textContent='복사에 실패했습니다: '+x.message;}};
+</script></body></html>
