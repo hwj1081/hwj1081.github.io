@@ -139,8 +139,8 @@ function evBanner() {
   return `<div class="evbanner">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${h >= 48 ? Math.round(h / 24) + '일' : h + '시간'} 남음</span></div>`;
 }
 function weatherChip(c) {
-  const se = SEA.SEASONS[SEA.seasonOf(S.day)], w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
-  return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨">${se.hanja} ${w.icon} ${w.name}</span>`;
+  const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
+  return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨">${w.icon} ${w.name}</span>`;
 }
 function openWeather() {
   const c = S.player.city, sk = SEA.seasonOf(S.day), se = SEA.SEASONS[sk], wk = SEA.weatherOf(S.day, c);
@@ -175,7 +175,7 @@ function guideHl(sel, scroll) {
 // 알림 종: 할 일 + 받을 선물 + 최근 소식을 한곳에
 function bellButton() {
   const n = LV.todoCount() + (ON.giftCount() ? 1 : 0) + ON.claimables().length;
-  return `<button class="todo-btn bell ${n ? 'on' : ''}" data-act="bell" aria-label="알림">鐘${n ? ` <b>${n}</b>` : ''}</button>`;
+  return `<button class="todo-btn bell ${n ? 'on' : ''}" data-act="bell" aria-label="알림"><svg class="bellic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1.6 1.6 0 0 1 1.6 1.6v.5A6 6 0 0 1 18 11v3.6l1.7 2.3a.7.7 0 0 1-.6 1.1H4.9a.7.7 0 0 1-.6-1.1L6 14.6V11a6 6 0 0 1 4.4-5.9v-.5A1.6 1.6 0 0 1 12 3Zm-2.3 16h4.6a2.3 2.3 0 0 1-4.6 0Z" fill="currentColor"/></svg>${n ? ` <b>${n}</b>` : ''}</button>`;
 }
 function openBell() {
   const g = ON.giftCount();

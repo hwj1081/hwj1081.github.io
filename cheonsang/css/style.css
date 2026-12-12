@@ -1524,3 +1524,5 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 /* 한글이 단어 가운데서 끊기지 않게 ("쉬/기", "키우/기") */
 body { word-break: keep-all; overflow-wrap: break-word; }
 .autop button { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.hero .mwrap .todo-btn.bell { display: inline-flex; align-items: center; gap: 3px; }
+.bellic { width: 17px; height: 17px; display: block; }
