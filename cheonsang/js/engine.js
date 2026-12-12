@@ -391,6 +391,20 @@ export function rosterCap(s) { return 10 + 3 * topRank(s) + HOOK.roster(s); }
 // 출전 파티: 처음 5명, 관직 2·3·4단계에서 6·7·8명
 export const PARTY_BASE = 5, PARTY_MAX = 8;
 export function partyCap(s) { return Math.min(PARTY_MAX, PARTY_BASE + Math.max(0, topRank(s) - 1)); }
+// 출전 인원을 늘리려면: 다음 인원에 필요한 관직 단계와, 거기에 가장 가까운 나라의 공적·조건
+export function partyNext(s) {
+  const cap = partyCap(s);
+  if (cap >= PARTY_MAX) return null;
+  const need = cap - PARTY_BASE + 2;   // 6명은 2단계, 7명은 3단계, 8명은 4단계
+  const best = Object.keys(FACTIONS).map(f => ({ f, r: rankOf(s, f), m: s.player.merit[f] || 0 }))
+    .sort((a, b) => b.r - a.r || b.m - a.m)[0];
+  const f = best.f, steps = [];
+  for (let lv = best.r + 1; lv <= need; lv++) {
+    if (best.m < RANK_MERIT[lv]) { steps.push(`공적 ${best.m}/${RANK_MERIT[need]}`); break; }
+  }
+  for (let lv = 2; lv <= need; lv++) if (RANK_REQ[lv] && !s.player.rankMarks?.[f]?.[RANK_REQ[lv].key]) steps.push(RANK_REQ[lv].text);
+  return { cap, next: cap + 1, need, f, fname: FACTIONS[f].name, rank: RANKS[f][need], steps };
+}
 
 export function promote(s, uid) {
   const u = unitById(s, uid);
