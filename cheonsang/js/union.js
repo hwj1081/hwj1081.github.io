@@ -22,7 +22,7 @@ const GOLD_XP = 1000;                                               // 1천냥 =
 const CHAT_MAX = 60, LOG_MAX = 30, NAME_MAX = 8;
 const FRAME_LV = { si: 3, go: 5 };                                  // 연맹 문장 테: 은테 Lv3, 금테 Lv5
 
-const today = () => new Date().toLocaleDateString('sv');
+const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);   // 한국 날짜 (00:00에 바뀜)
 const ref = id => K.fb.doc(K.db, 'guilds', 'world', 'raid', 'u_' + id);
 const P = (...p) => K.fb.dbRef(K.rtdb(), ['coop', 'world', '_union', ...p].join('/'));
 const clip = (t, n = 80) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);

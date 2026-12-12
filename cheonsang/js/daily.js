@@ -6,7 +6,7 @@ import { won } from './kit.js';
 import { BOX } from './items.js';
 import { itemsHtml } from './battleview.js';
 
-const today = () => new Date().toLocaleDateString('sv');
+const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);   // 한국 날짜 (00:00에 바뀜)
 const dayNum = d => Math.floor(new Date(d + 'T00:00:00').getTime() / 86400000);
 export const DAILY = [
   { k: 1 }, { k: 1, spirit: 1 }, { k: 1.5 }, { k: 1.5, spirit: 2, box: 1 }, { k: 2 }, { k: 2, spirit: 2 }, { k: 3, spirit: 3, star: 1, box: 2 },

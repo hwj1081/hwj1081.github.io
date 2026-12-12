@@ -359,8 +359,13 @@ export async function pvp(uid, even) {
 
 // ---------- 레이드 보스 (모임 공동, 한 주에 한 마리) ----------
 let raid = null;
-const weekKey = () => 'w' + Math.floor((Date.now() / 86400000 + 3) / 7);   // 월요일에 바뀜
-const today = () => new Date().toLocaleDateString('sv');
+// v0.36.2: 시즌·이벤트·주간 일은 한국 시간 00:00을 기준으로 바뀐다
+const DAY = 86400000, KST = 9 * 3600000;
+const kDay = (t = Date.now()) => Math.floor((t + KST) / DAY);                      // 한국 날짜 번호
+const midnightAfter = t => Math.ceil((t + KST) / DAY) * DAY - KST;                  // t 이후 첫 00:00 (한국)
+export const endLabel = t => { const d = new Date(t + KST); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 00:00`; };
+const weekKey = () => 'w' + Math.floor((kDay() + 3) / 7);   // 월요일 00:00(한국)에 바뀜
+const today = () => new Date(Date.now() + KST).toISOString().slice(0, 10);   // 한국 날짜
 const raidRef = id => fb.doc(db, 'guilds', WORLD, 'raid', id);
 // 5인 파티(그 레벨·그 단계)가 한 번 도전에 주는 피해 ÷ 보스 기본 체력 (모의 전투로 잰 값, Lv 10·30·60·90·120)
 const RAID_DMG = { heukryong: [0.05, 0.38, 1.34, 2, 0.77], daidara: [0.83, 2.71, 2.98, 3, 1.48], den_nanhai: [1.9, 5.41, 6.33, 6.64, 3.33],
@@ -377,7 +382,7 @@ async function loadRaid() {
   const id = weekKey();
   const snap = await fb.getDoc(raidRef(id));
   if (snap.exists()) { raid = { id, ...snap.data() }; return; }
-  const data = makeRaid(RAID_BOSSES[Math.floor(Date.now() / 86400000 / 7) % RAID_BOSSES.length]);
+  const data = makeRaid(RAID_BOSSES[+weekKey().slice(1) % RAID_BOSSES.length]);
   try { await fb.setDoc(raidRef(id), data); } catch (e) { /* 동시에 만들어졌으면 다시 읽기 */ }
   const again = await fb.getDoc(raidRef(id));
   raid = again.exists() ? { id, ...again.data() } : null;
@@ -732,7 +737,7 @@ const worldRef = () => fb.doc(db, 'guilds', WORLD);
 async function loadWorld() {
   const g = await fb.getDoc(worldRef());
   guild = { code: WORLD, admin: null, adminName: '', banned: [], notice: null, ...(g.exists() ? g.data() : {}) };
-  E.LIVE.ev = guild.event || null;
+  E.LIVE.ev = guild.event ? { ...guild.event, until: midnightAfter(guild.event.until) } : null;
   const n = guild.notice;
   if (n?.text && n.at > +(ls.get(K_NOTICE) || 0)) {
     ls.set(K_NOTICE, String(n.at));
@@ -900,7 +905,7 @@ async function adminSeason(kind) {
   const ok = await modal(`<h3>시즌 ${season.n} ${label}</h3><p>${kind === 'end' ? '지금 재산으로 순위를 확정하고 상금을 받을 수 있게 한다.' : '실제 시간으로 7일 더 진행한다.'}</p>`, [{ label: '취소', value: false }, { label, cls: 'pri', value: true }]);
   if (!ok) return;
   await run(async () => {
-    await fb.updateDoc(seasonRef(season.sid), { endAt: kind === 'end' ? Date.now() - 1 : Math.max(Date.now(), season.endAt) + 7 * 86400000 });
+    await fb.updateDoc(seasonRef(season.sid), { endAt: kind === 'end' ? Date.now() - 1 : midnightAfter(Math.max(Date.now(), season.endAt) + 7 * DAY) });
     await loadSeason();
     toast(kind === 'end' ? '시즌을 끝냈다.' : '시즌을 7일 연장했다.');
   });
@@ -965,7 +970,7 @@ async function adminSeasonX(kind) {
     if (kind !== 'reopen') for (const d of fs.docs) await fb.deleteDoc(flowRef(season.sid, d.id)).catch(() => {});
     if (kind === 'reset') await fb.updateDoc(seasonRef(season.sid), { ep: (season.ep || 0) + 1, results: null });
     if (kind === 'del') await fb.deleteDoc(seasonRef(season.sid));
-    if (kind === 'reopen') await fb.updateDoc(seasonRef(season.sid), { results: null, endAt: Date.now() + 7 * 86400000 });
+    if (kind === 'reopen') await fb.updateDoc(seasonRef(season.sid), { results: null, endAt: midnightAfter(Date.now() + 7 * DAY) });
     myFlow = { f: {}, feed: [] };
     await loadSeason();
     toast({ reset: '시즌 점수를 0으로 되돌렸다.', del: '시즌을 지웠다.', reopen: '시즌을 7일 더 이어 간다.' }[kind], 3600);
@@ -1116,13 +1121,13 @@ async function adminEvent(stop) {
   const on = Object.keys(EVENT_KINDS).filter(k => form['ev_' + k] === '1'), days = +(form.evd || 3);
   if (!on.length) { toast('켤 배율을 하나 이상 고르세요.'); return; }
   const name = (form.evn || '').trim().slice(0, 30) || on.map(k => `${EVENT_KINDS[k][0]} ${EVENT_KINDS[k][1]}배`).join(' · ');
-  const ev = { name, until: Date.now() + days * 86400000, at: Date.now() };
+  const ev = { name, until: midnightAfter(Date.now() + days * DAY), at: Date.now() };
   for (const k of on) ev[k] = EVENT_KINDS[k][1];
-  const ok = await modal(`<h3>기간 이벤트</h3><p>「${esc(name)}」<br>${on.map(k => `${EVENT_KINDS[k][0]} ×${EVENT_KINDS[k][1]}`).join(', ')} · 실제 시간 ${days}일</p>`, [{ label: '취소', value: false }, { label: '시작', cls: 'pri', value: true }]);
+  const ok = await modal(`<h3>기간 이벤트</h3><p>「${esc(name)}」<br>${on.map(k => `${EVENT_KINDS[k][0]} ×${EVENT_KINDS[k][1]}`).join(', ')} · 실제 시간 ${days}일 (${endLabel(midnightAfter(Date.now() + days * DAY))} 끝)</p>`, [{ label: '취소', value: false }, { label: '시작', cls: 'pri', value: true }]);
   if (!ok) return;
   await run(async () => { await fb.updateDoc(worldRef(), { event: ev }); await loadWorld(); toast('이벤트를 시작했다.'); });
 }
-export const liveEvent = () => { const e = guild?.event; return e && e.until > Date.now() ? e : null; };
+export const liveEvent = () => { const e = guild?.event && { ...guild.event, until: midnightAfter(guild.event.until) }; return e && e.until > Date.now() ? e : null; };
 export const muteUntil = () => (user && guild?.muted?.[user.uid]) || 0;
 
 function adminHtml() {
@@ -1221,7 +1226,7 @@ function navBadge() {
 export const chatBadge = () => (SO?.badge?.() || 0) + UN.badge();
 export const news = t => SO?.news(t);
 export const leaveTalk = () => SO?.leaveView?.();
-const today_ = () => new Date().toISOString().slice(0, 10);
+const today_ = () => new Date(Date.now() + KST).toISOString().slice(0, 10);
 // 인장(印): 함께할 때만 얻는 표. 하루 상한이 있는 것(지원군 감사 5, 선물 1)
 const TOKEN_CAP = { lend: 6, gift: 1 };
 export function addTokens(S, n, kind) {
@@ -1385,6 +1390,7 @@ async function loadSeason() {
   const list = all.docs.map(d => ({ sid: d.id, ...d.data() })).sort((a, b) => b.startAt - a.startAt);
   season = list[0] || null;
   if (!season) { flows = []; return; }
+  if (!season.results && season.endAt) season.endAt = midnightAfter(season.endAt);   // 예전 시즌도 끝나는 날 00:00(한국)에 맞춘다
   const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
   flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
   const mine = flows.find(x => x.uid === user.uid);
@@ -1465,13 +1471,13 @@ export async function startSeason() {
   const pick = e => { const b = e.target.closest('[data-weeks]'); if (b) { chosen = +b.dataset.weeks; $('#modal .btns button')?.click(); } };
   document.addEventListener('click', pick, true);
   await modal(`<h3>새 시즌 시작</h3><p>각자 지금 기록 그대로, 시즌 동안 쌓은 점수(장사 이익·보스·도전·협동·레이드)로 겨룬다. 점수는 레벨에 맞춰 보정된다. 시즌 동안 서로의 거래가 모두의 시세를 움직인다.</p>
-    <p class="dim2">기간(실제 시간): 끝나면 순위가 확정되고 상금·상자를 받는다.</p>
+    <p class="dim2">기간(실제 시간): 끝나는 날 00:00(한국 시간)에 마감된다. 끝나면 순위가 확정되고 상금·상자를 받는다.</p>
     <div class="row" style="gap:6px">${Object.entries(SEASON_REAL).map(([d, n]) => `<button class="sm" data-weeks="${d}">${n}</button>`).join('')}</div>`, [{ label: '취소', value: false }]);
   document.removeEventListener('click', pick, true);
   if (!chosen) return;
   await run(async () => {
     const n = (season?.n || 0) + 1, sid = 's' + Date.now().toString(36);
-    await fb.setDoc(seasonRef(sid), { n, v: 2, startAt: Date.now(), endAt: Date.now() + chosen * 86400000, by: user.uid, byName: ctx.getS()?.player.name || '', results: null, claimed: {} });
+    await fb.setDoc(seasonRef(sid), { n, v: 2, startAt: Date.now(), endAt: midnightAfter(Date.now() + chosen * DAY), by: user.uid, byName: ctx.getS()?.player.name || '', results: null, claimed: {} });
     myFlow = { f: {}, feed: [] };
     await loadSeason();
     toast(`시즌 ${n}이 시작됐다. 모두 지금 기록 그대로 점수를 쌓는다.`, 4000);
@@ -1510,7 +1516,7 @@ function seasonHtml(S) {
     body = `<div><b>시즌 ${season.n} 끝!</b> 내 순위 ${i + 1}위 / ${season.results.length}명</div>
       <button class="pri" data-act="on-season-claim">상금 ${won(SEASON_PRIZE[i] ?? SEASON_JOIN)}·${i < 3 ? '금' : '쇠'} 상자 받기</button>`;
   } else {
-    body = `<div class="row" style="align-items:center"><b class="sp">시즌 ${season.n} 진행 중</b><span class="dim2">${dleft} 남음</span></div>
+    body = `<div class="row" style="align-items:center"><b class="sp">시즌 ${season.n} 진행 중</b><span class="dim2">${dleft} 남음 · ${endLabel(season.endAt)} 끝</span></div>
       <div>내 점수 <b class="gold">${ptsText(mine?.pts || 0)}</b> <span class="dim2">장사 ${ptsText(mine?.trade || 0)} · 활약 ${ptsText(mine?.deeds || 0)}</span></div>`;
   }
   return `<div class="sec">시즌</div>

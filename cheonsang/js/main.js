@@ -136,7 +136,7 @@ function evBanner() {
   const e = ON.liveEvent?.(); if (!e) return '';
   const K = ON.EVENT_KINDS, on = Object.keys(K).filter(k => e[k] > 1).map(k => `${K[k][0]} ×${e[k]}`).join(' · ');
   const h = Math.max(1, Math.round((e.until - Date.now()) / 3600000));
-  return `<div class="evbanner">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${h >= 48 ? Math.round(h / 24) + '일' : h + '시간'} 남음</span></div>`;
+  return `<div class="evbanner">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${h >= 48 ? Math.round(h / 24) + '일' : h + '시간'} 남음 (${ON.endLabel(e.until)} 끝)</span></div>`;
 }
 function weatherChip(c) {
   const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
