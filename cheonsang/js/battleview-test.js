@@ -278,7 +278,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     };
     const bossF = mirror ? null : b.enemies.find(f => f.boss);
     let bossBar = null;
-    if (bossF) { bossBar = document.createElement('div'); bossBar.className = 'bt-bossbar'; bossBar.innerHTML = `<div class="bbn"><b>首</b>${esc(bossF.name)}<span class="num"></span></div><div class="bbh"><i class="lag"></i><i class="cur"></i></div>`; root.querySelector('.bt-top').after(bossBar); fit(); }
+    if (false) { bossBar = document.createElement('div'); bossBar.className = 'bt-bossbar'; bossBar.innerHTML = `<div class="bbn"><b>首</b>${esc(bossF.name)}<span class="num"></span></div><div class="bbh"><i class="lag"></i><i class="cur"></i></div>`; root.querySelector('.bt-top').after(bossBar); fit(); }
     const paintBoss = () => { if (!bossBar) return; const k = Math.max(0, bossF.hp) / bossF.maxHp; bossBar.querySelector('.cur').style.width = k * 100 + '%'; bossBar.querySelector('.lag').style.width = k * 100 + '%'; bossBar.querySelector('.num').textContent = `${Math.max(0, Math.ceil(bossF.hp))} / ${bossF.maxHp}`; bossBar.classList.toggle('low', k < .3); };
     const paint = () => {
       paintBoss();
