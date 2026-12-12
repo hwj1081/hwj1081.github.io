@@ -1428,3 +1428,8 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .logingate ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 4px; text-align: left; }
 .logingate h3 { text-align: center; }
 .logingate { word-break: keep-all; }
+
+/* 스크롤바 숨김: 스크롤은 그대로 된다 */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; background: transparent; }
+.main { overflow-x: hidden; }

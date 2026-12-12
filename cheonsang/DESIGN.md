@@ -386,3 +386,6 @@ v0.13 — 역할 편성, 큰 파티, 관직, 연결선
 - v0.33.1 미션 도우미(extra.js needHtml·guideHtml): 물건이 모자란 견문 사건 단계·배달 의뢰에 「여기서 N개 사기」(buy-need)와 4일 안 15% 넘게 싼 도시 길 안내. 견문 탭에 「다른 도시 사건」 목록(가야 할 곳 길 안내). 사건이 다른 도시 들르기 단계로 넘어가면 player.dest를 알아서 켬. 바뀐 곳 안내는 최근 판만, 내용 지문(CHG_KEY)을 localStorage와 player.seenChg에 남겨 같은 내용은 한 번만.
 - v0.34 들판 사냥터 55곳(data.js FIELD_HUNTS): 도시마다 옛 레벨 초급 ≤10·중급 ≤25·상급 ≤48·고급 그 위가 모두 있게 채움. 적은 그 나라 REGION_FOES 주 무리 3 + 다른 무리 1, 상급부터 두목. 우두머리 fb_<id>는 바탕 적의 체력 ×4.5·공격 ×1.3·방어 ×1.5, boss·bounty(bossLv0×100)·부하 부르기, bossLv = lv+12. 잡으면 현상금·공적 10·den 장비, 장신구 25%. 적 도감 수·신화 보스 조건(bossesBeaten)·연합 사냥 목록에서는 빼고, 명성은 보스 하나에 4. 지도 카드: 레벨 순, 등급 꼬리표(.htier), 일행 최고 레벨보다 8 높으면 「버거움」. 큰 글자(.big)·도착 이름(.arrive)을 화면 폭에 맞춤.
 - v0.34.1 구글 로그인 필수: 시작 화면 이어하기·새 게임은 main.loginGate()를 거친다. online.ensureSignedIn()이 전에 로그인한 기기(cheonsang.online=1)면 연결을 기다려 확인하고, 아니면 로그인 화면(구글로 로그인 / 나중에). 앱 안 브라우저는 login()이 바깥 브라우저로 연다. 인터넷이 끊긴 기기(navigator.onLine false)에 기록이 있으면 이어하기만 허용. 로그아웃하면 ctx.toTitle()로 시작 화면. 먹물 흩뿌림 바탕: assets/ui/inksplat*.svg(.big·.arrive ::before, inksplash 애니메이션), inkstroke.svg(승진·승패 아래 글자).
+
+### v0.34.2 스크롤바 숨김
+- 모든 스크롤 영역의 하얀 스크롤바를 숨겼다(스크롤은 그대로 됨). `.main`은 가로 스크롤도 막았다.
