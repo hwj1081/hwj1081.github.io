@@ -26,6 +26,7 @@ import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
 import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
+import * as GF from './gainfx.js';
 import * as ST from './story.js';
 import { sceneArt, ROAD_SCENE } from './scenes.js';
 import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
@@ -199,6 +200,7 @@ const cityMusic = f => 'city_' + ({ joseon: 'joseon', ming: 'ming', japan: 'japa
 // ---------------- 게임 화면 ----------------
 function render() {
   if (!S) return renderTitle();
+  GF.pump(() => S, () => render());   // 새로 얻은 장수가 있으면 획득 연출 (v0.37)
   if (S.player.travel) return renderTravel();
   music(cityMusic(S.cities[S.player.city].owner));
   for (const n of QU.autoComplete(S)) { sfx.bigcoin(); toast(n, 4200); }
@@ -1107,12 +1109,8 @@ document.addEventListener('click', async ev => {
     case 'hire': {
       const o = S.cities[S.player.city].tavern[+el.dataset.i];
       if (fail(E.hire(S, +el.dataset.i))) break;
-      sfx.coin(); render();
-      if (UNITS[o.tid].rarity === 3) {
-        sfx.bigcoin(); coinShower(20); bigText(UNITS[o.tid].name, '영웅이 상단에 합류했다!');
-        const tale = QU.taleFor(o.tid); if (tale) setTimeout(() => modal(`<h3>${esc(UNITS[o.tid].name)}</h3><p>${esc(tale)}</p>`), 1600);
-      }
-      else toast(`${jo(UNITS[o.tid].name, '을', '를')} 고용했다.`);
+      sfx.coin(); render();   // 획득 연출(카드 뒤집기)은 render가 띄운다 (v0.37)
+      if (UNITS[o.tid].rarity === 3) { const tale = QU.taleFor(o.tid); if (tale) modal(`<h3>${esc(UNITS[o.tid].name)}</h3><p>${esc(tale)}</p>`); }   // 연출 아래에 깔려 닫으면 보인다
       break;
     }
     case 'join': { const w = S.wars.find(x => x.id === +el.dataset.w); if (fail(E.joinWar(S, w, S.cities[S.player.city].owner))) break; sfx.gong(); render(); break; }

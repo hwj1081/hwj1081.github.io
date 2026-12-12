@@ -80,6 +80,7 @@ export function newGame({ name, nation, gender, job, perk }) {
   remember(s, s.player.city);
   s.player.visited = { [s.player.city]: true };
   log(s, `${name}, ${CITIES[s.player.city].name}에서 상단을 열다.`);
+  GAINED.length = 0;   // 처음 받는 주인공·첫 용병은 연출하지 않는다
   return s;
 }
 
@@ -187,10 +188,13 @@ export function remapLevel(lv) {
 export function log(s, text) { s.news.unshift({ day: s.day, text }); s.news.length = Math.min(s.news.length, 60); }
 
 // ---------- 유닛 ----------
+// 새로 얻은 장수 (화면에서 획득 연출을 띄운다). 주점·도시 사건·떠돌이·보스 영입 등 모든 경로가 addUnit을 거친다
+export const GAINED = [];
 export function addUnit(s, tid, lv = 1) {
   const u = { uid: s.nextUid++, tid, lv, exp: 0, promoted: false, hp: 1, eq: { w: null, h: null, a: null, r: null } };
   u.hp = unitStats(s, u).hp;
   s.units.push(u);
+  GAINED.push(u.uid);
   s.collection[tid] = true;
   recordCodex(s, u);
   return u;
