@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>천상 — 입체 전투 시험</title>
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0b0806;color:#f1e6cc;font-family:serif;overflow:hidden}
+#st{position:relative;max-width:520px;height:100%;margin:0 auto;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#ui{position:absolute;inset:0;pointer-events:none}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;align-items:center;pointer-events:auto;z-index:5}
+#top b{flex:1;font-size:14px;text-shadow:0 1px 3px #000}
+#top button{font:inherit;font-size:13px;padding:6px 10px;border-radius:99px;border:1px solid #8a6d3b;background:#1a120ccc;color:#f1e6cc}
+#top button.on{background:#f1cf7a;color:#1a120a;font-weight:800}
+#top a{color:#f1cf7a;font-size:13px}
+.hb{position:absolute;transform:translate(-50%,-100%);text-align:center;font-size:11px;text-shadow:0 1px 3px #000;white-space:nowrap}
+.hb i{display:block;width:64px;height:4px;margin-top:2px;background:#000a;border-radius:2px;overflow:hidden}
+.hb i b{display:block;height:100%;background:#7fb069;transition:width .3s}.hb.e i b{background:#c0453a}
+.dmg{position:absolute;font:900 30px serif;color:#fff;-webkit-text-stroke:1.5px #8b1a1a;animation:dmg .9s forwards;transform:translate(-50%,0)}
+.dmg.big{font-size:46px;color:#f1cf7a}
+@keyframes dmg{0%{transform:translate(-50%,0) scale(.5);opacity:0}20%{transform:translate(-50%,-20px) scale(1.2);opacity:1}100%{transform:translate(-50%,-70px);opacity:0}}
+#cut{position:absolute;left:0;right:0;top:38%;text-align:center;font:900 52px serif;letter-spacing:.2em;text-shadow:0 0 20px #000,0 0 6px #8b1a1a;background:linear-gradient(90deg,transparent,#000c 20%,#000c 80%,transparent);padding:10px 0;opacity:0}
+#cut.on{animation:cut 1.2s forwards}@keyframes cut{0%{transform:translateX(60%)}15%{opacity:1;transform:none}80%{opacity:1;transform:translateX(-5%)}100%{opacity:0;transform:translateX(-60%)}}
+#note{position:absolute;bottom:12px;left:10px;right:10px;text-align:center;font-size:12px;color:#cbb994;text-shadow:0 1px 3px #000}
+</style></head><body>
+<div id="st"><div id="ui"><div id="cut"></div>
+<div id="top"><b>입체 전투 시험</b><button data-m="25d" class="on">2.5D 판</button><button data-m="3d">3D 모형</button><a href="../">게임</a></div>
+<div id="note">보여 주기만 하는 시험 화면 · 화면을 누르면 처음부터 · 배경은 임시(한양)</div></div></div>
+<script type="module">
+import * as T from './vendor/three.module.min.js';
+const st = document.getElementById('st'), ui = document.getElementById('ui');
+const R = new T.WebGLRenderer({ antialias: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
+st.prepend(R.domElement);
+const S = new T.Scene(); S.background = new T.Color(0x0d0907); S.fog = new T.Fog(0x1a120c, 9, 26);
+const cam = new T.PerspectiveCamera(48, 1, .1, 80);
+function size() { const w = st.clientWidth, h = st.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+// 빛
+S.add(new T.HemisphereLight(0xffe6c0, 0x2a1a10, .9));
+const sun = new T.DirectionalLight(0xffd7a0, 2.2); sun.position.set(-5, 10, 6); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); S.add(sun);
+const rim = new T.DirectionalLight(0xc0453a, 1.2); rim.position.set(4, 3, -8); S.add(rim);
+// 바닥 (먹 얼룩 흙)
+const gc = document.createElement('canvas'); gc.width = gc.height = 512; const g = gc.getContext('2d');
+g.fillStyle = '#5a4630'; g.fillRect(0, 0, 512, 512);
+for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${20 + Math.random() * 60|0},${15 + Math.random() * 40|0},10,${Math.random() * .25})`; g.beginPath(); g.arc(Math.random() * 512, Math.random() * 512, Math.random() * 14, 0, 7); g.fill(); }
+const gt = new T.CanvasTexture(gc); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(6, 6); gt.colorSpace = T.SRGBColorSpace;
+const ground = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ map: gt, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
+// 뒤 배경 (임시: 도시 그림)
+new T.TextureLoader().load('../assets/cities/hanyang.webp', t => { t.colorSpace = T.SRGBColorSpace;
+  const m = new T.Mesh(new T.PlaneGeometry(40, 22.5), new T.MeshBasicMaterial({ map: t, color: 0x8a7a6a, fog: false }));
+  m.position.set(0, 7, -16); S.add(m); });
+// 떠다니는 재·먹 입자
+const ashG = new T.BufferGeometry(), ashN = 160, ap = new Float32Array(ashN * 3);
+for (let i = 0; i < ashN; i++) ap.set([(Math.random() - .5) * 18, Math.random() * 7, (Math.random() - .5) * 18], i * 3);
+ashG.setAttribute('position', new T.BufferAttribute(ap, 3));
+S.add(new T.Points(ashG, new T.PointsMaterial({ color: 0xf1cf7a, size: .05, transparent: true, opacity: .6 })));
+
+// ───── 인물 ─────
+const DEF = [
+  { id: 'hero', k: 'hero_m_sword', n: '주인공', w: 'sword', c: [0x8b1a1a, 0x2a3a5a], p: [-1.2, 2.4] },
+  { id: 'spear', k: 'japan_spear', n: '창병', w: 'spear', c: [0x6a4a2a, 0x3a2a1a], hat: 1, p: [1.3, 2.2] },
+  { id: 'archer', k: 'joseon_archer', n: '조선 궁수', w: 'bow', c: [0x2a3a6a, 0x1a2238], hat: 1, p: [2.9, 3.6] },
+  { id: 'boss', k: 'fb_gwanak', n: '외눈 범', e: 1, beast: 'tiger', boss: 1, p: [0, -3.2] },
+  { id: 'wolf', k: 'wolf', n: '늑대', e: 1, beast: 'wolf', p: [-2.2, -2.4] },
+  { id: 'boar', k: 'boar', n: '멧돼지', e: 1, beast: 'boar', p: [2.2, -2.5] },
+];
+const std = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .85, flatShading: true, ...o });
+function sh(m) { m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; }
+function human(d) {
+  const G = new T.Group(), [c1, c2] = d.c, skin = std(0xd8b48a);
+  for (const x of [-.12, .12]) { const l = new T.Mesh(new T.BoxGeometry(.16, .7, .18), std(0x2a1d14)); l.position.set(x, .35, 0); G.add(l); }
+  const robe = new T.Mesh(new T.CylinderGeometry(.26, .46, .95, 8), std(c1)); robe.position.y = .9; G.add(robe);
+  const sash = new T.Mesh(new T.CylinderGeometry(.27, .27, .1, 8), std(c2)); sash.position.y = 1.08; G.add(sash);
+  const head = new T.Mesh(new T.SphereGeometry(.2, 10, 8), skin); head.position.y = 1.58; G.add(head);
+  if (d.hat) { const h = new T.Mesh(new T.ConeGeometry(.46, .24, 14), std(0xb89a5a)); h.position.y = 1.8; G.add(h); }
+  else { const k = new T.Mesh(new T.SphereGeometry(.09, 8, 6), std(0x111111)); k.position.y = 1.8; G.add(k); }
+  const arm = new T.Group(); arm.position.set(.32, 1.32, 0); G.add(arm);
+  const a = new T.Mesh(new T.CylinderGeometry(.07, .08, .55, 6), std(c1)); a.position.y = -.25; arm.add(a);
+  let wpn;
+  if (d.w === 'sword') { wpn = new T.Mesh(new T.BoxGeometry(.05, .95, .02), std(0xdfe4ea, { metalness: .9, roughness: .25 })); wpn.position.set(0, -.2, .45); wpn.rotation.x = Math.PI / 2; }
+  else if (d.w === 'spear') { wpn = new T.Group(); const s = new T.Mesh(new T.CylinderGeometry(.025, .025, 2.2, 6), std(0x5a3a1a)); wpn.add(s); const t = new T.Mesh(new T.ConeGeometry(.06, .3, 6), std(0xdfe4ea, { metalness: .9, roughness: .3 })); t.position.y = 1.2; wpn.add(t); wpn.position.set(0, -.45, .2); wpn.rotation.x = Math.PI / 2.3; }
+  else { wpn = new T.Mesh(new T.TorusGeometry(.42, .025, 6, 18, Math.PI), std(0x6a3a1a)); wpn.position.set(0, -.45, .15); wpn.rotation.y = Math.PI / 2; }
+  arm.add(wpn); G.userData.arm = arm;
+  const oa = arm.clone(); oa.position.x = -.32; oa.children.length = 1; G.add(oa);
+  return sh(G);
+}
+function stripes(base) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 128, 32);
+  x.fillStyle = '#1a0f08'; for (let i = 6; i < 128; i += 14) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 5, 16); x.lineTo(i, 32); x.lineTo(i + 3, 16); x.fill(); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
+function beast(d) {
+  const G = new T.Group();
+  const col = { tiger: 0xc8742a, wolf: 0x7d8186, boar: 0x4a3426 }[d.beast];
+  const mat = d.beast === 'tiger' ? std(0xffffff, { map: stripes('#c8742a') }) : std(col);
+  const body = new T.Mesh(new T.CapsuleGeometry(.34, .9, 4, 8), mat); body.rotation.x = Math.PI / 2; body.position.y = .72; G.add(body);
+  const head = new T.Mesh(new T.BoxGeometry(.42, .38, .46), d.beast === 'tiger' ? mat : std(col)); head.position.set(0, .9, .82); G.add(head);
+  const snout = new T.Mesh(new T.BoxGeometry(.24, .18, .26), std(d.beast === 'boar' ? 0x6a4a3a : col)); snout.position.set(0, .82, 1.1); G.add(snout);
+  for (const x of [-.12, .12]) {
+    const eye = new T.Mesh(new T.SphereGeometry(.04, 6, 4), new T.MeshBasicMaterial({ color: d.boss && x < 0 ? 0x220000 : 0xffd23a })); eye.position.set(x, .98, 1.05); G.add(eye);
+    const ear = new T.Mesh(new T.ConeGeometry(.08, .18, 4), std(col)); ear.position.set(x * 1.3, 1.15, .72); G.add(ear);
+    if (d.beast === 'boar') { const t = new T.Mesh(new T.ConeGeometry(.035, .22, 5), std(0xf1e6cc)); t.position.set(x, .8, 1.22); t.rotation.x = -1; G.add(t); }
+  }
+  for (const [x, z] of [[-.2, .45], [.2, .45], [-.2, -.45], [.2, -.45]]) { const l = new T.Mesh(new T.CylinderGeometry(.08, .07, .55, 6), std(col)); l.position.set(x, .28, z); G.add(l); }
+  const tail = new T.Mesh(new T.CylinderGeometry(.04, .02, .7, 5), std(col)); tail.position.set(0, .85, -.85); tail.rotation.x = -.8; G.add(tail);
+  if (d.boss) G.scale.setScalar(1.7);
+  return sh(G);
+}
+const IMG = {};
+function cutout(k) { // 그림 테두리를 먹 번지듯 지운 판
+  return new Promise(res => { const im = new Image(); im.onload = () => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 384; const x = c.getContext('2d');
+    x.drawImage(im, 0, 0, 256, 384); x.globalCompositeOperation = 'destination-in';
+    const gr = x.createRadialGradient(128, 170, 60, 128, 190, 200); gr.addColorStop(0, '#000'); gr.addColorStop(.62, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 256, 384); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; res(t); }; im.src = '../assets/portraits/' + k + '.webp'; });
+}
+function board(d) {
+  const G = new T.Group(), s = d.boss ? 1.55 : 1, w = 1.7 * s, h = 2.55 * s;
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: IMG[d.k], transparent: true, depthWrite: false }));
+  m.position.y = h / 2; G.add(m); G.userData.bb = m; return G;
+}
+function blob(d) { const m = new T.Mesh(new T.CircleGeometry(d.boss ? 1.1 : .65, 20), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .45, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .01; return m; }
+
+// ───── 진행 ─────
+let mode = '25d', U = {}, P = [];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function tween(ms, f) { return new Promise(r => { const t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / ms); f(k); k < 1 ? requestAnimationFrame(step) : r(); }; requestAnimationFrame(step); }); }
+const ease = k => 1 - Math.pow(1 - k, 3);
+function setup() {
+  for (const u of Object.values(U)) { S.remove(u.g); u.hb.remove(); }
+  U = {};
+  for (const d of DEF) {
+    const g = new T.Group(); g.position.set(d.p[0], 0, d.p[1]);
+    const body = mode === '25d' ? board(d) : d.beast ? beast(d) : human(d); g.add(body); g.add(blob(d));
+    S.add(g);
+    const hb = document.createElement('div'); hb.className = 'hb' + (d.e ? ' e' : ''); hb.innerHTML = `${d.n}<i><b style="width:100%"></b></i>`; ui.appendChild(hb);
+    U[d.id] = { ...d, g, body, hb, hp: 100, home: g.position.clone(), top: mode === '25d' ? (d.boss ? 4 : 2.6) : (d.boss ? 2.3 : d.beast ? 1.4 : 2.1) };
+  }
+  face();
+}
+function face() { for (const u of Object.values(U)) { if (mode === '3d') { const t = u.e ? new T.Vector3(0, 0, 3) : new T.Vector3(0, 0, -3); u.g.lookAt(t.x, 0, t.z); } } }
+const camHome = { p: new T.Vector3(0, 4.6, 9.6), l: new T.Vector3(0, .9, -.6) }, camT = { p: camHome.p.clone(), l: camHome.l.clone() }, camL = camHome.l.clone();
+cam.position.copy(camHome.p);
+let shake = 0;
+function focus(a, t, close) { // 기본 시점에서 두 사람 쪽으로 다가가며 살짝 돌기
+  const mid = a.home.clone().lerp(t.home, .5).setY(1.1);
+  camT.p.copy(camHome.p).lerp(mid, close ? .42 : .28).add(new T.Vector3(mid.x * .5 + (a.e ? -1 : 1) * 1.2, close ? .2 : .6, 1.5));
+  camT.l.copy(mid);
+}
+function home() { camT.p.copy(camHome.p); camT.l.copy(camHome.l); }
+function scr(v) { const p = v.clone().project(cam); return [(p.x + 1) / 2 * st.clientWidth, (1 - p.y) / 2 * st.clientHeight]; }
+function pop(t, txt, big) { const [x, y] = scr(t.g.position.clone().setY(t.top * .7)); const d = document.createElement('div'); d.className = 'dmg' + (big ? ' big' : ''); d.style.left = x + 'px'; d.style.top = y + 'px'; d.textContent = txt; ui.appendChild(d); setTimeout(() => d.remove(), 950); }
+function burst(pos, big) { // 먹물 + 금빛 불티
+  const n = big ? 40 : 22;
+  for (let i = 0; i < n; i++) {
+    const gold = i % 4 === 0, m = new T.Mesh(new T.SphereGeometry(gold ? .035 : .06 + Math.random() * .08, 5, 4), new T.MeshBasicMaterial({ color: gold ? 0xffd27a : 0x050302, transparent: true }));
+    m.position.copy(pos); S.add(m);
+    P.push({ m, v: new T.Vector3((Math.random() - .5) * 6, Math.random() * 4 + 1, (Math.random() - .5) * 6).multiplyScalar(big ? 1.3 : 1), life: 1 });
+  }
+  const ring = new T.Mesh(new T.RingGeometry(.1, .25, 24), new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, side: 2, blending: T.AdditiveBlending }));
+  ring.position.copy(pos); ring.lookAt(cam.position); S.add(ring); P.push({ m: ring, ring: 1, life: 1 });
+}
+function flash(u) {
+  u.body.traverse(o => { if (!o.isMesh || !o.material.color) return; const c = o.material.color.clone(); o.material.color.setRGB(3, 2.2, 2); setTimeout(() => o.material.color.copy(c), 120); });
+}
+async function strike(aid, tid, dmg, big) {
+  const a = U[aid], t = U[tid]; if (!a || !t || t.hp <= 0) return;
+  focus(a, t, big); await sleep(big ? 250 : 350);
+  const from = a.home.clone(), to = t.home.clone().lerp(a.home, (t.boss ? 1.9 : 1.2) / a.home.distanceTo(t.home));
+  const arm = a.body.userData.arm;
+  if (mode === '3d') a.g.lookAt(t.home.x, 0, t.home.z);
+  await tween(big ? 200 : 260, k => { a.g.position.lerpVectors(from, to, ease(k)); a.g.position.y = Math.sin(k * Math.PI) * (a.beast ? .9 : .35); if (arm) arm.rotation.x = -k * 2.2; });
+  if (arm) await tween(90, k => { arm.rotation.x = -2.2 + k * 3.2; });
+  burst(t.g.position.clone().setY(t.top * .55), big); flash(t); pop(t, dmg, big); shake = big ? .35 : .14;
+  t.hp = Math.max(0, t.hp - dmg / (t.boss ? 6 : 1.6)); t.hb.querySelector('b').style.width = t.hp + '%';
+  const kb = t.home.clone().sub(a.home).setY(0).normalize().multiplyScalar(.4);
+  tween(180, k => { t.g.position.copy(t.home).addScaledVector(kb, Math.sin(k * Math.PI)); });
+  await sleep(big ? 260 : 140);
+  await tween(300, k => { a.g.position.lerpVectors(to, from, ease(k)); if (arm) arm.rotation.x = 1 * (1 - k); });
+  if (t.hp <= 0) { t.hb.style.opacity = 0; await tween(500, k => { t.g.scale.setScalar(1 - k); t.g.position.y = -k * .5; }); t.g.visible = false; }
+  face(); home(); await sleep(180);
+}
+async function skill(aid, tid, name) {
+  const c = document.getElementById('cut'); c.textContent = name; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  const a = U[aid]; camT.p.copy(a.home).add(new T.Vector3(1.8, 2, 3.6)); camT.l.copy(a.home).setY(1.4);
+  await sleep(950); await strike(aid, tid, 412, 1);
+}
+let run = 0;
+async function play() {
+  const my = ++run; setup(); home(); await sleep(700);
+  const seq = [['hero', 'wolf', 98], ['boss', 'spear', 74], ['archer', 'wolf', 88], ['boar', 'hero', 61], ['spear', 'boar', 105], ['S', 'hero', 'boss', '일섬'], ['boss', 'hero', 140, 1], ['archer', 'boar', 96], ['S', 'spear', 'boss', '돌격'], ['hero', 'boss', 120]];
+  for (const s of seq) { if (my !== run) return; s[0] === 'S' ? await skill(s[1], s[2], s[3]) : await strike(...s); }
+}
+// 그리기
+let last = performance.now();
+R.setAnimationLoop(t => {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  cam.position.lerp(camT.p, .07); camL.lerp(camT.l, .08);
+  const sp = cam.position.clone(); if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.2); }
+  cam.lookAt(camL);
+  for (const u of Object.values(U)) {
+    if (u.body.userData.bb) u.body.userData.bb.lookAt(cam.position.x, u.body.userData.bb.getWorldPosition(new T.Vector3()).y, cam.position.z);
+    else if (u.hp > 0) u.body.position.y = Math.abs(Math.sin(t / 380 + u.p[0])) * .04;
+    const [x, y] = scr(u.g.position.clone().setY(u.top + .25)); u.hb.style.left = x + 'px'; u.hb.style.top = y + 'px';
+  }
+  for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; q.life -= dt * (q.ring ? 2.6 : 1.4);
+    if (q.ring) { q.m.scale.setScalar(1 + (1 - q.life) * 9); q.m.material.opacity = q.life; }
+    else { q.v.y -= 9 * dt; q.m.position.addScaledVector(q.v, dt); if (q.m.position.y < .02) { q.m.position.y = .02; q.v.set(0, 0, 0); } q.m.material.opacity = Math.min(1, q.life * 2); }
+    if (q.life <= 0) { S.remove(q.m); q.m.geometry.dispose(); P.splice(i, 1); } }
+  const a = ashG.attributes.position; for (let i = 0; i < ashN; i++) { a.array[i * 3 + 1] += dt * .25; if (a.array[i * 3 + 1] > 7) a.array[i * 3 + 1] = 0; } a.needsUpdate = true;
+  R.render(S, cam); cam.position.copy(sp);
+});
+await Promise.all(DEF.map(async d => IMG[d.k] = await cutout(d.k)));
+document.querySelectorAll('#top button').forEach(b => b.onclick = e => { e.stopPropagation(); mode = b.dataset.m; document.querySelectorAll('#top button').forEach(x => x.classList.toggle('on', x === b)); play(); });
+st.addEventListener('click', e => { if (!e.target.closest('#top')) play(); });
+const q = new URLSearchParams(location.search).get('m'); if (q === '3d') document.querySelector('[data-m="3d"]').click(); else play();
+</script></body></html>
