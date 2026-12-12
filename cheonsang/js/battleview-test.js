@@ -36,6 +36,23 @@ function inkDots(root, el, big, col = '#0a0705') {
     const a = rnd(0, 6.3), r = rnd(.25, .75) * w * (big ? 1.3 : 1); d.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 20}px) scale(.5)`, opacity: 0 }], { duration: rnd(380, 700), easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'forwards' }); }
   const b = tfx(root, 'blot', x, y, '', 900), s = w * (big ? 1 : .7); b.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;
 }
+function lunge(el, up, big) {   // A: 때리는 쪽이 상대 쪽으로 움찔
+  if (!el.animate) return; const d = (up ? -1 : 1) * (big ? 16 : 9);
+  el.animate([{ transform: 'none' }, { transform: `translateY(${d}px) scale(${big ? 1.06 : 1.03})`, offset: .35 }, { transform: 'none' }], { duration: big ? 260 : 190, easing: 'ease-out' });
+}
+function brushCut(root, ptHtml, skName, who, enemy, theme) {   // B: 붓 띠가 화면을 가로지르며 장수 그림이 크게
+  const c = document.createElement('div'); c.className = 'bcut' + (enemy ? ' e' : '') + (theme ? ' t-' + theme : '');
+  c.innerHTML = `<div class="bc-band"></div><div class="bc-pt">${ptHtml}</div><div class="bc-tx"><small>${who}</small><b>${skName}</b></div>`;
+  root.appendChild(c); setTimeout(() => c.remove(), 900);
+}
+function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
+  const [x, y, w] = ctr(root, el); const d = tfx(root, 'inkout', x, y, '', 1000); const s = w * 1.5; d.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;
+  el.classList.add('inkfade');
+}
+function chainBig(root, n, pct) {   // E: 연계 숫자를 붓글씨로 크게
+  const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(5, n);
+  d.innerHTML = `<b>${n}</b><span>연계!</span><small>필살기 +${pct}%</small>`; root.appendChild(d); setTimeout(() => d.remove(), 1200);
+}
 function claw(root, el) { const [x, y, w] = ctr(root, el); for (let i = 0; i < 3; i++) { const d = tfx(root, 'claw', x + (i - 1) * w * .16, y, '', 520); d.style.width = w * .95 + 'px'; d.style.marginLeft = -w * .47 + 'px'; d.style.animationDelay = i * 40 + 'ms'; } }
 function shot(root, a, t, kind) { const [x1, y1] = ctr(root, a), [x2, y2] = ctr(root, t), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
   const d = tfx(root, 'shot ' + kind, x1, y1, '', 300);
@@ -141,10 +158,10 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     function fit() {
       // v0.32.1: 아군은 그림 전체(2:3), 적은 5:6. 적 카드는 아군보다 크지 않게 (보스 하나일 때만 조금 크게)
       const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25, MAXW = W > 700 ? 300 : W * .5;   // 시험: 좌우를 넓게, 아군은 아래를 잘라 4:5   // 큰 화면에서는 카드를 더 크게 (v0.25)
-      const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
+      const fixed = [...root.querySelectorAll('.bt-top, .bt-bossbar, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
-      const BX = b.enemies.some(f => f.boss) ? .25 : 0;   // 우두머리 카드는 25% 더 크게
+      const BX = 0;
       const per = n => Math.min(MAXW, (W - GAP * (n - 1)) / Math.max(1, n));
       let best = null;
       // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝
@@ -191,7 +208,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const handle = evs => {
       for (const e of evs) {
         if (e.type === 'hit') {
-          const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300);
+          const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300); lunge(els[e.from].el, els[e.from].f.side === 'a', e.skill || e.crit);
           const ratio = e.dmg / Math.max(1, t.f.maxHp);
           const big = e.crit || e.skill || ratio > .18, K = kindOf(els[e.from].f);
           const land = () => {
@@ -233,7 +250,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); root.classList.add('rage'); XV.shake(shk, true); logEl.textContent = `${jo(els[e.id].f.name, '이', '가')} 분노했다`;
         }
         else if (e.type === 'die') {
-          const o = els[e.id]; o.el.classList.add('dead');
+          const o = els[e.id]; if (!e.fled) inkOut(root, o.el); o.el.classList.add('dead');
           if (!e.fled) { XV.shake(shk, o.f.boss); XV.inkBurst(o.el, o.f.side === 'e', o.f.boss); hitStop(o.f.boss ? 220 : 90); if (o.f.boss) XV.bossDown(root, o.f.name);
             const lastFoe = o.f.side === 'e' && b.enemies.every(x => x.hp <= 0);
             if (o.f.boss || lastFoe) { slowUntil = performance.now() + 1400; const r = o.el.getBoundingClientRect(), R = root.getBoundingClientRect();
@@ -243,7 +260,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         else if (e.type === 'chain') {
           chainN = e.n; root.classList.remove('chained'); void root.offsetWidth; root.classList.add('chained');
           root.dataset.chain = Math.min(5, e.n);
-          setTimeout(() => fxBox.insertAdjacentHTML('beforeend', `<div class="bt-chain c${Math.min(5, e.n)}">${e.n}연계! <small>+${e.pct}%</small></div>`), 0);
+          chainBig(root, e.n, e.pct); if (e.n >= 3) XV.shake(shk, e.n >= 4);
           sfx.crit(); logEl.textContent = `${els[e.id].f.name} — ${e.n}연계! 필살기 +${e.pct}%`;
         }
         else if (e.type === 'skill') {
@@ -251,7 +268,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           if (F.side === 'a') { if (b.t - chainAt > CHAIN_WIN) chainN = 0; chainAt = b.t; }
           theme = skillTheme(F.skill, SK); themeUntil = b.t + 0.05;
           sfx.theme(theme);
-          XV.cutin(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
+          brushCut(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), esc(F.name), F.side === 'e', theme);
           XV.skillFx(root, theme, F.side === 'e');
           blink(els[e.id].el, 'atk', 700); blink(els[e.id].el, 'skl', 650);
           fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
@@ -259,7 +276,12 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         } else if (e.type === 'end') finish(e.result);
       }
     };
+    const bossF = mirror ? null : b.enemies.find(f => f.boss);
+    let bossBar = null;
+    if (bossF) { bossBar = document.createElement('div'); bossBar.className = 'bt-bossbar'; bossBar.innerHTML = `<div class="bbn"><b>首</b>${esc(bossF.name)}<span class="num"></span></div><div class="bbh"><i class="lag"></i><i class="cur"></i></div>`; root.querySelector('.bt-top').after(bossBar); fit(); }
+    const paintBoss = () => { if (!bossBar) return; const k = Math.max(0, bossF.hp) / bossF.maxHp; bossBar.querySelector('.cur').style.width = k * 100 + '%'; bossBar.querySelector('.lag').style.width = k * 100 + '%'; bossBar.querySelector('.num').textContent = `${Math.max(0, Math.ceil(bossF.hp))} / ${bossF.maxHp}`; bossBar.classList.toggle('low', k < .3); };
     const paint = () => {
+      paintBoss();
       for (const id in els) {
         const o = els[id], { f, hp, sp, el } = o;
         if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; if (o.hpg) o.hpg.style.width = (100 * Math.max(0, f.hp) / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
@@ -330,6 +352,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       let html;
       if (win) {
         html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
+        { const bf = b.enemies.find(f => f.boss && f.hp <= 0); if (bf) html = `<div class="vboss"><div class="vpt">${portrait(bf.art || bf.tid, { nation: 'enemy', cls: bf.cls })}</div><i class="vstamp">討</i><b>${esc(bf.name)} 토벌</b></div>` + html; }
         if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
         if (out.ups.length) html += upsHtml(out.ups);
         if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;
