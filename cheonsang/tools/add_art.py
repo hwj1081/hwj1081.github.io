@@ -33,6 +33,8 @@ def known():
     ex = (ROOT / 'js' / 'explore-data.js').read_text(encoding='utf-8')   # 견문 장수 (v0.29)
     units += block_keys(ex, 'EX_UNITS')
     enemies = block_keys(src, 'ENEMIES')
+    m = re.search(r'const FIELD_HUNTS = \[(.*?)\n\];', src, re.S)   # 사냥터 우두머리: fb_<사냥터 id> (v0.34)
+    enemies += ['fb_' + i for i in re.findall(r"^  \['([a-z0-9_]+)'", m.group(1), re.M)] if m else []
     heroes = [f'hero_{g}_{j}{t}' for g in 'mf' for j in jobs for t in ('', '_elite', '_hero', '_legend')]   # 주인공: 성별×직업×전직 단계
     elites = [f'{u}_elite' for u in units if re.search(r'^  ' + u + r':.*rarity: 1,', src, re.M)]
     tiers = elites + [e[:-6] + '_hero' for e in elites] + [e[:-6] + '_legend' for e in elites]
