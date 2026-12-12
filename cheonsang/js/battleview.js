@@ -26,6 +26,40 @@ export function itemsHtml(items) {
   return `<div class="loot">${items.map(({ it, how, src }, i) => `<div class="lootrow g${it.box ? 0 : Math.max(0, gradeOf(it))}${it.uq ? ' uq' : ''}" style="--i:${Math.min(i, 12)}">${itemIcon(it, 'sm')}<span class="sp">${gradeName(it)}${src ? ` <small class="dim2">${esc(src)}</small>` : ''}</span>${how === 'bag' ? '' : `<small class="dim2">${how === 'full' ? '가방이 차서 분해' : '자동 분해'}</small>`}</div>`).join('')}</div>`;
 }
 export const BV_HOOK = { crest: null };
+// ── v0.35 타격감 도우미 ──
+const rnd = (a, b) => a + Math.random() * (b - a);
+function ctr(root, el) { const r = el.getBoundingClientRect(), R = root.getBoundingClientRect(); return [r.left - R.left + r.width / 2, r.top - R.top + r.height * .42, r.width]; }
+function tfx(root, cls, x, y, html = '', ms = 900) { const d = document.createElement('div'); d.className = 'tfx ' + cls; d.style.left = x + 'px'; d.style.top = y + 'px'; d.innerHTML = html; root.appendChild(d); setTimeout(() => d.remove(), ms); return d; }
+function inkDots(root, el, big, col = '#0a0705') {
+  const [x, y, w] = ctr(root, el), n = big ? 16 : 9;
+  for (let i = 0; i < n; i++) { const d = tfx(root, 'dot', x, y, '', 800), s = rnd(3, 9) * (big ? 1.3 : 1); d.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px;background:${col}`;
+    const a = rnd(0, 6.3), r = rnd(.25, .75) * w * (big ? 1.3 : 1); d.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 20}px) scale(.5)`, opacity: 0 }], { duration: rnd(380, 700), easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'forwards' }); }
+  const b = tfx(root, 'blot', x, y, '', 900), s = w * (big ? 1 : .7); b.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;
+}
+function lunge(el, up, big) {   // A: 때리는 쪽이 상대 쪽으로 움찔
+  if (!el.animate) return; const d = (up ? -1 : 1) * (big ? 16 : 9);
+  el.animate([{ transform: 'none' }, { transform: `translateY(${d}px) scale(${big ? 1.06 : 1.03})`, offset: .35 }, { transform: 'none' }], { duration: big ? 260 : 190, easing: 'ease-out' });
+}
+function brushCut(root, ptHtml, skName, who, enemy, theme) {   // B: 붓 띠가 화면을 가로지르며 장수 그림이 크게
+  const c = document.createElement('div'); c.className = 'bcut' + (enemy ? ' e' : '') + (theme ? ' t-' + theme : '');
+  c.innerHTML = `<div class="bc-band"></div><div class="bc-pt">${ptHtml}</div><div class="bc-tx"><small>${who}</small><b>${skName}</b></div>`;
+  root.appendChild(c); setTimeout(() => c.remove(), 900);
+}
+function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
+  const [x, y, w] = ctr(root, el); const d = tfx(root, 'inkout', x, y, '', 1000); const s = w * 1.5; d.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;
+  el.classList.add('inkfade');
+}
+function chainBig(root, n, pct) {   // E: 연계 숫자를 붓글씨로 크게
+  const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(5, n);
+  d.innerHTML = `<b>${n}</b><span>연계!</span><small>필살기 +${pct}%</small>`; root.appendChild(d); setTimeout(() => d.remove(), 1200);
+}
+function claw(root, el) { const [x, y, w] = ctr(root, el); for (let i = 0; i < 3; i++) { const d = tfx(root, 'claw', x + (i - 1) * w * .16, y, '', 520); d.style.width = w * .95 + 'px'; d.style.marginLeft = -w * .47 + 'px'; d.style.animationDelay = i * 40 + 'ms'; } }
+function shot(root, a, t, kind) { const [x1, y1] = ctr(root, a), [x2, y2] = ctr(root, t), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const d = tfx(root, 'shot ' + kind, x1, y1, '', 300);
+  d.animate([{ transform: `rotate(${ang}deg)` }, { transform: `translate(${x2 - x1}px,${y2 - y1}px) rotate(${ang}deg)` }], { duration: 220, easing: 'linear', fill: 'forwards' }); }
+function stampAt(root, el, ch) { const [x, y] = ctr(root, el); tfx(root, 'stamp', x + 14, y - 10, ch, 950); }
+function kindOf(f) { if (f.side === 'e') { const fam = ENEMIES[f.tid]?.fam || f.fam; if (fam === 'beast') return 'claw'; if (fam === 'yokai') return 'fire'; } return f.cls === 'rng' ? 'arrow' : f.cls === 'mag' ? 'fire' : 'slash'; }
+
 let CRESTS = {};
 function card(s, f) {
   const key = f.art || (f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid);
@@ -115,6 +149,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       d.innerHTML = bt.map(([n, t], i) => `<p style="animation-delay:${i * 1.4}s"><b>${esc(n)}</b> ${esc(t)}</p>`).join('');
       root.append(d); setTimeout(() => d.remove(), 5200);
     }
+    { const bf = b.enemies.find(f => f.boss); if (bf && !mirror) { const d = document.createElement('div'); d.className = 'bt-intro'; d.innerHTML = `<b>${esc(bf.name)}</b><small>${esc(title)}</small>`; d.firstChild.style.fontSize = Math.min(52, (root.clientWidth || 360) * .88 / (bf.name.length * 1.15)) + 'px'; root.append(d); setTimeout(() => d.remove(), 2100); } }
     const els = {};
     const reg = f => { const el = root.querySelector(`[data-id="${f.id}"]`); els[f.id] = { el, hp: el.querySelector('.hp i'), hpg: el.querySelector('.hpg'), hpn: el.querySelector('.hpn'), sp: el.querySelector('.spb i'), f, shown: -1 }; };
     for (const f of [...b.allies, ...b.enemies]) reg(f);
@@ -122,7 +157,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
     function fit() {
       // v0.32.1: 아군은 그림 전체(2:3), 적은 5:6. 적 카드는 아군보다 크지 않게 (보스 하나일 때만 조금 크게)
-      const W = root.clientWidth - 16, H = root.clientHeight, GAP = 6, INFO = 34, RF = 1.2, RA = 1.5, MAXW = W > 700 ? 230 : 160;   // 큰 화면에서는 카드를 더 크게 (v0.25)
+      const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25, MAXW = W > 700 ? 300 : W * .5;   // 시험: 좌우를 넓게, 아군은 아래를 잘라 4:5   // 큰 화면에서는 카드를 더 크게 (v0.25)
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
@@ -131,14 +166,14 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝
       for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aN, Math.ceil(aN / 2)])]) {
         const fr = Math.ceil(fN / fp), ar = Math.ceil(aN / ap);
-        let wA = per(Math.max(ap, 3)), wF = Math.min(per(Math.max(fp, 2)), wA * (fN === 1 ? 1.25 : 0.92));
+        let wA = per(Math.max(ap, 2)), wF = Math.min((W - GAP * (Math.max(fp, 2) - 1)) / Math.max(fp, 2), MAXW, wA * (fN === 1 ? 1.15 : 1));
         const avail = H - fixed - GAP * (fr + ar), need = fr * (wF * RF + INFO) + ar * (wA * RA + INFO);
         if (need > avail) { const k = Math.max(0.35, (avail - (fr + ar) * INFO) / (fr * wF * RF + ar * wA * RA)); wF *= k; wA *= k; }
         const score = Math.min(wF * 1.1, wA) * 10 + (wF + wA) / 10;   // 작은 쪽이 가장 크게 (아군 우선)
         if (!best || score > best.score) best = { score, wF, wA, fp, ap };
       }
       root.style.setProperty('--fw', Math.floor(best.wF) + 'px'); root.style.setProperty('--aw', Math.floor(best.wA) + 'px');
-      foesEl.style.maxWidth = (Math.floor(best.wF) * best.fp + GAP * (best.fp - 1) + 2) + 'px';
+      foesEl.style.maxWidth = (Math.floor(best.wF) * best.fp + GAP * (best.fp - 1) + 4) + 'px';
       aEl.style.maxWidth = (Math.floor(best.wA) * best.ap + GAP * (best.ap - 1) + 2) + 'px';
       root.classList.add('fit');
       // 계산이 어긋나 아래 버튼이 화면 밖으로 밀리면 카드를 조금씩 줄인다
@@ -146,7 +181,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       for (let i = 0, wF = best.wF, wA = best.wA; i < 10 && ctl && ctl.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom - 2; i++) {
         wF *= 0.93; wA *= 0.93;
         root.style.setProperty('--fw', Math.floor(wF) + 'px'); root.style.setProperty('--aw', Math.floor(wA) + 'px');
-        foesEl.style.maxWidth = (Math.floor(wF) * best.fp + GAP * (best.fp - 1) + 2) + 'px';
+        foesEl.style.maxWidth = (Math.floor(wF) * best.fp + GAP * (best.fp - 1) + 4) + 'px';
         aEl.style.maxWidth = (Math.floor(wA) * best.ap + GAP * (best.ap - 1) + 2) + 'px';
       }
     }
@@ -166,15 +201,24 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       d.style.marginLeft = `${Math.round(Math.random() * 24 - 12)}px`;   // 겹치지 않게 조금씩 흩는다
       els[id].el.appendChild(d); setTimeout(() => d.remove(), 900);
     };
-    let freezeUntil = 0;   // 히트 스톱: 치명타·처치 순간 아주 잠깐 멈춘다
+    let freezeUntil = 0, slowUntil = 0;
+    if (!mirror && b.enemies.some(f => f.boss)) freezeUntil = performance.now() + 1700;   // 우두머리 이름이 써지는 동안 잠깐 멈춘다   // 히트 스톱: 치명타·처치 순간 아주 잠깐 멈춘다
     const hitStop = ms => { if (!XV.reducedFx()) freezeUntil = Math.max(freezeUntil, performance.now() + ms); };
     const handle = evs => {
       for (const e of evs) {
         if (e.type === 'hit') {
-          const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300);
+          const t = els[e.to]; blink(t.el, 'hurt', 260); blink(els[e.from].el, 'atk', 300); lunge(els[e.from].el, els[e.from].f.side === 'a', e.skill || e.crit);
           const ratio = e.dmg / Math.max(1, t.f.maxHp);
-          float(e.to, e.crit ? `${e.adv > 1 ? '약점 ' : ''}${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.adv > 1 ? `약점 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '', 1 + Math.min(0.6, ratio * 1.6));
-          if (e.crit) { hitStop(70); XV.critFlash(root, t.f.side === 'a'); }
+          const big = e.crit || e.skill || ratio > .18, K = kindOf(els[e.from].f);
+          const land = () => {
+            float(e.to, e.crit ? `${e.adv > 1 ? '약점 ' : ''}${e.dmg}!` : e.block ? `막음 ${e.dmg}` : e.adv > 1 ? `약점 ${e.dmg}` : e.dmg, e.crit ? 'crit' : e.block ? 'weak' : e.adv > 1 ? 'adv' : e.adv < 1 ? 'weak' : '', (1 + Math.min(0.6, ratio * 1.6)) * (e.crit || e.skill ? 1.45 : 1.12));
+            if (K === 'claw') claw(root, t.el); inkDots(root, t.el, big, K === 'fire' ? '#4fb8ff' : '#0a0705');
+            if (e.crit) stampAt(root, t.el, '斬');
+            if (big && !e.skill) XV.shake(shk, false);
+          };
+          if (K === 'arrow' || K === 'fire') { shot(root, els[e.from].el, t.el, K); setTimeout(land, 200); } else land();
+          hitStop(e.crit || e.skill ? 110 : 55);
+          if (e.crit) XV.critFlash(root, t.f.side === 'a');
           { const now = performance.now(); if ((e.crit || (e.skill && els[e.from].f.side === 'a')) && now - lastShake > 350) { XV.shake(shk, false); lastShake = now; } }
           if (e.skill && theme && b.t <= themeUntil) XV.hitFx(t.el, theme);
           else XV.slash(t.el, e.adv > 1 || e.crit);
@@ -196,23 +240,26 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           fxBox.innerHTML = '<div class="bt-warn">큰 공격 준비!<small>필살기로 끊어라</small></div>';
           logEl.textContent = `${jo(els[e.id].f.name, '이', '가')} 힘을 모은다`;
         } else if (e.type === 'stagger') {
-          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); float(e.id, '끊었다!', 'adv'); sfx.crit(); XV.shake(shk, true);
+          els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); float(e.id, '끊었다!', 'adv'); stampAt(root, els[e.id].el, '止'); sfx.crit(); XV.shake(shk, true);
           fxBox.innerHTML = '<div class="bt-skill">끊었다!</div>'; logEl.textContent = '큰 공격을 막아냈다';
         } else if (e.type === 'heavy') {
           els[e.id].el.classList.remove('charging'); root.classList.remove('danger'); XV.shake(shk, true);
           fxBox.innerHTML = '<div class="bt-skill e">일격</div>'; logEl.textContent = `${els[e.id].f.name}의 일격!`;
         } else if (e.type === 'enrage') {
-          els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); logEl.textContent = `${jo(els[e.id].f.name, '이', '가')} 분노했다`;
+          els[e.id].el.classList.add('enraged'); float(e.id, '분노', 'weak'); root.classList.add('rage'); XV.shake(shk, true); logEl.textContent = `${jo(els[e.id].f.name, '이', '가')} 분노했다`;
         }
         else if (e.type === 'die') {
-          const o = els[e.id]; o.el.classList.add('dead');
-          if (!e.fled) { XV.shake(shk, o.f.boss); XV.inkBurst(o.el, o.f.side === 'e', o.f.boss); hitStop(o.f.boss ? 220 : 90); if (o.f.boss) XV.bossDown(root, o.f.name); }
+          const o = els[e.id]; if (!e.fled) inkOut(root, o.el); o.el.classList.add('dead');
+          if (!e.fled) { XV.shake(shk, o.f.boss); XV.inkBurst(o.el, o.f.side === 'e', o.f.boss); hitStop(o.f.boss ? 220 : 90); if (o.f.boss) XV.bossDown(root, o.f.name);
+            const lastFoe = o.f.side === 'e' && b.enemies.every(x => x.hp <= 0);
+            if (o.f.boss || lastFoe) { slowUntil = performance.now() + 1400; const r = o.el.getBoundingClientRect(), R = root.getBoundingClientRect();
+              root.style.transformOrigin = `${r.left - R.left + r.width / 2}px ${r.top - R.top + r.height / 2}px`; root.classList.add('zoomk'); setTimeout(() => root.classList.remove('zoomk'), 1400); } }
           logEl.textContent = `${o.f.name} ${e.fled ? '달아남' : '쓰러짐'}`;
         }
         else if (e.type === 'chain') {
           chainN = e.n; root.classList.remove('chained'); void root.offsetWidth; root.classList.add('chained');
           root.dataset.chain = Math.min(5, e.n);
-          setTimeout(() => fxBox.insertAdjacentHTML('beforeend', `<div class="bt-chain c${Math.min(5, e.n)}">${e.n}연계! <small>+${e.pct}%</small></div>`), 0);
+          chainBig(root, e.n, e.pct); if (e.n >= 3) XV.shake(shk, e.n >= 4);
           sfx.crit(); logEl.textContent = `${els[e.id].f.name} — ${e.n}연계! 필살기 +${e.pct}%`;
         }
         else if (e.type === 'skill') {
@@ -220,7 +267,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           if (F.side === 'a') { if (b.t - chainAt > CHAIN_WIN) chainN = 0; chainAt = b.t; }
           theme = skillTheme(F.skill, SK); themeUntil = b.t + 0.05;
           sfx.theme(theme);
-          XV.cutin(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), F.side === 'e', theme);
+          brushCut(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), esc(F.name), F.side === 'e', theme);
           XV.skillFx(root, theme, F.side === 'e');
           blink(els[e.id].el, 'atk', 700); blink(els[e.id].el, 'skl', 650);
           fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
@@ -241,7 +288,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const loop = now => {
       if (done) return;
       let dt = Math.min(0.1, (now - last) / 1000) * pref.speed; last = now;
-      if (now < freezeUntil) dt = 0;
+      if (now < freezeUntil) dt = 0; else if (now < slowUntil) dt *= .3;
       if (mirror) {   // 방장이 보낸 사건을 그대로 재생하고 체력·기력을 맞춘다
         for (const fr of mirror.take()) {
           for (const e of fr.ev || []) if (e.type === 'spawn' && e.f && !b.enemies.some(x => x.id === e.id)) b.enemies.push(e.f);
@@ -299,6 +346,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       let html;
       if (win) {
         html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
+        { const bf = b.enemies.find(f => f.boss && f.hp <= 0); if (bf) html = `<div class="vboss"><div class="vpt">${portrait(bf.art || bf.tid, { nation: 'enemy', cls: bf.cls })}</div><i class="vstamp">討</i><b>${esc(bf.name)} 토벌</b></div>` + html; }
         if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
         if (out.ups.length) html += upsHtml(out.ups);
         if (out.mats && Object.keys(out.mats).length) html += `<p>재료: ${Object.entries(out.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}</p>`;

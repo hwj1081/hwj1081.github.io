@@ -389,3 +389,9 @@ v0.13 — 역할 편성, 큰 파티, 관직, 연결선
 
 ### v0.34.2 스크롤바 숨김
 - 모든 스크롤 영역의 하얀 스크롤바를 숨겼다(스크롤은 그대로 됨). `.main`은 가로 스크롤도 막았다.
+
+### v0.35 전투 연출 (battle-test 시험판에서 옮김)
+- battleview.fit(): 좌우 여백·간격을 줄이고(GAP 4, MAXW 휴대폰 W/2·큰 화면 300), 아군 카드 4:5(아래를 자름)·적 5:6, #battle 최대 너비 820px. 카드 그림은 background-position center top(얼굴 보존).
+- 타격감: lunge(공격자 움찔), inkDots·claw·shot(화살·불)·stampAt(斬·止), 큰 숫자, hitStop.
+- 우두머리: .bt-intro 이름(글자 크기를 이름 길이·화면 폭에 맞춰 한 줄), 등장 동안 1.7초 멈춤, enrage → #battle.rage 붉은 테두리, charging 맥박, 마지막 일격 느리게(slowUntil·zoomk). 우두머리 카드는 크기는 같고 금·적 테두리·「首」 표시.
+- 필살기: brushCut(.bcut 붓 띠 컷인, 그림은 좌우만 흐림) — 기존 XV.cutin·.bt-chain은 #battle 안에서 숨김. 연계는 chainBig(.bt-chainbig). 죽음은 inkOut(.tfx.inkout, .ft.inkfade). 승리 창에 쓰러진 우두머리와 「討」(.vboss).

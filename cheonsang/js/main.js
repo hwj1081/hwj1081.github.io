@@ -252,11 +252,11 @@ function render() {
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const chgSeen = () => seenVer() === CHANGES.v || lsGet('cheonsang.seenChg') === CHG_KEY || S.player.seenChg === CHG_KEY;
-const CHANGES = { v: '0.34', html: `<h3>바뀐 곳 (v0.34)</h3>
-  <p><b>사냥터 55곳 추가</b> — 이제 모든 도시에 <b>초급·중급·상급·고급</b> 사냥터가 다 있다. 지도 탭의 사냥터 카드에 등급과 「버거움·쉬움」 표시가 붙는다.</p>
-  <p><b>우두머리</b> — 새 사냥터는 세 번 이기면 우두머리가 나온다. 잡으면 현상금·공적·장비. 기존 보스보다 조금 수월하다.</p>
-  <p><b>길 안내·물건 사기</b> — 견문 사건과 배달 의뢰에 모자란 물건을 바로 사는 버튼과 가야 할 도시 길 안내가 저절로 붙는다. 견문 탭에 「다른 도시 사건」 목록.</p>
-  <p class="dim2">대박 기회 글자가 화면 밖으로 나가던 것, 도착한 도시 이름이 두 줄로 나오던 것을 고쳤다.</p>` };
+const CHANGES = { v: '0.35', html: `<h3>바뀐 곳 (v0.35) — 전투 연출</h3>
+  <p><b>그림이 더 크게</b> — 전투 카드가 화면 좌우를 넓게 쓰고, 얼굴이 잘리지 않게 그림 위쪽에 맞췄다.</p>
+  <p><b>타격감</b> — 때리는 카드가 앞으로 튀고, 맞는 순간 멈칫·먹물 튀김·발톱 자국·큰 숫자, 치명타엔 「斬」 도장.</p>
+  <p><b>필살기</b> — 붓 띠가 화면을 가로지르며 장수 그림이 크게 지나간다. 연계는 큰 붓글씨로.</p>
+  <p><b>우두머리</b> — 등장할 때 이름을 붓글씨로, 분노하면 화면이 붉게, 큰 공격 예고, 마지막 일격은 느리게. 잡으면 결과 창에 「討」 도장.</p>` };
 const CHG_KEY = (h => { for (const ch of CHANGES.html.replace(/<[^>]+>|\s+/g, '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'c' + (h >>> 0).toString(36); })(7);
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
