@@ -1,4 +1,4 @@
-// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·강적·신화), 기록, 자동 사냥, 관청의 전쟁 작전
+// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·강적·신화), 기록, 관청의 전쟁 작전
 import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS } from './data.js';
 import * as E from './engine.js';
 import * as L from './late.js';
@@ -166,7 +166,7 @@ function logSection(s) {
   return `<div class="sec">지난 전투</div>${lg.slice(0, 3).map(r => `<div class="card"><div class="row"><b class="sp">${esc(r.title)}</b><span class="${r.win ? 'gold' : 'up'}">${r.win ? '승리' : '패배'}</span></div><div class="dim2">${E.dateText(r.day)}</div>${rankHtml(r)}</div>`).join('')}`;
 }
 
-// ---------------- 지도 탭: 강적·신화 카드, 자동 사냥 ----------------
+// ---------------- 지도 탭: 강적·신화 카드 ----------------
 export function mapCards() {
   const s = L.ensure(S()), here = s.player.city;
   let html = '';
@@ -178,9 +178,6 @@ export function mapCards() {
   for (const k of L.mythicHere(s)) html += `<div class="card war"><div class="row"><div class="sp"><h4>신화 · ${esc(ENEMIES[k].name)} Lv${L.MYTHIC[k].lv}</h4><div class="dim2">${esc(HUNTS[L.MYTHIC[k].hunt].name)} · ${s.mythic[k] ? `${s.mythic[k]}번 이김` : '아직 아무도 이기지 못했다'}</div></div>
     <button class="warn sm" data-act="mythic" data-k="${k}">도전</button></div></div>`;
   return html ? `<div class="sec">강적</div>${html}` : '';
-}
-export function huntExtras(h) {
-  return `<div class="row" style="margin-top:6px;gap:6px"><span class="dim2 sp">자동 반복(체력 절반 아래면 의원 치료)</span><button class="sm" data-act="auto" data-h="${h}" data-n="5">5번</button><button class="sm" data-act="auto" data-h="${h}" data-n="10">10번</button><button class="sm" data-act="auto" data-h="${h}" data-n="20">20번</button></div>`;
 }
 
 // ---------------- 관청: 출정 건의, 작전, 용병 계약, 큰 전투 ----------------
@@ -270,16 +267,6 @@ export async function handle(a, el) {
     case 'heal':
       if (el.dataset.i === '0' && L.freeInn(s) && E.healCost(s, false)) { for (const u of s.units) u.hp = E.unitStats(s, u).hp; E.tick(s); sfx.heal(); toast('본거지 객사에서 공짜로 쉬었다.'); H.render(); return true; }
       return false;
-    case 'auto': {
-      const h = el.dataset.h, n = +el.dataset.n;
-      const r = L.autoHunt(s, h, n);
-      H.commit(); H.render();
-      const ups = Object.entries(r.ups);
-      await modal(`<h3>자동 사냥 · ${esc(HUNTS[h].name)}</h3><p>${r.fights}번 싸워 ${r.wins}번 이김 · 경험치 +${r.exp} · ${won(r.gold)}</p>
-        ${Object.keys(r.mats).length ? `<p>재료: ${matTxt(r.mats)}</p>` : ''}${r.healCost ? `<p class="dim2">치료비 ${won(r.healCost)}</p>` : ''}
-        ${ups.length ? `<p>${ups.map(([nm, lv]) => `${esc(nm)} Lv${lv}`).join(', ')}</p>` : ''}${itemsHtml(r.items)}${r.stop ? `<p class="up">${esc(r.stop)}${r.lost ? ` · 노자 ${won(r.lost)}을 잃었다` : ''}</p>` : ''}${r.boss ? `<p class="up">${HUNTS[h]?.den ? '두령' : '보스'}가 나타났다! 지도의 사냥터 카드에서 도전할 수 있다.</p>` : ''}`);
-      return true;
-    }
     case 'merc': { const w = s.wars.find(x => x.id === +el.dataset.w); if (fail(L.mercJoin(s, w, s.cities[s.player.city].owner))) return true; sfx.coin(); H.render(); return true; }
     case 'w-supply': { const w = s.wars.find(x => x.id === +el.dataset.w); if (fail(L.orderSupply(s, w))) return true; sfx.coin(); toast('보급로를 넓혔다. 전세 +10'); H.render(); return true; }
     case 'w-raid': {

@@ -1131,9 +1131,6 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 .autop span { font-size: 13px; color: var(--ink2); margin-right: 2px; }
 .autop button { min-height: 36px; padding: 4px 12px; font-size: 13px; border-radius: 99px; flex: 1; }
 .autop button.on { border-color: var(--gold); color: var(--gold); background: #3b2d1c; }
-.autonx { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 0; font-size: 14px; color: var(--ink2); min-height: 36px; }
-.autonx input { width: 20px; height: 20px; accent-color: var(--gold2); }
-.autonx small { color: var(--gold); font-size: 13px; }
 .nxstop { text-align: center; margin-top: 8px; }
 /* v0.24 갈림길 굴 */
 .dgh { flex: none; width: 58px; height: 58px; border-radius: 12px; display: grid; place-items: center; font-family: var(--serif); font-size: 22px; color: var(--gold); background: radial-gradient(circle at 50% 40%, #3b2a18, #120c07); border: 1px solid #6b5230; letter-spacing: -2px; }

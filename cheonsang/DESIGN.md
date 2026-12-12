@@ -404,3 +404,8 @@ v0.13 — 역할 편성, 큰 파티, 관직, 연결선
 - v0.35.3 전투 카드 배치: 화면 높이를 적·아군 반반으로 나누고(fit의 half), 적·아군 카드는 같은 크기, 한 장은 화면 폭의 1/4까지(큰 화면 210px). 아군은 앞줄(위)·뒷줄(아래)을 .arow로 따로 세운다.
 - v0.35.4 글씨체: 제목·큰 글자(--serif) 함렛(Hahmlet, 구글 폰트), 본문(--sans) Pretendard Variable(jsDelivr 동적 서브셋). 둘 다 못 받으면 나눔명조·기기 기본 글꼴로. sw.js는 cdn.jsdelivr.net 글꼴도 캐시.
 - v0.35.5 주점: 도시를 다스리는 나라의 용병만(TAVERN_POOL에서 nation이 같은 것), 가능하면 서로 다른 병종 셋. 떠돌이 장수도 그 나라 사람만. 옛 저장의 다른 나라 용병은 불러올 때 빼고, 비면 새로 채운다.
+
+### v0.36 나라별 병종 보강·자동 사냥 삭제
+- 새 일반 병종 8: daiviet_marine(방패)·daiviet_herbal(의원), siam_krabi(돌격)·siam_hora(책사), portugal_musket(사격)·portugal_friar(의원), banten_sumpit(사격)·banten_dukun(책사). 각각 기본·각성(a_)·전설(l_) 필살기, LEGEND_FORM·TRIALS·ASCEND_FORM. TAVERN_POOL의 네 나라는 자기 병종 셋.
+- 그림 요청서 UNIT_ART.md(32장), 받기 페이지 unit-art.html. 그림이 없으면 placeholder.
+- 자동 반복 사냥(late.autoHunt·huntExtras·data-act=auto)과 결과 창의 자동 이어하기(autonx)를 뺐다. 「다음 판」 단추는 남김.

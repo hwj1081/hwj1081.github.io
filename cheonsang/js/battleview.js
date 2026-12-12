@@ -101,20 +101,11 @@ export function rankHtml(rec) {
 }
 
 // 실시간 협동: host = 방장(계산하고 사건을 보냄), mirror = 다른 사람(받은 사건을 재생). me = 내 uid (내 용병만 누를 수 있다)
-// 이어 싸우기 (v0.24): next가 있으면 이긴 결과 창에 「다음 판」을 두고, 자동 이어하기를 켜 두면 3초 뒤 저절로 누른다.
+// 이어 싸우기 (v0.24): next가 있으면 이긴 결과 창에 「다음 판」을 둔다. 자동 이어하기는 v0.36에 뺐다 (직접 누른다)
 // nextWhy(out)가 글을 돌려주면(멈출 까닭) 이어 가지 않는다. 결과의 out.next가 참이면 부른 쪽이 다음 싸움을 연다
 async function resultModal(html, next, why) {
   if (!next || why) return modal(html + (next && why ? `<p class="dim2 nxstop">이어 싸우기 멈춤: ${esc(why)}</p>` : ''));
-  const p = modal(html + `<label class="autonx"><input type="checkbox" ${pref.next ? 'checked' : ''}> 자동 이어하기 <small></small></label>`,
-    [{ label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
-  const m = $('#modal'), cb = m.querySelector('.autonx input'), lab = m.querySelector('.autonx small'), go = m.querySelector('.btns button[data-i="0"]');
-  let left = 3, timer = null;
-  const tickDown = () => { if (!pref.next || !go.isConnected) { clearInterval(timer); timer = null; if (lab) lab.textContent = ''; return; }
-    lab.textContent = `${left}초 뒤 계속`; if (left-- <= 0) { clearInterval(timer); go.click(); } };
-  const arm = () => { clearInterval(timer); left = 3; timer = setInterval(tickDown, 1000); tickDown(); };
-  cb.onchange = () => { pref.next = cb.checked; savePref(); if (pref.next) arm(); else tickDown(); };
-  if (pref.next) arm();
-  return p;
+  return modal(html, [{ label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
 }
 export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests, next, nextWhy }) {
   CRESTS = crests || {};

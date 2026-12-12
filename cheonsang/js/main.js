@@ -259,11 +259,11 @@ function render() {
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const chgSeen = () => seenVer() === CHANGES.v || lsGet('cheonsang.seenChg') === CHG_KEY || S.player.seenChg === CHG_KEY;
-const CHANGES = { v: '0.35', html: `<h3>바뀐 곳 (v0.35) — 전투 연출</h3>
-  <p><b>그림이 더 크게</b> — 전투 카드가 화면 좌우를 넓게 쓰고, 얼굴이 잘리지 않게 그림 위쪽에 맞췄다.</p>
-  <p><b>타격감</b> — 때리는 카드가 앞으로 튀고, 맞는 순간 멈칫·먹물 튀김·발톱 자국·큰 숫자, 치명타엔 「斬」 도장.</p>
-  <p><b>필살기</b> — 붓 띠가 화면을 가로지르며 장수 그림이 크게 지나간다. 연계는 큰 붓글씨로.</p>
-  <p><b>우두머리</b> — 등장할 때 이름을 붓글씨로, 분노하면 화면이 붉게, 큰 공격 예고, 마지막 일격은 느리게. 잡으면 결과 창에 「討」 도장.</p>` };
+const CHANGES = { v: '0.36', html: `<h3>바뀐 곳 (v0.36)</h3>
+  <p><b>주점은 그 나라 용병만</b> — 도시를 다스리는 나라의 병종만 고용할 수 있다. 떠돌이 장수도 그 나라 사람만 들른다.</p>
+  <p><b>새 병종 8</b> — 대월 수군·약사, 시암 쌍검사·점성가, 포르투갈 머스킷총병·수도사, 반텐 취관수·두쿤. 각성과 전설(막당중, 쑤리요타이, 알부케르크, 하비에르 등)까지 있다.</p>
+  <p><b>전투 화면</b> — 그림이 크고 얼굴이 보이게, 타격감·필살기 붓 띠·우두머리 연출. 적과 내 편이 화면을 반씩, 내 편은 앞줄·뒷줄을 나눠 선다.</p>
+  <p class="dim2">자동 반복 사냥과 자동 이어하기를 뺐다. 글씨체를 바꿨다(함렛·Pretendard).</p>` };
 const CHG_KEY = (h => { for (const ch of CHANGES.html.replace(/<[^>]+>|\s+/g, '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'c' + (h >>> 0).toString(36); })(7);
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
@@ -568,7 +568,6 @@ function renderMap() {
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${bossWord} 도전</button></div></div>
-      ${LV.huntExtras(h)}
       <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : '보스가 기다리고 있다.') : `${HUNT_STAGES}번 이기면 ${H.den ? '두령이' : H.field ? '우두머리가' : '보스가'} 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
   }).join('');
   requestAnimationFrame(scrollMap);

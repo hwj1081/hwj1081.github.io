@@ -2,7 +2,7 @@
 // - 후반 도전: 시련의 탑, 주간 강적, 신화 보스 (전설 장비 재료 '천외운철')
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
 // - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
-// - 편의: 자동 반복 사냥, 할 일 알림판
+// - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
 import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, shiftLv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT } from './data.js';
 import * as E from './engine.js';
 import { makeItem, UNIQUE_BY_BOSS } from './items.js';
@@ -329,35 +329,6 @@ export function bigResult(s, w, wins, fought) {
   if (wins >= BIG.waves) { E.warContribute(s, w, 20, 20); E.unlock(s, 'bigwar'); }
   E.tick(s);
   return `${fought}판 중 ${wins}판을 이겼다. 전세 ${wins >= BIG.waves ? '+56' : '+' + 12 * wins}, 공적 +${15 * wins + (wins >= BIG.waves ? 20 : 0)}`;
-}
-
-// ======================= 자동 반복 사냥 =======================
-// 화면 없이 같은 사냥터를 n번. 일행 체력이 절반 아래면 의원 치료(돈). 지거나 지쳐서 치료할 돈이 없으면 멈춘다 (보스가 나와도 계속)
-export function autoHunt(s, h, n, { heal = true } = {}) {
-  const r = { fights: 0, wins: 0, exp: 0, gold: 0, healCost: 0, mats: {}, ups: {}, stop: '' };
-  for (let i = 0; i < n; i++) {
-    const P = E.partyUnits(s), ratio = P.reduce((t, u) => t + u.hp / E.unitStats(s, u).hp, 0) / P.length;
-    if (ratio < 0.5) {
-      const c = E.healCost(s, true);
-      if (heal && c && s.player.gold >= c) { E.heal(s, true); r.healCost += c; }
-      else if (ratio < 0.3) { r.stop = '일행이 지쳐 멈췄다'; break; }
-    }
-    const enemies = E.huntParty(s, h, false);
-    const b = createBattle(s, E.partyUnits(s), enemies);
-    const res = runToEnd(b), win = res === 'win';
-    const ctx = { kind: 'hunt', hunt: h, auto: true };
-    const out = E.resolveBattle(s, ctx, win, enemies.concat(b.extra), b.allies.map(f => ({ uid: f.uid, hp: f.hp })));
-    for (const hk of E.BATTLE_HOOKS) hk(s, ctx, win, out);
-    r.fights++;
-    if (!win) { r.stop = `${i + 1}번째 싸움에서 졌다`; r.lost = out.lost; break; }
-    r.wins++; r.exp += out.exp; r.gold += out.gold;
-    for (const [m, k] of Object.entries(out.mats || {})) r.mats[m] = (r.mats[m] || 0) + k;
-    if (out.items) (r.items ??= []).push(...out.items);
-    for (const u of out.ups) r.ups[u.name] = u.lv;
-    // 보스가 나타나도 멈추지 않고 남은 판을 다 싸운다. 끝난 뒤 알려 준다
-    if (E.bossAvailable(s, h)) r.boss = true;
-  }
-  return r;
 }
 
 // ======================= 할 일 알림판 =======================
