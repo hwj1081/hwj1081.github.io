@@ -709,6 +709,11 @@ export function ranking(s) {
 export function neighbors(c) {
   return ROUTES.filter(r => r[0] === c || r[1] === c).map(r => ({ to: r[0] === c ? r[1] : r[0], days: r[2], sea: r[3] }));
 }
+// a→b 한 구간이 막혔는지 (지금 도시와 상관없이; 길 안내용)
+export function legInfo(s, a, b) {
+  const n = neighbors(a).find(x => x.to === b);
+  return n ? HOOK.route(s, { ...n, from: a, fee: 0 }) : null;
+}
 export function routeInfo(s, to) {
   const n = neighbors(s.player.city).find(x => x.to === to);
   if (!n) return null;

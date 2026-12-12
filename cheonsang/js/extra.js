@@ -491,15 +491,21 @@ function knownPrices(s) {
 }
 // 지도 위 길 안내 카드: 목적지까지 가장 빠른 길과 다음에 갈 도시
 // 지금 도시에서 d까지의 길 (막힌 길은 돌아간다)
-export function routeTo(d) { const s = S(), here = s.player.city; return X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked); }
+// 모든 구간의 봉쇄·짐 제한을 따져 길을 고르고, 길이 없으면 막힌 길도 넣어 보여 준다
+const legBlocked = (s, a, b) => a === s.player.city ? !!E.routeInfo(s, b)?.blocked : !!E.legInfo(s, a, b)?.blocked;
+export function routeTo(d) {
+  const s = S(), here = s.player.city;
+  return X.route(here, d, (a, b) => legBlocked(s, a, b)) || X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked);
+}
 export function destCard() {
   const s = S(), d = s.player.dest, here = s.player.city;
   if (!d || s.player.travel) return '';
   if (d === here) { s.player.dest = null; return `<div class="card dest"><b>목적지 ${esc(CITIES[d].name)}에 닿았다.</b> <span class="dim2">길 안내를 마쳤다.</span></div>`; }
-  const r = X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked);
+  const r0 = X.route(here, d, (a, b) => legBlocked(s, a, b)), r = r0 || X.route(here, d, (a, b) => a === here && !!E.routeInfo(s, b)?.blocked);
+  const warn = !r0 && r ? `<div class="stat" style="color:var(--red,#b33)">가는 길 중간이 막혀 있다 (전쟁 봉쇄나 짐 제한). 가서 다시 살펴야 한다.</div>` : '';
   if (!r) return `<div class="card dest"><div class="row"><span class="sp">${esc(CITIES[d].name)}까지 갈 길이 막혔다.</span><button class="sm" data-act="dest-off">안내 끄기</button></div></div>`;
   return `<div class="card dest"><div class="row"><div class="sp"><b>길 안내 · ${esc(CITIES[d].name)}</b> <span class="dim2">약 ${r.days}일</span>
-    <div class="stat">${r.hops.map(c => esc(CITIES[c].name)).join(' → ')}</div></div><button class="sm" data-act="dest-off">끄기</button></div>
+    <div class="stat">${r.hops.map(c => esc(CITIES[c].name)).join(' → ')}</div>${warn}</div><button class="sm" data-act="dest-off">끄기</button></div>
     <button class="pri" style="width:100%;margin-top:6px" data-act="go" data-c="${r.next}">${esc(ro(CITIES[r.next].name))} 출발</button></div>`;
 }
 

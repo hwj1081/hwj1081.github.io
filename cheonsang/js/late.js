@@ -416,7 +416,7 @@ E.HOOK.storm = s => 0.08 * (SHIPS[s.player.ship || 0]?.storm ?? 1);
 E.HOOK.route = (s, r) => {
   const ship = SHIPS[s.player.ship || 0];
   if (r.sea && ship) { r.days = Math.max(1, Math.round(r.days * ship.speed)); r.fee = 0; r.ship = ship.name; }
-  const from = s.player.city;
+  const from = r.from ?? s.player.city;
   if (r.sea && (blockaded(s, from) || blockaded(s, r.to)) && (s.player.ship || 0) < 2) r.blocked = '전쟁으로 항구가 봉쇄되었다 (대형 정크 이상이면 뚫고 갈 수 있다)';
   if (!r.sea && E.cargoCount(s) > landCap(s)) r.blocked = `짐이 수레보다 많아 육로로 갈 수 없다 (수레 ${landCap(s)}칸). 배로 가거나 창고에 맡기자`;
   return r;
