@@ -134,7 +134,9 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
       ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
-        return `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
+        return F.length && Bk.length   // 앞줄(적 쪽)과 뒷줄을 따로 줄 세운다 (v0.35.2)
+          ? `<div class="side allies rows2"><div class="arow">${F.map(f => card(s, f)).join('')}</div><div class="arow">${Bk.map(f => card(s, f)).join('')}</div></div>`
+          : `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
       <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할로 치면 1.3배' : ''}</div>
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
@@ -157,15 +159,16 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
     function fit() {
       // v0.32.1: 아군은 그림 전체(2:3), 적은 5:6. 적 카드는 아군보다 크지 않게 (보스 하나일 때만 조금 크게)
-      const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25, MAXW = W > 700 ? 300 : W * .5;   // 시험: 좌우를 넓게, 아군은 아래를 잘라 4:5   // 큰 화면에서는 카드를 더 크게 (v0.25)
+      const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25, MAXW = W > 700 ? 300 : W * .5;   // v0.35: 좌우를 넓게, 아군은 아래를 잘라 4:5
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
       const per = n => Math.min(MAXW, (W - GAP * (n - 1)) / Math.max(1, n));
+      const aRows = [...aEl.querySelectorAll('.arow')].map(r => r.children.length), aM = aRows.length ? Math.max(...aRows) : aN;
       let best = null;
       // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝
-      for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aN, Math.ceil(aN / 2)])]) {
-        const fr = Math.ceil(fN / fp), ar = Math.ceil(aN / ap);
+      for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aM, Math.ceil(aM / 2)])]) {
+        const fr = Math.ceil(fN / fp), ar = aRows.length ? aRows.reduce((t, n) => t + Math.ceil(n / ap), 0) : Math.ceil(aN / ap);
         let wA = per(Math.max(ap, 2)), wF = Math.min((W - GAP * (Math.max(fp, 2) - 1)) / Math.max(fp, 2), MAXW, wA * (fN === 1 ? 1.15 : 1));
         const avail = H - fixed - GAP * (fr + ar), need = fr * (wF * RF + INFO) + ar * (wA * RA + INFO);
         if (need > avail) { const k = Math.max(0.35, (avail - (fr + ar) * INFO) / (fr * wF * RF + ar * wA * RA)); wF *= k; wA *= k; }

@@ -1526,3 +1526,6 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .autop button { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 .hero .mwrap .todo-btn.bell { display: inline-flex; align-items: center; gap: 3px; }
 .bellic { width: 17px; height: 17px; display: block; }
+/* v0.35.2 아군 앞줄·뒷줄을 따로 줄 세우기 (앞줄이 적 쪽 위) */
+#battle.fit .side.allies.rows2, #battle .side.allies.rows2 { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 4px; }
+#battle .side.allies.rows2 .arow { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; }
