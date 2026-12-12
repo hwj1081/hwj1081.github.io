@@ -330,6 +330,22 @@ export function guestLine(S) {
 }
 
 // 대전: 동료 파티(찍어 둔 능력치)와 자동 전투. even이면 양쪽 모두 Lv60·장비 없이
+// 대전 결과 기록 (자동 대전·실시간 대전 공통)
+function pvpRecord(S, uid, name, win, even, live) {
+  const o = (S.online ??= {}); o.pvp ??= { w: 0, l: 0 }; o.vs ??= {};
+  const v = (o.vs[uid] ??= { w: 0, l: 0 });
+  win ? (o.pvp.w++, v.w++) : (o.pvp.l++, v.l++);
+  // 하루(실제 날짜) 첫 승에만 작은 보상
+  let prize = '';
+  if (win && o.pvpDay !== today()) {
+    o.pvpDay = today();
+    const g = Math.round((300 + toOldLv(myTop(S)) * 100) / 10) * 10;
+    S.player.gold += g; S.player.mats.spirit = (S.player.mats.spirit || 0) + 1;
+    prize = `<p class="gold">오늘 첫 대전 승리 보상: ${won(g)} · 영석 1</p>`;
+  }
+  E.save(S);
+  return `<h3>${win ? '승리' : '패배'}</h3><p>${esc(name)} 상단과의 ${live ? '실시간 ' : ''}${even ? '레벨 맞춤 ' : ''}대전. 상대 전적 ${v.w}승 ${v.l}패 · 내 전체 ${o.pvp.w}승 ${o.pvp.l}패</p>${prize}<p class="dim2">대전은 부상·경험치 변화가 없다.${!prize ? ' 하루 첫 승에는 작은 보상이 있다.' : ''}</p>`;
+}
 export async function pvp(uid, even) {
   const S = ctx.getS(), m = members.find(x => x.uid === uid);
   const theirs = even ? m?.teamEven : m?.team;
@@ -338,20 +354,131 @@ export async function pvp(uid, even) {
   await ctx.runBattle(S, {
     title: `대전 · ${m.name} 상단${even ? ' (레벨 맞춤)' : ''}`, enemies: [], ctx: { kind: 'pvp' },
     build: () => { const b = createBattle({ ...S, guest: null }, mine, []); b.enemies = fromSnap(theirs, 'e'); return b; },
+    custom: async win => ({ html: pvpRecord(S, uid, m.name, win, even) }),
+  });
+  ctx.render();
+}
+
+// ---------- 실시간 대전 (v0.37): 접속 중인 동료에게 신청 → 받아들이면 둘이 같은 싸움을 실시간으로 함께 본다 ----------
+// 신청한 사람(방장)이 계산해 프레임을 보내고, 받은 사람은 자기 편이 아래에 오도록 뒤집어 재생한다. 필살기는 양쪽 다 자동.
+const PV_WAIT = 30000;
+let pvLive = null, pvOff = null;
+const pvReq = uid => C('_live', 'pvp', uid);
+const pvUnits = (S, even) => even ? evenUnits(E.partyUnits(S)) : E.partyUnits(S);
+const pvBusy = () => !!(pvLive || roomId || coopLive || !$('#battle')?.hidden);
+const flipEv = e => ({ ...e, ...(e.result ? { result: e.result === 'win' ? 'lose' : 'win' } : {}), ...(e.side ? { side: e.side === 'a' ? 'e' : 'a' } : {}) });
+const closeTop = mk => { const m = $('#modal'); if (m?.querySelector('#' + mk)) m.querySelector('.btns button')?.click(); };   // 그 창이 아직 떠 있을 때만 닫는다
+export const canLivePvp = uid => !!(SO?.isOnline(uid) && uid !== user?.uid);
+
+export async function askLivePvp(uid) {
+  const S = ctx.getS(), m = members.find(x => x.uid === uid);
+  if (!S || !m) return;
+  if (!canLivePvp(uid)) { toast('상대가 지금 접속해 있지 않다.'); return; }
+  if (pvBusy()) { toast('지금은 다른 일을 하는 중이다.'); return; }
+  if (!E.partyUnits(S).length) { toast('출전 파티가 비어 있다.'); return; }
+  const pick = await modal(`<h3>실시간 대전 · ${esc(m.name)} 상단</h3><p>상대가 받아들이면 둘이 같은 싸움을 실시간으로 함께 본다. 양쪽 모두 지금 출전 파티로 싸우고, 필살기는 자동이다.</p>
+    <p class="dim2">그대로: 지금 레벨·장비 그대로. 레벨 맞춤: 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로. 부상·경험치 변화는 없다.</p>`,
+    [{ label: '취소', value: null }, { label: `Lv${EVEN_LV} 맞춤`, value: 'even' }, { label: '그대로', cls: 'pri', value: 'raw' }]);
+  if (!pick) return;
+  const even = pick === 'even', id = 'pv' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  getRtdb(); pvLive = id;
+  let ans = null, off = null, timer = null;
+  try {
+    await fb.dbSet(C(id), { a: user.uid, an: S.player.name, b: uid, even, at: Date.now(), state: 'ask' });
+    fb.onDisconnect(C(id)).remove();
+    await fb.dbSet(fb.dbPush(pvReq(uid)), { id, n: S.player.name, even, t: Date.now() });
+    off = fb.onValue(C(id), snap => {
+      const v = snap.val();
+      if (!v) ans = 'gone'; else if (v.state === 'go' && v.tb) ans = v; else if (v.state === 'no' || v.state === 'busy') ans = v.state;
+      if (ans) closeTop('pvwait');
+    });
+    timer = setTimeout(() => { ans ??= 'late'; closeTop('pvwait'); }, PV_WAIT);
+    await modal(`<h3 id="pvwait">대전 신청</h3><p><b>${esc(m.name)}</b>님의 대답을 기다린다… <span class="dim2">(30초)</span></p>`, [{ label: '신청 거두기', value: false }]);
+  } catch (e) { ans = 'err'; }
+  clearTimeout(timer); try { off?.(); } catch (e) { /* */ }
+  if (!ans || typeof ans === 'string') {
+    pvLive = null; fb.dbRemove(C(id)).catch(() => {});
+    toast({ no: `${m.name}님이 대전을 거절했다.`, busy: `${m.name}님은 지금 다른 일을 하는 중이다.`, late: '대답이 없어 신청을 거두었다.', err: '신청을 보내지 못했다.' }[ans] || '신청을 거두었다.');
+    return;
+  }
+  await runLivePvp(true, id, { uid, name: ans.bn || m.name, even, theirs: ans.tb });
+}
+
+// 로그인 뒤 나에게 온 실시간 대전 신청을 듣는다
+function listenPvp() {
+  if (pvOff || !user) return;
+  try {
+    pvOff = fb.onChildAdded(pvReq(user.uid), snap => {
+      const v = snap.val(); fb.dbRemove(snap.ref).catch(() => {});
+      if (v && Date.now() - v.t < PV_WAIT) answerPvp(v);
+    });
+  } catch (e) { /* 대전 신청 없이도 나머지는 된다 */ }
+}
+async function answerPvp(v) {
+  const S = ctx.getS();
+  if (!S || pvBusy()) { fb.dbUpdate(C(v.id), { state: 'busy' }).catch(() => {}); return; }
+  const timer = setTimeout(() => closeTop('pvask'), Math.max(1000, PV_WAIT - (Date.now() - v.t)));
+  const ok = await modal(`<h3 id="pvask">실시간 대전 신청</h3><p><b>${esc(v.n)}</b>님이 ${v.even ? `Lv${EVEN_LV} 맞춤 ` : ''}대전을 신청했다.</p>
+    <p class="dim2">받아들이면 둘이 같은 싸움을 실시간으로 함께 본다. 내 지금 출전 파티로 싸우고, 필살기는 자동이다. 부상·경험치 변화는 없다.</p>`,
+    [{ label: '거절', value: false }, { label: '받아들이기', cls: 'pri', value: true }]);
+  clearTimeout(timer);
+  const cur = (await fb.dbGet(C(v.id)).catch(() => null))?.val?.();
+  if (!ok) { if (cur?.state === 'ask') fb.dbUpdate(C(v.id), { state: 'no' }).catch(() => {}); return; }
+  if (!cur || cur.state !== 'ask') { toast('신청이 이미 거두어졌다.'); return; }
+  if (pvBusy() || !E.partyUnits(S).length) { fb.dbUpdate(C(v.id), { state: 'busy' }).catch(() => {}); toast('지금은 대전을 할 수 없다.'); return; }
+  pvLive = v.id;
+  await fb.dbUpdate(C(v.id), { state: 'go', bn: S.player.name, tb: snapTeam(S, pvUnits(S, cur.even), artOf(S)) });
+  await runLivePvp(false, v.id, { uid: cur.a, name: cur.an, even: cur.even });
+}
+
+async function runLivePvp(isHost, id, o) {
+  const S = ctx.getS(), offs = [], queue = [];
+  let gone = false, ended = false, seq = 0, buf = [], lastSend = 0, b = null;
+  if (isHost) {
+    b = createBattle({ ...S, guest: null }, pvUnits(S, o.even), []);
+    b.enemies = fromSnap(o.theirs, 'e');
+    for (const f of b.allies) { f.art ||= unitArtKey(S, f.tid, f.tier || 0); f.owner = 'auto'; f.auto = true; }
+    try { await fb.dbUpdate(C(id), { state: 'battle', setup: clean({ allies: b.allies, enemies: b.enemies, forms: b.forms || [] }) }); }
+    catch (e) { pvLive = null; toast('대전을 시작하지 못했다.'); return; }
+  } else {
+    const st = await new Promise(res => {
+      let off = null, done = false;
+      const end = v => { if (done) return; done = true; try { off?.(); } catch (e) { /* */ } res(v); };
+      off = fb.onValue(C(id), snap => { const v = snap.val(); if (!v) end(null); else if (v.state === 'battle' && v.setup) end(v.setup); });
+      setTimeout(() => end(null), 15000);
+    });
+    if (!st) { pvLive = null; toast('상대와 연결이 끊겨 대전이 열리지 않았다.'); return; }
+    const as = (f, side) => ({ ...f, side, owner: 'auto' });
+    b = { allies: (st.enemies || []).map(f => as(f, 'a')), enemies: (st.allies || []).map(f => as(f, 'e')), t: 0, over: null, autoSkill: false, extra: [], big: 1, forms: [], bond: null };
+  }
+  if (!isHost) offs.push(fb.onChildAdded(C(id, 'frames'), snap => { const v = snap.val(); if (v) queue.push(v); }));
+  offs.push(fb.onValue(C(id), snap => { if (!snap.exists()) gone = true; }));
+  const host = isHost ? {
+    poll: () => [],
+    push: ev => { buf.push(...ev); if (ev.some(e => e.type === 'end')) host.flush(b, true); },
+    flush: (bb, force) => {
+      const now = performance.now();
+      if (!force && now - lastSend < 150) return;
+      lastSend = now;
+      const st = [...bb.allies, ...bb.enemies].map(f => [f.id, Math.round(f.hp), Math.round(f.sp)]);
+      fb.dbSet(fb.dbPush(C(id, 'frames')), clean({ n: seq++, t: Math.round(bb.t * 100) / 100, ev: buf, st })).catch(() => {});
+      buf = [];
+    },
+  } : null;
+  const mirror = isHost ? null : {
+    b,
+    take: () => queue.splice(0).sort((x, y) => x.n - y.n).map(fr => { const ev = (fr.ev || []).map(flipEv); if (ev.some(e => e.type === 'end')) ended = true; return { ...fr, ev }; }),
+    skill: () => {}, auto: () => {}, gone: () => gone && !queue.length,
+  };
+  await ctx.runBattle(S, {
+    title: `실시간 대전 · ${o.name} 상단${o.even ? ' (레벨 맞춤)' : ''}`, enemies: [], ctx: { kind: 'pvp', live: true }, me: user.uid,
+    build: isHost ? () => b : undefined, host, mirror,
     custom: async win => {
-      const o = (S.online ??= {}); o.pvp ??= { w: 0, l: 0 }; o.vs ??= {};
-      const v = (o.vs[uid] ??= { w: 0, l: 0 });
-      win ? (o.pvp.w++, v.w++) : (o.pvp.l++, v.l++);
-      // 하루(실제 날짜) 첫 승에만 작은 보상
-      let prize = '';
-      if (win && o.pvpDay !== today()) {
-        o.pvpDay = today();
-        const g = Math.round((300 + toOldLv(myTop(S)) * 100) / 10) * 10;
-        S.player.gold += g; S.player.mats.spirit = (S.player.mats.spirit || 0) + 1;
-        prize = `<p class="gold">오늘 첫 대전 승리 보상: ${won(g)} · 영석 1</p>`;
-      }
-      E.save(S);
-      return { html: `<h3>${win ? '승리' : '패배'}</h3><p>${esc(m.name)} 상단과의 ${even ? '레벨 맞춤 ' : ''}대전. 상대 전적 ${v.w}승 ${v.l}패 · 내 전체 ${o.pvp.w}승 ${o.pvp.l}패</p>${prize}<p class="dim2">대전은 부상·경험치 변화가 없다.${!prize ? ' 하루 첫 승에는 작은 보상이 있다.' : ''}</p>` };
+      for (const f of offs) try { f(); } catch (e) { /* */ }
+      pvLive = null;
+      if (isHost) setTimeout(() => fb.dbRemove(C(id)).catch(() => {}), 20000);
+      if (!isHost && gone && !ended) return { html: '<h3>대전 중단</h3><p>상대와 연결이 끊겼다. 이번 대전은 기록하지 않는다.</p>' };
+      return { html: pvpRecord(S, o.uid, o.name, win, o.even, true) };
     },
   });
   ctx.render();
@@ -1216,6 +1343,7 @@ async function startSocial() {
       joinRoom: id => joinRoom(id), roomId: () => roomId, isAdmin: () => isAdmin(), muteUntil: () => muteUntil(),
       onTokens: (n, why, kind) => { const S = ctx.getS(); if (S && addTokens(S, n, kind)) { E.save(S); toast(`인장 +${n} · ${why}`, 3500); } },
     });
+    listenPvp();
     ctx.render();
   } catch (e) { /* 대화 없이도 나머지는 된다 */ }
 }
@@ -1868,8 +1996,8 @@ export function render() {
         <span style="width:22px">${i + 1}</span>${crestHtml(m.crest)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''}${unTag(m)} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
-      return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
-      <div class="dim2">상대가 마지막으로 저장한 출전 파티와 자동으로 싸운다. 맞춤 대전은 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로 겨룬다.</div></div>
+      return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `<button class="sm" ${canLivePvp(m.uid) ? `<button class="sm pri" data-act="on-livepvp" data-uid="${esc(m.uid)}">실시간</button>` : ''}data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
+      <div class="dim2">「대전」은 상대가 마지막으로 저장한 출전 파티와 자동으로 싸운다. 「실시간」은 접속 중인 상대에게 신청해, 받아들이면 둘이 같은 싸움을 함께 본다. 맞춤 대전은 양쪽 모두 Lv${EVEN_LV}·장비 없이 조합과 진형만으로 겨룬다.</div></div>
     <div class="dim2" style="margin:6px 12px">이름을 누르면 그 상단의 파티와 본거지를 구경하고 선물을 보낼 수 있다. 내 정보는 저장할 때마다 동료에게 올라간다.</div>
     ${!guild?.admin ? '<div style="margin:10px 12px"><span class="dim2">아직 관리자가 없다. 게임을 만든 사람이 한 번 눌러 등록하세요.</span> <button class="sm" data-act="on-adm-claim">관리자 등록</button></div>' : ''}`;
   return head + bar + body;
@@ -1891,8 +2019,8 @@ export function view(uid) {
     </div>
     <div class="sec">출전 파티</div><div class="cxrow">${party || '<span class="dim2">없음</span>'}</div>`;
   const lend = m.lend ? `<div class="sec">빌려주는 용병</div><div class="card">${esc(m.lend.name)} Lv${Math.round(m.lend.lv)}</div>` : '';
-  modal(html + lend, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, ...(m.lend ? [{ label: '지원군으로 빌리기', value: 'borrow' }] : []), { label: '귓속말', value: 'dm' }, { label: '대전', value: 'pvp' }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
-    .then(v => { if (v === 'gift') sendGift(uid); else if (v === 'borrow') borrow(uid); else if (v === 'pvp') pvp(uid, false); else if (v === 'dm') SO?.whisper(uid, m.name); });
+  modal(html + lend, mine ? [{ label: '닫기', value: false }] : [{ label: '닫기', value: false }, ...(m.lend ? [{ label: '지원군으로 빌리기', value: 'borrow' }] : []), { label: '귓속말', value: 'dm' }, ...(canLivePvp(uid) ? [{ label: '실시간 대전', cls: 'pri', value: 'live' }] : []), { label: '대전', value: 'pvp' }, { label: '선물 보내기', cls: 'pri', value: 'gift' }])
+    .then(v => { if (v === 'gift') sendGift(uid); else if (v === 'borrow') borrow(uid); else if (v === 'pvp') pvp(uid, false); else if (v === 'live') askLivePvp(uid); else if (v === 'dm') SO?.whisper(uid, m.name); });
 }
 
 // main.js의 버튼 처리에서 부른다. 처리했으면 true.
@@ -1942,6 +2070,7 @@ export async function handle(a, el) {
     case 'on-coop-start': await coopStart(); return true;
     case 'on-season-start': await startSeason(); return true;
     case 'on-season-claim': await claimSeason(); return true;
+    case 'on-livepvp': await askLivePvp(el.dataset.uid); return true;
     case 'on-pvp': await pvp(el.dataset.uid, !!el.dataset.even); return true;
     case 'on-raid': await raidFight(); return true;
     case 'on-raid-claim': await raidClaim(); return true;

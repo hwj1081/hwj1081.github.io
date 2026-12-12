@@ -131,7 +131,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할로 치면 1.3배' : ''}</div>
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
-        <button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>
+        ${ctx?.live ? '<span class="dim2">필살기 자동 · 함께 보는 중</span>' : `<button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>`}
         ${host || mirror ? '' : '<button data-c="skip">건너뛰기</button>'}
       </div>`;
     root.hidden = false;
@@ -312,7 +312,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       const ev = useSkill(b, el.dataset.id); handle(ev); host?.push(ev);
     });
     if (!mirror) root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed % 3 + 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed > 1); savePref(); };
-    root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; if (host || mirror) { for (const f of b.allies) if (f.owner === me) f.auto = pref.auto; mirror?.auto(pref.auto); } else b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
+    if (!ctx?.live) root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; if (host || mirror) { for (const f of b.allies) if (f.owner === me) f.auto = pref.auto; mirror?.auto(pref.auto); } else b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
     root.querySelector('[data-c="skip"]')?.addEventListener('click', () => { if (!done) finish(runToEnd(b)); });
 
     async function finish(result) {
