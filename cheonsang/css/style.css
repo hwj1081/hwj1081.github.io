@@ -1425,3 +1425,6 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .big { padding: 32px min(48px, 6vw) 38px; }
 .big small { width: min(78vw, 480px); }
 .arrive { padding: 24px min(44px, 8vw) 28px; }
+.logingate ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 4px; text-align: left; }
+.logingate h3 { text-align: center; }
+.logingate { word-break: keep-all; }

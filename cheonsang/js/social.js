@@ -24,7 +24,7 @@ export function start(k) {
   const { fb } = K;
   // 접속 표시: 2분마다 살아 있음을 알리고, 끊기면 지운다
   const me = P('on', K.uid);
-  const ping = () => { const m = K.me(); if (m) fb.dbSet(me, { n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv }).catch(() => {}); };
+  const ping = () => { if (!K) return; const m = K.me(); if (m) fb.dbSet(me, { n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv }).catch(() => {}); };
   ping(); setTimeout(ping, 5000); try { fb.onDisconnect(me).remove(); } catch (e) { /* */ }
   beat = setInterval(ping, 120000);
   offs.push(fb.onValue(P('on'), snap => { online = snap.val() || {}; refreshBits(); }, () => {}));

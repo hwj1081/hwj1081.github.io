@@ -65,6 +65,19 @@ function showNews(list) {
 }
 
 // ---------------- 타이틀 ----------------
+// 이어하기·새 게임 전에: 구글 로그인이 안 되어 있으면 로그인 화면부터 (v0.34.1)
+async function loginGate() {
+  if (await ON.ensureSignedIn()) return true;
+  if (navigator.onLine === false && S) { toast('인터넷이 끊겨 있어 이 기기 기록으로 잠시 이어 한다. 연결되면 로그인하자.', 4000); return true; }   // 오프라인: 로그인할 수 없으니 이 기기 기록만
+  const v = await modal(`<div class="logingate"><h3>天商 · 구글 로그인</h3>
+    <p>천상은 <b>구글 계정으로 로그인해야</b> 할 수 있다.</p>
+    <ul><li>기록이 <b>클라우드에 저장</b>되어 휴대폰·컴퓨터 어디서든 이어서 한다</li><li>동료와 대화·선물·함께 사냥, 시즌 순위에 오른다</li><li>기기를 잃어버려도 기록이 남는다</li></ul>
+    <p class="dim2">카카오톡 같은 앱 안에서 열었다면 「구글로 로그인」을 누르면 브라우저로 옮겨 간다.</p></div>`,
+    [{ label: '구글로 로그인', cls: 'pri', value: 'login' }, { label: '나중에', value: false }]);
+  if (v !== 'login') return false;
+  await ON.login();
+  return ON.signedIn();
+}
 function renderTitle() {
   music('title'); XV.setWeather(sessionStorage.getItem('cheonsang.coinrain') ? 'coin' : 'petal'); XV.resetMoney();
   app.innerHTML = `<section class="title">
@@ -75,7 +88,7 @@ function renderTitle() {
       ${S ? recCard(S) + `<button class="pri" data-act="continue">이어하기</button>` : ''}
       <button class="${S ? '' : 'pri'}" data-act="new">새 게임</button>
       <button data-act="import">백업 코드로 불러오기</button>
-      ${ON.signedIn() ? `<span class="dim2"><b class="ok-t">●</b> ${esc(ON.accountName())} 계정으로 로그인됨</span>` : '<button data-act="on-login">구글 로그인 (다른 기기 기록 불러오기)</button>'}
+      ${ON.signedIn() ? `<span class="dim2"><b class="ok-t">●</b> ${esc(ON.accountName())} 계정으로 로그인됨</span>` : '<button data-act="on-login">구글 로그인</button><span class="dim2">이어하기·새 게임은 구글 로그인 뒤에 할 수 있다.</span>'}
     </div>
   </section>`;
 }
@@ -988,6 +1001,8 @@ document.addEventListener('click', async ev => {
   if (await ON.handle(a, el)) return;
   switch (a) {
     case 'continue': {
+      if (!(await loginGate())) { if (!$('#modal-wrap:not([hidden])')) renderTitle(); break; }
+      if (!S) { renderTitle(); break; }   // 로그인하며 다른 계정 기록이라 비워졌으면 시작 화면으로
       const away = EG.longAway(S);
       render();
       if (away) { const go = async () => { if (!$('#modal-wrap').hidden) return setTimeout(go, 1500); const out = {}; E.openBox(S, 1, out, { src: '반가운 선물' }); commit(); sfx.coin(); await modal(`<h3>어디 갔다 왔소!</h3><p class="serif">일행이 우르르 몰려와 반긴다. "한참을 기다렸소. 이거라도 받으시오."</p>${itemsHtml(out.items)}`); render(); }; setTimeout(go, 3000); }
@@ -1030,7 +1045,7 @@ document.addEventListener('click', async ev => {
     case 'egg-tteok': { const t = EG.tteok(S); if (t) { sfx.heal(); commit(); toast(t, 4000); render(); } break; }
     case 'egg-cat': { const t = EG.petCat(S); if (t) { sfx.coin(); commit(); toast(t, 3500); render(); } break; }
     case 'title': renderTitle(); break;
-    case 'new': draft = { name: '', nation: 'joseon', gender: 'm', job: 'sword', perk: 'haggle' }; renderCreate(); break;
+    case 'new': if (!(await loginGate())) break; draft = { name: '', nation: 'joseon', gender: 'm', job: 'sword', perk: 'haggle' }; renderCreate(); break;
     case 'draft': draft[el.dataset.k] = el.dataset.v; renderCreate(); break;
     case 'start':
       if (!draft.name) { toast('이름을 지어 주세요'); $('#nm').focus(); break; }
@@ -1305,7 +1320,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) {
 renderTitle();
 watchLeave(() => S);
 BV_HOOK.crest = s => ON.crestHtml(ON.crestOf(s));
-ON.init({ runBattle, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'friends' && !S.player.travel && $('.main')) render(); } });
+ON.init({ runBattle, toTitle: () => { closeSheet?.(); renderTitle(); }, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'friends' && !S.player.travel && $('.main')) render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

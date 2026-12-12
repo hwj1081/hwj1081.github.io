@@ -98,6 +98,12 @@ async function pasteSaveCode() {
   setTimeout(() => location.reload(), 600);
 }
 export const myUid = () => user?.uid || null;
+// 시작 화면에서: 전에 로그인했던 기기면 연결이 끝날 때까지 기다린 뒤 로그인 여부를 알려 준다
+export async function ensureSignedIn() {
+  if (user) return true;
+  if (ls.get(K_ON) === '1') { try { await boot(); } catch (e) { /* */ } }
+  return !!user;
+}
 
 // ---------- 시작 ----------
 export function init(c) {
@@ -164,7 +170,7 @@ export async function logout() {
   SO?.stop();
   user = null; guild = null; members = []; gifts = []; loaded = false;
   ls.set(K_ON, null);
-  ctx.render();
+  ctx.toTitle ? ctx.toTitle() : ctx.render();   // 구글 로그인 필수 (v0.34.1): 로그아웃하면 시작 화면으로
 }
 
 // ---------- 클라우드 저장 ----------
