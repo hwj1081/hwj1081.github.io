@@ -120,7 +120,10 @@ export function migrate(s) {
     u.tid = to; u.promoted = true; u.ascended = true; u.legend = !taken; u.trial = true;
     u.hp = unitStats(s, u).hp; s.collection[to] = true;
   }
-  for (const c of Object.values(s.cities || {})) if (c.tavern) c.tavern = c.tavern.filter(o => UNITS[o.tid]);
+  for (const [k, c] of Object.entries(s.cities || {})) if (c.tavern) {   // v0.35.5 주점엔 그 나라 용병만 (다른 나라 용병이 빠져 비면 새로 채운다)
+    const n = c.tavern.length; c.tavern = c.tavern.filter(o => UNITS[o.tid] && (UNITS[o.tid].nation === c.owner || !TAVERN_POOL[c.owner]));
+    if (n && !c.tavern.length && CITIES[k] && s.units?.length) refreshTavern(s, k);
+  }
   // v0.14: 주점 용병 레벨은 주인공 레벨의 10% (예전에 뜬 제안도 맞춘다)
   if (s.units?.length) for (const c of Object.values(s.cities || {})) for (const o of c.tavern || []) o.lv = Math.min(o.lv, hireLevel(s));
   s.codex ??= {};
@@ -795,9 +798,10 @@ export function heal(s, instant) {
 // ---------- 주점 ----------
 export function refreshTavern(s, c) {
   const C = s.cities[c];
-  const pool = TAVERN_POOL[C.owner];
-  const lv = hireLevel(s);
-  C.tavern = Array.from({ length: 3 }, () => ({ tid: pick(pool), lv }));
+  // v0.35.5: 그 도시를 다스리는 나라의 용병만. 가능하면 서로 다른 병종으로 셋
+  const all = TAVERN_POOL[C.owner] || [], own = [...new Set(all.filter(t => UNITS[t]?.nation === C.owner))], pool = own.length ? own : all;
+  const lv = hireLevel(s), bag = [...pool].sort(() => Math.random() - .5);
+  C.tavern = Array.from({ length: 3 }, (_, i) => ({ tid: i < bag.length ? bag[i] : pick(pool), lv }));
   for (const [h, hc] of Object.entries(HERO_SPAWN)) {
     const nat = UNITS[h].nation;
     if (hc === c && C.owner === nat && rankOf(s, nat) >= 1 && !s.units.some(u => u.tid === h) && Math.random() < 0.5)
@@ -806,9 +810,8 @@ export function refreshTavern(s, c) {
   // 떠돌이 장수 (새 게임 첫 주점에는 나오지 않음)
   const free = WANDERERS.filter(t => !s.units.some(u => u.tid === t) && !Object.values(s.cities).some(x => x !== C && (x.tavern || []).some(o => o.tid === t)));
   if (s.units.length && free.length && Math.random() < WANDER_CHANCE) {
-    const home = free.filter(t => UNITS[t].nation === C.owner);
-    const tid = home.length && Math.random() < 0.5 ? pick(home) : pick(free);
-    C.tavern.push({ tid, lv: hireLevel(s), wander: true });
+    const home = free.filter(t => UNITS[t].nation === C.owner);   // 떠돌이 장수도 그 나라 사람만
+    if (home.length) C.tavern.push({ tid: pick(home), lv: hireLevel(s), wander: true });
   }
   C.tavernDay = s.day;
 }
