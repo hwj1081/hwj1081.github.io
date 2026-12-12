@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>천상 — 무대형 전투 시험</title>
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0b0806;color:#f1e6cc;font-family:serif;overflow:hidden}
+#st{position:relative;max-width:520px;height:100%;margin:0 auto;overflow:hidden}
+#bg{position:absolute;inset:-4%;background:url(../assets/cities/hanyang.webp) center/cover;filter:brightness(.45) saturate(.7) blur(1px);transform:scale(1.05);transition:transform .35s}
+#st::after{content:"";position:absolute;inset:0;background:linear-gradient(#0b080699,transparent 30%,transparent 55%,#0b0806 92%);pointer-events:none}
+.u{position:absolute;width:34%;aspect-ratio:2/3;transition:transform .28s cubic-bezier(.3,1.4,.5,1),filter .3s,opacity .5s;z-index:2}
+.u .p{position:absolute;inset:0;background:center/cover;-webkit-mask-image:radial-gradient(ellipse 48% 50% at 50% 46%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 48% 50% at 50% 46%,#000 55%,transparent 100%)}
+.u.e .p{transform:scaleX(-1)}
+.u .nm{position:absolute;left:10%;right:10%;bottom:2%;text-align:center;font-size:12px;text-shadow:0 1px 3px #000}
+.u .hp{height:4px;background:#000a;border-radius:2px;margin-top:3px;overflow:hidden}.u .hp i{display:block;height:100%;background:#7fb069;transition:width .3s}.u.e .hp i{background:#c0453a}
+.u.back{filter:brightness(.7) blur(.5px);z-index:1}.u.dead{opacity:0;transform:translateY(20px) scale(.9)!important}
+.u.boss{width:46%}
+.hit{animation:hit .3s}@keyframes hit{0%,100%{filter:none}30%{filter:brightness(2.5) sepia(1) hue-rotate(-30deg)}}
+.dmg{position:absolute;z-index:9;font:900 30px serif;color:#fff;-webkit-text-stroke:1.5px #8b1a1a;animation:dmg .9s forwards;pointer-events:none}
+.dmg.big{font-size:44px;color:#f1cf7a}
+@keyframes dmg{0%{transform:translate(-50%,0) scale(.5);opacity:0}20%{transform:translate(-50%,-20px) scale(1.2);opacity:1}100%{transform:translate(-50%,-70px);opacity:0}}
+.ink{position:absolute;z-index:8;width:150px;height:150px;margin:-75px 0 0 -75px;background:radial-gradient(circle,#000 0 18%,transparent 19%),radial-gradient(circle at 70% 30%,#000 0 9%,transparent 10%),radial-gradient(circle at 25% 72%,#000 0 7%,transparent 8%),radial-gradient(circle at 80% 75%,#000 0 5%,transparent 6%);animation:ink .6s forwards;pointer-events:none}
+@keyframes ink{0%{transform:scale(.2);opacity:.95}60%{opacity:.8}100%{transform:scale(1.3);opacity:0}}
+.slash{position:absolute;z-index:8;width:220px;height:8px;margin-left:-110px;background:linear-gradient(90deg,transparent,#fff,#f1cf7a,transparent);border-radius:50%;transform:rotate(-30deg) scaleX(0);animation:sl .3s forwards;box-shadow:0 0 18px #f1cf7a}
+@keyframes sl{60%{transform:rotate(-30deg) scaleX(1);opacity:1}100%{transform:rotate(-30deg) scaleX(1.1);opacity:0}}
+#cut{position:absolute;left:0;right:0;top:40%;z-index:10;text-align:center;font:900 52px serif;letter-spacing:.2em;color:#f1e6cc;text-shadow:0 0 20px #000,0 0 6px #8b1a1a;background:linear-gradient(90deg,transparent,#000c 20%,#000c 80%,transparent);padding:10px 0;opacity:0;transform:translateX(60%)}
+#cut.on{animation:cut 1.2s forwards}@keyframes cut{15%{opacity:1;transform:none}80%{opacity:1;transform:translateX(-5%)}100%{opacity:0;transform:translateX(-60%)}}
+.shake{animation:sh .35s}@keyframes sh{20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,3px)}80%{transform:translate(3px,-2px)}}
+#top{position:absolute;top:10px;left:12px;right:12px;z-index:11;display:flex;justify-content:space-between;font-size:14px;text-shadow:0 1px 3px #000}
+#top a{color:#f1cf7a}
+#note{position:absolute;bottom:14px;left:12px;right:12px;z-index:11;text-align:center;font-size:12px;color:#cbb994}
+</style></head><body>
+<div id="st"><div id="bg"></div>
+<div id="top"><b>관악산 범골 · 시험 화면</b><a href="../">게임으로</a></div>
+<div id="cut"></div>
+<div id="note">전투 계산 없이 보여 주기만 하는 시험 화면입니다 · 화면을 누르면 처음부터</div></div>
+<script>
+const P='../assets/portraits/';
+const A=[{k:'hero_m_sword',n:'주인공',x:4,y:46},{k:'joseon_archer',n:'조선 궁수',x:36,y:52,back:1},{k:'japan_spear',n:'창병',x:14,y:60}];
+const E=[{k:'fb_gwanak',n:'외눈 범',x:52,y:14,boss:1},{k:'wolf',n:'늑대',x:30,y:6,back:1},{k:'boar',n:'멧돼지',x:66,y:30}];
+const st=document.getElementById('st');let U=[];
+function mk(d,e){const el=document.createElement('div');el.className='u'+(e?' e':'')+(d.back?' back':'')+(d.boss?' boss':'');
+ el.style.left=d.x+'%';el.style.top=d.y+'%';el.innerHTML=`<div class="p" style="background-image:url(${P+d.k}.webp)"></div><div class="nm">${d.n}<div class="hp"><i style="width:100%"></i></div></div>`;
+ st.appendChild(el);return {...d,e,el,hp:100};}
+const sl=ms=>new Promise(r=>setTimeout(r,ms));
+function at(u){const r=u.el.getBoundingClientRect(),s=st.getBoundingClientRect();return [r.left-s.left+r.width/2,r.top-s.top+r.height*.4];}
+function fx(cls,x,y,txt){const d=document.createElement('div');d.className=cls;d.style.left=x+'px';d.style.top=y+'px';if(txt)d.textContent=txt;st.appendChild(d);setTimeout(()=>d.remove(),1000);}
+async function strike(a,t,dmg,big){
+ const [ax,ay]=at(a),[tx,ty]=at(t);
+ a.el.style.transform=`translate(${(tx-ax)*.6}px,${(ty-ay)*.6}px) scale(1.12)`;a.el.style.zIndex=5;await sl(220);
+ fx('slash',tx,ty);fx('ink',tx,ty);fx('dmg'+(big?' big':''),tx,ty-30,dmg);
+ t.el.classList.remove('hit');void t.el.offsetWidth;t.el.classList.add('hit');
+ t.el.style.transform=`translate(${(tx-ax)>0?14:-14}px,${(ty-ay)>0?10:-10}px)`;
+ if(big){st.classList.remove('shake');void st.offsetWidth;st.classList.add('shake');}
+ t.hp=Math.max(0,t.hp-dmg/ (t.boss?6:1.6));t.el.querySelector('.hp i').style.width=t.hp+'%';
+ await sl(200);a.el.style.transform='';a.el.style.zIndex='';t.el.style.transform='';
+ if(t.hp<=0)t.el.classList.add('dead');await sl(380);}
+async function skill(a,t,name){
+ const c=document.getElementById('cut');c.textContent=name;c.classList.remove('on');void c.offsetWidth;c.classList.add('on');
+ document.getElementById('bg').style.transform='scale(1.15)';await sl(900);
+ await strike(a,t,412,1);document.getElementById('bg').style.transform='';}
+async function run(){
+ U.forEach(u=>u.el.remove());U=[...A.map(d=>mk(d)),...E.map(d=>mk(d,1))];
+ const [h,ar,sp,b,w,bo]=U;await sl(600);
+ await strike(h,w,98);await strike(b,sp,74);await strike(ar,w,88);await strike(bo,h,61);
+ await strike(sp,bo,105);await skill(h,b,'일섬');await strike(b,h,140,1);await strike(ar,b,96);await skill(sp,b,'돌격');
+ await strike(h,bo,120);}
+st.onclick=e=>{if(e.target.tagName!=='A')run();};run();
+</script></body></html>
