@@ -22,10 +22,10 @@
 .u .sh{position:absolute;left:12%;right:12%;bottom:-5%;height:12%;border-radius:50%;background:radial-gradient(#000c,transparent 70%);z-index:-1}
 .u.e .p{transform:scaleX(-1)}.u.e .p.top,.u.e .p.mid{animation-name:breathE}.u.e .p.lo{animation-name:clothE}
 @keyframes breathE{0%,100%{transform:scaleX(-1)}50%{transform:scale(-1.012,1.022)}}@keyframes clothE{0%,50%,100%{transform:scaleX(-1)}25%{transform:scaleX(-1) skewX(1.6deg)}75%{transform:scaleX(-1) skewX(-1.6deg)}}
-.u .hb{position:absolute;left:8%;right:8%;bottom:-2px;text-align:center;font-size:11px;line-height:1.1;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap}
-.u .hb s{text-decoration:none;color:#f1cf7a;font-size:10px;margin-right:2px}
-.u .hb i{display:block;height:4px;margin-top:2px;background:#000a;border-radius:2px;overflow:hidden}.u .hb i b{display:block;height:100%;background:#7fb069;transition:width .25s}
-.u.e .hb i b{background:#c0453a}.u .hb u{display:block;height:3px;margin-top:1px;background:#000a;border-radius:2px;overflow:hidden}.u .hb u b{display:block;height:100%;background:#f1cf7a;transition:width .25s}
+#units{position:absolute;inset:0;z-index:1}#hbs{position:absolute;inset:0;pointer-events:none;z-index:15}.hb{position:absolute;transform:translate(-50%,2px);text-align:center;font-size:11px;line-height:1.1;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap}
+.hb s{text-decoration:none;color:#f1cf7a;font-size:10px;margin-right:2px}
+.hb{text-align:center;font-size:11px;line-height:1.1;text-shadow:0 1px 3px #000;white-space:nowrap;transition:opacity .5s;padding:1px 4px 2px;border-radius:5px;background:rgba(11,8,6,.55)}.hb i{display:block;height:5px;margin-top:2px;background:#000a;border-radius:2px;overflow:hidden}.hb i b{display:block;height:100%;background:#7fb069;transition:width .25s}
+.hb.e i b{background:#c0453a}.hb u{display:block;height:3px;margin-top:1px;background:#000a;border-radius:2px;overflow:hidden}.hb u b{display:block;height:100%;background:#f1cf7a;transition:width .25s}
 .u.ready .bd::after{content:"필살";position:absolute;left:50%;top:6%;transform:translateX(-50%);font:800 11px sans-serif;background:#f1cf7a;color:#1a120a;padding:1px 6px;border-radius:4px;box-shadow:0 0 12px #f1cf7a;animation:rd 1s infinite}
 .u.ready .p{filter:drop-shadow(0 0 8px rgba(241,207,122,.9))}@keyframes rd{50%{opacity:.6}}
 .u.hit .p{filter:brightness(2.4) sepia(1) hue-rotate(-25deg)}
@@ -59,7 +59,7 @@
 #note{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 60px);left:0;right:0;text-align:center;font-size:11px;color:#a8977a;z-index:45;text-shadow:0 1px 2px #000}
 </style></head><body>
 <div id="st">
- <div id="cam"><div id="bg" class="lay"></div><div id="mist" class="lay"></div><div id="floor"></div><div id="units"></div><div id="fx"></div></div>
+ <div id="cam"><div id="bg" class="lay"></div><div id="mist" class="lay"></div><div id="floor"></div><div id="units"></div><div id="hbs"></div><div id="fx"></div></div>
  <div id="vig"></div>
  <div id="top"><select id="hunt"></select><button id="go">싸우기</button><button id="boss">우두머리</button><a href="../">게임</a></div>
  <div id="ttl"></div>
@@ -110,15 +110,17 @@ function layout(b) {
   const aF = b.allies.filter(f => f.row !== 'b'), aB = b.allies.filter(f => f.row === 'b');
   place(aF, 68, 1); place(aB, 84, 1.06);
   for (const f of b.enemies) if (f.boss && b.enemies.length <= 3) { pos[f.id].sc = 1.25; }
-  const box = $('#units'); box.innerHTML = '';
+  const box = $('#units'); box.innerHTML = ''; $('#hbs').innerHTML = '';
   for (const f of [...b.enemies, ...b.allies]) {
     const p = pos[f.id], url = ptURL(f), d = document.createElement('div');
     d.className = 'u ' + (f.side === 'e' ? 'e' : 'a') + (f.boss ? ' boss' : '');
     d.style.cssText = `left:${p.x}%;top:${p.y}%;width:${base * p.sc}px;z-index:${Math.round(p.y)}`;
     const bgi = url ? `background-image:url(${url})` : 'background:#3a2a1a';
     const dl = `animation-delay:-${rnd(0, 3).toFixed(2)}s`;
-    d.innerHTML = `<div class="bd"><div class="sh"></div><div class="p top" style="${bgi};${dl}"></div><div class="p mid" style="${bgi};${dl}"></div><div class="p lo" style="${bgi};${dl}"></div></div>
-      <div class="hb"><s>Lv${Math.round(f.lv || 1)}</s>${f.name}<i><b style="width:${f.hp / f.maxHp * 100}%"></b></i>${f.side === 'a' ? '<u><b style="width:0"></b></u>' : ''}</div>`;
+    d.innerHTML = `<div class="bd"><div class="sh"></div><div class="p top" style="${bgi};${dl}"></div><div class="p mid" style="${bgi};${dl}"></div><div class="p lo" style="${bgi};${dl}"></div></div>`;
+    const hb = document.createElement('div'); hb.className = 'hb' + (f.side === 'e' ? ' e' : ''); hb.style.cssText = `left:${p.x}%;top:${p.y}%;width:${Math.max(64, base * p.sc * .8)}px`;
+    hb.innerHTML = `<s>Lv${Math.round(f.lv || 1)}</s>${f.name}<i><b style="width:${f.hp / f.maxHp * 100}%"></b></i>${f.side === 'a' ? '<u><b style="width:0"></b></u>' : ''}`;
+    $('#hbs').appendChild(hb); d._hb = hb;
     d.onclick = () => { if (B && !B.over && canSkill(f) && f.side === 'a') handle(useSkill(B, f.id)); };
     box.appendChild(d); els[f.id] = d;
   }
@@ -157,7 +159,7 @@ function lunge(id, to, far) { const el = els[id]?.querySelector('.bd'); if (!el)
 function knock(id, from) { const el = els[id]?.querySelector('.bd'); if (!el) return; const [x1, y1] = at(from), [x2, y2] = at(id); const a = Math.atan2(y2 - y1, x2 - x1);
   el.animate([{ transform: 'none' }, { transform: `translate(${Math.cos(a) * 12}px,${Math.sin(a) * 8}px) rotate(${Math.cos(a) * 4}deg)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
   els[id].classList.add('hit'); setTimeout(() => els[id]?.classList.remove('hit'), 110); }
-function hp(f) { const e = els[f.id]; if (!e) return; e.querySelector('.hb i b').style.width = Math.max(0, f.hp / f.maxHp * 100) + '%'; const u = e.querySelector('.hb u b'); if (u) u.style.width = Math.min(100, f.sp) + '%'; e.classList.toggle('ready', f.side === 'a' && canSkill(f)); }
+function hp(f) { const e = els[f.id]; if (!e) return; e._hb.querySelector('i b').style.width = Math.max(0, f.hp / f.maxHp * 100) + '%'; const u = e._hb.querySelector('u b'); if (u) u.style.width = Math.min(100, f.sp) + '%'; e.classList.toggle('ready', f.side === 'a' && canSkill(f)); }
 const byId = id => B.allies.find(f => f.id === id) || B.enemies.find(f => f.id === id);
 
 // ── 전투 사건 그리기 ──
@@ -185,7 +187,7 @@ function handle(evs) {
       const c = document.createElement('div'); c.className = 'cut ' + (f.side === 'a' ? 'a' : 'e'); c.innerHTML = `<div class="pt" style="background-image:url(${ptURL(f)})"></div><b>${e.name}</b>`;
       $('#st').appendChild(c); setTimeout(() => c.remove(), 1300);
       const [x, y] = at(e.id); focus(x, y, 1.22, 900); stop = .35;
-    } else if (e.type === 'die' && f) { const [x, y] = at(e.id); inkBurst(x, y, 24, '#0a0705', 1.6); els[e.id]?.classList.add('dead'); if (f.boss) { stop = .5; shake(); focus(x, y, 1.18, 1100); } }
+    } else if (e.type === 'die' && f) { const [x, y] = at(e.id); inkBurst(x, y, 24, '#0a0705', 1.6); els[e.id]?.classList.add('dead'); if (els[e.id]?._hb) els[e.id]._hb.style.opacity = 0; if (f.boss) { stop = .5; shake(); focus(x, y, 1.18, 1100); } }
     else if (e.type === 'heal' && f) { num(e.id, '+' + e.amt, 'heal'); hp(f); const [x, y] = at(e.id); inkBurst(x, y, 8, '#9fe08a', .6); }
     else if (e.type === 'dot' && f) { num(e.id, e.dmg, ''); hp(f); }
     else if (e.type === 'tag' && f) num(e.id, e.text, 'tag');
