@@ -715,7 +715,9 @@ export const WANDER_MIN_LV = 80;
 export const WANDER_PRICE_X = 10;
 // 새 시대: 떠돌이 장수·견문 장수는 얻기 어려운 만큼 기본 체력·공격·방어 +10%
 export const RARE_BOOST = 1.1;
-for (const t of [...WANDERERS, ...EX_TIDS]) for (const k of ['hp', 'atk', 'def']) UNITS[t][k] = Math.round(UNITS[t][k] * RARE_BOOST);
+// 견문 장수는 바탕이 조금 낮아 떠돌이 장수와 비슷해지도록 EX_BOOST를 더 얹는다
+export const EX_BOOST = 1.06;
+for (const t of [...WANDERERS, ...EX_TIDS]) for (const k of ['hp', 'atk', 'def']) UNITS[t][k] = Math.round(UNITS[t][k] * RARE_BOOST * (EX_TIDS.includes(t) ? EX_BOOST : 1));
 
 // 적. fam: thief 도적 / pirate 해적 / beast 짐승 / yokai 요괴
 // ab(특수 능력): flee 도주(체력이 적으면 달아남), poison 독(맞으면 잠시 체력이 깎임), regen 재생(차례마다 회복),
