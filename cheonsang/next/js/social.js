@@ -80,7 +80,7 @@ async function send(m) {
   if (now - lastPost < 1500) { toast('조금 천천히.'); return false; }
   lastPost = now;
   const me = K.me();
-  await K.fb.dbSet(K.fb.dbPush(P('chat')), { u: K.uid, n: me.name, c: me.crest, t: now, ...m }).catch(() => toast('보내지 못했다.'));
+  await K.fb.dbSet(K.fb.dbPush(P('chat')), { u: K.uid, n: me.name, c: me.crest, ...(me.lux ? { l: me.lux } : {}), t: now, ...m }).catch(() => toast('보내지 못했다.'));
   return true;
 }
 export async function say(text) { const x = clip(text); if (!x) return; if (await send({ x, k: 'say' })) { draft = ''; const i = $('#chatin'); if (i) i.value = ''; } }
@@ -90,7 +90,7 @@ export function news(text) {
   if (!K || Date.now() - lastNews < 60000) return;
   lastNews = Date.now();
   const me = K.me();
-  K.fb.dbSet(K.fb.dbPush(P('chat')), { u: K.uid, n: me.name, c: me.crest, t: Date.now(), x: clip(text, 100), k: 'news' }).catch(() => {});
+  K.fb.dbSet(K.fb.dbPush(P('chat')), { u: K.uid, n: me.name, c: me.crest, ...(me.lux ? { l: me.lux } : {}), t: Date.now(), x: clip(text, 100), k: 'news' }).catch(() => {});
 }
 export async function whisper(uid, name) {
   if (!K || uid === K.uid) return;
@@ -131,10 +131,11 @@ export const onlineList = () => {
 export const badge = () => unread + dmUnread;
 export const dot = uid => isOnline(uid) ? '<b class="ondot" title="접속 중">●</b>' : '';
 
+const lt = m => m.l ? ` <span class="luxt">${esc(String(m.l).slice(0, 12))}</span>` : '';
 function line(m) {
   const mine = m.u === K?.uid;
-  if (m.k === 'news') return `<div class="cm news"><small>${hhmm(m.t)}</small> <span class="nw">소식</span> <b>${esc(m.n)}</b> ${esc(m.x)}</div>`;
-  const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c, false, m.u)}<b>${esc(m.n)}</b></button>`;
+  if (m.k === 'news') return `<div class="cm news"><small>${hhmm(m.t)}</small> <span class="nw">소식</span> <b>${esc(m.n)}</b>${lt(m)} ${esc(m.x)}</div>`;
+  const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c, false, m.u)}<b>${esc(m.n)}</b>${lt(m)}</button>`;
   if (m.k === 'sig') return `<div class="cm sig ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} <span class="sg">${esc(m.i || '')}</span> ${esc(m.x)}${K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}">✕</button>` : ''}</div>`;
   if (m.k === 'dm') return `<div class="cm dm"><small>${hhmm(m.t)}</small> <span class="nw">귓속말</span> ${m.to ? `→ <b>${esc(m.to)}</b>` : who} ${esc(m.x)}</div>`;
   const del = K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}" title="지우기">✕</button>` : '';

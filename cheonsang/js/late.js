@@ -470,3 +470,103 @@ E.HOOK.route = (s, r) => {
 };
 // 본거지 여관은 공짜
 export const freeInn = s => atBase(s) && bLv(s, 'inn') > 0;
+
+// ======================= 진귀각: 희귀품 상점·주간 경매·사치 칭호 (새 시대: 후반 돈 쓸 곳) =======================
+// 힘과는 상관없는 꾸밈(문장 테·무늬·바탕색·칭호)이 대부분이고, 재료 묶음이 주마다 조금 나온다. 유지비는 없다.
+// 여기서 쓴 돈(경매 낙찰 포함)은 s.lux.spent에 쌓이고, 단계마다 칭호가 열린다.
+export const LUX = {
+  open: 60,        // 주인공 Lv
+  shelf: 5,        // 한 주에 진열되는 꾸밈 수
+  lots: 2,         // 한 주에 나오는 재료 묶음 수 (묶음마다 한 주에 한 번)
+  aucLots: 3,      // 한 주 경매 물건 수
+  aucStep: 0.05,   // 경매: 지금 값보다 5% 넘게 불러야 한다
+  newsAt: 1000000, // 이 값 넘게 사면 세상 소식에 알린다
+  tiers: [[1e6, '부상(富商)'], [3e6, '호상(豪商)'], [1e7, '대상(大商)'], [3e7, '만금상(萬金商)'], [1e8, '천하거부(天下巨富)']],
+};
+// kind: fr 문장 테(key) · pt 무늬(key) · co 바탕색(c) · ti 칭호. auc: 경매에만 나오는 것(start 시작값)
+export const LUX_ITEMS = {
+  fr_silk:  { kind: 'fr', key: 'sk', name: '비단 테', cost: 300000 },
+  fr_nacre: { kind: 'fr', key: 'na', name: '자개 테', cost: 800000 },
+  fr_cloi:  { kind: 'fr', key: 'cl', name: '칠보 테', cost: 2000000 },
+  fr_brocade: { kind: 'fr', key: 'gr', name: '금란 테', cost: 5000000 },
+  pt_cloud: { kind: 'pt', key: 'cd', name: '구름 무늬', cost: 400000 },
+  pt_lotus: { kind: 'pt', key: 'lo', name: '보상화 무늬', cost: 1000000 },
+  pt_thunder: { kind: 'pt', key: 'th', name: '번개 무늬', cost: 700000 },
+  co_jade:  { kind: 'co', c: 'linear-gradient(135deg,#9fd9b8,#2f7a5a)', name: '비취', cost: 600000 },
+  co_coral: { kind: 'co', c: 'linear-gradient(135deg,#f2a08a,#a8352a)', name: '산호', cost: 600000 },
+  co_ink:   { kind: 'co', c: 'linear-gradient(135deg,#4a4a58,#0e0e14)', name: '칠흑', cost: 1000000 },
+  co_pearl: { kind: 'co', c: 'linear-gradient(135deg,#f6f1e6,#a89c88)', name: '진주', cost: 1500000 },
+  ti_silk:  { kind: 'ti', name: '비단길 나그네', cost: 800000 },
+  ti_moon:  { kind: 'ti', name: '달빛 상인', cost: 1200000 },
+  ti_spice: { kind: 'ti', name: '향료의 주인', cost: 1500000 },
+  ti_jade:  { kind: 'ti', name: '옥을 품은 이', cost: 2500000 },
+  ti_sea:   { kind: 'ti', name: '바다의 큰손', cost: 3000000 },
+  // 경매 전용
+  fr_dragon:  { kind: 'fr', key: 'dr', name: '쌍룡 테', start: 3000000, auc: 1 },
+  fr_phoenix: { kind: 'fr', key: 'ph', name: '봉황 테', start: 3000000, auc: 1 },
+  pt_galaxy:  { kind: 'pt', key: 'gx', name: '은하 무늬', start: 2500000, auc: 1 },
+  co_rainbow: { kind: 'co', c: 'linear-gradient(135deg,#7ad0c8,#8a6ad0 50%,#e0a0c0)', name: '오색', start: 2000000, auc: 1 },
+  co_crimson: { kind: 'co', c: 'linear-gradient(135deg,#e04848,#5a0a14)', name: '진홍', start: 2000000, auc: 1 },
+  ti_hammer:  { kind: 'ti', name: '경매장의 맹주', start: 2000000, auc: 1 },
+  ti_gold:    { kind: 'ti', name: '천금 한 수', start: 1500000, auc: 1 },
+  ti_eye:     { kind: 'ti', name: '값을 매기는 눈', start: 1500000, auc: 1 },
+};
+export const LUX_LOTS = {
+  spirit: { m: 'spirit', n: 10, cost: 250000 },
+  star:   { m: 'star', n: 3, cost: 600000 },
+  dragon: { m: 'dragon', n: 1, cost: 1500000 },
+};
+export const luxOpen = s => heroLv(s) >= LUX.open;
+export function luxEnsure(s) { return (s.lux ??= { spent: 0, own: {}, wk: null, ttl: 'auto' }); }
+// 주마다 같은 진열 (모두에게 같다): 주 번호로 섞는다
+const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const luxShelf = (w = realWeek()) => shuffle(Object.keys(LUX_ITEMS).filter(k => !LUX_ITEMS[k].auc), seeded(w + 101)).slice(0, LUX.shelf);
+export const luxLots = (w = realWeek()) => shuffle(Object.keys(LUX_LOTS), seeded(w + 202)).slice(0, LUX.lots);
+export const aucLots = (w = realWeek()) => shuffle(Object.keys(LUX_ITEMS).filter(k => LUX_ITEMS[k].auc), seeded(w + 303)).slice(0, LUX.aucLots);
+const luxWk = s => { const X = luxEnsure(s), w = realWeek(); if (X.wk?.k !== w) X.wk = { k: w, got: {} }; return X.wk; };
+export const lotBought = (s, k) => !!luxWk(s).got[k];
+export const luxTier = s => { const v = s.lux?.spent || 0; let t = -1; LUX.tiers.forEach(([n], i) => { if (v >= n) t = i; }); return t; };
+// 고를 수 있는 칭호: 'auto'(쓴 돈 단계) · 'tN'(지난 단계) · 꾸밈 칭호 id · ''(안 보이기)
+export function luxTitles(s) {
+  const X = luxEnsure(s), t = luxTier(s), out = [];
+  for (let i = 0; i <= t; i++) out.push({ k: 't' + i, name: LUX.tiers[i][1] });
+  for (const k of Object.keys(X.own)) if (LUX_ITEMS[k]?.kind === 'ti') out.push({ k, name: LUX_ITEMS[k].name });
+  return out;
+}
+export function luxTitle(s) {
+  const X = s?.lux; if (!X) return '';
+  const k = X.ttl ?? 'auto';
+  if (k === '') return '';
+  if (k === 'auto') { const t = luxTier(s); return t >= 0 ? LUX.tiers[t][1] : ''; }
+  if (k[0] === 't' && LUX.tiers[+k.slice(1)] && luxTier(s) >= +k.slice(1)) return LUX.tiers[+k.slice(1)][1];
+  return X.own[k] && LUX_ITEMS[k]?.kind === 'ti' ? LUX_ITEMS[k].name : '';
+}
+export function setLuxTitle(s, k) { luxEnsure(s).ttl = k; }
+// 돈을 쓰고 단계가 오르면 그 칭호 이름을 돌려준다
+export function luxSpend(s, n) {
+  const X = luxEnsure(s), t0 = luxTier(s);
+  X.spent = (X.spent || 0) + n;
+  const t = luxTier(s);
+  if (t > t0) { E.log(s, `[진귀각] 쓴 돈이 ${won(LUX.tiers[t][0])}을 넘어 칭호 「${LUX.tiers[t][1]}」을(를) 얻었다.`); return LUX.tiers[t][1]; }
+  return null;
+}
+export function buyLux(s, k) {
+  const X = luxEnsure(s), it = LUX_ITEMS[k];
+  if (!luxOpen(s)) return `주인공 Lv${LUX.open}부터 열린다`;
+  if (!it || it.auc || !luxShelf().includes(k)) return '이번 주에는 진열되지 않은 물건입니다';
+  if (X.own[k]) return '이미 가지고 있습니다';
+  if (s.player.gold < it.cost) return '돈이 모자랍니다';
+  s.player.gold -= it.cost; X.own[k] = 1; luxSpend(s, it.cost);
+  E.log(s, `[진귀각] 「${it.name}」을(를) ${won(it.cost)}에 샀다.`);
+  return null;
+}
+export function buyLot(s, k) {
+  const L = LUX_LOTS[k];
+  if (!luxOpen(s)) return `주인공 Lv${LUX.open}부터 열린다`;
+  if (!L || !luxLots().includes(k)) return '이번 주에는 나오지 않은 묶음입니다';
+  if (lotBought(s, k)) return '이번 주에는 이미 샀습니다 (월요일에 새로 들어온다)';
+  if (s.player.gold < L.cost) return '돈이 모자랍니다';
+  s.player.gold -= L.cost; luxWk(s).got[k] = 1; addMat(s, L.m, L.n); luxSpend(s, L.cost);
+  E.log(s, `[진귀각] 재료 묶음을 ${won(L.cost)}에 샀다.`);
+  return null;
+}

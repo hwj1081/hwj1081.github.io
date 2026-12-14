@@ -1651,3 +1651,21 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .mem.tax { grid-template-columns: 1fr auto; }
 .prow.stale { opacity: .6; }
 .cart .taxbtn { padding: 2px 8px; font-size: 12px; }
+/* 진귀각: 사치 칭호·희귀품 상점·주간 경매 */
+.luxt { display: inline-block; font-size: 11px; line-height: 1.2; padding: 1px 6px; border-radius: 8px; color: #f6e2a8; background: linear-gradient(135deg, rgba(150,110,40,.55), rgba(90,60,20,.55)); border: 1px solid rgba(241,207,122,.45); vertical-align: middle; font-weight: 600; white-space: nowrap; }
+.luxrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
+.luxrow:first-of-type { border-top: 0; }
+.lxpv { min-width: 34px; display: inline-flex; justify-content: center; }
+.lxpv .mi { font-size: 20px; color: var(--gold, #c9a23a); font-family: serif; }
+.card.lockc { opacity: .75; }
+.crw.fr-sk { filter: drop-shadow(0 0 1px #f0c8d8) drop-shadow(0 0 1px #b86a8a) drop-shadow(0 0 2px rgba(240,180,210,.45)); }
+.crw.fr-na { filter: drop-shadow(0 0 1px #d8f0f0) drop-shadow(0 0 1px #8ab8d8) drop-shadow(0 0 1px #d8b8f0) drop-shadow(0 0 3px rgba(200,230,255,.55)); }
+.crw.fr-cl { filter: drop-shadow(0 0 1px #6ac0e0) drop-shadow(0 0 1px #e06a6a) drop-shadow(0 0 1px #f1cf7a) drop-shadow(0 0 3px rgba(106,192,224,.5)); }
+.crw.fr-gr { filter: drop-shadow(0 0 1.2px #ffe9a0) drop-shadow(0 0 1.2px #b8862f) drop-shadow(0 0 1px #ffe9a0) drop-shadow(0 0 6px rgba(255,220,120,.7)); }
+.crw.fr-dr { filter: drop-shadow(0 0 1px #9fe0c0) drop-shadow(0 0 1.2px #f1cf7a) drop-shadow(0 0 1px #2f7a5a) drop-shadow(0 0 6px rgba(120,230,170,.6)); animation: luxpulse 2.6s ease-in-out infinite; }
+.crw.fr-ph { filter: drop-shadow(0 0 1px #ffd080) drop-shadow(0 0 1.2px #e04828) drop-shadow(0 0 1px #ffd080) drop-shadow(0 0 6px rgba(255,120,60,.65)); animation: luxpulse 2.6s ease-in-out infinite; }
+@keyframes luxpulse { 50% { transform: scale(1.06); } }
+.crest.pt-cd { --pat: radial-gradient(circle at 30% 60%, rgba(255,255,255,.22) 0 3px, transparent 3.5px), radial-gradient(circle at 70% 40%, rgba(255,255,255,.18) 0 4px, transparent 4.5px) 0 0 / 12px 10px; }
+.crest.pt-lo { --pat: radial-gradient(circle, rgba(255,240,200,.28) 0 1.5px, transparent 2px 4px, rgba(255,240,200,.18) 4px 5px, transparent 5.5px) 0 0 / 11px 11px; }
+.crest.pt-th { --pat: repeating-linear-gradient(90deg, rgba(255,255,255,.2) 0 1.5px, transparent 1.5px 5px), repeating-linear-gradient(0deg, rgba(255,255,255,.2) 0 1.5px, transparent 1.5px 5px); }
+.crest.pt-gx { --pat: radial-gradient(circle at 20% 30%, #fff 0 .8px, transparent 1.2px), radial-gradient(circle at 70% 70%, rgba(255,255,255,.9) 0 .7px, transparent 1px), radial-gradient(circle at 55% 20%, rgba(200,220,255,.9) 0 .6px, transparent 1px), linear-gradient(120deg, transparent 30%, rgba(180,160,255,.35) 50%, transparent 70%); }

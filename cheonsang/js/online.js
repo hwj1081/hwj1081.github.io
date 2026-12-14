@@ -11,7 +11,7 @@ import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
 import * as SG from './siege.js';
-import { giveMythGear, DECO } from './late.js';
+import { giveMythGear, DECO, LUX, LUX_ITEMS, luxOpen, luxEnsure, luxSpend, luxTitle, aucLots, realWeek } from './late.js';
 import * as ST from './story.js';
 import * as AD from './admin.js';
 
@@ -307,7 +307,7 @@ function profileOf(s) {
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
     top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
-    city: P.city, at: Date.now(), grade: gradeOf(s).name,
+    city: P.city, at: Date.now(), grade: gradeOf(s).name, lux: luxTitle(s),
     ...battleInfo(s),
     mk: mkOut(), inv: s.invest || {}, invAt: s.investAt || {}, trail: (s.trail || []).filter(x => Date.now() - x.t < 2 * DAY), wk: s.wk ? { k: s.wk.k, gain: Math.round(E.assets(s)) - s.wk.a } : null, wkPrev: s.wkPrev || null, since: (s.online ??= {}).since ??= Date.now(),
     ds: s.dsnap, inq: s.online.inq || null,
@@ -930,6 +930,8 @@ const UNLOCK = {
   tok:     { text: '인장 상점에서 사기', need: s => !!s?.player?.crestUnlock?.tok },
   admin:   { text: '관리자 전용', need: () => isAdmin(), admin: true },
 };
+// 진귀각(희귀품 상점·주간 경매)에서 얻는 꾸밈
+for (const [k, it] of Object.entries(LUX_ITEMS)) UNLOCK['lx_' + k] = { text: it.auc ? '주간 경매에서 낙찰' : '진귀각에서 사기', need: s => !!s?.lux?.own?.[k] };
 export const CREST_SHAPES = { sq: { name: '네모' }, ci: { name: '원' }, sh: { name: '방패' }, oc: { name: '팔각' }, di: { name: '마름모' }, fa: { name: '부채' },
   st: { name: '별', lock: 'season' }, se: { name: '옥새', lock: 'admin' } };
 export const CREST_PATTERNS = { no: { name: '민무늬' }, ri: { name: '겹테' }, sl: { name: '빗살' }, wa: { name: '물결' }, ch: { name: '바둑' },
@@ -937,6 +939,11 @@ export const CREST_PATTERNS = { no: { name: '민무늬' }, ri: { name: '겹테' 
 export const CREST_TEXT = { w: { name: '흰 글자' }, k: { name: '먹 글자' }, g: { name: '금 글자', lock: 'ach10' } };
 export const CREST_FRAMES = { no: { name: '테 없음' }, si: { name: '은테', lock: 'ach5' }, go: { name: '금테', lock: 'ach20' }, ja: { name: '옥테', lock: 'raid' }, al: { name: '동맹 테', lock: 'tok' }, sg: { name: '성곽 테', lock: 'siege' }, ro: { name: '어보 테', lock: 'admin' } };
 const SPECIAL_COLORS = [{ c: 'linear-gradient(135deg,#f1d27a,#b8862f)', lock: 'top3', name: '황금' }, { c: 'linear-gradient(135deg,#5a2a7a,#c9a23a)', lock: 'admin', name: '자금(紫金)' }];
+for (const [k, it] of Object.entries(LUX_ITEMS)) {
+  if (it.kind === 'fr') CREST_FRAMES[it.key] = { name: it.name, lock: 'lx_' + k };
+  else if (it.kind === 'pt') CREST_PATTERNS[it.key] = { name: it.name, lock: 'lx_' + k };
+  else if (it.kind === 'co') SPECIAL_COLORS.push({ c: it.c, lock: 'lx_' + k, name: it.name });
+}
 
 const hashOf = t => [...String(t || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const firstChar = t => { const x = String(t || '').trim(); if (!x) return ''; try { return [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(x)][0].segment; } catch (e) { return [...x][0]; } };
@@ -958,7 +965,7 @@ export const crestHtml = (c, big, uid) => {
 const memberCrest = uid => { const m = members.find(x => x.uid === uid); return m?.crest ? crestHtml(m.crest, false, m.uid) : ''; };
 export function crestBanner(s) {
   if (!s) return '';
-  return `<div class="crest-banner">${crestHtml(crestOf(s), true)}<div class="sp"><b class="serif">${esc(s.player.name)} 상단</b><div class="dim2">${esc(FACTIONS[s.player.nation]?.name || '')} 출신 · 업적 ${ACH(s)}개${MEDALS(s).length ? ` · 시즌 메달 ${MEDALS(s).length}` : ''}</div></div><button class="sm" data-act="on-crest">문장</button></div>`;
+  return `<div class="crest-banner">${crestHtml(crestOf(s), true)}<div class="sp"><b class="serif">${esc(s.player.name)} 상단</b>${luxTitle(s) ? ` <span class="luxt">${esc(luxTitle(s))}</span>` : ''}<div class="dim2">${esc(FACTIONS[s.player.nation]?.name || '')} 출신 · 업적 ${ACH(s)}개${MEDALS(s).length ? ` · 시즌 메달 ${MEDALS(s).length}` : ''}</div></div><button class="sm" data-act="on-crest">문장</button></div>`;
 }
 // 클라우드 상태: off(로그인 안 함) · other(다른 계정 기록) · err(올리기 실패) · ok
 export function cloudState(s) {
@@ -1386,7 +1393,7 @@ export async function refresh(render = true) {
         myFlow = { f: { ...(sv.f || {}), ...late }, feed: feeds[0] || [] };
         if (Object.keys(late).length && cur?.owner === user.uid) pushProfile(cur).catch(() => {});   // 지난번에 못 올린 거래를 바로 알린다
       }
-      startMkTimer(read);
+      startMkTimer(read); setTimeout(aucSettle, 4000);
       const gs = TEST ? null : await fb.getDocs(fb.query(fb.collection(db, 'guilds', WORLD, 'gifts'), fb.where('to', '==', user.uid)));
       gifts = gs ? gs.docs.map(d => ({ id: d.id, ...d.data() })).filter(g => g.era === ERA).sort((a, b) => a.at - b.at) : [];
       await loadExp().catch(() => {});
@@ -1408,7 +1415,7 @@ async function startSocial() {
     if (SO.started() || (AD.maintOn?.() && !isAdmin())) return;   // 점검 중에는 접속 표시·대화를 켜지 않는다
     SO.start({
       fb, rtdb: getRtdb(), uid: user.uid, ctx: { ...ctx, badge: navBadge }, crestHtml,
-      me: () => { const S = ctx.getS(); return S ? { name: S.player.name, crest: crestOf(S), city: S.player.city, lv: Math.round(Math.max(...S.units.map(u => u.lv))) } : null; },
+      me: () => { const S = ctx.getS(); return S ? { name: S.player.name, crest: crestOf(S), lux: luxTitle(S), city: S.player.city, lv: Math.round(Math.max(...S.units.map(u => u.lv))) } : null; },
       joinRoom: id => joinRoom(id), roomId: () => roomId, isAdmin: () => isAdmin(), muteUntil: () => muteUntil(),
       onTokens: (n, why, kind) => { const S = ctx.getS(); if (S && addTokens(S, n, kind)) { E.save(S); toast(`인장 +${n} · ${why}`, 3500); } },
     });
@@ -1624,7 +1631,7 @@ async function loadSeason() {
 let mkTimer = null;
 function startMkTimer(read) {   // 동료 흐름·깃발: 2분마다 다시 읽는다
   clearInterval(mkTimer);
-  mkTimer = setInterval(async () => { if (!user || !guild || document.hidden) return; try { members = await read(); await loadOrders(); } catch (e) { /* */ } }, 120000);
+  mkTimer = setInterval(async () => { if (!user || !guild || document.hidden) return; try { members = await read(); await loadOrders(); } catch (e) { /* */ } aucSettle(); }, 120000);
 }
 function pendingFlow(local, server = {}) { const o = {}; for (const [k, x] of Object.entries(local)) if (!server[k] || x.t > server[k].t) o[k] = x; return o; }
 function startFlowTimer() {
@@ -1657,6 +1664,101 @@ E.HOOK.myth = (s, kind, name) => {
     toast(`천하 최초! 칭호 「${kind === 'unit' ? '천하 최초 신화' : '천하 최초 신물'}」`, 5000);
   }).catch(() => {});
 };
+// ---------- 진귀각 주간 경매 (새 시대: 후반 돈 쓸 곳) ----------
+// 세상 문서 raid/auc_<주>에 { lots: { 물건: { bid, uid, name, at } } }. 부른 값은 곧바로 내 돈에서 맡겨 두고(s.auc.held),
+// 남이 더 높게 부르면 내 화면이 맡긴 돈을 돌려받는다. 월요일이 지나면 가장 높게 부른 사람이 가져간다(낙찰은 세상 소식에).
+const aucRef = w => raidRef('auc_' + w);
+let auc = null, aucAt = 0, settling = false;
+const aucMin = (k, top) => top ? Math.ceil(top.bid * (1 + LUX.aucStep) / 1000) * 1000 : LUX_ITEMS[k].start;
+async function aucLoad() {
+  if (!db || !guild) return null;
+  const w = realWeek(); aucAt = Date.now();
+  try { const d = await fb.getDoc(aucRef(w)); auc = { w, lots: d.exists() ? d.data().lots || {} : {} }; } catch (e) { /* */ }
+  return auc;
+}
+export async function aucSettle() {
+  const S = ctx.getS(); if (!S?.auc || !user || !db || !guild || settling) return;
+  settling = true;
+  try {
+    const A = S.auc, done = A.w < realWeek();
+    const d = await fb.getDoc(aucRef(A.w)); const lots = d.exists() ? d.data().lots || {} : {};
+    let changed = false;
+    for (const [k, amt] of Object.entries(A.held || {})) {
+      const it = LUX_ITEMS[k], top = lots[k];
+      if (top?.uid !== user.uid) { S.player.gold += amt; delete A.held[k]; changed = true; toast(`경매 「${it?.name || k}」 — 더 높은 값이 나와 맡긴 ${won(amt)}을 돌려받았다.`, 4000); }
+      else if (done) {
+        delete A.held[k]; luxEnsure(S).own[k] = 1; changed = true;
+        const t = luxSpend(S, amt);
+        E.log(S, `[진귀각] 주간 경매에서 「${it.name}」을(를) ${won(amt)}에 낙찰받았다.`);
+        news(`주간 경매에서 「${it.name}」을(를) ${won(amt)}에 낙찰받았다!${t ? ` 칭호 「${t}」` : ''}`);
+        toast(`낙찰! 「${it.name}」 — ${it.kind === 'ti' ? '진귀각에서 칭호로 고를 수 있다' : '문장 고르기에서 쓸 수 있다'}`, 5000);
+      }
+    }
+    if (done && !Object.keys(A.held || {}).length) { delete S.auc; changed = true; }
+    if (changed) { E.save(S); ctx.full?.(); }
+  } catch (e) { /* */ }
+  settling = false;
+}
+// 진귀각 물건 미리보기: 문장에 씌워 보거나 칭호 글자
+export function luxPreview(S, it) {
+  if (it.kind === 'ti') return `<span class="luxt">${esc(it.name)}</span>`;
+  const c = crestOf(S);
+  return crestHtml(it.kind === 'fr' ? { ...c, f: it.key } : it.kind === 'pt' ? { ...c, p: it.key } : { ...c, c: it.c });
+}
+const KIND = { fr: '문장 테', pt: '문장 무늬', co: '문장 바탕색', ti: '칭호' };
+export const luxKind = it => KIND[it.kind] || '';
+export function aucHtml(S, rerender) {
+  if (!user || !guild) return '<div class="dim2">로그인하면 동료들과 주간 경매에 낄 수 있다.</div>';
+  const w = realWeek();
+  if (auc?.w !== w || Date.now() - aucAt > 30000) aucLoad().then(() => { aucSettle(); rerender?.(); });
+  else if (S.auc) aucSettle();
+  const lots = auc?.w === w ? auc.lots : null;
+  const left = ((w + 1) * 7 - 3) * 86400e3 - 9 * 3600e3 - Date.now();
+  const lt = left > 86400e3 ? `${Math.floor(left / 86400e3)}일 ${Math.floor(left % 86400e3 / 3600e3)}시간` : `${Math.max(0, Math.floor(left / 3600e3))}시간 ${Math.max(0, Math.floor(left % 3600e3 / 60e3))}분`;
+  const rows = aucLots(w).map(k => {
+    const it = LUX_ITEMS[k], top = lots?.[k], mine = top?.uid === user.uid, own = !!S.lux?.own?.[k];
+    return `<div class="luxrow"><span class="lxpv">${luxPreview(S, it)}</span><span class="sp"><b>${esc(it.name)}</b> <span class="dim2">${luxKind(it)}${own ? ' · 가지고 있음' : ''}</span>
+      <div class="stat">${!lots ? '불러오는 중…' : top ? `지금 <b class="gold">${won(top.bid)}</b> · ${mine ? '<b class="up">내가 가장 높다</b>' : esc(top.name)}` : `시작값 ${won(it.start)} · 아직 부른 사람 없음`}</div></span>
+      <button class="sm ${mine || own ? '' : 'pri'}" data-act="on-auc-bid" data-k="${k}" ${!lots || mine || own || !luxOpen(S) ? 'disabled' : ''}>${own ? '보유' : mine ? '최고가' : `${won(aucMin(k, top))}부터`}</button></div>`;
+  }).join('');
+  return `<div class="dim2">이번 주 경매 · 남은 시간 ${lt} · 월요일 0시에 가장 높게 부른 상단이 가져간다. 부른 값은 맡겨 두고, 더 높은 값이 나오면 돌려받는다.</div>${rows}`;
+}
+async function aucBid(k) {
+  const S = ctx.getS(), it = LUX_ITEMS[k], w = realWeek();
+  if (!S || !user || !guild || !it?.auc) return;
+  if (!luxOpen(S)) return toast(`주인공 Lv${LUX.open}부터 낄 수 있다.`);
+  if (!aucLots(w).includes(k)) return toast('이번 주 경매 물건이 아니다.');
+  if (S.lux?.own?.[k]) return toast('이미 가지고 있다.');
+  await aucSettle();
+  if (S.auc && S.auc.w !== w) return toast('지난주 경매를 정산하는 중이다. 잠시 뒤에 다시.');
+  await aucLoad();
+  const top = auc?.lots?.[k];
+  if (top?.uid === user.uid) return toast('이미 가장 높게 불렀다.');
+  const min = aucMin(k, top), opts = [min, Math.round(min * 1.2 / 1000) * 1000, Math.round(min * 1.5 / 1000) * 1000];
+  const amt = await modal(`<h3>주간 경매 · ${esc(it.name)}</h3><p style="text-align:center">${luxPreview(S, it)}</p>
+    <p>${top ? `지금 가장 높은 값 <b class="gold">${won(top.bid)}</b> (${esc(top.name)})` : `시작값 ${won(it.start)}`}. 얼마를 부를까?</p>
+    <p class="dim2">부른 값은 곧바로 맡겨 둔다. 남이 더 높게 부르면 돌려받는다. 가진 돈 ${won(S.player.gold)}.</p>`,
+    [{ label: '그만두기', value: false }, ...opts.map((v, i) => ({ label: `${won(v)}${i ? ` (+${i === 1 ? 20 : 50}%)` : ''}`, cls: i ? '' : 'pri', value: v }))]);
+  if (!amt) return;
+  if (S.player.gold < amt) return toast('돈이 모자란다.');
+  const ref = aucRef(w);
+  let res = false;
+  try {
+    res = await fb.runTransaction(db, async tx => {
+      const r = await tx.get(ref), lots = r.exists() ? r.data().lots || {} : {}, cur = lots[k];
+      if (cur?.uid === user.uid) return 'mine';
+      if (amt < aucMin(k, cur)) return 'low';
+      const v = { bid: amt, uid: user.uid, name: S.player.name, at: Date.now() };
+      if (r.exists()) tx.update(ref, { ['lots.' + k]: v }); else tx.set(ref, { w, lots: { [k]: v } });
+      return 'ok';
+    });
+  } catch (e) { return toast('경매장에 닿지 못했다. 잠시 뒤에 다시.'); }
+  if (res !== 'ok') { await aucLoad(); ctx.full?.(); return toast(res === 'low' ? '그사이 누가 더 높게 불렀다. 다시 불러 보자.' : '이미 가장 높게 불렀다.'); }
+  S.player.gold -= amt; (S.auc ??= { w, held: {} }).held[k] = amt; E.log(S, `[진귀각] 주간 경매 「${it.name}」에 ${won(amt)}을 불렀다.`); E.save(S);
+  if (auc?.w === w) auc.lots[k] = { bid: amt, uid: user.uid, name: S.player.name, at: Date.now() };
+  toast(`「${it.name}」에 ${won(amt)}을 불렀다. 지금은 내가 가장 높다.`, 3500);
+  ctx.full?.();
+}
 // 따라잡기 (새 시대): 최근 7일 안에 들어온 동료들의 최고 레벨 중간값보다 내가 낮으면 경험치 +50%
 export function behindMedian() {
   const now = Date.now(), L = members.filter(m => m.uid !== user?.uid && now - (m.at || 0) < 7 * DAY && m.top).map(m => m.top).sort((a, b) => a - b);
@@ -2203,7 +2305,7 @@ export function render() {
   else body = `
     <div class="sec">동료 순위 (재산) · ${list.length}명</div>
     <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
-        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest, false, m.uid)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
+        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest, false, m.uid)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.lux ? ` <span class="luxt">${esc(m.lux)}</span>` : ''}${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
       return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `${canLivePvp(m.uid) ? `<button class="sm pri" data-act="on-livepvp" data-uid="${esc(m.uid)}">실시간</button>` : ''}<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
@@ -2246,6 +2348,7 @@ export async function handle(a, el) {
     case 'on-logout': await logout(); return true;
     case 'on-refresh': await run(() => refresh(false)); return true;
     case 'on-crest': await pickCrest(); return true;
+    case 'on-auc-bid': await aucBid(el.dataset.k); return true;
     case 'on-admin': ctx.goAdmin?.(); return true;
     case 'on-ftab': ftab = el.dataset.k; ctx.render(); return true;
     case 'on-gift': await sendGift(el.dataset.uid); return true;

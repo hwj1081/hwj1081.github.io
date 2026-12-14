@@ -10,6 +10,7 @@ import * as XT from './extra.js';
 import * as DG from './dungeon.js';
 import { sceneArt } from './scenes.js';
 import * as ST from './story.js';
+import * as ON from './online.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -29,7 +30,7 @@ function todoList(list) {
 export function renderHouse() {
   const s = L.ensure(S()), here = s.player.city;
   return `<div class="sec">${esc(CITIES[here].name)} 점포</div>${XT.shopCard(true)}${investSection(s, here)}
-    ${XT.shopsSection()}${baseSection(s, here)}${shipSection(s)}`;
+    ${XT.shopsSection()}${baseSection(s, here)}${shipSection(s)}${luxSection(s)}`;
 }
 export const renderTrain = () => trainSection(L.ensure(S()));
 export const renderChallenges = () => challengeSection(L.ensure(S()));
@@ -123,6 +124,23 @@ function baseSection(s, here) {
   const decoCard = `<div class="sec">본거지 꾸미기 · 점수 ${L.decoScore(s)}</div><div class="card"><div class="dim2">힘에는 영향이 없다. 동료가 내 상단을 보면 보인다.</div><div class="decos">${deco}</div></div>`;
   return `<div class="sec">상단 본거지 · ${esc(CITIES[B.city].name)}</div><div class="card">${rows}
     ${at ? '<div class="dim2" style="margin-top:6px">본거지 도시에서만 건물을 올린다.</div>' : `<button style="width:100%;margin-top:8px" data-act="base-build">본거지를 ${esc(CITIES[here].name)}${QJ(CITIES[here].name)} 옮기기 ${won(L.BASE.move)}</button><div class="dim2">건물은 그대로 옮겨 간다. 조선소는 바닷가 도시에서만 쓸모가 있다.</div>`}</div>${decoCard}`;
+}
+// 진귀각: 희귀품 상점(주마다 바뀜)·재료 묶음·주간 경매·사치 칭호. 힘과는 상관없다
+function luxSection(s) {
+  if (!L.luxOpen(s)) return `<div class="sec">진귀각(珍貴閣)</div><div class="card lockc"><div class="stat">🔒 주인공 Lv${L.LUX.open}부터. 큰돈을 쓸 곳 — 문장 테·무늬·칭호 같은 꾸밈과 귀한 재료, 동료들과 겨루는 주간 경매.</div></div>`;
+  const X = L.luxEnsure(s), t = L.luxTier(s), next = L.LUX.tiers[t + 1], ttl = L.luxTitle(s);
+  const shelf = L.luxShelf().map(k => { const it = L.LUX_ITEMS[k], own = !!X.own[k];
+    return `<div class="luxrow"><span class="lxpv">${ON.luxPreview(s, it)}</span><span class="sp"><b>${esc(it.name)}</b> <span class="dim2">${ON.luxKind(it)}</span></span>
+      ${own ? '<span class="gold">보유</span>' : `<button class="sm ${s.player.gold >= it.cost ? 'pri' : ''}" data-act="lux-buy" data-k="${k}">${won(it.cost)}</button>`}</div>`; }).join('');
+  const lots = L.luxLots().map(k => { const o = L.LUX_LOTS[k], got = L.lotBought(s, k);
+    return `<div class="luxrow"><span class="lxpv"><span class="mi">${MATS[o.m].icon}</span></span><span class="sp"><b>${esc(MATS[o.m].name)} ${o.n}개</b> <span class="dim2">한 주에 한 번 · 가진 것 ${s.player.mats[o.m] || 0}</span></span>
+      ${got ? '<span class="dim2">이번 주 삼</span>' : `<button class="sm" data-act="lux-lot" data-k="${k}">${won(o.cost)}</button>`}</div>`; }).join('');
+  return `<div class="sec">진귀각(珍貴閣) · 이번 주 진열</div><div class="card">
+    <div class="row"><span class="sp"><b>쓴 돈 ${won(X.spent || 0)}</b>${ttl ? ` · 칭호 <span class="luxt">${esc(ttl)}</span>` : ''}
+      <div class="dim2">${next ? `${won(next[0] - (X.spent || 0))} 더 쓰면 「${esc(next[1])}」` : '가장 높은 단계에 올랐다'} · 힘에는 영향이 없다 · 월요일마다 진열이 바뀐다</div></span>
+      <button class="sm" data-act="lux-title">칭호</button></div>
+    ${shelf}<div class="cr-sec">귀한 재료</div>${lots}</div>
+    <div class="sec">주간 경매</div><div class="card">${ON.aucHtml(s, () => H.render())}</div>`;
 }
 const QJ = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 && c % 28 && c % 28 !== 8) ? '으로' : '로'; };
 
@@ -228,6 +246,14 @@ async function climb() {
   L.towerEnd(s); H.commit(); H.render();
   toast(`탑에서 내려왔다. 최고 ${best}층.`);
 }
+function luxAfter(s, t0, name, cost) {
+  sfx.bigcoin(); H.commit();
+  const t = L.luxTier(s), up = t > t0 ? L.LUX.tiers[t][1] : null;
+  if (up) { coinShower(24); bigText('새 칭호', up); }
+  else toast(`「${name}」을(를) 손에 넣었다.`);
+  if (up || cost >= L.LUX.newsAt) ON.news(`진귀각에서 「${name}」을(를) ${won(cost)}에 들였다.${up ? ` 칭호 「${up}」` : ''}`);
+  H.render();
+}
 function fail(msg) { if (msg) { toast(msg); return true; } return false; }
 
 export async function handle(a, el) {
@@ -254,6 +280,25 @@ export async function handle(a, el) {
         sfx.bigcoin(); bigText(moving ? '본거지 이전' : '본거지', CITIES[s.player.city].name); H.render();
       }
       return true;
+    }
+    case 'lux-buy': {
+      const k = el.dataset.k, it = L.LUX_ITEMS[k], t0 = L.luxTier(s);
+      if (!it || !await modal(`<h3>진귀각 · ${esc(it.name)}</h3><p style="text-align:center">${ON.luxPreview(s, it)}</p><p>${ON.luxKind(it)}. ${won(it.cost)}에 살까? 힘에는 영향이 없다.</p>`, [{ label: '그만두기', value: false }, { label: `${won(it.cost)}에 사기`, cls: 'pri', value: true }])) return true;
+      if (fail(L.buyLux(s, k))) return true;
+      luxAfter(s, t0, it.name, it.cost); return true;
+    }
+    case 'lux-lot': {
+      const k = el.dataset.k, o = L.LUX_LOTS[k], t0 = L.luxTier(s);
+      if (fail(L.buyLot(s, k))) return true;
+      luxAfter(s, t0, `${MATS[o.m].name} ${o.n}개`, o.cost); return true;
+    }
+    case 'lux-title': {
+      const list = L.luxTitles(s), cur = s.lux?.ttl ?? 'auto';
+      if (!list.length) { toast(`진귀각에서 ${won(L.LUX.tiers[0][0])}을 쓰거나 칭호를 사면 생긴다.`); return true; }
+      const v = await modal('<h3>칭호 고르기</h3><p class="dim2">이름 옆에 붙어 동료 목록·대화·소식판에 보인다.</p>',
+        [{ label: `쓴 돈 단계 따라 (자동)${cur === 'auto' ? ' ✓' : ''}`, value: 'auto' }, ...list.map(x => ({ label: `${x.name}${cur === x.k ? ' ✓' : ''}`, value: x.k })), { label: `안 보이기${cur === '' ? ' ✓' : ''}`, value: '-' }, { label: '닫기', value: false }]);
+      if (!v) return true;
+      L.setLuxTitle(s, v === '-' ? '' : v); H.commit(); H.render(); toast(L.luxTitle(s) ? `칭호 「${L.luxTitle(s)}」` : '칭호를 감췄다'); return true;
     }
     case 'deco': { const k = el.dataset.k; if (fail(L.buyDeco(s, k))) return true; sfx.bigcoin(); toast(`${L.DECO.lvName[L.decoLv(s, k)]} ${L.DECO.list[k].name}`); H.render(); return true; }
     case 'bld': { const k = el.dataset.k; if (fail(L.upgradeBuilding(s, k))) return true; sfx.bigcoin(); toast(`${L.BASE.b[k].name} ${L.bLv(s, k)}단계`); H.render(); return true; }
