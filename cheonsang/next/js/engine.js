@@ -298,12 +298,12 @@ export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
 export const artTier = u => u.mythic ? 4 : unitTier(u);   // 그림 단계: 신화는 4 (<병종>_myth 그림, 없으면 전설 그림)
 // 도감: 병종마다 다다른 가장 높은 전직 단계
 export function recordCodex(s, u) {
-  s.codex ??= {}; const t = unitTier(u);
+  s.codex ??= {}; const t = u.mythic ? 4 : unitTier(u);   // 4: 신화
   if ((s.codex[u.tid] ?? -1) >= t) return;
   s.codex[u.tid] = t;
   const commons = Object.keys(UNITS).filter(x => UNITS[x].rarity === 1);
-  if (commons.filter(x => s.codex[x] === 3).length >= 5) unlock(s, 'codex_leg5');
-  if (commons.every(x => s.codex[x] === 3)) unlock(s, 'codex_full');
+  if (commons.filter(x => s.codex[x] >= 3).length >= 5) unlock(s, 'codex_leg5');
+  if (commons.every(x => s.codex[x] >= 3)) unlock(s, 'codex_full');
 }
 // 다음 전직 단계 안내 (목록 표시용). 없으면 null
 export function nextStep(s, u) {
@@ -437,7 +437,7 @@ export function mythUp(s, uid) {
   const before = unitStats(s, u).hp;
   s.player.gold -= MYTH.cost;
   for (const [m, n] of Object.entries(MYTH.mats)) s.player.mats[m] -= n;
-  u.mythic = true;
+  u.mythic = true; recordCodex(s, u);
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   unlock(s, 'myth_unit');
   logAct(s, 'grow', `${unitName(s, u)} 신화 전직 (Lv${Math.round(u.lv)})`);

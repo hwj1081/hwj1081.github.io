@@ -31,7 +31,7 @@ h3 { font: 700 14px var(--serif); color: var(--ink2); margin: 14px 0 6px; }
 .head b { font: 800 16px var(--serif); }
 .tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: #2a2218; border: 1px solid var(--line); color: var(--ink2); }
 .rl-grd { color: #8fb4e8; } .rl-asl { color: #e88f7f; } .rl-sht { color: #e8cf7f; } .rl-tac { color: #b99be8; } .rl-med { color: #8fe0a8; }
-.tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .tiers.one { grid-template-columns: minmax(0, 150px); }
 .tiers.two { grid-template-columns: repeat(2, minmax(0, 150px)); }
 .tiers.six { grid-template-columns: repeat(3, 1fr); }
@@ -74,7 +74,7 @@ h3 { font: 700 14px var(--serif); color: var(--ink2); margin: 14px 0 6px; }
 <main id="main"></main>
 <div id="lb"><button class="x" aria-label="닫기">✕</button><button class="pv" aria-label="이전">‹</button><button class="nx" aria-label="다음">›</button><img id="lbi" alt=""><p id="lbt"></p></div>
 <script type="module">
-import { UNITS, ENEMIES, FACTIONS, SKILLS, ROLES, ROLE_ORDER, JOBS, roleOf, ASCEND_FORM, LEGEND_FORM, PROMOTE, ASCEND, LEGEND, PROMOTE_NAME, HERO_BASE_NAME, TRAITS, ROLE_TRAIT } from './js/data.js';
+import { UNITS, ENEMIES, FACTIONS, SKILLS, ROLES, ROLE_ORDER, JOBS, roleOf, ASCEND_FORM, LEGEND_FORM, PROMOTE, ASCEND, LEGEND, MYTH, PROMOTE_NAME, HERO_BASE_NAME, TRAITS, ROLE_TRAIT } from './js/data.js';
 import { baseSub, ROLE_STAT, STAT_FMT } from './js/gear.js';
 import { PORTRAITS } from './js/art-list.js';
 import { taleFor } from './js/quest.js';
@@ -111,7 +111,7 @@ const sections = [];   // {id, title, html}
     const names = [HERO_BASE_NAME[id], PROMOTE_NAME[id], A?.name, L?.name].filter(Boolean);
     h += `<div class="card" data-s="${search(JOBS[j].name, '주인공', roleOf(T) && ROLES[roleOf(T)].name, names.join(' '))}" data-f="hero">
       <div class="head"><b>${JOBS[j].name}</b><span class="tag">주인공</span>${roleTag(T)}</div>
-      ${['m', 'f'].map(g => `<div class="dim2" style="margin:6px 0 3px">${g === 'm' ? '남자' : '여자'} 주인공</div><div class="tiers">${[['', '★ 일반', HERO_BASE_NAME[id], 'Lv1'], ['_elite', '★★ 정예', PROMOTE_NAME[id], `Lv${PROMOTE.level}`], ['_hero', '★★★ 영웅', A?.name, ''], ['_legend', '★★★★ 전설', L?.name, '']].map(([sf, st, nm, lv]) => tile(`hero_${g}_${j}${sf}`, (g === 'm' ? '남 ' : '여 ') + (nm || ''), st, lv)).join('')}</div>`).join('')}
+      ${['m', 'f'].map(g => `<div class="dim2" style="margin:6px 0 3px">${g === 'm' ? '남자' : '여자'} 주인공</div><div class="tiers">${[['', '★ 일반', HERO_BASE_NAME[id], 'Lv1'], ['_elite', '★★ 정예', PROMOTE_NAME[id], `Lv${PROMOTE.level}`], ['_hero', '★★★ 영웅', A?.name, ''], ['_legend', '★★★★ 전설', L?.name, ''], ['_myth', '★★★★★ 신화', L?.name && '신화 ' + L.name, `Lv${MYTH.level}`]].map(([sf, st, nm, lv]) => tile(`hero_${g}_${j}${sf}`, (g === 'm' ? '남 ' : '여 ') + (nm || ''), st, lv)).join('')}</div>`).join('')}
       <div class="info"><div>전직: <b>${names.join(' → ')}</b></div>${statLine(T)}
       <div>필살기 <b>${esc(SKILLS[T.skill]?.name)}</b>: ${skillText(T.skill)}${A ? ` · 영웅 <b>${esc(SKILLS[A.skill]?.name)}</b>` : ''}${L ? ` · 전설 <b>${esc(SKILLS[L.skill]?.name)}</b>` : ''}</div>
       ${L?.tale ? `<div class="tale">${esc(L.tale)}</div>` : ''}</div></div>`;
@@ -130,7 +130,7 @@ for (const nat of Object.keys(byNation)) {
     const A = ASCEND_FORM[id], L = LEGEND_FORM[id], tale = taleFor(id) || L?.tale;
     const legKey = HAS.has(id + '_legend') ? id + '_legend' : L?.art;
     let tiles;
-    if (tiered) tiles = `<div class="tiers">${tile(id, T.name, '★ 일반', `Lv1`)}${tile(id + '_elite', '정예 ' + T.name, '★★ 정예', `Lv${PROMOTE.level}`)}${tile(id + '_hero', A.name, '★★★ 영웅', `Lv${ASCEND.level}`)}${tile(legKey, L.name, '★★★★ 전설', `Lv${LEGEND.level}`, 'leg')}</div>`;
+    if (tiered) tiles = `<div class="tiers">${tile(id, T.name, '★ 일반', `Lv1`)}${tile(id + '_elite', '정예 ' + T.name, '★★ 정예', `Lv${PROMOTE.level}`)}${tile(id + '_hero', A.name, '★★★ 영웅', `Lv${ASCEND.level}`)}${tile(legKey, L.name, '★★★★ 전설', `Lv${LEGEND.level}`, 'leg')}${tile(id + '_myth', '신화 ' + L.name, '★★★★★ 신화', `Lv${MYTH.level}`, 'leg')}</div>`;
     else tiles = `<div class="tiers one">${tile(id, T.name, `★`.repeat(Math.max(1, T.rarity || 1)) + ' ' + ['', '일반', '정예', '영웅', '전설'][T.rarity] , '')}</div>`;
     const tr = TRAITS[ROLE_TRAIT[roleOf(T)]];
     h += `<div class="card" data-s="${search(T.name, A?.name, L?.name, NATION[nat], ROLES[roleOf(T)].name, T.cls)}" data-f="${nat}" data-r="${roleOf(T)}">

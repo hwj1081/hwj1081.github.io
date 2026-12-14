@@ -494,7 +494,7 @@ button .ink { position: absolute; border-radius: 50%; background: radial-gradien
 .bond.have { opacity: .85; } .bond.on { opacity: 1; } .bond.on b { color: #f0cf7a; }
 .bond .dim2 span.on { color: #f0cf7a; } .bond .dim2 span.have { color: #c9d6e6; }
 .codex { display: grid; gap: 6px; margin: 0 12px; }
-.cxrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.cxrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .cx { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg2); opacity: .45; }
 .cx.on { opacity: 1; border-color: #6f8fb8; } .cx.leg.on { border-color: var(--gold); box-shadow: 0 0 8px rgba(241,207,122,.35); }
 .cx .pt { width: 100%; aspect-ratio: 2/3; height: auto; border-radius: 0; }

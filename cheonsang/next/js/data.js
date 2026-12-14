@@ -983,7 +983,7 @@ export const ACHIEVEMENTS = [
   { id: 'ascend',       name: '영웅의 탄생',   desc: '정예 용병을 영웅으로 전직', title: '영웅 조련사' },
   { id: 'legendary',    name: '역사에 이름을', desc: '영웅 용병을 전설로 전직', title: '사관(史官)' },
   { id: 'codex_leg5',   name: '열전(列傳)',   desc: '도감에 전설 인물 5명 올리기', title: '열전 편찬자' },
-  { id: 'codex_full',   name: '천하 인물지',   desc: '일반 병종 도감의 네 단계를 모두 채우기', title: '천하의 사관' },
+  { id: 'codex_full',   name: '천하 인물지',   desc: '일반 병종 도감을 전설 단계까지 모두 채우기', title: '천하의 사관' },
   { id: 'bond',         name: '인연',         desc: '역사 인연 조합으로 출전', title: '인연을 잇는 자' },
   { id: 'hero',         name: '영웅과 함께',   desc: '영웅 용병 영입', title: '영웅의 벗' },
   { id: 'beast20',      name: '견문록',       desc: '적 도감에 20종 올리기', title: '박물가' },
