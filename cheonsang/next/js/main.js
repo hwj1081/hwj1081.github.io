@@ -236,7 +236,7 @@ function render() {
         <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
-    <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
+    <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main')); foldHints($('.main'));
   $('.main').scrollTop = prevScroll;
   // 1~2장은 지금 목표의 자리를 늘 살짝 빛낸다 (따라 하기)
@@ -305,7 +305,10 @@ const TABS = {
   party:  { icon: '團', name: '일행', subs: { units: ['용병', renderCompany], smith: ['장비', () => XT.renderSmith()], heal: ['치료', renderTemple] } },
   friends:{ icon: '友', name: '동료', subs: { friends: ['동료', () => ON.render()] } },
   office: { icon: '官', name: '관아', subs: { office: ['관청', renderOffice], fame: ['명성', renderRecord], settings: ['설정', renderSettings] } },
+  // 새 시대 J: 관리자에게만 보이는 관리 탭
+  admin:  { icon: '管', name: '관리', admin: true, subs: Object.fromEntries(Object.entries(ON.ADMIN_SUBS).map(([k, n]) => [k, [n, () => ON.adminRender(k)]])) },
 };
+const tabShown = k => !TABS[k].admin || ON.isAdmin();
 const subs = {};   // 탭마다 마지막으로 본 작은 탭
 for (const [k, t] of Object.entries(TABS)) subs[k] = Object.keys(t.subs)[0];
 let sub = 'market';
@@ -314,7 +317,7 @@ const ALIAS = { tavern: ['market', 'tavern'], house: ['market', 'house'], shop: 
   challenge: ['map', 'challenge'], company: ['party', 'units'], units: ['party', 'units'], smith: ['party', 'smith'], temple: ['party', 'heal'], heal: ['party', 'heal'],
   record: ['office', 'fame'], fame: ['office', 'fame'], friends: ['friends', 'friends'] };
 function setTab(t, sb) {
-  if (!TABS[t]) return;
+  if (!TABS[t] || !tabShown(t)) return;
   tab = t; sub = sb && TABS[t].subs[sb] ? sb : subs[t]; subs[t] = sub;
   if (t !== 'friends') ON.leaveTalk();
 }
@@ -1431,7 +1434,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && !window.claude && 
 renderTitle();
 watchLeave(() => S);
 BV_HOOK.crest = s => ON.crestHtml(ON.crestOf(s));
-ON.init({ runBattle, toTitle: () => { closeSheet?.(); renderTitle(); }, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && tab === 'friends' && !S.player.travel && $('.main')) render(); } });
+ON.init({ runBattle, toTitle: () => { closeSheet?.(); renderTitle(); }, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && (tab === 'friends' || tab === 'admin') && !S.player.travel && $('.main')) render(); }, goAdmin: () => { closeSheet?.(); setTab('admin'); render(); } });
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

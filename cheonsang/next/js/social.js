@@ -177,6 +177,8 @@ export async function handle(a, el) {
   return false;
 }
 
+// 관리 탭: 최근 소식 (새 것부터)
+export const recentNews = () => chat.filter(m => m.k === 'news').slice(-12).reverse();
 // 관리자: 대화 한 줄 지우기 (v0.33)
 export async function removeChat(id) {
   if (!K || !id || !K.isAdmin?.()) return;

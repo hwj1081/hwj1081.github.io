@@ -411,6 +411,13 @@ export function mythTrialEnemies(s, u) {
   return [{ tid: u.tid, boss: true, shadow: true, lv: shiftLv(u.lv, 2), mult: MYTH_TRIAL_MULT },
     { eid: a, lv: shiftLv(u.lv, -2), mult: 1.3 }, { eid: b, lv: shiftLv(u.lv, -2), mult: 1.3 }];
 }
+// 활동 기록 (새 시대 J): 관리자가 볼 수 있게 큰일만 최근 60개
+export const ALOG_MAX = 60, ALOG_TRADE = 30000;
+export function logAct(s, k, x) {
+  const L = (s.alog ??= []);
+  L.push({ t: Date.now(), k, x: String(x).slice(0, 120) });
+  if (L.length > ALOG_MAX) L.splice(0, L.length - ALOG_MAX);
+}
 export function mythUp(s, uid) {
   const u = unitById(s, uid);
   if (!u || !mythReady(u) || u.mythic) return '신화로 오를 수 없는 용병입니다';
@@ -425,6 +432,7 @@ export function mythUp(s, uid) {
   u.mythic = true;
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   unlock(s, 'myth_unit');
+  logAct(s, 'grow', `${unitName(s, u)} 신화 전직 (Lv${Math.round(u.lv)})`);
   HOOK.myth(s, 'unit', unitName(s, u));
   return null;
 }
@@ -440,6 +448,7 @@ export function ascend(s, uid) {
   u.ascended = true;
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   recordCodex(s, u);
+  logAct(s, 'grow', `${unitName(s, u)} 영웅 전직 (Lv${Math.round(u.lv)})`);
   unlock(s, 'ascend');
   return null;
 }
@@ -522,6 +531,7 @@ export function promote(s, uid) {
   if (s.player.gold < PROMOTE.cost) return '돈이 모자랍니다';
   const before = unitStats(s, u).hp;
   s.player.gold -= PROMOTE.cost; u.promoted = true; recordCodex(s, u);
+  logAct(s, 'grow', `${unitName(s, u)} 정예 전직 (Lv${Math.round(u.lv)})`);
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   unlock(s, 'promote');
   return null;
@@ -763,6 +773,7 @@ export function buy(s, g, q) {
   if (it.here?.c !== c) it.here = { c, q: 0 };
   it.here.q += q;
   HOOK.trade(s, c, g, -q);
+  if (cost >= ALOG_TRADE) logAct(s, 'trade', `${CITIES[c]?.name || c}에서 ${GOODS[g]?.name || g} ${q}개 삼 (${Math.round(cost).toLocaleString()}냥)`);
   traded(s, g);
   tutorialEvent(s, 'buy');
   return { cost };
@@ -782,6 +793,7 @@ export function sell(s, g, q, { supply = false } = {}) {
   s.player.gold += rev; it.q -= q;
   if (it.q <= 0) delete s.player.cargo[g];
   HOOK.profit(s, profit);
+  if (rev >= ALOG_TRADE) logAct(s, 'trade', `${CITIES[c]?.name || c}에서 ${GOODS[g]?.name || g} ${q}개 팖 (${Math.round(rev).toLocaleString()}냥, 이익 ${Math.round(profit).toLocaleString()})`);
   traded(s, g);
   if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
   if (profit >= 3000) unlock(s, 'big_profit');
