@@ -9,7 +9,7 @@ import { quitOnce } from './egg.js';
 export { INTRO, SIGHTS, EVENTS, HIDDEN, NATION_BONUS };
 export function ex(s) {
   const x = s.explore ??= {};
-  x.intro ??= {}; x.seen ??= {}; x.ev ??= {}; x.clue ??= {}; x.hid ??= {}; x.nat ??= {};
+  x.intro ??= {}; x.seen ??= {}; x.ev ??= {}; x.clue ??= {}; x.hid ??= {}; x.nat ??= {}; x.exAgain ??= {}; x.evWon ??= {};
   return x;
 }
 const josa = (w, a, b) => { const c = (w || '').charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };
@@ -97,13 +97,18 @@ function afterSee(s, c) {
 
 // ---------------- 도시 사건 ----------------
 // 상태: ex.ev[c] = 다음에 할 단계 번호. EV.steps.length면 끝
+// 새 시대: 견문 장수는 아주 드물게 합류한다. 사건을 마쳐도 EX_JOIN_CHANCE 확률로만 (일행 최고 Lv EX_JOIN_LV부터).
+// 합류하지 않으면 EX_RETRY_DAYS일 뒤 그 사건이 다시 열려 또 도전할 수 있다
+export const EX_JOIN_CHANCE = 0.1, EX_JOIN_LV = 80, EX_RETRY_DAYS = 30;
+export const exAgainDay = (s, c) => ex(s).exAgain[c] || 0;
 export function eventState(s, c) {
   const x = ex(s), EV = EVENTS[c]; if (!EV) return null;
+  if (x.exAgain[c] && s.day >= x.exAgain[c] && (x.ev[c] || 0) >= EV.steps.length) { x.ev[c] = 0; delete x.exAgain[c]; }   // 다시 열림
   const opened = sightsHere(c).some(sg => x.seen[sg.id]);
   const k = x.ev[c] || 0, done = k >= EV.steps.length;
   return { EV, opened, k, done, step: done ? null : EV.steps[k] };
 }
-export const eventsDone = s => Object.keys(EVENTS).filter(c => eventState(s, c).done).length;
+export const eventsDone = s => Object.keys(EVENTS).filter(c => eventState(s, c).done || ex(s).evWon[c]).length;
 // 다른 도시에서 마무리할 사건 (이 도시에 와야 끝나는 것)
 export const visitsHere = (s, here) => Object.keys(EVENTS).filter(c => { const st = eventState(s, c); return st.opened && st.step?.k === 'visit' && st.step.c === here; });
 export const stepGold = (s, st) => Math.round(st.n * scale(s) / 100) * 100;
@@ -140,12 +145,26 @@ export function advanceEvent(s, c, won = true) {
   if (st.k === 'gold') P.gold -= stepGold(s, st);
   const x = ex(s); x.ev[c] = st0.k + 1;
   if (x.ev[c] < st0.EV.steps.length) return { next: st0.EV.steps[x.ev[c]] };
-  const out = {};
-  const got = give(s, c, st0.EV.r, out);
+  const out = {}, r = { ...st0.EV.r };
+  let left = null;
+  if (r.unit) {
+    const has = s.units.some(u => u.tid === r.unit), top = Math.max(0, ...s.units.map(u => u.lv));
+    if (has || top < EX_JOIN_LV || Math.random() >= EX_JOIN_CHANCE) {
+      left = r.unit; delete r.unit; r.gold = (r.gold || 0) + 1000;
+      if (!has) x.exAgain[c] = s.day + EX_RETRY_DAYS;
+    }
+  }
+  x.evWon[c] = true;
+  const got = give(s, c, r, out);
   if (!x.clue[c]) got.push(...give(s, c, { clue: 1 }));
   E.log(s, `[견문] ${CITIES[c].name} 「${st0.EV.name}」${jo2(st0.EV.name)} 해결했다.`);
   E.markRank(s, CITIES[c].owner, 'event');
   if (eventsDone(s) >= 10) E.unlock(s, 'ex_event10');
+  if (left) {
+    const nm = UNITS[left].name, top = Math.max(0, ...s.units.map(u => u.lv));
+    const why = s.units.some(u => u.tid === left) ? '이미 함께하고 있다.' : top < EX_JOIN_LV ? `"상단이 더 커지면 다시 보지요." (일행 최고 Lv${EX_JOIN_LV}부터 합류할 수 있다)` : '"아직은 때가 아니오."';
+    return { done: true, left, say: `${nm}${josa(nm, '은', '는')} 고개를 숙여 고마워했지만 따라나서지는 않았다. ${why}${x.exAgain[c] ? ` ${EX_RETRY_DAYS}일 뒤 다시 찾아오면 사건이 다시 열린다.` : ''}`, got, items: out.items };
+  }
   return { done: true, say: st0.EV.done, got, items: out.items };
 }
 
