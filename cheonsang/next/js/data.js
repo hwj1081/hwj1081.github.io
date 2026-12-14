@@ -1047,7 +1047,7 @@ export const ACHIEVEMENTS = [
   { id: 'investor',     name: '큰손',         desc: '도시 투자 합계 30만 냥', title: '전주' },
   { id: 'bigwar',       name: '대회전',       desc: '큰 전투 세 판을 모두 이기기', title: '대장군' },
   { id: 'general',      name: '출정 건의',     desc: '내 건의로 전쟁 일으키기', title: '책사' },
-  { id: 'top1',         name: '천하제일 상단', desc: '자산 순위 1위', title: '천상(天商)' },
+  { id: 'top1',         name: '천하제일 상단', desc: '천상의 길 세 가지를 모두 이루기', title: '천상(天商)' },
 ];
 
 // ---------- 장비 ----------

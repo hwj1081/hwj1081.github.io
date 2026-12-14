@@ -337,19 +337,17 @@ export function goalProgress(s) {
   const val = E.assets(s);
   const topRank = Math.max(...Object.keys(RANKS).map(f => E.rankOf(s, f)));
   const legends = s.units.filter(u => !E.isHero(u) && (u.legend || u.mythic || UNITS[u.tid].rarity >= 4)).length;   // 전설 이상 용병 (story.js와 같음)
-  const first = E.ranking(s)[0].me;
   return [
     { label: `자산 ${won(GOAL.assets)}`, done: val >= GOAL.assets, now: `${Math.min(100, Math.floor(val / GOAL.assets * 100))}%` },
     { label: '어느 나라에서든 최고 관직', done: topRank >= 4, now: `${topRank}/4단계` },
     { label: `전설 이상 용병 ${GOAL.legends}명`, done: legends >= GOAL.legends, now: `${legends}명` },
-    { label: '천하 상단 순위 1위', done: first, now: first ? '1위' : `${E.ranking(s).findIndex(x => x.me) + 1}위` },
   ];
 }
 export function goalCard() {
   const s = S(), list = goalProgress(s);
   const done = s.player.ending != null;
   return `<div class="sec">천상(天商)의 길</div><div class="card goal ${done ? 'won' : ''}">
-    ${done ? `<div class="gold" style="margin-bottom:6px">${E.dateText(s.player.ending)}, 천상에 올랐다. 이제부터는 마음 가는 대로.</div>` : '<div class="dim2" style="margin-bottom:6px">네 가지를 모두 이루면 천하가 그대를 천상이라 부른다.</div>'}
+    ${done ? `<div class="gold" style="margin-bottom:6px">${E.dateText(s.player.ending)}, 천상에 올랐다. 이제부터는 마음 가는 대로.</div>` : '<div class="dim2" style="margin-bottom:6px">세 가지를 모두 이루면 천하가 그대를 천상이라 부른다.</div>'}
     ${list.map(x => `<div class="row"><span class="ck ${x.done ? 'on' : ''}">${x.done ? '✓' : ''}</span><span class="sp">${x.label}</span><span class="dim2">${x.now}</span></div>`).join('')}</div>`;
 }
 // 렌더할 때마다 확인. 처음 다 이뤘을 때 한 번 엔딩을 보여 준다.
@@ -359,10 +357,9 @@ export async function checkEnding() {
   s.player.ending = s.day;
   E.log(s, `${s.player.name} 상단이 천하제일이 되어 천상(天商)이라 불리게 되었다.`);
   sfx.bigcoin(); coinShower(60); bigText('天商', '천하제일 상단'); music('ending');
-  const R = E.ranking(s);
   await modal(`<h3>천상(天商)</h3>
     <p>${E.dateText(0)}에 3,000냥으로 시작한 상단이, ${E.dateText(s.day)} 천하의 돈줄을 쥐었다.</p>
-    <p class="muted">걸린 날 ${s.day.toLocaleString()}일 · 자산 ${won(E.assets(s))} · 용병 ${s.units.length}명 · 2위 ${esc(R[1]?.name || '')}와의 차이 ${won(R[0].value - (R[1]?.value || 0))}</p>
+    <p class="muted">걸린 날 ${s.day.toLocaleString()}일 · 자산 ${won(E.assets(s))} · 용병 ${s.units.length}명</p>
     <p class="dim2">이야기는 끝났지만 장사는 계속된다. 그대로 이어서 즐길 수 있다.</p>`, [{ label: '계속하기', cls: 'pri', value: true }]);
   H.render();
 }

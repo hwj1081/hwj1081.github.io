@@ -178,8 +178,9 @@ const bandIdx = n => Math.floor(Date.now() / BAND_MS) % n;
 function evBanner() {
   const items = [], e = ON.liveEvent?.(), nt = ON.noticeText?.();
   if (e) {
-    const K = ON.EVENT_KINDS, on = Object.keys(K).filter(k => e[k] > 1).map(k => `${K[k][0]} ×${e[k]}`).join(' · ');
-    items.push(`<div class="evbanner band-i">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${ON.endLabel(e.until).replace(/\s*\d+:\d+$/, '')}까지</span></div>`);   // 날짜만 (끝나는 시각은 그날 자정 직전이라 적지 않는다)
+    // 이름에 이미 들어 있는 배율은 다시 적지 않는다 (이름을 비우면 「전투 돈 1.5배 · …」가 이름이 된다). 길면 두 줄로
+    const K = ON.EVENT_KINDS, on = Object.keys(K).filter(k => e[k] > 1 && !String(e.name || '').includes(K[k][0])).map(k => `${K[k][0]} ×${e[k]}`).join(' · ');
+    items.push(`<div class="evbanner band-i ev">宴 <b>${esc(e.name)}</b>${on ? ` · ${on}` : ''} <span class="dim2 evend">${ON.endLabel(e.until).replace(/\s*\d+:\d+$/, '')}까지</span></div>`);   // 날짜만 (끝나는 시각은 그날 자정 직전이라 적지 않는다)
   }
   if (nt) items.push(`<div class="evbanner band-i notice" data-act="notice" role="button">告 <b>공지</b> · ${esc(nt.replace(/\s+/g, ' '))}</div>`);
   if (!items.length) return '';
@@ -373,7 +374,7 @@ function subBar() {
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비/;
+const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -864,10 +865,8 @@ function perkMenu() {
     <button style="width:100%;margin-top:10px" data-act="close-sheet">닫기</button>`);
 }
 function renderRecord() {
-  const rank = E.ranking(S);
   const nAch = ACHIEVEMENTS.filter(a => S.player.ach[a.id] !== undefined).length;
-  return `${ON.crestBanner(S)}${gradeCard()}${perkCard()}${XT.goalCard()}
-    <div class="sec">천하 상단 순위</div><div class="card">${rank.map((x, i) => `<div class="rank-row ${x.me ? 'me' : ''}" ${x.me ? 'data-act="egg-name"' : ''}><span style="width:28px">${i + 1}</span><span class="sp">${esc(x.name)}</span><span class="num">${won(x.value)}</span></div>`).join('')}</div>
+  return `<div data-act="egg-name">${ON.crestBanner(S)}</div>${gradeCard()}${perkCard()}${XT.goalCard()}
     <div class="sec">업적과 칭호 ${nAch}/${ACHIEVEMENTS.length}</div>
     <div class="grid-ach">${ACHIEVEMENTS.filter(a => !a.hidden || S.player.ach[a.id] !== undefined).map(a => `<div class="ach ${S.player.ach[a.id] !== undefined ? 'on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}<div class="dim2">칭호 「${esc(a.title)}」</div></div>`).join('')}${ACHIEVEMENTS.some(a => a.hidden && S.player.ach[a.id] === undefined) ? `<div class="ach"><b>???</b>숨은 업적 ${ACHIEVEMENTS.filter(a => a.hidden && S.player.ach[a.id] === undefined).length}개</div>` : ''}</div>
     ${codexSection()}${LV.renderLog()}`;

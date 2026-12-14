@@ -1493,7 +1493,7 @@ function checkAchievements(s) {
   const a = assets(s);
   if (a >= 10000) unlock(s, 'rich10k');
   if (a >= 50000) unlock(s, 'rich50k');
-  if (ranking(s)[0].me && s.day > 30) unlock(s, 'top1');
+  if (s.player.ending != null) unlock(s, 'top1');
 }
 export function checkNow(s) { checkAchievements(s); }
 
