@@ -62,7 +62,7 @@ export function stageFoes(fort, stage, lv, size = 6) {
   const F = fortOf(fort), st = F.stages[Math.min(2, Math.max(1, stage) - 1)], k = lvK(lv) * sizeK(size);
   return st.foes.filter(e => ENEMIES[e]).map(eid => {
     const boss = !!ENEMIES[eid].boss;
-    return { eid, lv, boss, mult: STAGE_MULT[Math.min(3, Math.max(1, stage))] * (FORT_FIT[fort] || 1) * k };
+    return { eid, lv, boss, big0: 1, mult: STAGE_MULT[Math.min(3, Math.max(1, stage))] * (FORT_FIT[fort] || 1) * k };   // big0: 예전 큰 파티 보정
   });
 }
 // 한국 시간 금요일 00:00 ~ 일요일 23:59

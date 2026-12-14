@@ -16,6 +16,13 @@ export function traitOf(tid, lv, rarity) {
 }
 
 export const PARTY_SCALE = 0.15;
+// 파티가 클수록 적도 세진다: 4명을 넘는 한 명당 적 체력 +20% (공격은 그 1/3) — 5명 1.2배 … 8명 1.8배.
+// 출전 5~8명으로 되돌린 뒤 너무 쉬워져서 (예전 5명 넘는 한 명당 +15%). 막 시작한 일행(장비 없음)도 막히지 않는 선에서 고른 값
+// (모의전: 새로 시작 18가지 모두 Lv20까지, 장비 갖춘 Lv5 일행 3단계 사냥 승률 100%→75%, 우두머리 63%→46%). PB는 모의전에서 바꿔 보려고 내보낸다
+export const PB = { base: 4, k: 0.2 };
+export const partyBig = n => 1 + PB.k * Math.max(0, n - PB.base);
+// 협동 보스·이번 주 원정은 6명 기준으로 따로 맞춘 세기라 예전 보정(5명 넘는 한 명당 +15%)을 쓴다
+export const partyBigOld = n => 1 + PARTY_SCALE * Math.max(0, n - 5);
 export const bigUp = (f, big) => { f.maxHp = f.hp = Math.round(f.maxHp * big); f.atk = Math.round(f.atk * (1 + (big - 1) / 3)); };
 export function createBattle(s, partyUnits, enemyList) {
   const allies = partyUnits.map((u, i) => {
@@ -35,7 +42,7 @@ export function createBattle(s, partyUnits, enemyList) {
   // 날씨: 비·눈·안개가 양쪽 모두에 작게 영향 (v0.33)
   const bw = s && s.player ? battleWeather(s.day, s.player.travel ? s.player.travel.to : s.player.city) : null;
   // 파티가 5명보다 많으면 적도 한 명당 체력 +15%, 공격 +5% (큰 공격은 아군 모두를 치므로 공격은 조금만)
-  const big = 1 + PARTY_SCALE * Math.max(0, allies.length - 5);
+  const big = enemyList.some(e => e.big0) ? partyBigOld(allies.length) : partyBig(allies.length);
   if (big > 1) for (const f of enemies) bigUp(f, big);
   // 인연: 나라 보너스(공격·방어)와 역사 인연 효과를 아군 전체에
   const bond = partyBonds(s, partyUnits);

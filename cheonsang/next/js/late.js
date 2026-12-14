@@ -3,7 +3,7 @@
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
 // - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
 // - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
-import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT, roleOf } from './data.js';
+import { hardAt, HARD, CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT, roleOf } from './data.js';
 import * as E from './engine.js';
 import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
@@ -41,7 +41,7 @@ export const towerFrom = s => Math.max(0, Math.floor((s.tower?.best || 0) / 10) 
 const seeded = n => { let x = (n * 2654435761) >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const TOWER_POOL = Object.keys(ENEMIES).filter(k => !ENEMIES[k].boss && !ENEMIES[k].bounty);
 export function towerFoes(n) {
-  const R = seeded(n), lv = Math.min(MAX_LEVEL, Math.max(1, n)), mult = n > 190 ? 1 + (n - 190) * 0.02 : 1;
+  const R = seeded(n), lv = Math.min(MAX_LEVEL, Math.max(1, n)), mult = (n > 190 ? 1 + (n - 190) * 0.02 : 1) * hardAt('tower', lv);
   if (n % 10 === 0) {
     const bs = yokaiBosses(), boss = bs[(n / 10 - 1) % bs.length];
     return [{ eid: boss, boss: true, lv, mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }];
@@ -104,7 +104,8 @@ export const mythicHere = s => mythicOpen(s) ? Object.keys(MYTHIC).filter(k => H
 export const mythicDoneWeek = (s, k) => (s.mythicWk ??= {})[k] === realWeek();
 export function mythicFoes(k) {
   const M = MYTHIC[k], H = HUNTS[M.hunt];
-  return [{ eid: k, boss: true, lv: M.lv, mult: M.m }, { eid: H.foes[0], lv: shiftLv(M.lv, -3), mult: 1.1 }, { eid: H.foes[1] || H.foes[0], lv: shiftLv(M.lv, -3), mult: 1.1 }];
+  const h = HARD.myth;
+  return [{ eid: k, boss: true, lv: M.lv, mult: M.m * h }, { eid: H.foes[0], lv: shiftLv(M.lv, -3), mult: 1.1 * h }, { eid: H.foes[1] || H.foes[0], lv: shiftLv(M.lv, -3), mult: 1.1 * h }];
 }
 // 신화 장비 한 점: 무기·투구·갑옷 중 하나, 무기 역할은 파티 안에서
 export function giveMythGear(s, out, src, ilv) {

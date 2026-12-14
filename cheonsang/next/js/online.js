@@ -5,7 +5,7 @@ import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
 import { UNITS, GOODS, SHOP, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, v1Lv, fromV1, MAX_LEVEL, BAG_MAX } from './data.js';
-import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE, WEAK_OF } from './battle.js';
+import { snapTeam, fromSnap, createBattle, bigUp, partyBigOld, WEAK_OF } from './battle.js';
 import { setSaveHook, wipeSeason, localLoadSeason, replaceSave } from './storage.js';
 import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
@@ -2022,7 +2022,7 @@ export async function coopStart() {
   const foes = sgm ? sgm : hunt ? coopHuntFoes(hunt, allies.length, lv, room.foe.diff || 1) : [foe];
   const b = createBattle({ ...S, guest: null }, [], foes);
   b.allies = fromSnap(allies, 'a', 'c').map((f, i) => ({ ...f, owner: allies[i].owner, name: allies[i].name }));
-  b.big = hunt ? 1 : 1 + PARTY_SCALE * Math.max(0, b.allies.length - 5);
+  b.big = hunt ? 1 : partyBigOld(b.allies.length);
   if (b.big > 1) for (const f of b.enemies) bigUp(f, b.big);
   if (sgm) for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['regen', 'split'].includes(a));
   for (const f of b.enemies) f.ab = (f.ab || []).filter(a => !['flee'].includes(a));

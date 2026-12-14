@@ -678,6 +678,16 @@ export function foeTier(lv) {
   for (let i = 1; i < T.length; i++) if (lv <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + (lv - a) * (y - x) / (b - a); }
   return T[T.length - 1][1];
 }
+// 중후반 세기 보정 (2026-12-14): 전직·단련·장비가 쌓이면 Lv40 이후 사냥터가 너무 쉬워져(모의전 3단계 여유 3~6배) 사냥터 레벨에 따라 적을 더 세게.
+// [사냥터 레벨, 배율] — 그 사이는 고르게. 협동·원정·시험 전투는 따로 맞춘 세기라 쓰지 않는다
+export const HARD = {
+  hunt: [[35, 1], [45, 1.5], [60, 1.7], [80, 2], [100, 2.1], [120, 2.6], [160, 3.1], [200, 3]],
+  boss: [[40, 1], [50, 1.5], [100, 1.5], [120, 1.9], [160, 2.3], [200, 2.6]],
+  tower: [[40, 1], [60, 1.25], [80, 1.5], [120, 1.7], [200, 1.8]],
+  trial: 1.8,   // 전설 시험 (모의전 여유 3~5배 → 1.7~2.8배)
+  myth: 1.3,    // 신화 보스 (여유 1.75~2.6배 → 1.3~2배)
+};
+export const hardAt = (k, lv) => knot(HARD[k], lv, 0, 1);
 // 주인공 전직 (전설 시험 없음). 정예 이름은 PROMOTE_NAME, 영웅·전설은 ASCEND_FORM·LEGEND_FORM에 함께 둔다
 export const PROMOTE_NAME = { hero_sword: '검사', hero_bow: '명궁', hero_taoist: '도인' };
 export const HERO_BASE_NAME = { hero_sword: '검객', hero_bow: '궁사', hero_taoist: '도사' };

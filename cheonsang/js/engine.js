@@ -4,7 +4,7 @@ import {
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
-  toNewLv, toOldLv, shiftLv, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
+  toNewLv, toOldLv, shiftLv, hardAt, HARD, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
 export const gLv = s => s.player.gradeGot || 0;
@@ -351,7 +351,7 @@ export const legendTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.ti
 export let TRIAL_MULT = null;   // 시험용 덮어쓰기. 평소에는 TRIALS[병종].mult (시험 적은 보통 적보다 단단하다)
 export const setTrialMult = v => { TRIAL_MULT = v; };
 export function trialEnemies(s, u) {
-  return TRIALS[u.tid].foes.map(([id, dl]) => ({ ...(UNITS[id] ? { tid: id } : { eid: id }), lv: shiftLv(u.lv, dl), mult: TRIAL_MULT ?? TRIALS[u.tid].mult ?? 1.6 }));
+  return TRIALS[u.tid].foes.map(([id, dl]) => ({ ...(UNITS[id] ? { tid: id } : { eid: id }), lv: shiftLv(u.lv, dl), mult: TRIAL_MULT ?? (TRIALS[u.tid].mult ?? 1.6) * HARD.trial }));
 }
 export function canTrial(s, u) {
   if (!u || !u.ascended || u.legend || u.trial || !TRIALS[u.tid]) return '시험을 볼 수 없습니다';
@@ -936,9 +936,10 @@ export function healCost(s, instant) {
   return missing <= 0 ? 0 : Math.max(10, Math.round(missing * (instant ? 0.6 : 0.15) * (1 - exB(s, 'heal') / 100)));
 }
 export function heal(s, instant) {
-  const cost = healCost(s, instant);
+  let cost = healCost(s, instant);
   if (cost === 0) return '모두 멀쩡합니다';
-  if (s.player.gold < cost) return '돈이 모자랍니다';
+  // 여관 하루 쉬기는 돈이 모자라도 가진 돈만 내고 쉴 수 있다 (빈털터리로 다친 채 계속 지는 일 막기)
+  if (s.player.gold < cost) { if (instant) return '돈이 모자랍니다'; cost = Math.max(0, s.player.gold); }
   s.player.gold -= cost;
   for (const u of s.units) u.hp = unitStats(s, u).hp;
   if (!instant) tick(s);
@@ -1209,8 +1210,8 @@ export function warSquad(s, w, siege) {
 // ---------- 사냥 ----------
 export function huntParty(s, h, boss) {
   const H = HUNTS[h], st = s.hunts[h];
-  const mult = H.mult || 1;
-  const bm = H.bmult || mult;
+  const mult = (H.mult || 1) * hardAt('hunt', H.lv);
+  const bm = (H.bmult || H.mult || 1) * hardAt('boss', H.lv);
   if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }];
   const lv = shiftLv(H.lv, st.stage * 2);
   const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: shiftLv(lv, ri(-1, 1)), mult }));

@@ -606,7 +606,7 @@ function renderTemple() {
     <div class="sec">치료</div>
     <div class="card"><div class="two" style="margin-top:0">
       <button class="pri" data-act="heal" data-i="1" ${instant ? '' : 'disabled'}>의원 치료<small>바로 · ${instant ? won(instant) : '다친 이 없음'}</small></button>
-      <button data-act="heal" data-i="0" ${rest ? '' : 'disabled'}>여관에서 하루 쉬기<small>하루 · ${rest ? won(rest) : '다친 이 없음'}</small></button></div>
+      <button data-act="heal" data-i="0" ${rest ? '' : 'disabled'}>여관에서 하루 쉬기<small>하루 · ${rest ? (S.player.gold < rest ? `가진 돈 전부(${won(Math.max(0, S.player.gold))})` : won(rest)) : '다친 이 없음'}</small></button></div>
       <div class="dim2 hint" style="margin-top:6px">길을 걸을 때도 하루에 체력 10%씩 회복한다.</div></div>
     <div class="sec">봉인석</div>${seals || `<div class="empty">깊은 골의 요괴 보스를 쓰러뜨리면 아주 드물게(${Math.round(E.SEAL_CHANCE * 100)}%) 봉인석을 얻는다. 해봉에는 ${won(UNSEAL_COST)}과 영석 ${UNSEAL_SPIRIT}개가 든다.</div>`}`;
 }
