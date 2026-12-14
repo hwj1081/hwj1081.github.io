@@ -293,3 +293,14 @@ export function autoWear(s, it) {
   return best;
 }
 HOOK.autoWear = (s, it) => s.player.autoGear ? autoWear(s, it) : null;
+// 자동 끼우기를 켤 때: 가방에 있던 장비(잠금 제외)도 좋은 것부터 한 번 끼워 본다. 끼운 수를 돌려준다
+export function wearBag(s) {
+  let n = 0;
+  const list = s.player.bag.filter(it => !it.lock && !it.box && slotOf(it)).sort((a, b) => gradeOf(b) - gradeOf(a) || (b.ilv || 0) - (a.ilv || 0) || (b.plus || 0) - (a.plus || 0));
+  for (const it of list) {
+    const i = s.player.bag.indexOf(it); if (i < 0) continue;
+    s.player.bag.splice(i, 1);
+    if (autoWear(s, it)) n++; else s.player.bag.splice(i, 0, it);
+  }
+  return n;
+}

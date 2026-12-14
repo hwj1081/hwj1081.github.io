@@ -127,7 +127,7 @@ function mythicAfter(s, k, out) {
     const ck = Object.keys(CHARMS).find(c => CHARMS[c].legend === k);
     addMat(s, 'star', 3); addMat(s, 'dragon', 2); s.player.gold += 50000; out.gold += 50000;
     notes.push(`${ENEMIES[k].name}${josa(ENEMIES[k].name, '을', '를')} 처음 쓰러뜨렸다! 50,000냥, 천외운철 3개, 용린 2개.`);
-    if (ck && E.toBag(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`대요괴의 장신구 「${CHARMS[ck].name}」을 얻었다!`);
+    if (ck && E.getGear(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`대요괴의 장신구 「${CHARMS[ck].name}」을 얻었다!`);
     if (UNIQUE_BY_BOSS[k]) E.gainItem(s, makeItem({ uq: UNIQUE_BY_BOSS[k], ilv: MYTHIC[k].lv, nat: '_' }), out, '대요괴의 명품');
   } else {
     addMat(s, 'star', 1); s.player.gold += 20000; out.gold += 20000; notes.push('천외운철 1개와 20,000냥을 얻었다.');

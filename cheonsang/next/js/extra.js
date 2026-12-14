@@ -265,7 +265,7 @@ export async function handle(a, el) {
     case 'bag-f': bagF = el.dataset.f; sfx.tap(); H.render(); break;
     case 'bag-s': bagSort = { g: 'lv', lv: 'new', new: 'g' }[bagSort]; sfx.tap(); H.render(); break;
     case 'auto-salv': M.setAutoSalv(s, +el.dataset.g); sfx.tap(); H.render(); toast(+el.dataset.g < 0 ? '자동 분해를 껐다.' : `${GRADES[+el.dataset.g].name}${+el.dataset.g ? ' 이하' : ''} 장비는 얻자마자 분해한다. (명품 제외)`); break;
-    case 'auto-gear-tog': s.player.autoGear = !s.player.autoGear; sfx.tap(); H.render(); toast(s.player.autoGear ? '새 장비를 얻으면 가장 세지는 장수에게 바로 끼운다. (출전 파티 먼저)' : '새 장비 자동 끼우기를 껐다.'); break;
+    case 'auto-gear-tog': { s.player.autoGear = !s.player.autoGear; const n = s.player.autoGear ? M.wearBag(s) : 0; sfx.tap(); H.render(); toast(s.player.autoGear ? `새 장비를 얻으면 가장 세지는 장수에게 바로 끼운다. (출전 파티 먼저)${n ? ` 가방에 있던 장비 ${n}개도 끼웠다.` : ''}` : '새 장비 자동 끼우기를 껐다.'); break; }
     case 'auto-gear': {
       const plan = M.planGear(s);
       if (!plan.changed.length) { toast('지금이 가장 좋은 조합이다. 바꿀 것이 없다.'); break; }

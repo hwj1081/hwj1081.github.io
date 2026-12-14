@@ -285,6 +285,8 @@ export function toBag(s, item) {
   if (s.player.bag.length >= BAG_MAX) return false;
   s.player.bag.push(item); HOOK.loot(s, item); return true;
 }
+// 새로 얻은 장비·장신구: 「새 장비 자동 끼우기」가 켜져 있으면 먼저 끼우고, 아니면 가방에
+export const getGear = (s, item) => !!HOOK.autoWear?.(s, item) || toBag(s, item);
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
   if (u.mythic) return '신화 ' + unitName(s, { ...u, mythic: false });
@@ -1336,7 +1338,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
       s.player.merit[f] = (s.player.merit[f] || 0) + mr; out.merit = mr;
       (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${B.bounty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +${mr}.`);
       const ck = pick(Object.keys(CHARMS).filter(k => !CHARMS[k].legend));
-      if (Math.random() < (fld ? 0.25 : 0.5) && toBag(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`${fld ? '우두머리 굴' : '산채 창고'}에서 「${CHARMS[ck].name} +1」을 찾았다.`);
+      if (Math.random() < (fld ? 0.25 : 0.5) && getGear(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`${fld ? '우두머리 굴' : '산채 창고'}에서 「${CHARMS[ck].name} +1」을 찾았다.`);
       battleDrops(s, ctx, enemies, out, 'den');
       st.beaten = true; st.stage = 0;
       s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
@@ -1350,7 +1352,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     else { const g = Math.max(3000, Math.round((1000 + toOldLv(HUNTS[ctx.hunt].bossLv) * 100) / 100) * 100); s.player.gold += g; out.gold += g; (out.notes ??= []).push(`이미 거느린 우두머리라 대신 ${g.toLocaleString()}냥을 받았다.`); }
     const ck = Object.keys(CHARMS).find(k => CHARMS[k].legend === bossId);
     const have = ck && (s.player.bag.some(i => i.kind === ck) || s.units.some(x => x.eq?.r?.kind === ck));
-    if (ck && !have && Math.random() < LEGEND_CHARM_DROP && toBag(s, { slot: 'r', kind: ck, plus: 0 })) {
+    if (ck && !have && Math.random() < LEGEND_CHARM_DROP && getGear(s, { slot: 'r', kind: ck, plus: 0 })) {
       out.charm = ck; (out.notes ??= []).push(`전설 장신구 「${CHARMS[ck].name}」을 얻었다! 대장간에서 용병에게 달아 주자.`);
     }
     battleDrops(s, { ...ctx, bossId }, enemies, out, 'boss');
