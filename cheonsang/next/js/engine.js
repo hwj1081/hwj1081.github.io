@@ -426,7 +426,7 @@ export function mythUp(s, uid) {
   if (mythTaken(s, u)) return '이 병종의 신화가 이미 상단에 있습니다';
   if (!u.mtrial) return '먼저 신화 시련을 이겨야 합니다';
   if (s.player.gold < MYTH.cost) return '돈이 모자랍니다';
-  for (const [m, n] of Object.entries(MYTH.mats)) if ((s.player.mats[m] || 0) < n) return '용린이 모자랍니다 (대요괴·시련의 탑 150층 위에서 얻음)';
+  for (const [m, n] of Object.entries(MYTH.mats)) if ((s.player.mats[m] || 0) < n) return '용린이 모자랍니다 (대요괴·시련의 탑 150층 위·이번 주 원정 본진에서 얻음)';
   const before = unitStats(s, u).hp;
   s.player.gold -= MYTH.cost;
   for (const [m, n] of Object.entries(MYTH.mats)) s.player.mats[m] -= n;

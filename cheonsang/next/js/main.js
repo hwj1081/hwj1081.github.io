@@ -2,7 +2,7 @@
 import {
   FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, MONOPOLY, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST, UNSEAL_SPIRIT,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, RANK_REQ, DIFF, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
-  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
+  ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue, MYTH,
 } from './data.js';
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
@@ -701,7 +701,7 @@ function unitGrid(list, clickable = true) {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid, E.artTier(u)), T)}<span class="lv">Lv${u.lv}</span>${u.away ? `<span class="nstep">훈련 중</span>` : ""}
-      ${(() => { const n = clickable && E.nextStep(S, u); return n ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv} ${n.to}`}</span>` : ''; })()}
+      ${(() => { const n = clickable && E.nextStep(S, u); return n ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv}에 ${n.to}`}</span>` : ''; })()}
       <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(roleOf(T))) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
@@ -856,7 +856,7 @@ function skillText(k) {
 // 전설 단계: 시험 전투 → 통과하면 전직 버튼
 // 신화 (새 시대): 시련(자기 그림자) → 용린·돈으로 전직
 function mythBlock(u) {
-  const M = E.MYTH, dr = S.player.mats.dragon || 0;
+  const M = MYTH, dr = S.player.mats.dragon || 0;
   if (E.mythTaken(S, u)) return `<div class="dim2" style="margin-top:8px">이 병종의 신화가 이미 상단에 있다 (병종마다 한 명).</div>`;
   if (!u.mtrial) { const why = E.canMythTrial(S, u);
     return `<button class="legbtn myth" style="width:100%;margin-top:8px" data-act="mtrial" data-u="${u.uid}" ${why ? 'disabled' : ''}>신화 시련 · 자기 그림자<small style="display:block;margin-top:2px">${why ? esc(why) : '같은 병종의 그림자와 대요괴의 부하 둘. 지면 잃는 것 없음'}</small></button>`; }
@@ -949,7 +949,7 @@ function openUnit(uid) {
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
     ${canLeg ? legendBlock(u) : ''}
     ${E.mythReady(u) && !u.mythic ? mythBlock(u) : ''}
-    ${E.canAwakenKind(u) && !u.awakened ? `<button class="${u.lv >= AWAKEN.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="awaken" data-u="${uid}" ${u.lv < AWAKEN.level ? 'disabled' : ''}>각성<small style="display:block;margin-top:2px">${won(AWAKEN.cost)} · ${Object.entries(AWAKEN.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')} · ${u.lv < AWAKEN.level ? `Lv${AWAKEN.level} 필요` : `능력치 ${Math.round((AWAKEN.mult[T.rarity] - 1) * 100)}% 상승 (한 번뿐)`}</small></button>` : ''}`);
+    ${E.canAwakenKind(u) && !u.awakened ? `<button class="${u.lv >= AWAKEN.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="awaken" data-u="${uid}" ${u.lv < AWAKEN.level ? 'disabled' : ''}>각성<small style="display:block;margin-top:2px">${won(AWAKEN.cost)} · ${Object.entries(AWAKEN.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')} · ${u.lv < AWAKEN.level ? `Lv${AWAKEN.level} 필요` : `능력치 ${Math.round((AWAKEN.mult[T.rarity] - 1) * 100)}% 상승 · 마지막 단계 (신화는 일반 병종만)`}</small></button>` : ''}`);
 }
 // 단련 점수 (새 시대): 10레벨마다 1점, 능력마다 10점까지
 function drillBox(u) {

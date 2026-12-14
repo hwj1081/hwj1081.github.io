@@ -81,7 +81,7 @@ export function renderSmith() {
   const as = P.autoSalv ?? -1;
   const bulk = [0, 1, 2].map(g => { const n = M.bulkTargets(s, g).length; return `<button class="sm" data-act="bulk-salv" data-g="${g}" ${n ? '' : 'disabled'}>${GRADES[g].name}${g ? '까지' : ''} 분해 ${n}</button>`; }).join('');
   return `<div class="sec">재료</div><div class="card">${mats}</div>
-    <div class="dim2 hint" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·원정 본진·대요괴와 전설 장비 분해에서, 용린은 대요괴와 탑 150층 위에서 얻는다.</div>
+    <div class="dim2 hint" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·원정 본진·대요괴와 전설 장비 분해에서, 용린은 대요괴·탑 150층 위·이번 주 원정 본진에서 얻는다.</div>
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
     <div class="card">
       <div class="chips">${SLOT_TABS.map(([k, n]) => `<button class="sm ${bagF === k ? 'pri' : ''}" data-act="bag-f" data-f="${k}">${n}</button>`).join('')}
