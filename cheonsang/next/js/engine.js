@@ -176,6 +176,7 @@ export function migrate(s) {
   s.player.autoSalv ??= -1;
   s.player.autoGear ??= false;
   s.player.rest ??= { pool: 0, last: kstDay() };
+  if (s.party?.length > partyCap(s)) s.party.length = partyCap(s);   // 새 시대: 파티 최대 6
   delete s.season;   // v0.19: 시즌은 따로 기록을 두지 않는다
   for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
@@ -401,7 +402,7 @@ export function canMythTrial(s, u) {
   return null;
 }
 // 신화 시련: 자기 그림자(같은 병종을 크게 키운 것) + 대요괴의 부하 둘
-export let MYTH_TRIAL_MULT = 5.5;   // 전설 장비 5인 파티가 반쯤 이기는 세기 (모의전)
+export let MYTH_TRIAL_MULT = 6;   // 전설 장비 6인 파티가 반쯤 이기는 세기 (모의전: 전설 0.55, 영웅 0.15)
 export const setMythTrialMult = v => { MYTH_TRIAL_MULT = v; };
 export function mythTrialEnemies(s, u) {
   const minion = ['oni', 'jiangshi', 'crow_tengu', 'kuntilanak', 'fox_spirit'].filter(k => ENEMIES[k]);
@@ -494,14 +495,15 @@ export function gainExp(s, u, n) {
 export const topRank = s => Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f)));
 // 거느릴 용병: 기본 10, 가장 높은 관직 단계마다 +3, 본거지 객사 단계마다 +2 (최대 28)
 export function rosterCap(s) { return 10 + 3 * topRank(s) + HOOK.roster(s); }
-// 출전 파티: 처음 5명, 관직 2·3·4단계에서 6·7·8명
-export const PARTY_BASE = 5, PARTY_MAX = 8;
-export function partyCap(s) { return Math.min(PARTY_MAX, PARTY_BASE + Math.max(0, topRank(s) - 1)); }
+// 출전 파티 (새 시대): 처음 3명, 가장 높은 관직 1·2·4단계에서 4·5·6명
+export const PARTY_BY_RANK = [3, 4, 5, 5, 6];
+export const PARTY_BASE = PARTY_BY_RANK[0], PARTY_MAX = PARTY_BY_RANK[PARTY_BY_RANK.length - 1];
+export function partyCap(s) { return PARTY_BY_RANK[Math.min(PARTY_BY_RANK.length - 1, topRank(s))]; }
 // 출전 인원을 늘리려면: 다음 인원에 필요한 관직 단계와, 거기에 가장 가까운 나라의 공적·조건
 export function partyNext(s) {
   const cap = partyCap(s);
   if (cap >= PARTY_MAX) return null;
-  const need = cap - PARTY_BASE + 2;   // 6명은 2단계, 7명은 3단계, 8명은 4단계
+  const need = PARTY_BY_RANK.findIndex(n => n > cap);   // 다음 인원이 열리는 관직 단계
   const best = Object.keys(FACTIONS).map(f => ({ f, r: rankOf(s, f), m: s.player.merit[f] || 0 }))
     .sort((a, b) => b.r - a.r || b.m - a.m)[0];
   const f = best.f, steps = [];
@@ -553,7 +555,7 @@ export function swapPartyMember(s, uid, out) {
 export const ROW_MAX = 4;
 export const rowOf = u => u.row || (['grd', 'asl'].includes(roleOf(UNITS[u.tid])) ? 'f' : 'b');
 export const rowCount = (s, row, except) => partyUnits(s).filter(u => u.uid !== except && rowOf(u) === row).length;
-// 넘치는 줄의 뒤쪽 사람을 다른 줄로 (파티는 여덟까지라 늘 들어간다)
+// 넘치는 줄의 뒤쪽 사람을 다른 줄로 (파티는 여섯까지라 늘 들어간다)
 export function fixRows(s) {
   const L = partyUnits(s);
   for (const r of ['f', 'b']) {

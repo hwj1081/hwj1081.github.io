@@ -47,11 +47,11 @@ export const CHAPTERS = [
     reward: { gold: 2000, box: 1 }, opens: '대장간 제작·강화, 상단 등급',
     outro: ['칼끝이 제법 매서워졌군.', '산마다 주인이 있다네. 이제 그놈들을 잡을 차례야.'] },
   { no: '三', title: '산의 주인', who: '사냥꾼 막손',
-    intro: ['허 행수가 보낸 상인이오? 저 산 꼭대기엔 진짜 주인이 산다오.', '사냥터를 끝까지 깨면 보스가 나오지. 일행을 넷은 채워 가시오.'],
+    intro: ['허 행수가 보낸 상인이오? 저 산 꼭대기엔 진짜 주인이 산다오.', '사냥터를 끝까지 깨면 보스가 나오지. 일행을 셋은 채워 가시오.'],
     goals: [
       heroLvG(20),
       bossG(1),
-      G('團', '일행 4명 꾸리기', 4, s => s.party.length, ['party', 'units', '[data-act=autoparty]']),
+      G('團', '일행 3명 꾸리기', 3, s => s.party.length, ['party', 'units', '[data-act=autoparty]']),
       G('文', '의뢰 3건 마치기', 3, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
       assetsG(15000),
     ],
