@@ -62,7 +62,7 @@ function kindOf(f) { if (f.side === 'e') { const fam = ENEMIES[f.tid]?.fam || f.
 
 let CRESTS = {};
 function card(s, f) {
-  const key = f.art || (f.side === 'a' ? unitArtKey(s, f.tid, f.tier || 0) : f.tid);
+  const key = f.art || (f.side === 'a' ? unitArtKey(s, f.tid, f.atier ?? f.tier ?? 0) : f.tid);
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
@@ -261,7 +261,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           if (F.side === 'a') { if (b.t - chainAt > CHAIN_WIN) chainN = 0; chainAt = b.t; }
           theme = skillTheme(F.skill, SK); themeUntil = b.t + 0.05;
           sfx.theme(theme);
-          brushCut(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.tier || 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), esc(F.name), F.side === 'e', theme);
+          brushCut(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.atier ?? F.tier ?? 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), esc(F.name), F.side === 'e', theme);
           XV.skillFx(root, theme, F.side === 'e');
           blink(els[e.id].el, 'atk', 700); blink(els[e.id].el, 'skl', 650);
           fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
@@ -324,7 +324,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.classList.remove('danger'); XV.stamp(root, win);
       win ? sfx.win() : sfx.lose();
       await new Promise(r => setTimeout(r, 1100));
-      if (custom) {   // 온라인 대전·레이드: 보통 보상·부상 정산 없이 결과만
+      if (custom) {   // 온라인 대전·원정: 보통 보상·부상 정산 없이 결과만
         const rec = recordBattle(s, title, win, b);
         root.hidden = true; root.innerHTML = ''; root.className = '';
         const out = await custom(win, b);
@@ -339,7 +339,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.hidden = true; root.innerHTML = ''; root.className = '';
       let html;
       if (win) {
-        html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
+        html = `<h3>승리</h3><p>경험치 +${out.exp}${out.bonus ? ` <small class="gold">(${out.bonus.join(' · ')})</small>` : ''} · ${won(out.gold)} 획득</p>`;
         { const bf = b.enemies.find(f => f.boss && f.hp <= 0); if (bf) html = `<div class="vboss"><div class="vpt">${portrait(bf.art || bf.tid, { nation: 'enemy', cls: bf.cls })}</div><i class="vstamp">討</i><b>${esc(bf.name)} 토벌</b></div>` + html; }
         if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
         if (out.ups.length) html += upsHtml(out.ups);

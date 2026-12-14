@@ -1,5 +1,5 @@
 // 자동전투 시뮬레이션. 실시간으로 step(dt)을 호출해 진행하고, 화면은 돌려받은 사건으로 연출한다.
-import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier, DIFF } from './data.js';
+import { SKILLS, UNITS, ENEMIES, ROLES, ROLE_TRAIT, roleOf, formationsOf, TRAIT_LEVEL, ROW, CRIT_MULT, growth, foeTier, DIFF, MYTH } from './data.js';
 import { battleWeather } from './season.js';
 import { unitStats, unitName, enemyDef, unitRarity, unitSkill, unitTier, partyBonds, unlock } from './engine.js';
 import { baseSub } from './gear.js';
@@ -21,9 +21,9 @@ export function createBattle(s, partyUnits, enemyList) {
   const allies = partyUnits.map((u, i) => {
     const st = unitStats(s, u), T = UNITS[u.tid];
     return mk({ id: 'a' + i, uid: u.uid, side: 'a', tid: u.tid, name: unitName(s, u), cls: T.cls, role: roleOf(T), maxHp: st.hp, hp: u.hp,
-      atk: st.atk, def: st.def, spd: st.spd, skill: unitSkill(u), rarity: unitRarity(u), tier: unitTier(u), nation: T.nation, mark: T.mark,
+      atk: st.atk, def: st.def, spd: st.spd, skill: unitSkill(u), rarity: unitRarity(u), tier: unitTier(u), atier: u.mythic ? 4 : unitTier(u), nation: T.nation, mark: T.mark,
       row: u.row || defaultRow(roleOf(T)), trait: traitOf(u.tid, u.lv, unitRarity(u)), lv: u.lv,
-      crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0,
+      skm: u.mythic ? MYTH.skill : 1, crit: st.crit || 0, spm: 1 + (st.sp || 0), drain: st.drain || 0, ward: st.ward || 0,
       eva: st.eva, cdmg: st.cdmg, block: st.block, pierce: st.pierce, weak: st.weak, heal: st.heal });
   });
   // 줄은 넷까지: 넘치면 다른 줄로
@@ -63,12 +63,12 @@ export function createBattle(s, partyUnits, enemyList) {
 }
 
 // 온라인: 싸울 준비가 끝난 아군(인연·편성 효과까지 넣은 값)을 동료에게 보낼 수 있게 줄인다
-const SNAP_KEYS = ['tid', 'name', 'cls', 'role', 'maxHp', 'atk', 'def', 'spd', 'skill', 'rarity', 'tier', 'nation', 'mark', 'row', 'trait', 'lv',
+const SNAP_KEYS = ['skm', 'tid', 'name', 'cls', 'role', 'maxHp', 'atk', 'def', 'spd', 'skill', 'rarity', 'tier', 'nation', 'mark', 'row', 'trait', 'lv',
   'crit', 'spm', 'drain', 'ward', 'eva', 'cdmg', 'block', 'pierce', 'weak', 'heal', 'plot', 'cure'];
 export function snapTeam(s, units, artKey) {
   const b = createBattle({ ...s, guest: null }, units, []);
   return b.allies.map(f => { const o = {}; for (const k of SNAP_KEYS) if (f[k] !== undefined && f[k] !== null) o[k] = typeof f[k] === 'number' ? Math.round(f[k] * 1000) / 1000 : f[k];
-    o.art = artKey(f.tid, f.tier || 0); return o; });
+    o.art = artKey(f.tid, f.atier ?? f.tier ?? 0); return o; });
 }
 // 찍어 둔 능력치 → 전투원. side 'e'면 상대편(대전), 'a'면 지원군
 export function fromSnap(list, side, pre = side) {
@@ -244,11 +244,11 @@ export function useSkill(b, id) {
   const S = SKILLS[f.skill];
   f.sp = 0;
   ev.push({ type: 'skill', id: f.id, name: S.name, side: f.side });
-  let cm = 1;
+  let cm = f.skm || 1;
   if (f.side === 'a') {
     b.chain = b.t - (b.chainT ?? -99) <= CHAIN_WIN && b.chainBy !== f.id ? Math.min(CHAIN_MAX, (b.chain || 0) + 1) : 0;
     b.chainT = b.t; b.chainBy = f.id;
-    if (b.chain) { cm = 1 + CHAIN_STEP * b.chain; b.chains = (b.chains || 0) + 1; ev.push({ type: 'chain', id: f.id, n: b.chain + 1, pct: Math.round(CHAIN_STEP * b.chain * 100) }); }
+    if (b.chain) { cm *= 1 + CHAIN_STEP * b.chain; b.chains = (b.chains || 0) + 1; ev.push({ type: 'chain', id: f.id, n: b.chain + 1, pct: Math.round(CHAIN_STEP * b.chain * 100) }); }
   }
   const foes = alive(foesOf(b, f)), friends = alive(friendsOf(b, f));
   const hitOne = (t, p) => {

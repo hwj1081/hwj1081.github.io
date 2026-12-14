@@ -92,17 +92,6 @@ export function petCat(s) {
   return '고양이가 그르릉거리더니 어디선가 1냥을 물어 왔다.';
 }
 
-// 9. 윷에서 열 번 내리 지면 노름꾼이 본전 일부를 돌려준다
-export function gambled(s, win, bet) {
-  const e = egg(s);
-  if (win) { e.lose = 0; e.loseSum = 0; return 0; }
-  e.lose = (e.lose || 0) + 1; e.loseSum = (e.loseSum || 0) + bet;
-  if (e.lose < 10) return 0;
-  const back = Math.round(e.loseSum * 0.3);
-  s.player.gold += back; e.lose = 0; e.loseSum = 0;
-  unlock(s, 'egg_sucker');
-  return back;
-}
 
 // 11. 떠돌이 장수와 견문 장수가 한 일행이면 전투 시작에 한마디씩
 const BANTER = [
@@ -175,13 +164,6 @@ export function buyPotato(s) {
 export const ABSENT = 7 * 24 * 3600 * 1000;
 export const longAway = (s, now = Date.now()) => s.savedAt && now - s.savedAt > ABSENT;
 
-// 8. 윷에서 모가 세 번 내리 나오면 윷의 신
-export function yutRoll(s, result) {
-  const e = egg(s);
-  e.mo = result === 'mo' ? (e.mo || 0) + 1 : 0;
-  if (e.mo >= 3) { e.mo = 0; unlock(s, 'egg_yutgod'); return true; }
-  return false;
-}
 
 // 9. 같은 소문을 연달아 사면 주모가 돈을 돌려준다 (화면에서 처리)
 

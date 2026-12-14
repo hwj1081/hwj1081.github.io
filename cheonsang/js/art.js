@@ -1,4 +1,5 @@
 // 그림. assets/에 그림 파일이 있으면 쓰고, 없으면 임시 SVG를 그린다.
+import { AB } from './env.js';
 // 그림을 넣는 법: python3 tools/add_art.py <그림 파일> <이름> (ART.md 참고). 목록은 art-list.js에 자동으로 적힌다.
 import { CITIES, FACTIONS, LEGEND_FORM, UNITS, ENEMIES } from './data.js';
 import { PORTRAITS, CITY_ARTS } from './art-list.js';
@@ -18,7 +19,7 @@ export function portrait(key, info, cls = '') {
   // 견문 장수처럼 그림이 아직 없으면 빌린 그림(artAlt)을 쓴다. 그림 파일이 들어오면 저절로 바뀐다
   const alt = (UNITS[key] || ENEMIES[key])?.artAlt;   // 들판 우두머리(fb_)는 바탕 적 그림을 빌린다
   if (!HAS_PT.has(key) && HAS_PT.has(alt)) key = alt;
-  if (HAS_PT.has(key)) return `<div class="pt ${cls}" style="background-image:url(assets/portraits/${key}.webp)"></div>`;
+  if (HAS_PT.has(key)) return `<div class="pt ${cls}" style="background-image:url(${AB}portraits/${key}.webp)"></div>`;
   return `<div class="pt ${cls}">${placeholder(info)}</div>`;
 }
 
@@ -38,9 +39,10 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
 export function unitArtKey(s, tid, tier = 0) {
   if (tid.startsWith('hero_')) {   // 주인공: 성별×직업. 단계 그림(_elite/_hero/_legend)이 있으면 전직할 때 모습이 바뀐다
     const b = `hero_${s.player.gender}_${tid.slice(5)}`;
-    for (let t = Math.min(tier, 3); t >= 1; t--) { const k = b + ['', '_elite', '_hero', '_legend'][t]; if (HAS_PT.has(k)) return k; }
+    for (let t = Math.min(tier, 4); t >= 1; t--) { const k = b + ['', '_elite', '_hero', '_legend', '_myth'][t]; if (HAS_PT.has(k)) return k; }
     return b;
   }
+  if (tier >= 4 && HAS_PT.has(tid + '_myth')) return tid + '_myth';   // 새 시대 신화 그림 (요청서 MYTH_ART.md)
   if (tier >= 3 && HAS_PT.has(tid + '_legend')) return tid + '_legend';
   if (tier >= 3 && HAS_PT.has(LEGEND_FORM[tid]?.art)) return LEGEND_FORM[tid].art;   // 이순신 등 이미 있는 인물 그림
   if (tier >= 2 && HAS_PT.has(tid + '_hero')) return tid + '_hero';
@@ -49,11 +51,11 @@ export function unitArtKey(s, tid, tier = 0) {
 }
 export const hasTierArt = (tid, tier, gender) => HAS_PT.has((tid.startsWith('hero_') ? `hero_${gender || 'm'}_${tid.slice(5)}` : tid) + ['', '_elite', '_hero', '_legend'][tier]) || (tier === 3 && !tid.startsWith('hero_') && HAS_PT.has(LEGEND_FORM[tid]?.art));
 
-export const cityArtUrl = id => HAS_CITY.has(id) ? `assets/cities/${id}.webp` : null;
+export const cityArtUrl = id => HAS_CITY.has(id) ? `${AB}cities/${id}.webp` : null;
 
 // 도시 배경
 export function cityArt(id) {
-  if (HAS_CITY.has(id)) return `<div class="city-art" style="background-image:url(assets/cities/${id}.webp)"></div>`;
+  if (HAS_CITY.has(id)) return `<div class="city-art" style="background-image:url(${AB}cities/${id}.webp)"></div>`;
   const h = CITIES[id]?.hue ?? 30;
   const ALIAS = { pyongyang: 'hanyang', uiju: 'hanyang', nanjing: 'beijing', guangzhou: 'hangzhou', osaka: 'kyoto', edo: 'kyoto', macau: 'luzon', hoian: 'naha', banten: 'luzon' };
   const bld = {

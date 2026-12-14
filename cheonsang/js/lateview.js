@@ -1,4 +1,4 @@
-// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·강적·신화), 기록, 관청의 전쟁 작전
+// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·대요괴), 기록, 관청의 전쟁 작전
 import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS } from './data.js';
 import * as E from './engine.js';
 import * as L from './late.js';
@@ -9,6 +9,7 @@ import { rankHtml, itemsHtml } from './battleview.js';
 import * as XT from './extra.js';
 import * as DG from './dungeon.js';
 import { sceneArt } from './scenes.js';
+import * as ST from './story.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -24,11 +25,11 @@ function todoList(list) {
   return list.length ? `<div class="todo-list">${list.map(x => `<button class="ti" data-act="todo-go" data-t="${x.go}"><b>${esc(x.k)}</b><span>${esc(x.t)}</span></button>`).join('')}</div>` : '<div class="empty">지금 급한 일은 없다.</div>';
 }
 
-// ---------------- 장터 › 상관: 점포·도시 투자·교역대·본거지·수레와 배 (v0.19에 한곳으로) ----------------
+// ---------------- 장터 › 상관: 점포·도시 투자·본거지·수레와 배 (v0.19에 한곳으로) ----------------
 export function renderHouse() {
   const s = L.ensure(S()), here = s.player.city;
   return `<div class="sec">${esc(CITIES[here].name)} 점포</div>${XT.shopCard(true)}${investSection(s, here)}
-    ${XT.caravanSection()}${XT.shopsSection()}${baseSection(s, here)}${shipSection(s)}`;
+    ${XT.shopsSection()}${baseSection(s, here)}${shipSection(s)}`;
 }
 export const renderTrain = () => trainSection(L.ensure(S()));
 export const renderChallenges = () => challengeSection(L.ensure(S()));
@@ -90,25 +91,17 @@ async function delve() {
 function challengeSection(s) {
   const T = s.tower, open = L.towerOpen(s), next = Math.floor(T.claimed / 10) * 10 + 10;
   const R = next <= L.TOWER.max ? L.towerReward(next) : null;
-  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·강적·신화</div>
+  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·대요괴</div>
     <div class="card"><div class="row"><div class="sp"><h4>시련의 탑</h4>
       <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
-      <div class="dim2">지면 다음엔 1층부터. 한 번 오르는 데 하루. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
+      <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
       <div class="floor">${T.best}</div></div>
       <button class="pri" style="width:100%;margin-top:8px" data-act="tower" ${open ? '' : 'disabled'}>${open ? '탑 오르기' : `주인공 Lv${L.TOWER.unlock}부터`}</button></div>`;
-  if (L.weeklyOpen(s)) {
-    const W = L.weeklyOf(s), why = L.weeklyCanFight(s);
-    html += `<div class="card"><div class="row" style="gap:10px"><div style="width:56px;flex:none" class="ucard r4">${portrait(W.boss, UNITS[W.boss])}</div>
-      <div class="sp"><h4>주간 강적 · ${esc(UNITS[W.boss].name)} Lv${W.lv}</h4>
-      <div class="stat">${esc(CITIES[W.city].name)}에 나타남 · 남은 도전 ${W.tries}/${L.WEEKLY.tries} · 이번 주 최고 ${W.best}%</div>
-      <div class="dim2">아주 단단하다. 깎은 체력 ${L.WEEKLY.tiers.join('·')}%마다 보상 (받은 것 ${W.got}개). 이레마다 바뀐다 (${7 - (s.day % 7)}일 남음).</div></div></div>
-      ${why && W.city !== s.player.city ? '' : `<button class="warn" style="width:100%;margin-top:8px" data-act="weekly" ${why ? 'disabled' : ''}>${why ? esc(why) : '도전 (하루)'}</button>`}</div>`;
-  } else html += `<div class="card dim2">주간 강적은 주인공 Lv${L.WEEKLY.unlock}부터 나타난다.</div>`;
   const beaten = L.bossesBeaten(s);
-  html += `<div class="card"><h4>신화 보스</h4>
-    <div class="dim2">${L.mythicOpen(s) ? '사방에 신수가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다.' : `전설 요괴 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
+  html += `<div class="card"><h4>대요괴</h4>
+    <div class="dim2">${L.mythicOpen(s) ? '사방에 대요괴가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다. 대요괴마다 한 주(월요일 시작)에 한 번 보상을 준다.' : `요괴 깊은 골의 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
     ${Object.entries(L.MYTHIC).map(([k, M]) => `<div class="row" style="margin-top:6px"><span class="sp">${L.mythicOpen(s) ? `<b>${esc(ENEMIES[k].name)}</b> · ${esc(HUNTS[M.hunt].name)}(${esc(CITIES[HUNTS[M.hunt].city].name)})` : '???'}</span><span class="dim2">${s.mythic[k] ? `${s.mythic[k]}번 이김` : ''}</span></div>`).join('')}
-    <div class="dim2 hint" style="margin-top:6px">처음 이기면 신화 장신구와 천외운철. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
+    <div class="dim2 hint" style="margin-top:6px">처음 이기면 대요괴의 장신구·천외운철·용린 2. 그 뒤로는 50%로 용린 1, 아주 드물게(${L.MYTH_GEAR_CHANCE * 100}%) 신화 장비. 용린은 신화 전직에 쓴다. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
   return html;
 }
 
@@ -122,8 +115,14 @@ function baseSection(s, here) {
     return `<div class="bld"><div><b>${b.name}</b> <span class="dim2">${lv}/3단계</span><div class="stat">${lv ? esc(b.desc(lv)) : '아직 없음'}</div>${cost ? `<div class="dim2">다음: ${esc(b.desc(lv + 1))}</div>` : ''}</div>
       ${cost ? `<button class="sm ${at && !noDock ? 'pri' : ''}" data-act="bld" data-k="${k}" ${at && !noDock ? '' : 'disabled'}>${noDock ? '바닷가 아님' : won(cost)}</button>` : '<span class="gold">완성</span>'}</div>`;
   }).join('');
+  const deco = Object.entries(L.DECO.list).map(([k, d]) => {
+    const lv = L.decoLv(s, k), cost = L.DECO.cost[lv + 1];
+    return `<div class="deco ${lv ? 'on l' + lv : ''}"><span class="di">${d.icon}</span><b>${d.name}</b><span class="dim2">${lv ? L.DECO.lvName[lv] : '없음'}</span>
+      ${cost ? `<button class="sm ${at ? 'pri' : ''}" data-act="deco" data-k="${k}" ${at ? '' : 'disabled'}>${won(cost)}</button>` : '<span class="gold">완성</span>'}</div>`;
+  }).join('');
+  const decoCard = `<div class="sec">본거지 꾸미기 · 점수 ${L.decoScore(s)}</div><div class="card"><div class="dim2">힘에는 영향이 없다. 동료가 내 상단을 보면 보인다.</div><div class="decos">${deco}</div></div>`;
   return `<div class="sec">상단 본거지 · ${esc(CITIES[B.city].name)}</div><div class="card">${rows}
-    ${at ? '<div class="dim2" style="margin-top:6px">본거지 도시에서만 건물을 올린다.</div>' : `<button style="width:100%;margin-top:8px" data-act="base-build">본거지를 ${esc(CITIES[here].name)}${QJ(CITIES[here].name)} 옮기기 ${won(L.BASE.move)}</button><div class="dim2">건물은 그대로 옮겨 간다. 조선소는 바닷가 도시에서만 쓸모가 있다.</div>`}</div>`;
+    ${at ? '<div class="dim2" style="margin-top:6px">본거지 도시에서만 건물을 올린다.</div>' : `<button style="width:100%;margin-top:8px" data-act="base-build">본거지를 ${esc(CITIES[here].name)}${QJ(CITIES[here].name)} 옮기기 ${won(L.BASE.move)}</button><div class="dim2">건물은 그대로 옮겨 간다. 조선소는 바닷가 도시에서만 쓸모가 있다.</div>`}</div>${decoCard}`;
 }
 const QJ = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 && c % 28 && c % 28 !== 8) ? '으로' : '로'; };
 
@@ -142,21 +141,29 @@ function investSection(s, here) {
   const v = s.invest[here] || 0, list = Object.entries(s.invest);
   return `<div class="card"><b>도시 투자</b>
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
-    <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
-    <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
+    <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 배당은 ${won(L.INVEST.divMax)}까지. <b>이 도시 투자 1위가 도시 깃발</b>을 꽂고 특산품을 10% 싸게 산다(같은 금액이면 먼저 채운 사람). 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
+    <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="invest" data-n="50">+50만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
     ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}</div>`;
 }
 
 // v0.28: 일행 화면에는 한꺼번에 특훈 한 줄만. 한 명씩은 용병 창(trainButton)에서
 export function trainButton(u) {
   const s = S(), cap = L.trainCap(s);
-  return u.lv < cap ? `<button style="width:100%;margin-top:8px" data-act="train" data-u="${u.uid}">특훈 Lv${u.lv} → ${u.lv + 1}<small>${won(L.trainCost(s, u))} · Lv${cap}까지</small></button>` : '';
+  if (u.away) return `<button style="width:100%;margin-top:8px" data-act="train-back" data-u="${u.uid}">훈련소에서 데려오기<small>${L.awayDone(u) ? `다 되었다 · 경험치 +${u.away.exp}` : `${awayLeft(u)} 남음 · 지금 데려오면 경험치 없음`}</small></button>`;
+  const away = E.isHero(u) || u.lv >= E.lvCap(s, u) || !ST.isOpen(s, 'train') ? '' : `<button style="width:100%;margin-top:8px" data-act="train-away" data-u="${u.uid}">훈련소에 맡기기<small>${won(L.trainAwayCost(s, u))} · ${L.TRAIN_AWAY.hours}시간 뒤 경험치 +${L.trainAwayExp(u)} · 자리 ${L.awayList(s).length}/${L.trainSlots(s)}</small></button>`;
+  return away + (u.lv < cap ? `<button style="width:100%;margin-top:8px" data-act="train" data-u="${u.uid}">특훈 Lv${u.lv} → ${u.lv + 1}<small>${won(L.trainCost(s, u))} · Lv${cap}까지</small></button>` : '');
 }
+const awayLeft = u => { const m = Math.max(0, Math.ceil((u.away.until - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 function trainSection(s) {
+  const A = L.awayList(s);
+  const camp = `<div class="card" style="margin-top:10px"><div class="row"><b class="sp">훈련소</b><span class="dim2">자리 ${A.length}/${L.trainSlots(s)}</span></div>
+    ${A.length ? A.map(u => `<div class="row" style="margin-top:6px"><span class="sp">${esc(E.unitName(s, u))} <span class="dim2">Lv${u.lv} · ${L.awayDone(u) ? '<b class="gold">다 되었다</b>' : `${awayLeft(u)} 남음`}</span></span>
+      <button class="sm ${L.awayDone(u) ? 'pri' : ''}" data-act="train-back" data-u="${u.uid}">데려오기</button></div>`).join('')
+      : `<div class="dim2 hint">대기 용병을 맡기면 ${L.TRAIN_AWAY.hours}시간 뒤 반나절 사냥만큼 경험치를 얻는다. 용병 창에서 맡긴다. 본거지 훈련장 2·3단계에서 자리가 늘어난다.</div>`}</div>`;
   const cap = L.trainCap(s), lag = s.units.filter(u => u.lv < cap);
-  if (!lag.length) return '';
+  if (!lag.length) return camp;
   const sum = lag.reduce((t, u) => t + L.trainCost(s, u), 0), tl = L.bLv(s, 'train');
-  return `<div class="card row" style="margin-top:10px"><span class="sp"><b>특훈</b> <span class="dim2">뒤처진 용병 ${lag.length}명 · Lv${cap}까지${tl ? ` · 훈련장 ${tl * 10}% 할인` : ''}</span></span>
+  return camp + `<div class="card row" style="margin-top:10px"><span class="sp"><b>특훈</b> <span class="dim2">뒤처진 용병 ${lag.length}명 · Lv${cap}까지${tl ? ` · 훈련장 ${tl * 10}% 할인` : ''}</span></span>
     <button class="sm" data-act="train-all" ${s.player.gold < sum ? 'disabled' : ''}>모두 +1 ${won(sum)}</button></div>`;
 }
 
@@ -166,16 +173,11 @@ function logSection(s) {
   return `<div class="sec">지난 전투</div>${lg.slice(0, 3).map(r => `<div class="card"><div class="row"><b class="sp">${esc(r.title)}</b><span class="${r.win ? 'gold' : 'up'}">${r.win ? '승리' : '패배'}</span></div><div class="dim2">${E.dateText(r.day)}</div>${rankHtml(r)}</div>`).join('')}`;
 }
 
-// ---------------- 지도 탭: 강적·신화 카드 ----------------
+// ---------------- 지도 탭: 대요괴 카드 ----------------
 export function mapCards() {
   const s = L.ensure(S()), here = s.player.city;
   let html = '';
-  if (L.weeklyOpen(s)) {
-    const W = L.weeklyOf(s);
-    if (W.city === here) html += `<div class="card war"><div class="row"><div class="sp"><h4>주간 강적 · ${esc(UNITS[W.boss].name)} Lv${W.lv}</h4><div class="dim2">남은 도전 ${W.tries}번 · 이번 주 최고 ${W.best}%</div></div>
-      <button class="warn sm" data-act="weekly" ${W.tries > 0 ? '' : 'disabled'}>도전</button></div></div>`;
-  }
-  for (const k of L.mythicHere(s)) html += `<div class="card war"><div class="row"><div class="sp"><h4>신화 · ${esc(ENEMIES[k].name)} Lv${L.MYTHIC[k].lv}</h4><div class="dim2">${esc(HUNTS[L.MYTHIC[k].hunt].name)} · ${s.mythic[k] ? `${s.mythic[k]}번 이김` : '아직 아무도 이기지 못했다'}</div></div>
+  for (const k of L.mythicHere(s)) html += `<div class="card war"><div class="row"><div class="sp"><h4>대요괴 · ${esc(ENEMIES[k].name)} Lv${L.MYTHIC[k].lv}${L.mythicDoneWeek(s, k) ? ' <span class="tag">이번 주 끝</span>' : ''}</h4><div class="dim2">${esc(HUNTS[L.MYTHIC[k].hunt].name)} · ${s.mythic[k] ? `${s.mythic[k]}번 이김` : '아직 아무도 이기지 못했다'}</div></div>
     <button class="warn sm" data-act="mythic" data-k="${k}">도전</button></div></div>`;
   return html ? `<div class="sec">강적</div>${html}` : '';
 }
@@ -216,7 +218,7 @@ async function climb() {
     const foes = L.towerFoes(n), hp = E.partyUnits(s).reduce((t, u) => t + u.hp, 0), max = E.partyUnits(s).reduce((t, u) => t + E.unitStats(s, u).hp, 0);
     const go = await modal(`<h3>시련의 탑 ${n}층</h3><p>${foes.map(f => esc(E.foeName(f.eid))).join(' · ')} <span class="dim2">Lv${Math.round(foes[0].lv)}</span></p>
       <p class="dim2">일행 체력 ${Math.round(100 * hp / max)}% · ${n % L.TOWER.rest === 0 ? '이 층을 넘으면 쉼터' : `${L.TOWER.rest - (n % L.TOWER.rest)}층 위에 쉼터`} · 최고 ${s.tower.best}층</p>`,
-      [{ label: n === 1 ? '오른다' : '계속 오른다', cls: 'pri', value: true }, { label: '내려간다', value: false }]);
+      [{ label: n === L.towerFrom(s) + 1 ? '오른다' : '계속 오른다', cls: 'pri', value: true }, { label: '내려간다', value: false }]);
     if (!go) break;
     const out = await fight({ title: `시련의 탑 ${n}층`, enemies: foes, ctx: { kind: 'tower', floor: n } });
     H.commit();
@@ -235,19 +237,14 @@ export async function handle(a, el) {
     case 'todo-go': closeSheet(); H.setTab(el.dataset.t); return true;
     case 'tower': await climb(); return true;
     case 'delve': await delve(); return true;
-    case 'weekly': {
-      if (fail(L.weeklyCanFight(s))) return true;
-      const W = L.weeklyOf(s); sfx.gong();
-      await fight({ title: `주간 강적 · ${UNITS[W.boss].name}`, enemies: L.weeklyFoes(s), ctx: { kind: 'weekly' } });
-      H.render(); return true;
-    }
     case 'mythic': {
       const k = el.dataset.k, M = L.MYTHIC[k];
       const go = await modal(`<h3>${esc(ENEMIES[k].name)}</h3><p class="serif">${esc(M.tale)}</p><p class="dim2">Lv${M.lv} · 필살기 「${esc(SKILLS[ENEMIES[k].skill].name)}」</p>`, [{ label: '맞선다', cls: 'warn', value: true }, { label: '물러서기', value: false }]);
       if (!go) return true;
+      if (L.mythicDoneWeek(s, k)) { toast('이번 주에는 이미 물리쳤다. 다음 주 월요일에 다시 나타난다.'); return true; }
       sfx.gong();
-      const out = await fight({ title: `신화 · ${ENEMIES[k].name}`, enemies: L.mythicFoes(k), ctx: { kind: 'mythic', mythic: k, hunt: M.hunt } });
-      H.render(); if (out.won) { coinShower(30); bigText('신화를 베다', ENEMIES[k].name); }
+      const out = await fight({ title: `대요괴 · ${ENEMIES[k].name}`, enemies: L.mythicFoes(k), ctx: { kind: 'mythic', mythic: k, hunt: M.hunt } });
+      H.render(); if (out.won) { coinShower(30); bigText('대요괴를 베다', ENEMIES[k].name); }
       return true;
     }
     case 'base-build': {
@@ -258,10 +255,17 @@ export async function handle(a, el) {
       }
       return true;
     }
+    case 'deco': { const k = el.dataset.k; if (fail(L.buyDeco(s, k))) return true; sfx.bigcoin(); toast(`${L.DECO.lvName[L.decoLv(s, k)]} ${L.DECO.list[k].name}`); H.render(); return true; }
     case 'bld': { const k = el.dataset.k; if (fail(L.upgradeBuilding(s, k))) return true; sfx.bigcoin(); toast(`${L.BASE.b[k].name} ${L.bLv(s, k)}단계`); H.render(); return true; }
     case 'ship': { if (fail(L.buyShip(s))) return true; sfx.bigcoin(); coinShower(16); bigText('진수', L.SHIPS[s.player.ship].name); H.render(); return true; }
     case 'invest': { if (fail(L.invest(s, s.player.city, +el.dataset.n))) return true; sfx.coin(); H.render(); return true; }
     case 'divest': { if (fail(L.divest(s, s.player.city))) return true; sfx.coin(); H.render(); return true; }
+    case 'train-away': { const u = E.unitById(s, +el.dataset.u); if (fail(L.trainAway(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)}을(를) 훈련소에 맡겼다.`); H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
+    case 'train-back': { const u = E.unitById(s, +el.dataset.u);
+      if (!L.awayDone(u) && !await modal('<h3>훈련소에서 데려오기</h3><p>아직 훈련이 끝나지 않았다. 지금 데려오면 경험치를 받지 못하고 맡긴 값도 돌려받지 못한다.</p>', [{ label: '그대로 두기', value: false }, { label: '데려오기', cls: 'warn', value: true }])) return true;
+      const r = L.trainBack(s, u.uid); if (r.err) { toast(r.err); return true; }
+      if (r.exp) { sfx.coin(); toast(`${E.unitName(s, u)} 경험치 +${r.exp}${r.ups.length ? ` · Lv${u.lv}` : ''}`); }
+      H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
     case 'train': { const u = E.unitById(s, +el.dataset.u); if (fail(L.train(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)} Lv${u.lv}`); H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
     case 'train-all': { let n = 0; for (const u of [...s.units].sort((a, b) => a.lv - b.lv)) if (!L.train(s, u.uid)) n++; if (!n) { toast('돈이 모자라거나 특훈할 용병이 없다'); return true; } sfx.coin(); toast(`${n}명이 한 레벨씩 올랐다`); H.render(); return true; }
     case 'heal':

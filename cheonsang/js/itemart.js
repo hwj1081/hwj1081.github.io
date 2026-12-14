@@ -1,4 +1,5 @@
 // 장비 아이콘 (v0.18). 그림 파일이 있으면 assets/items/<이름>.webp, 없으면 붓선 SVG로 그린다.
+import { AB } from './env.js';
 // 그림을 넣는 법: python3 tools/add_art.py <그림 파일> item_w_sword  (ITEM_ART.md 참고, 256x256)
 import { ITEM_ARTS } from './art-list.js';
 import { CHARMS } from './data.js';
@@ -66,7 +67,7 @@ export function itemIcon(it, sz = '') {
   if (!it) return `<span class="ico empty ${sz}"></span>`;
   const g = it.box ? Math.min(4, it.box + 1) : gradeOf(it), G = GRADES[Math.max(0, g)];
   const key = itemKeys(it).find(k => HAS.has(k));
-  const inner = key ? `<img src="assets/items/${key}.webp" alt="" loading="lazy">` : svgOf(it);
+  const inner = key ? `<img src="${AB}items/${key}.webp" alt="" loading="lazy">` : svgOf(it);
   const plus = it.plus ? `<i class="pl">+${it.plus}</i>` : '';
   const lock = it.lock ? '<i class="lk">鎖</i>' : '';
   return `<span class="ico g${g} ${sz}${it.uq ? ' uq' : ''}" style="--gc:${G.color}" title="${esc(it.box ? '상자' : itemName(it))}">${inner}${plus}${lock}</span>`;

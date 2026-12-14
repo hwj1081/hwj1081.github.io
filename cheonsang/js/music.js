@@ -1,4 +1,5 @@
 // 배경음. assets/bgm/<이름>.mp3 가 있으면 그 파일을 틀고(목록은 js/bgm-list.js),
+import { AB } from './env.js';
 // 없으면 오음계(평조) 국악풍 루프를 Web Audio로 그 자리에서 만들어 연주한다.
 // 합성 곡: city(도시, 가야금풍 느린 가락), travel(이동, 세마치 장단), battle(전투, 빠른 북과 피리풍)
 // 파일 곡 이름과 대신 쓸 곡 순서는 BGM.md 참고
@@ -209,7 +210,7 @@ function playFile(n) {
   if (fileName === n && fileEl) { if (fileEl.paused) fileEl.play().catch(() => { /* 첫 터치 전 */ }); return; }
   stopFile();
   const a = audioCtx(), el = new Audio();
-  el.src = `assets/bgm/${n}.mp3`; el.loop = true; el.preload = 'auto';
+  el.src = `${AB}bgm/${n}.mp3`; el.loop = true; el.preload = 'auto';
   fileEl = el; fileName = n;
   if (a) {
     try {   // 아이폰은 audio.volume을 무시하므로 Web Audio로 소리 크기를 조절한다

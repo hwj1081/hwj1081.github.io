@@ -1,9 +1,9 @@
 // v0.11 후반 콘텐츠 (화면 없음)
-// - 후반 도전: 시련의 탑, 주간 강적, 신화 보스 (전설 장비 재료 '천외운철')
+// - 후반 도전: 시련의 탑, 대요괴 (전설 장비 재료 '천외운철', 신화 재료 '용린')
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
 // - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
 // - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
-import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, shiftLv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT } from './data.js';
+import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT, roleOf } from './data.js';
 import * as E from './engine.js';
 import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
@@ -19,8 +19,8 @@ const won = n => `${Math.round(n).toLocaleString()}냥`;
 // 저장에 새 칸 채우기 (옛 저장도 처음 쓸 때 채워진다)
 export function ensure(s) {
   s.tower ??= { best: 0, claimed: 0, cur: 0 };
-  s.weekly ??= null;
-  s.mythic ??= {};
+  delete s.weekly;   // 주간 강적은 원정으로 합침
+  s.mythic ??= {}; s.mythicWk ??= {};
   s.base ??= null;
   s.player.ship ??= 0;
   s.invest ??= {};
@@ -33,25 +33,28 @@ const topLevel = s => Math.max(...s.units.map(u => u.lv));
 export const heroLv = s => s.units.find(E.isHero)?.lv || 1;
 
 // ======================= 시련의 탑 =======================
-// 층마다 싸움. 체력은 이어지고 5층마다 쉼터에서 회복. 지면 다음엔 1층부터. 한 번 오를 때 하루.
-export const TOWER = { unlock: toNewLv(50), max: 100, rest: 5 };
+// 층마다 싸움. 체력은 이어지고 5층마다 쉼터에서 회복. 한 번 오를 때 하루.
+// 새 시대: 200층, n층 적은 Lv n쯤 (190층 위는 조금 더 세다). 다시 오를 땐 최고 기록 아래 10층 단위(한 칸 아래)에서 시작
+export const TOWER = { unlock: 40, max: 200, rest: 5, milestone: 50 };
+export const towerFrom = s => Math.max(0, Math.floor((s.tower?.best || 0) / 10) * 10 - 10);
 // 층마다 같은 적이 나오도록 층 번호로 정한 순서
 const seeded = n => { let x = (n * 2654435761) >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const TOWER_POOL = Object.keys(ENEMIES).filter(k => !ENEMIES[k].boss && !ENEMIES[k].bounty);
 export function towerFoes(n) {
-  const R = seeded(n), lv = Math.min(MAX_LEVEL, toNewLv(50 + n)), mult = n > 50 ? 1 + (n - 50) * 0.02 : 1;
+  const R = seeded(n), lv = Math.min(MAX_LEVEL, Math.max(1, n)), mult = n > 190 ? 1 + (n - 190) * 0.02 : 1;
   if (n % 10 === 0) {
     const bs = yokaiBosses(), boss = bs[(n / 10 - 1) % bs.length];
     return [{ eid: boss, boss: true, lv, mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }];
   }
-  const cnt = Math.min(5, 3 + Math.floor(n / 20));
+  const cnt = Math.min(5, 3 + Math.floor(n / 40));
   return Array.from({ length: cnt }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, R() < 0.3 ? 1 : 0), mult }));
 }
 export const towerOpen = s => heroLv(s) >= TOWER.unlock;
 export function towerStart(s) {
   ensure(s);
   if (!towerOpen(s)) return `주인공이 Lv${TOWER.unlock} 이상이어야 오를 수 있습니다`;
-  s.tower.cur = 0;
+  if (s.tower.cur >= TOWER.max) return '탑 꼭대기에 이미 올랐다';
+  s.tower.cur = towerFrom(s);
   for (const u of E.partyUnits(s)) u.hp = E.unitStats(s, u).hp;   // 탑 앞에서 몸을 추스르고 오른다
   return null;
 }
@@ -63,7 +66,7 @@ export function towerReward(n) {
 // 한 층의 결과 (BATTLE_HOOKS에서)
 function towerAfter(s, win, out) {
   const T = s.tower, n = T.cur + 1;
-  if (!win) { (out.notes ??= []).push(`${n}층에서 물러났다. 다음엔 1층부터 다시 오른다. (최고 ${T.best}층)`); T.cur = 0; return; }
+  if (!win) { (out.notes ??= []).push(`${n}층에서 물러났다. 다음엔 ${towerFrom(s) + 1}층부터 다시 오른다. (최고 ${T.best}층)`); T.cur = 0; return; }
   T.cur = n; T.best = Math.max(T.best, n);
   if (n % TOWER.rest === 0) { for (const u of E.partyUnits(s)) u.hp = E.unitStats(s, u).hp; (out.notes ??= []).push(`${n}층 쉼터에서 일행이 기운을 되찾았다.`); }
   if (n % 10 === 0 && n > T.claimed) {
@@ -71,88 +74,67 @@ function towerAfter(s, win, out) {
     s.player.gold += R.gold; addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
     (out.notes ??= []).push(`${n}층 첫 돌파 보상: ${won(R.gold)}, 영석 ${R.spirit}${R.star ? `, 천외운철 ${R.star}` : ''}`);
     E.openBox(s, n >= 50 ? 3 : 2, out, { src: `${n}층 보상 상자` });
+    // 50층마다 큰 보상: 금 상자 하나 더, 업적
+    if (n > 150) { addMat(s, 'dragon', 1); out.notes.push('용린 1개를 얻었다.'); }
+    if (n === TOWER.max) giveMythGear(s, out, '탑 꼭대기의 보물', TOWER.max);
+    if (n % TOWER.milestone === 0) { E.openBox(s, 3, out, { src: `${n}층 큰 보상` }); E.unlock(s, 'tower' + n); (out.notes ??= []).push(`${n}층에 올랐다! 큰 보상 상자를 하나 더 받았다.`); }
   }
   if (n >= 30) E.unlock(s, 'tower30');
 }
 export function towerEnd(s) { s.tower.cur = 0; E.tick(s); }
 
-// ======================= 주간 강적 =======================
-// 7일마다 바뀌는 아주 단단한 보스. 한 주에 세 번. 깎은 체력만큼 보상(25·50·75·100%)
-export const WEEKLY = { unlock: toNewLv(30), tries: 3, tiers: [25, 50, 75, 100] };
-export function weeklyOf(s) {
-  ensure(s);
-  const wk = Math.floor(s.day / 7);
-  if (!s.weekly || s.weekly.week !== wk) {
-    const cities = Object.keys(s.player.visited || {}).filter(c => CITIES[c]);
-    const boss = pick(yokaiBosses());
-    s.weekly = { week: wk, boss, city: pick(cities.length ? cities : Object.keys(CITIES)), lv: Math.max(toNewLv(30), Math.min(MAX_LEVEL + 5, Math.round(shiftLv(Math.round(E.avgLevel(s)), 5)))), tries: WEEKLY.tries, best: 0, got: 0 };
-  }
-  return s.weekly;
-}
-export const weeklyOpen = s => heroLv(s) >= WEEKLY.unlock;
-export function weeklyFoes(s) {
-  const W = weeklyOf(s), adds = UNITS[W.boss].summon && ENEMIES[UNITS[W.boss].summon] ? UNITS[W.boss].summon : pick(TOWER_POOL);
-  return [{ eid: W.boss, boss: true, lv: W.lv, mult: 1.15, hpm: 5 }, { eid: adds, lv: shiftLv(W.lv, -2) }, { eid: adds, lv: shiftLv(W.lv, -2) }];
-}
-export function weeklyCanFight(s) {
-  const W = weeklyOf(s);
-  if (!weeklyOpen(s)) return `주인공이 Lv${WEEKLY.unlock} 이상이어야 합니다`;
-  if (s.player.city !== W.city) return `${CITIES[W.city].name}에 가야 만난다`;
-  if (W.tries <= 0) return '이번 주에는 더 도전할 수 없다';
-  return null;
-}
-export function weeklyReward(W, tier) {
-  const g = W.lv * 120;
-  return [{ gold: g }, { gold: g, spirit: 3 }, { gold: g * 1.5, spirit: 2, star: 1 }, { gold: g * 3, spirit: 3, star: 2 }][tier];
-}
-function weeklyAfter(s, win, ctx, out) {
-  const W = weeklyOf(s);
-  W.tries--;
-  const b = (ctx.foeHp || []).find(f => f.boss);
-  const pct = win ? 100 : b ? Math.floor(100 * (1 - b.hp / b.max)) : 0;
-  W.best = Math.max(W.best, pct);
-  const notes = (out.notes ??= []);
-  notes.push(`주간 강적의 체력을 ${pct}% 깎았다. (이번 주 최고 ${W.best}%, 남은 도전 ${W.tries}번)`);
-  while (W.got < WEEKLY.tiers.length && W.best >= WEEKLY.tiers[W.got]) {
-    const R = weeklyReward(W, W.got); W.got++;
-    s.player.gold += R.gold; if (R.spirit) addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
-    notes.push(`${WEEKLY.tiers[W.got - 1]}% 보상: ${won(R.gold)}${R.spirit ? `, 영석 ${R.spirit}` : ''}${R.star ? `, 천외운철 ${R.star}` : ''}`);
-    if (W.got >= 3) E.openBox(s, W.got === 4 ? 3 : 2, out, { ilv: W.lv, src: `강적 ${WEEKLY.tiers[W.got - 1]}% 상자` });
-  }
-  if (win) E.unlock(s, 'weekly');
-}
 
-// ======================= 신화 보스 =======================
-// 전설 요괴 보스를 열둘 이상 쓰러뜨리면 사방에 하나씩 나타난다. m: 세기 (최고 레벨 전설 일행이 장비 없이 반쯤 이기게)
+// 주간 강적은 새 시대에 「이번 주 원정」(online.js·siege.js)으로 합쳤다
+
+// ======================= 대요괴 (옛 신화 보스) =======================
+// 요괴 깊은 골의 보스를 여덟 이상 쓰러뜨리면 사방에 하나씩 나타난다. m: 세기
+// 새 시대: 대요괴마다 실제 한 주(월요일 시작)에 한 번만 보상. 처음 잡으면 용린 2, 그 뒤로는 50%로 용린 1, 1.5%로 신화 장비
 export const MYTHIC = {
-  heukryong: { hunt: 'baekdu',  lv: toNewLv(100), m: 0.9, tale: '백두산 천지 깊은 물속에서 검은 용이 눈을 떴다. 하늘이 흐려지고 우레가 산을 울린다.' },
-  eungryong: { hunt: 'zhongshan', lv: toNewLv(100), m: 0.98, tale: '날개 달린 옛 용이 종산 위 구름을 가르고 내려왔다. 비바람이 그 뒤를 따른다.' },
-  daidara:   { hunt: 'fuji',    lv: toNewLv(100), m: 0.88, tale: '산을 옮겼다는 거인이 후지산 기슭에 발자국을 남겼다. 한 걸음에 마을 하나가 흔들린다.' },
-  garuda:    { hunt: 'krakatau', lv: toNewLv(100), m: 0.86, tale: '불의 섬 하늘에 금빛 큰 새가 맴돈다. 날갯짓 한 번에 바다가 뒤집힌다.' },
+  heukryong: { hunt: 'baekdu_deep',    lv: 175, m: 0.9, tale: '백두산 천지 깊은 물속에서 검은 용이 눈을 떴다. 하늘이 흐려지고 우레가 산을 울린다.' },
+  eungryong: { hunt: 'zhongshan_deep', lv: 175, m: 0.98, tale: '날개 달린 옛 용이 종산 위 구름을 가르고 내려왔다. 비바람이 그 뒤를 따른다.' },
+  daidara:   { hunt: 'fuji_deep',      lv: 175, m: 0.88, tale: '산을 옮겼다는 거인이 후지산 기슭에 발자국을 남겼다. 한 걸음에 마을 하나가 흔들린다.' },
+  garuda:    { hunt: 'krakatau_deep',  lv: 175, m: 0.86, tale: '불의 섬 하늘에 금빛 큰 새가 맴돈다. 날갯짓 한 번에 바다가 뒤집힌다.' },
 };
-export const MYTHIC_NEED = 12;
+export const MYTHIC_NEED = 8;
+export const MYTH_GEAR_CHANCE = 0.015, DRAGON_CHANCE = 0.5;
+export const realWeek = (t = Date.now()) => Math.floor((E.kstDay(t) + 3) / 7);   // 월요일 00:00(한국)에 바뀜
 export const bossesBeaten = s => Object.keys(HUNTS).filter(h => !HUNTS[h].den && !HUNTS[h].field && s.hunts[h]?.beaten).length;
 export const mythicOpen = s => bossesBeaten(s) >= MYTHIC_NEED;
 export const mythicHere = s => mythicOpen(s) ? Object.keys(MYTHIC).filter(k => HUNTS[MYTHIC[k].hunt]?.city === s.player.city) : [];
+export const mythicDoneWeek = (s, k) => (s.mythicWk ??= {})[k] === realWeek();
 export function mythicFoes(k) {
   const M = MYTHIC[k], H = HUNTS[M.hunt];
   return [{ eid: k, boss: true, lv: M.lv, mult: M.m }, { eid: H.foes[0], lv: shiftLv(M.lv, -3), mult: 1.1 }, { eid: H.foes[1] || H.foes[0], lv: shiftLv(M.lv, -3), mult: 1.1 }];
 }
+// 신화 장비 한 점: 무기·투구·갑옷 중 하나, 무기 역할은 파티 안에서
+export function giveMythGear(s, out, src, ilv) {
+  const slot = pick(['w', 'h', 'a']), roles = E.partyUnits(s).map(u => roleOf(UNITS[u.tid]));
+  const it = makeItem({ slot, g: 5, ilv: ilv || Math.max(...s.units.map(u => u.lv)), role: pick(roles), nat: '_' });
+  E.gainItem(s, it, out, src);
+  (out.notes ??= []).push(`신화 장비 「${it.nm}」을(를) 얻었다!`);
+  E.unlock(s, 'myth_gear');
+  E.HOOK.myth(s, 'gear', it.nm);
+  return it;
+}
 function mythicAfter(s, k, out) {
   ensure(s);
-  const first = !s.mythic[k];
+  const first = !s.mythic[k], wk = realWeek(), paid = s.mythicWk[k] !== wk;
   s.mythic[k] = (s.mythic[k] || 0) + 1;
   const notes = (out.notes ??= []);
+  if (!paid) { notes.push('이번 주에는 이미 이 대요괴의 보상을 받았다. 다음 주 월요일에 다시 나타난다.'); return; }
+  s.mythicWk[k] = wk;
   if (first) {
     const ck = Object.keys(CHARMS).find(c => CHARMS[c].legend === k);
-    addMat(s, 'star', 3); s.player.gold += 50000; out.gold += 50000;
-    notes.push(`${ENEMIES[k].name}${josa(ENEMIES[k].name, '을', '를')} 처음 쓰러뜨렸다! 50,000냥, 천외운철 3개.`);
-    if (ck && E.toBag(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`신화 장신구 「${CHARMS[ck].name}」을 얻었다!`);
-    if (UNIQUE_BY_BOSS[k]) E.gainItem(s, makeItem({ uq: UNIQUE_BY_BOSS[k], ilv: MYTHIC[k].lv, nat: '_' }), out, '신화의 명품');
+    addMat(s, 'star', 3); addMat(s, 'dragon', 2); s.player.gold += 50000; out.gold += 50000;
+    notes.push(`${ENEMIES[k].name}${josa(ENEMIES[k].name, '을', '를')} 처음 쓰러뜨렸다! 50,000냥, 천외운철 3개, 용린 2개.`);
+    if (ck && E.toBag(s, { slot: 'r', kind: ck, plus: 0 })) notes.push(`대요괴의 장신구 「${CHARMS[ck].name}」을 얻었다!`);
+    if (UNIQUE_BY_BOSS[k]) E.gainItem(s, makeItem({ uq: UNIQUE_BY_BOSS[k], ilv: MYTHIC[k].lv, nat: '_' }), out, '대요괴의 명품');
   } else {
     addMat(s, 'star', 1); s.player.gold += 20000; out.gold += 20000; notes.push('천외운철 1개와 20,000냥을 얻었다.');
-    E.openBox(s, 3, out, { ilv: MYTHIC[k].lv, uqFrom: k, src: '신화의 금 상자' });
+    if (Math.random() < DRAGON_CHANCE) { addMat(s, 'dragon', 1); notes.push('용린 1개를 주웠다.'); }
+    E.openBox(s, 3, out, { ilv: MYTHIC[k].lv, uqFrom: k, src: '대요괴의 금 상자' });
   }
+  if (Math.random() < MYTH_GEAR_CHANCE) giveMythGear(s, out, '대요괴의 보물', MYTHIC[k].lv);
   E.unlock(s, 'mythic');
   if (Object.keys(MYTHIC).every(x => s.mythic[x])) E.unlock(s, 'mythic_all');
 }
@@ -166,7 +148,7 @@ function checkLegendSet(s) {
 export const BASE = {
   build: 30000, move: 20000, cost: [null, 10000, 30000, 80000],
   b: {
-    train: { name: '훈련장', desc: lv => `대기 중인 용병이 날마다 스스로 훈련 (하루에 다음 레벨의 ${[0, 3, 6, 10][lv]}%)` },
+    train: { name: '훈련장', desc: lv => `훈련소 자리 ${trainSlots({ base: { b: { train: lv } } })}칸 · 맡기는 값 −${lv * 10}%` },
     inn:   { name: '객사',   desc: lv => `거느릴 수 있는 용병 +${lv * 2}, 본거지에서는 여관이 공짜` },
     hall:  { name: '상회',   desc: lv => `매달 ${won([0, 1500, 4000, 9000][lv])} 수입, 본거지 세금 −${lv}%p` },
     store: { name: '짐꾼 숙소', desc: lv => `수레 +${[0, 20, 40, 70][lv]}칸` },
@@ -199,6 +181,31 @@ export function upgradeBuilding(s, k) {
 }
 export const atBase = s => s.base && s.player.city === s.base.city;
 
+// 본거지 꾸미기: 힘에는 영향이 없는 장식. 동료 화면에 보인다 (돈 쓸 곳)
+export const DECO = {
+  cost: [null, 50000, 250000, 1000000],
+  list: {
+    lamp:   { name: '석등', icon: '燈' }, garden: { name: '정원', icon: '園' },
+    screen: { name: '병풍', icon: '屛' }, sign:   { name: '현판', icon: '扁' },
+    pole:   { name: '깃대', icon: '旗' }, pond:   { name: '연못', icon: '池' },
+    pavil:  { name: '정자', icon: '亭' }, bell:   { name: '풍경', icon: '鈴' },
+  },
+  lvName: ['', '소박한', '번듯한', '화려한'],
+};
+export const decoLv = (s, k) => s.base?.deco?.[k] || 0;
+export const decoScore = s => Object.values(s.base?.deco || {}).reduce((a, b) => a + b, 0);
+export function buyDeco(s, k) {
+  if (!s.base) return '먼저 본거지를 지어야 합니다';
+  if (!DECO.list[k]) return '없는 장식입니다';
+  if (s.player.city !== s.base.city) return '본거지 도시에서만 꾸밀 수 있습니다';
+  const lv = decoLv(s, k), cost = DECO.cost[lv + 1];
+  if (!cost) return '더 꾸밀 수 없습니다';
+  if (s.player.gold < cost) return '돈이 모자랍니다';
+  s.player.gold -= cost; (s.base.deco ||= {})[k] = lv + 1;
+  E.log(s, `본거지에 ${DECO.lvName[lv + 1]} ${DECO.list[k].name}을(를) 들였다.`);
+  return null;
+}
+
 // ======================= 무역선 =======================
 // 뱃길 전용 큰 짐칸: 바닷가 도시에 있거나 바다 위일 때만 수레에 더해진다. 짐이 수레보다 많으면 육로로는 못 간다
 export const SHIPS = [null,
@@ -223,13 +230,15 @@ export function buyShip(s) {
 }
 
 // ======================= 도시 투자 =======================
-export const INVEST = { step: 10000, max: 200000, div: 0.015, back: 0.8, tax: [[100000, 3], [30000, 2], [10000, 1]] };
+// 새 시대: 도시마다 투자 1위가 「도시 깃발」 주인 (그 도시 특산품 10% 싸게). 배당은 20만 냥까지만, 그 위는 깃발 다툼
+export const INVEST = { step: 10000, max: 3000000, divMax: 200000, div: 0.015, back: 0.8, tax: [[100000, 3], [30000, 2], [10000, 1]] };
 export function invest(s, c, n) {
   ensure(s);
   const cur = s.invest[c] || 0, amt = n * INVEST.step;
   if (cur + amt > INVEST.max) return `한 도시에 ${won(INVEST.max)}까지 투자할 수 있습니다`;
   if (s.player.gold < amt) return '돈이 모자랍니다';
-  s.player.gold -= amt; s.invest[c] = cur + amt;
+  s.player.gold -= amt; s.invest[c] = cur + amt; (s.investAt ??= {})[c] = Date.now();   // 같은 금액이면 먼저 채운 사람이 깃발
+  if (E.HOOK.flag(s, c)) E.unlock(s, 'monopoly');
   if (Object.values(s.invest).reduce((t, x) => t + x, 0) >= 300000) E.unlock(s, 'investor');
   return null;
 }
@@ -238,14 +247,45 @@ export function divest(s, c) {
   if (!cur) return '투자한 돈이 없습니다';
   const amt = Math.min(cur, INVEST.step);
   s.invest[c] = cur - amt; s.player.gold += Math.round(amt * INVEST.back);
-  if (!s.invest[c]) delete s.invest[c];
+  if (!s.invest[c]) { delete s.invest[c]; delete s.investAt?.[c]; }
   return null;
 }
 export const investTax = (s, c) => { const v = s.invest?.[c] || 0; return (INVEST.tax.find(([n]) => v >= n)?.[1] || 0) / 100; };
-export const dividend = (s, c) => Math.round((s.invest[c] || 0) * INVEST.div * (E.warOf(s, s.cities[c].owner)?.city === c ? 0 : 1));
+export const dividend = (s, c) => Math.round(Math.min(INVEST.divMax, s.invest[c] || 0) * INVEST.div * (E.warOf(s, s.cities[c].owner)?.city === c ? 0 : 1));
+
+// ======================= 훈련소 (새 시대) =======================
+// 대기 용병을 맡겨 두면 실제 시간 8시간 뒤 반나절 사냥(10판)만큼 경험치를 얻는다. 자리는 1칸, 본거지 훈련장 2·3단계에서 2·3칸
+export const TRAIN_AWAY = { hours: 8, battles: 10 };
+export const trainSlots = s => Math.max(1, bLv(s, 'train'));
+export const trainAwayCost = (s, u) => Math.round(100 * toOldLv(u.lv) * (1 - 0.1 * bLv(s, 'train')) / 10) * 10;
+export const trainAwayExp = u => Math.round(TRAIN_AWAY.battles * E.battleExp(u.lv));
+export const awayList = s => s.units.filter(u => u.away);
+export function trainAway(s, uid, now = Date.now()) {
+  const u = E.unitById(s, uid);
+  if (!u || E.isHero(u)) return '주인공은 맡길 수 없습니다';
+  if (u.away) return '이미 훈련소에 있습니다';
+  if (awayList(s).length >= trainSlots(s)) return `훈련소 자리가 다 찼다 (${trainSlots(s)}칸)`;
+  if (u.lv >= E.lvCap(s, u)) return '주인공 레벨 +5에 닿아 더 오를 수 없다';
+  const c = trainAwayCost(s, u);
+  if (s.player.gold < c) return '돈이 모자랍니다';
+  s.player.gold -= c;
+  s.party = s.party.filter(x => x !== uid);
+  u.away = { until: now + TRAIN_AWAY.hours * 3600e3, exp: trainAwayExp(u) };
+  return null;
+}
+export const awayDone = (u, now = Date.now()) => !!u.away && now >= u.away.until;
+// 데려오기: 다 되었으면 경험치를 주고, 덜 되었으면 아무것도 못 받고 돌아온다 (값은 돌려주지 않는다)
+export function trainBack(s, uid, now = Date.now()) {
+  const u = E.unitById(s, uid);
+  if (!u?.away) return { err: '훈련소에 없습니다' };
+  const done = awayDone(u, now), exp = done ? u.away.exp : 0;
+  delete u.away;
+  const ups = exp ? E.gainExp(s, u, exp) : [];
+  return { done, exp, ups };
+}
 
 // ======================= 용병 특훈 =======================
-// 뒤처진 용병을 돈으로 한 레벨씩 끌어올린다 (상단에서 가장 높은 레벨보다 3 낮은 데까지)
+// 뒤처진 용병을 돈으로 한 레벨씩 끌어올린다 (상단에서 가장 높은 레벨보다 6 낮은 데까지)
 export function trainCost(s, u) { return Math.round(E.expNeed(u.lv) * 3 * (atBase(s) ? 1 - 0.1 * bLv(s, 'train') : 1)); }
 export function trainCap(s) { return topLevel(s) - 6; }
 export function train(s, uid) {
@@ -340,7 +380,6 @@ export function todos(s) {
   if (s.player.seals.length) L.push({ k: '봉인', t: `봉인석 ${s.player.seals.length}개를 풀 수 있다 (일행 › 치료)`, go: 'temple' });
   const Q = ensureQuests(s);
   for (const q of Q.active.filter(q => q.deadline - s.day <= 7)) L.push({ k: '의뢰', t: `${q.title} — ${Math.max(0, q.deadline - s.day)}일 남음`, go: 'tavern' });
-  for (const cv of s.caravans || []) if (cv.note && /기다리는|빼앗/.test(cv.note)) L.push({ k: '교역대', t: `${CITIES[cv.a].name}↔${CITIES[cv.b].name}: ${cv.note}`, go: 'house' });
   const w = E.warOf(s, s.cities[here].owner);
   if (w && !w.side) L.push({ k: '전쟁', t: `${CITIES[w.city].name}에서 전쟁 중. 이 나라 관청에서 참전하거나 용병 계약을 맺을 수 있다`, go: 'office' });
   for (const x of s.wars.filter(x => x.side)) {
@@ -351,9 +390,9 @@ export function todos(s) {
   for (const e of E.jackpots(s)) { const g = Object.keys(e.goods)[0];
     L.push({ k: e.jp === 'boom' ? '대박' : '헐값', t: `${e.text} — ${e.start > s.day ? `${e.start - s.day}일 뒤부터` : `지금! ${e.end - s.day}일 남음`}${e.jp === 'boom' && s.player.cargo[g] ? ` (수레에 ${s.player.cargo[g].q}개)` : ''}`, go: 'map' }); }
   for (const x of s.sightings.filter(x => x.known)) L.push({ k: '출몰', t: `${HUNTS[x.hunt].name}(${CITIES[HUNTS[x.hunt].city].name})에 ${E.foeName(x.boss)} · ${x.until - s.day}일 남음`, go: 'map' });
-  if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
-  if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
+  if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '대요괴', t: `대요괴: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
+  { const dn = awayList(s).filter(u => awayDone(u)); if (dn.length) L.push({ k: '훈련', t: `훈련소: ${dn.map(u => E.unitName(s, u)).join(', ')} 훈련이 끝났다`, go: 'units' }); }
   if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'units' });
   return L;
 }
@@ -361,12 +400,6 @@ export function todos(s) {
 // ======================= 날마다 =======================
 E.DAILY.push(s => {
   ensure(s);
-  // 훈련장: 대기 용병이 스스로 훈련 (가장 높은 용병 레벨까지)
-  const tl = bLv(s, 'train');
-  if (tl) {
-    const cap = topLevel(s), pct = [0, 0.03, 0.06, 0.10][tl];
-    for (const u of s.units) if (!s.party.includes(u.uid) && u.lv < cap) E.gainExp(s, u, Math.round(E.expNeed(u.lv) * pct));
-  }
   // 투자: 특산품이 더 많이 난다
   for (const [c, v] of Object.entries(s.invest)) for (const g in GOODS) if (PRICE_MULT[c][g] < 0.9) s.cities[c].stock[g] += v / INVEST.step * 0.3;
   // 매달: 상회 수입, 투자 배당
@@ -395,11 +428,10 @@ E.DAILY.push(s => {
   checkLegendSet(s);
 });
 
-// 전투가 끝나면: 탑·강적·신화·용병 계약금
+// 전투가 끝나면: 탑·대요괴·용병 계약금
 E.BATTLE_HOOKS.push((s, ctx, win, out) => {
   ensure(s);
   if (ctx.kind === 'tower') towerAfter(s, win, out);
-  if (ctx.kind === 'weekly') weeklyAfter(s, win, ctx, out);
   if (ctx.kind === 'mythic' && win) mythicAfter(s, ctx.mythic, out);
   if ((ctx.kind === 'war' || ctx.kind === 'siege' || ctx.kind === 'big') && win && ctx.war?.merc) {
     s.player.gold += MERC.perWin; out.gold += MERC.perWin;
@@ -410,6 +442,8 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
 
 // ======================= 엔진 계산에 끼워 넣기 =======================
 E.HOOK.cart = s => { ensure(s); return [0, 20, 40, 70][bLv(s, 'store')] + (onSea(s) ? shipHold(s) : 0); };
+// 혼자 할 때(동료 정보 없음)는 투자만 하면 깃발. 동료가 있으면 online.js가 1위를 가린다
+E.HOOK.flag = (s, c) => (s.invest?.[c] || 0) > 0;
 E.HOOK.tax = (s, c) => (s.warBonus?.[c] >= s.day ? 1 : 0) + investTax(s, c) + (s.base?.city === c ? bLv(s, 'hall') / 100 : 0);
 E.HOOK.roster = s => bLv(s, 'inn') * 2;
 E.HOOK.storm = s => 0.08 * (SHIPS[s.player.ship || 0]?.storm ?? 1);

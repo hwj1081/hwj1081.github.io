@@ -1,4 +1,4 @@
-// 장(章) 이야기 (v0.23): 봇짐장수에서 천상까지 여덟 장.
+// 장(章) 이야기 (v0.23): 봇짐장수에서 천상까지 여덟 장. 새 시대: 장마다 주인공 레벨 문턱(8·20·30·40·80·120·160)을 더해 1년에 맞춘다.
 // 장마다 목표 3~4개(장사·싸움·사람). 다 이루면 「장 마치기」로 큰 보상을 받고, 다음 장이 짧은 대화로 열린다.
 // 저장: s.story = { ch: 지금 장(0부터), at: 이 장이 열릴 때 센 수, done: 마친 장 수, seen: 여는 대화를 본 장 }
 // 「몇 번 하기」 목표는 장이 열린 뒤부터 센다. 옛 저장은 처음 불러올 때 지금 상태로 이룬 장까지 조용히 넘긴다.
@@ -22,6 +22,7 @@ const legends = s => s.units.filter(u => UNITS[u.tid]?.rarity === 4).length;
 const G = (ic, t, n, v, go, cnt) => ({ ic, t, n, v, go, cnt: !!cnt });
 const assetsG = n => G('財', `자산 ${won(n)} 모으기`, n, s => E.assets(s), ['market', 'market', '[data-act=sell-all]']);
 const visitG = n => G('路', `도시 ${n}곳 다녀오기`, n, visited, ['map', 'map', 'g.city.adj']);
+const heroLvG = n => G('級', `주인공 Lv${n}`, n, s => s.units.find(E.isHero)?.lv || 1, ['map', 'map', '[data-act=hunt]']);   // 새 시대: 장마다 레벨 문턱 (마지막 장은 신화 무렵)
 const bossG = n => G('鬼', `사냥터 보스 ${n}마리 잡기`, n, bosses, ['map', 'map', '[data-act=hunt]']);
 
 export const CHAPTERS = [
@@ -33,68 +34,75 @@ export const CHAPTERS = [
       G('賣', '이문 남기고 팔기', 1, s => ev(s, 'profit'), ['market', 'market', '[data-act=sell-all]'], 1),
       G('人', '주점에서 용병 고용하기', 1, s => ev(s, 'hire'), ['market', 'tavern', '[data-act=hire]'], 1),
     ],
-    reward: { gold: 1000, box: 1 }, opens: '사냥터와 주점 의뢰',
+    reward: { gold: 1000, box: 1 }, opens: '',
     outro: ['좋아, 이제 장사꾼 꼴이 나는군.', '길에는 도적과 요괴가 있다네. 다음은 칼을 쓸 줄 알아야 해.'] },
   { no: '二', title: '길 위의 칼', who: '허 행수',
     intro: ['장삿길은 곧 싸움길이지.', '사냥터에서 일행을 단련하고, 주점 의뢰로 이름을 알리게.'],
     goals: [
+      heroLvG(8),
       G('戰', '사냥터에서 3번 이기기', 3, s => ev(s, 'win'), ['map', 'map', '[data-act=hunt]'], 1),
       G('文', '주점 의뢰 1건 마치기', 1, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
       visitG(4), assetsG(8000),
     ],
-    reward: { gold: 2000, box: 1 }, opens: '대장간 제작·강화, 상단 등급',
+    reward: { gold: 2000, box: 1 }, opens: '',
     outro: ['칼끝이 제법 매서워졌군.', '산마다 주인이 있다네. 이제 그놈들을 잡을 차례야.'] },
   { no: '三', title: '산의 주인', who: '사냥꾼 막손',
-    intro: ['허 행수가 보낸 상인이오? 저 산 꼭대기엔 진짜 주인이 산다오.', '사냥터를 끝까지 깨면 보스가 나오지. 일행을 넷은 채워 가시오.'],
+    intro: ['허 행수가 보낸 상인이오? 저 산 꼭대기엔 진짜 주인이 산다오.', '사냥터를 끝까지 깨면 보스가 나오지. 일행을 셋은 채워 가시오.'],
     goals: [
+      heroLvG(20),
       bossG(1),
-      G('團', '일행 4명 꾸리기', 4, s => s.party.length, ['party', 'units', '[data-act=autoparty]']),
+      G('團', '일행 3명 꾸리기', 3, s => s.party.length, ['party', 'units', '[data-act=autoparty]']),
       G('文', '의뢰 3건 마치기', 3, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
       assetsG(15000),
     ],
-    reward: { gold: 3000, box: 2 }, opens: '전설 시험 전투, 주간 강적',
+    reward: { gold: 3000, box: 2 }, opens: '',
     outro: ['허허, 보스를 잡다니! 소문이 장터마다 퍼지겠소.', '이름이 나면 관청에서도 찾는 법이지.'] },
   { no: '四', title: '객주의 깃발', who: '허 행수',
     intro: ['관청이 자네 이름을 알기 시작했어.', '나라 일을 도우면 관직을 주고, 관직이 있으면 세금이 깎이지.', '용병도 더 모으게. 상단은 사람이 재산이야.'],
     goals: [
+      heroLvG(30),
       G('官', '어느 나라든 관직 1단계', 1, topRank, ['office', 'office', '[data-act=mission]']),
       G('人', '용병 6명 거느리기', 6, s => s.units.length, ['market', 'tavern', '[data-act=hire]']),
       visitG(8), assetsG(30000),
     ],
-    reward: { gold: 5000, box: 2 }, opens: '본거지, 교역대, 도시 투자',
+    reward: { gold: 5000, box: 2 }, opens: '',
     outro: ['이제 어엿한 객주로군.', '떠돌기만 해서는 큰 상단이 못 되네. 뿌리를 내리게.'] },
   { no: '五', title: '내 땅, 내 집', who: '허 행수',
-    intro: ['본거지를 세우면 객사·상회·훈련장을 올릴 수 있지.', '교역대를 보내거나 도시에 돈을 넣으면, 자네가 쉬는 동안에도 돈이 돈다네.'],
+    intro: ['본거지를 세우면 객사·상회·훈련장을 올릴 수 있지.', '도시에 돈을 넣으면, 자네가 쉬는 동안에도 돈이 돈다네.'],
     goals: [
+      heroLvG(40),
       G('家', '본거지 세우기', 1, s => s.base ? 1 : 0, ['market', 'house', '[data-act=base-build]']),
-      G('隊', '교역대 보내기나 도시 투자', 1, s => (s.caravans || []).length + Object.keys(s.invest || {}).length, ['market', 'house', '[data-act=cv-new],[data-act=invest]']),
+      G('投', '도시 투자', 1, s => Object.keys(s.invest || {}).length, ['market', 'house', '[data-act=invest]']),
       bossG(3),
       G('名', `상단 등급 「${GR.GRADES[3].name}」`, 3, s => GR.gradeOf(s).g, ['office', 'fame', '.card.grade']),
     ],
-    reward: { gold: 10000, box: 2 }, opens: '시련의 탑, 무역선',
+    reward: { gold: 10000, box: 2 }, opens: '',
     outro: ['집이 생기니 사람이 모이는군.', '헌데 요즘 국경이 시끄럽네. 전쟁은 장사꾼에게 위기이자 기회지.'] },
   { no: '六', title: '칼바람', who: '도원수 권 대감',
     intro: ['그대가 소문난 상단주인가. 나라에 일이 났소.', '무기와 화약을 실어 오고, 용병을 이끌고 싸움에 나서 주시오.', '공을 세우면 높은 관직으로 갚으리다.'],
     goals: [
+      heroLvG(80),
       G('戈', '전쟁에 참전하기', 1, s => s.player.ach?.war ? 1 : 0, ['office', 'office', '[data-act=join]']),
       G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, ['office', 'office', '[data-act=mission]']),
       visitG(12), assetsG(100000),
     ],
-    reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의, 상단 연합전',
+    reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의',
     outro: ['그대 덕에 성을 지켰소. 이 은혜 잊지 않으리다.', '(허 행수) 이제 바다 건너까지 이름을 떨칠 때로군.'] },
   { no: '七', title: '바다 너머', who: '허 행수',
     intro: ['남쪽 바다엔 처음 보는 요괴와 보물이 가득하다네.', '전설 요괴를 거느리고, 시련의 탑을 오르게. 천하가 자네를 볼 걸세.'],
     goals: [
+      heroLvG(120),
       bossG(8),
-      G('塔', '시련의 탑 10층', 10, s => s.tower?.best || 0, ['map', 'challenge', '[data-act=tower]']),
+      G('塔', '시련의 탑 100층', 100, s => s.tower?.best || 0, ['map', 'challenge', '[data-act=tower]']),
       G('龍', '전설 요괴 용병 1명', 1, legends, ['party', 'heal', '[data-act=unseal]']),
       assetsG(200000),
     ],
-    reward: { gold: 40000, box: 3 }, opens: '신화 보스, 천상의 길',
+    reward: { gold: 40000, box: 3 }, opens: '대요괴, 천상의 길',
     outro: ['자네 깃발이 남만까지 휘날리는군.', '이제 마지막이야. 천하가 자네를 「천상」이라 부르게 하게.'] },
   { no: '八', title: '천상(天商)', who: '허 행수',
     intro: ['돈, 관직, 전설, 그리고 천하 제일.', '네 가지를 모두 쥐면 사람들은 자네를 천상이라 부를 걸세.'],
     goals: [
+      heroLvG(160),
       assetsG(GOAL.assets),
       G('官', '어느 나라든 최고 관직', 4, topRank, ['office', 'office', '[data-act=mission]']),
       G('龍', `전설 요괴 용병 ${GOAL.legends}명`, GOAL.legends, legends, ['party', 'heal', '[data-act=unseal]']),
@@ -115,6 +123,19 @@ export function ensure(s) {
   }
   return s.story;
 }
+
+// 새 시대 · 기능 차례 열기: 마친 장 수(done)에 따라 연다. 핵심은 첫 주 안에 다 열린다
+// (1장 마침 ≈ 첫날, 2장 Lv8 ≈ 1~2일, 3장 Lv20 ≈ 6일)
+export const UNLOCK = { smith: 1, train: 1, challenge: 2, house: 2, order: 2, together: 3 };
+export const UNLOCK_NAME = {
+  smith: '대장간 — 장비 만들기·강화', train: '훈련소 — 대기 용병 맡기기',
+  challenge: '도전 — 시련의 탑·전설 시험', house: '상관 — 본거지·도시 투자·도시 깃발', order: '구매 의뢰',
+  together: '함께 — 이번 주 원정·함께 싸우기·대전',
+};
+export const isOpen = (s, k) => (ensure(s).done || 0) >= (UNLOCK[k] || 0);
+export const openedAt = done => Object.keys(UNLOCK).filter(k => UNLOCK[k] === done);
+// 잠긴 기능: 몇 장을 마쳐야 열리는지
+export const lockText = k => `이야기 ${UNLOCK[k]}장 「${CHAPTERS[UNLOCK[k] - 1]?.title || ''}」까지 마치면 열린다`;
 
 export function chapter(s) {
   const st = ensure(s);

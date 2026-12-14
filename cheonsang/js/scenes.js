@@ -1,4 +1,5 @@
 // 한 장 장면 (v0.25): 장 이야기·길 위 사건·갈림길 굴에 크게 거는 가로 그림.
+import { AB } from './env.js';
 // assets/scenes/<이름>.webp 가 있으면 그 그림을, 없으면 수묵풍 임시 그림(SVG)을 그린다.
 // 그림 넣기: python3 tools/add_art.py <파일> scene_<이름>  (ART.md 「장면」 표). 목록은 art-list.js의 SCENE_ARTS.
 import { SCENE_ARTS } from './art-list.js';
@@ -68,7 +69,7 @@ export const hasScene = k => HAS.has(k);
 // 장면 그림 HTML. title이 있으면 그림 아래쪽에 크게 얹는다. fallbackUrl: 장면 그림이 없을 때 쓸 그림(도시 배경 등)
 export function sceneArt(k, { title, sub, fallbackUrl } = {}) {
   const S = SCENES[k] || { mood: 'day', mark: '' };
-  const bg = HAS.has(k) ? `<div class="scimg" style="background-image:url(assets/scenes/${k}.webp)"></div>`
+  const bg = HAS.has(k) ? `<div class="scimg" style="background-image:url(${AB}scenes/${k}.webp)"></div>`
     : fallbackUrl ? `<div class="scimg fb" style="background-image:url(${fallbackUrl})"></div>` : `<div class="scimg">${inkSvg(k, S)}</div>`;
   return `<div class="scart">${bg}${title ? `<div class="sccap">${sub ? `<small>${sub}</small>` : ''}<b>${title}</b></div>` : ''}</div>`;
 }

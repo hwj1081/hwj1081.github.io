@@ -4,9 +4,10 @@ import { assets, topRank, openBox } from './engine.js';
 import { toOldLv, HUNTS } from './data.js';
 
 export const GRADES = [
-  { name: '봇짐장수', at: 0 }, { name: '보부상', at: 60 }, { name: '행상단', at: 150 }, { name: '객주', at: 600 },
-  { name: '여각', at: 1100 }, { name: '도가', at: 1900 }, { name: '대행수', at: 3000 }, { name: '상단 대방', at: 4600 },
-  { name: '천하 상단', at: 6800 }, { name: '천상', at: 9500 },
+  // 새 시대: 레벨 200·탑 200층으로 명성이 더 쌓이므로 객주부터 문턱을 1.3배로
+  { name: '봇짐장수', at: 0 }, { name: '보부상', at: 60 }, { name: '행상단', at: 150 }, { name: '객주', at: 780 },
+  { name: '여각', at: 1430 }, { name: '도가', at: 2470 }, { name: '대행수', at: 3900 }, { name: '상단 대방', at: 6000 },
+  { name: '천하 상단', at: 8850 }, { name: '천상', at: 12350 },
 ];
 // 명성의 몫: 어디서 얼마나 왔는지 보여 줄 수 있게 나눠서 센다
 export function fameParts(s) {

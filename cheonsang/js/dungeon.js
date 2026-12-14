@@ -3,9 +3,9 @@
 // 체력은 층을 넘어 이어진다. 지면 거기서 끝(돈은 잃지 않음). 하루에 한 번 들어가고, 나오면 하루가 지난다.
 // 굴은 주마다 바뀐다: 도적·해적·짐승·요괴 — 그 무리의 약점 역할(자동 편성 「약점」)을 데려가면 쉽다.
 import * as E from './engine.js';
-import { ENEMIES, UNITS, shiftLv, toNewLv, MAX_LEVEL } from './data.js';
+import { ENEMIES, UNITS, shiftLv, toNewLv, MAX_LEVEL, v1Lv, fromV1 } from './data.js';
 
-export const DUNGEON = { unlock: 20, floors: 10, chief: 5 };
+export const DUNGEON = { unlock: fromV1(20), floors: 10, chief: 5 };
 export const THEMES = {
   thief:  { name: '산적 소굴', hanja: '賊窟', boss: 'den_mazeok', chief: 'bandit_chief', tale: '버려진 광산 깊은 곳에 산적들이 진을 쳤다.' },
   pirate: { name: '해적 동굴', hanja: '海窟', boss: 'den_nanhai', chief: 'pirate_chief', tale: '바닷물이 드나드는 동굴에 해적들이 보물을 숨겼다.' },
@@ -55,7 +55,7 @@ export function foesFor(s, floor, kind) {
   const D = ensure(s), T = THEMES[D.theme], lv = D.run.lv, R = rng(D.week * 31 + floor, kind.length);
   const pool = POOL(D.theme), pk = () => pool[Math.floor(R() * pool.length)];
   // 세기: 층마다 조금씩 · 굴마다 맞춤(FIT) · 높은 레벨 보정(siege.js와 같은 식)
-  const adj = Math.max(0.6, Math.min(1.05, 1 - 0.005 * (lv - 30)));
+  const adj = Math.max(0.6, Math.min(1.05, 1 - 0.005 * (v1Lv(lv) - 30)));
   const m = (1 + 0.035 * floor) * (FIT[D.theme] || 1) * adj, L = d => Math.min(MAX_LEVEL + 5, shiftLv(lv, d));
   if (kind === 'boss') return [{ eid: T.boss, boss: true, lv: L(3), mult: BOSS_FIT[D.theme] * (FIT[D.theme] || 1) * adj * (UNITS[T.boss] ? 1 : Math.max(0.7, 1 - 0.005 * Math.max(0, lv - 40))) }, { eid: pk(), lv: L(1), mult: m }, { eid: pk(), lv: L(1), mult: m }];
   if (kind === 'chief') return [{ eid: T.chief, lv: L(2), mult: m * 1.25, hpm: 1.6 }, { eid: pk(), lv: L(0), mult: m }, { eid: pk(), lv: L(0), mult: m }];

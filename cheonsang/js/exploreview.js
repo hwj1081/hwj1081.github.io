@@ -63,10 +63,10 @@ export function render() {
   if (ev) {
     h += `<div class="sec">도시 사건</div>`;
     if (!ev.opened) h += `<div class="card dim2">명소를 하나 둘러보면 이 도시의 사건이 생긴다.</div>`;
-    else if (ev.done) h += `<div class="card exev done"><b>${esc(ev.EV.name)}</b> <span class="tag sp">해결</span><p class="dim2">${esc(ev.EV.done)}</p></div>`;
+    else if (ev.done) h += `<div class="card exev done"><b>${esc(ev.EV.name)}</b> <span class="tag sp">해결</span>${X.exAgainDay(s, c) ? `<p class="dim2">장수는 따라나서지 않았다. ${Math.max(0, X.exAgainDay(s, c) - s.day)}일 뒤 사건이 다시 열린다.</p>` : !ev.EV.r.unit || s.units.some(u => u.tid === ev.EV.r.unit) ? `<p class="dim2">${esc(ev.EV.done)}</p>` : ''}</div>`;
     else {
       const err = X.stepCheck(s, c, ev.step);
-      const rw = ev.EV.r.unit ? `보상: 장수 「${UNITS[ev.EV.r.unit].name}」 합류` : '보상: 돈·상자·공적';
+      const rw = ev.EV.r.unit ? `보상: 공적·돈, 아주 드물게 장수 「${UNITS[ev.EV.r.unit].name}」 합류 (${Math.round(X.EX_JOIN_CHANCE * 100)}% · 일행 최고 Lv${X.EX_JOIN_LV}부터)` : '보상: 돈·상자·공적';
       h += `<div class="card exev"><div class="row"><b>${esc(ev.EV.name)}</b><small class="dim2">${ev.k + 1}/${ev.EV.steps.length}단계</small></div>
         <p>${esc(ev.step.text)}</p><div class="dim2">${esc(rw)}</div>
         ${err ? `<button disabled>${esc(err)}</button>` : `<button class="pri" data-act="ex-step" data-c="${c}">${esc(X.stepLabel(s, ev.step))}</button>`}${helpHtml(c, ev.step)}</div>`;
@@ -159,7 +159,7 @@ async function step(c) {
   H.commit();
   if (r.done) {
     sfx.coin?.();
-    const u = st.EV.r.unit;
+    const u = r.left ? null : st.EV.r.unit;
     await modal(`${art(c, st.EV.name, '사건 해결')}${u ? `<div class="exunit">${portrait(u, UNITS[u])}<b>${esc(UNITS[u].name)}</b></div>` : ''}<p class="serif">${esc(r.say)}</p>${gotHtml(r.got, r.items)}`);
   } else {
     const go = r.next.k === 'visit' && r.next.c !== s.player.city ? r.next.c : null;

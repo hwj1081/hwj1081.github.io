@@ -372,7 +372,7 @@ export const HIDDEN = {
 };
 
 // ---------------- 나라별 견문 완성 보너스: 그 나라 도시의 명소를 모두 보면 ----------------
-// tax: 그 나라 도시 세금 −%p · hp/atk/def: 일행 능력치 % · cart: 수레 % · storm: 풍랑 덜 만남 % · wage: 월급 −% · rumor: 소문 값 −% · upkeep: 교역대 유지비 −% · heal: 치료비 −% · sell: 팔 때 +%
+// tax: 그 나라 도시 세금 −%p · hp/atk/def: 일행 능력치 % · cart: 수레 % · storm: 풍랑 덜 만남 % · wage: 월급 −% · rumor: 소문 값 −%
 export const NATION_BONUS = {
   joseon:   { tax: 1, hp: 3,     text: '조선 도시 세금 −1%p · 일행 체력 +3%' },
   ming:     { tax: 1, cart: 5,   text: '명 도시 세금 −1%p · 수레 짐칸 +5%' },
@@ -381,7 +381,7 @@ export const NATION_BONUS = {
   ryukyu:   { tax: 1, storm: 20, text: '나하 세금 −1%p · 풍랑을 20% 덜 만남' },
   luzon:    { tax: 1, wage: 3,   text: '마닐라 세금 −1%p · 용병 월급 −3%' },
   portugal: { tax: 1, rumor: 30, text: '마카오 세금 −1%p · 소문 값 −30%' },
-  daiviet:  { tax: 1, upkeep: 10, text: '호이안 세금 −1%p · 교역대 유지비 −10%' },
+  daiviet:  { tax: 1, wage: 10, text: '호이안 세금 −1%p · 용병 월급 −10%' },
   siam:     { tax: 1, heal: 20,  text: '아유타야 세금 −1%p · 치료비 −20%' },
   banten:   { tax: 1, sell: 1,   text: '반텐 세금 −1%p · 어디서나 팔 때 +1%' },
 };

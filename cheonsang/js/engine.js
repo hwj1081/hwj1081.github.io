@@ -1,10 +1,10 @@
 // 게임 규칙. DOM에 의존하지 않는다.
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_MERIT_V1, RANK_REQ, OLD_RANK_MERIT, DIFF, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
-  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
+  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
-  REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
-  toNewLv, toOldLv, shiftLv, perkValue, costScale, PERKS, PERK_CHANGE,
+  REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
+  toNewLv, toOldLv, shiftLv, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
 export const gLv = s => s.player.gradeGot || 0;
@@ -25,9 +25,9 @@ import { NATION_BONUS, EVENTS } from './explore-data.js';
 import { traded, broke } from './egg.js';
 import * as SEA from './season.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
-import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
+import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, MYTH_FX, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
-// 다른 모듈(점포, 교역대)이 하루마다 실행할 일을 등록한다
+// 다른 모듈(점포)이 하루마다 실행할 일을 등록한다
 export const DAILY = [];
 // 전투가 끝난 뒤 부르는 훅: (s, ctx, won, out). out.notes에 결과 창에 보일 문구를 더할 수 있다
 export const BATTLE_HOOKS = [];
@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08 };
+export const HOOK = { loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -60,7 +60,7 @@ function targetStock(c, g) {
 
 export function newGame({ name, nation, gender, job, perk }) {
   const s = {
-    v: 1, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
+    v: 1, era: ERA, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
     player: {
       name, nation, gender, job, perk, gold: 3000, city: START_CITY[nation], cargo: {}, cartLv: 0, travel: null,
       merit: { joseon: 0, ming: 0, japan: 0 }, standing: { joseon: 0, ming: 0, japan: 0 },
@@ -129,11 +129,10 @@ export function migrate(s) {
   if (s.units?.length) for (const c of Object.values(s.cities || {})) for (const o of c.tavern || []) o.lv = Math.min(o.lv, hireLevel(s));
   s.codex ??= {};
   for (const u of s.units) recordCodex(s, u);
-  P.monopoly ??= null;
+  delete P.monopoly;   // 독점 허가 → 도시 깃발
   P.visited ??= { [P.city]: true };
   s.shops ??= {};
-  s.caravans ??= [];
-  s.ledger ??= { rent: 0, consign: 0, caravan: 0 };
+  s.ledger ??= { rent: 0, consign: 0 };
   // 관계 키는 늘 알파벳 순('japan-joseon')으로 맞춘다. 옛 저장의 거꾸로 된 키와 NaN을 바로잡는다
   const rel = {};
   for (const [k, v] of Object.entries({ ...BASE_REL, ...s.relations })) {
@@ -176,6 +175,8 @@ export function migrate(s) {
   s.player.bag = (s.player.bag || []).map(it => (it.slot === 'w' || it.slot === 'a') && it.g == null ? migrateItem(it, it.slot, null, '_') : it);
   s.player.autoSalv ??= -1;
   s.player.autoGear ??= false;
+  s.player.rest ??= { pool: 0, last: kstDay() };
+  if (s.party?.length > partyCap(s)) s.party.length = partyCap(s);   // 새 시대: 파티 최대 6
   delete s.season;   // v0.19: 시즌은 따로 기록을 두지 않는다
   for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
@@ -203,6 +204,30 @@ export function addUnit(s, tid, lv = 1) {
 export const unitById = (s, uid) => s.units.find(u => u.uid === uid);
 export const isHero = u => u.tid.startsWith('hero_');
 
+// 단련 (새 시대): 10레벨마다 1점. 한 능력에 10점까지. 체력·공격·방어 점당 +3%, 속도 +2%, 치명 +1.5%p
+// 다시 찍기: 용병마다 첫 번째는 공짜, 그 뒤로 레벨 × 100냥에서 한 번마다 두 배
+export const DRILL = { per: 10, max: 10, k: { hp: 0.03, atk: 0.03, def: 0.03, spd: 0.02, crit: 0.015 },
+  name: { hp: '체력', atk: '공격', def: '방어', spd: '속도', crit: '치명' } };
+export const drillPts = u => Math.floor(u.lv / DRILL.per);
+export const drillUsed = u => Object.values(u.drill || {}).reduce((a, b) => a + b, 0);
+export const drillLeft = u => drillPts(u) - drillUsed(u);
+export function drill(s, uid, k) {
+  const u = unitById(s, uid);
+  if (!u || !DRILL.k[k]) return '고를 수 없습니다';
+  if (drillLeft(u) <= 0) return `단련 점수가 없다 (${DRILL.per}레벨마다 1점)`;
+  if ((u.drill?.[k] || 0) >= DRILL.max) return `${DRILL.name[k]}은(는) ${DRILL.max}점이 끝이다`;
+  (u.drill ??= {})[k] = (u.drill[k] || 0) + 1;
+  return null;
+}
+export const drillResetCost = u => (u.drillResets || 0) === 0 ? 0 : u.lv * 100 * 2 ** (u.drillResets - 1);
+export function drillReset(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !drillUsed(u)) return '찍은 단련 점수가 없다';
+  const c = drillResetCost(u);
+  if (s.player.gold < c) return '돈이 모자랍니다';
+  s.player.gold -= c; u.drill = {}; u.drillResets = (u.drillResets || 0) + 1;
+  return null;
+}
 export function unitStats(s, u, bare = false) {
   const T = UNITS[u.tid];
   let m = growth(u.lv, 0.08);
@@ -210,13 +235,14 @@ export function unitStats(s, u, bare = false) {
   if (u.ascended) m *= ASCEND.mult;
   if (u.legend) m *= LEGEND.mult;
   if (u.awakened) m *= AWAKEN.mult[UNITS[u.tid].rarity] || 1;
+  if (u.mythic) m *= MYTH.mult;
   const mv = perkVal(s, 'martial'); if (mv) m *= 1 + mv / 100 * (isHero(u) ? 2 : 1);
   const sub = baseSub(T, unitRarity(u)), rk = ROLE_STAT[roleOf(T)].k;
   if (bare) return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd, ...sub, sp: 0, drain: 0, ward: 0, exp: 0, set: false, rk };
   const w = u.eq?.w, a = u.eq?.a, h = u.eq?.h;
   // 부가 옵션과 명품 효과 합계
   const ax = {}; for (const it of [w, h, a]) for (const [k, v] of it?.ax || []) ax[k] = (ax[k] || 0) + v;
-  const uq = {}; for (const it of [w, h, a]) for (const [k, v] of Object.entries(UNIQUE[it?.uq]?.eff || {})) uq[k] = (uq[k] || 0) + v;
+  const uq = {}; for (const it of [w, h, a]) for (const [k, v] of Object.entries({ ...UNIQUE[it?.uq]?.eff, ...MYTH_FX[it?.mf]?.eff })) uq[k] = (uq[k] || 0) + v;
   const sb = setBonus(u.eq).o;
   // 힘(pw): 옛 제작 등급과 같은 눈금. 투구는 방어·체력을 갑옷의 절반쯤
   const atkB = (w ? EQUIP.weapon.tier * pwOf(w) + EQUIP.weapon.plus * w.plus : 0) + (ax.atk || 0) + (sb.atk || 0) + (uq.atk || 0);
@@ -232,9 +258,11 @@ export function unitStats(s, u, bare = false) {
   o.crit += c.crit + (ax.crit || 0) + (sb.crit || 0) + (uq.crit || 0);
   o.eva = Math.min(0.35, o.eva + (ax.eva || 0) + (sb.eva || 0) + (uq.eva || 0));
   o.cdmg += sb.cdmg || 0;
-  const xh = 1 + exB(s, 'hp') / 100, xa = 1 + exB(s, 'atk') / 100, xd = 1 + exB(s, 'def') / 100;
+  const dr = u.drill || {}, dk = DRILL.k;
+  o.crit += (dr.crit || 0) * dk.crit;
+  const xh = (1 + exB(s, 'hp') / 100) * (1 + (dr.hp || 0) * dk.hp), xa = (1 + exB(s, 'atk') / 100) * (1 + (dr.atk || 0) * dk.atk), xd = (1 + exB(s, 'def') / 100) * (1 + (dr.def || 0) * dk.def);
   return { ...o, hp: Math.round(T.hp * m * (1 + hpB) * xh), atk: Math.round(T.atk * m * (1 + atkB) * sm * xa), def: Math.round(T.def * m * (1 + defB) * sm * xd),
-    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0) + (uq.spd || 0)) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0) + (uq.sp || 0), set,
+    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0) + (uq.spd || 0) + (dr.spd || 0) * dk.spd) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0) + (uq.sp || 0), set,
     drain: c.drain + (uq.drain || 0), ward: Math.min(0.6, c.ward + (sb.ward || 0) + (uq.ward || 0)), exp: c.exp + (uq.exp || 0), rk };
 }
 // 장신구 효과 합계. it = { kind, plus }
@@ -248,17 +276,19 @@ export function charmStats(it) {
 export function toBag(s, item) {
   if (!item) return true;
   if (s.player.bag.length >= BAG_MAX) return false;
-  s.player.bag.push(item); return true;
+  s.player.bag.push(item); HOOK.loot(s, item); return true;
 }
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
+  if (u.mythic) return '신화 ' + unitName(s, { ...u, mythic: false });
   if (u.legend && LEGEND_FORM[u.tid]) return LEGEND_FORM[u.tid].name;
   if (u.ascended && ASCEND_FORM[u.tid]) return ASCEND_FORM[u.tid].name;
   return (u.awakened ? '각성 ' : '') + (u.promoted ? '정예 ' : '') + UNITS[u.tid].name;
 }
-export const unitRarity = u => u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
+export const unitRarity = u => u.mythic ? 5 : u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
 // 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
 export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
+export const artTier = u => u.mythic ? 4 : unitTier(u);   // 그림 단계: 신화는 4 (<병종>_myth 그림, 없으면 전설 그림)
 // 도감: 병종마다 다다른 가장 높은 전직 단계
 export function recordCodex(s, u) {
   s.codex ??= {}; const t = unitTier(u);
@@ -270,6 +300,7 @@ export function recordCodex(s, u) {
 }
 // 다음 전직 단계 안내 (목록 표시용). 없으면 null
 export function nextStep(s, u) {
+  if (mythReady(u)) return u.mythic || mythTaken(s, u) ? null : { to: u.mtrial ? '신화' : '신화 시련', lv: MYTH.level, ready: u.lv >= MYTH.level };
   if (canAwakenKind(u)) return u.awakened ? null : { to: '각성', lv: AWAKEN.level, ready: u.lv >= AWAKEN.level };
   if (UNITS[u.tid].rarity !== 1 && !isHero(u)) return null;
   if (!u.promoted) return { to: '정예', lv: PROMOTE.level, ready: u.lv >= PROMOTE.level };
@@ -304,7 +335,7 @@ export function pickSkill(s, uid, k) {
   u.sk = c.k === baseSkill(u) ? undefined : k;
   return null;
 }
-export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
+export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.mythic ? MYTH.wage : u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
 // 역사 인물은 한 명씩만: 같은 병종의 다른 용병이 이미 그 인물이면 전설 전직 불가
 export const legendTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.legend);
 // 전설 시험 적 목록 (시험에 나서는 용병 레벨 기준)
@@ -322,11 +353,12 @@ export function canTrial(s, u) {
 }
 // 주인공 직업 이름 (전직 단계별)
 export function heroTitle(u) {
+  if (u.mythic) return '신화 ' + heroTitle({ ...u, mythic: false });
   if (u.legend) return LEGEND_FORM[u.tid].name;
   if (u.ascended) return ASCEND_FORM[u.tid].name;
   return u.promoted ? PROMOTE_NAME[u.tid] : HERO_BASE_NAME[u.tid];
 }
-// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv90에 한 번
+// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv120에 한 번
 export const canAwakenKind = u => !!AWAKEN.mult[UNITS[u.tid].rarity] && !isHero(u);
 export function awaken(s, uid) {
   const u = unitById(s, uid);
@@ -358,6 +390,53 @@ export function legendUp(s, uid) {
   unlock(s, 'legendary');
   return null;
 }
+// ======================= 신화 (새 시대) =======================
+// 일반 병종·주인공은 전설이 된 뒤, 떠돌이 장수(★3)·전설 요괴(★4)는 각성한 뒤에 신화로 오를 수 있다
+// 신화는 일반 병종(전설까지 전직한)과 주인공만. 떠돌이 장수·견문 장수·전설 요괴는 각성까지
+export const mythReady = u => (isHero(u) || UNITS[u.tid].rarity === 1) && !!u.legend;
+export const mythTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.mythic);
+export function canMythTrial(s, u) {
+  if (!u || !mythReady(u) || u.mythic) return '신화 시련을 볼 수 없습니다';
+  if (u.mtrial) return '이미 신화 시련을 통과했습니다';
+  if (u.lv < MYTH.level) return `레벨 ${MYTH.level} 이상이어야 합니다`;
+  if (mythTaken(s, u)) return '이 병종의 신화가 이미 상단에 있습니다';
+  if (!s.party.includes(u.uid) && !isHero(u)) return '시련에 나서려면 출전시켜야 합니다';
+  return null;
+}
+// 신화 시련: 자기 그림자(같은 병종을 크게 키운 것) + 대요괴의 부하 둘
+export let MYTH_TRIAL_MULT = 6;   // 전설 장비 6인 파티가 반쯤 이기는 세기 (모의전: 전설 0.55, 영웅 0.15)
+export const setMythTrialMult = v => { MYTH_TRIAL_MULT = v; };
+export function mythTrialEnemies(s, u) {
+  const minion = ['oni', 'jiangshi', 'crow_tengu', 'kuntilanak', 'fox_spirit'].filter(k => ENEMIES[k]);
+  const a = minion[u.uid % minion.length], b = minion[(u.uid + 2) % minion.length];
+  return [{ tid: u.tid, boss: true, shadow: true, lv: shiftLv(u.lv, 2), mult: MYTH_TRIAL_MULT },
+    { eid: a, lv: shiftLv(u.lv, -2), mult: 1.3 }, { eid: b, lv: shiftLv(u.lv, -2), mult: 1.3 }];
+}
+// 활동 기록 (새 시대 J): 관리자가 볼 수 있게 큰일만 최근 60개
+export const ALOG_MAX = 60, ALOG_TRADE = 30000;
+export function logAct(s, k, x) {
+  const L = (s.alog ??= []);
+  L.push({ t: Date.now(), k, x: String(x).slice(0, 120) });
+  if (L.length > ALOG_MAX) L.splice(0, L.length - ALOG_MAX);
+}
+export function mythUp(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !mythReady(u) || u.mythic) return '신화로 오를 수 없는 용병입니다';
+  if (u.lv < MYTH.level) return `레벨 ${MYTH.level} 이상이어야 합니다`;
+  if (mythTaken(s, u)) return '이 병종의 신화가 이미 상단에 있습니다';
+  if (!u.mtrial) return '먼저 신화 시련을 이겨야 합니다';
+  if (s.player.gold < MYTH.cost) return '돈이 모자랍니다';
+  for (const [m, n] of Object.entries(MYTH.mats)) if ((s.player.mats[m] || 0) < n) return '용린이 모자랍니다 (대요괴·시련의 탑 150층 위·이번 주 원정 본진에서 얻음)';
+  const before = unitStats(s, u).hp;
+  s.player.gold -= MYTH.cost;
+  for (const [m, n] of Object.entries(MYTH.mats)) s.player.mats[m] -= n;
+  u.mythic = true;
+  u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  unlock(s, 'myth_unit');
+  logAct(s, 'grow', `${unitName(s, u)} 신화 전직 (Lv${Math.round(u.lv)})`);
+  HOOK.myth(s, 'unit', unitName(s, u));
+  return null;
+}
 export function ascend(s, uid) {
   const u = unitById(s, uid);
   if (!u || !u.promoted || u.ascended || !ASCEND_FORM[u.tid]) return '영웅으로 전직할 수 없는 용병입니다';
@@ -370,37 +449,72 @@ export function ascend(s, uid) {
   u.ascended = true;
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   recordCodex(s, u);
+  logAct(s, 'grow', `${unitName(s, u)} 영웅 전직 (Lv${Math.round(u.lv)})`);
   unlock(s, 'ascend');
   return null;
 }
-export const BENCH_EXP = 0.3;
+export const BENCH_EXP = 0.1;
 // 주점에서 고용하는 용병 레벨: 주인공 레벨의 10% (최소 1, 최대 10)
 export function hireLevel(s) { const h = s.units.find(isHero); return toNewLv(clamp(Math.round(toOldLv(h?.lv || 1) / 10), 1, 10)); }
-// 레벨 하나에 필요한 경험치: 옛 곡선을 새 눈금으로 옮기고(눈금 간격만큼 보정) 2배로 — 레벨 오르는 속도는 예전의 절반
-const oldNeed = l => l * 40 * (l > 30 ? 1 + (l - 30) * 0.04 : 1);
-export const expNeed = lv => Math.round(2 * (toOldLv(lv + 1) - toOldLv(lv)) * oldNeed(toOldLv(lv)));
+// 새 시대 성장 곡선: 하루 20판(20~30분)쯤 싸우는 사람이 [레벨, 누적 일수]에 닿도록 레벨마다 필요한 경험치를 거꾸로 정한다.
+// 마디 안에서는 뒤로 갈수록 한 레벨이 1.3배까지 무거워지고, 전직(40·80·120)·신화(160)를 넘으면 한 번 더 무거워진다
+export const LV_PLAN = [[1, 0], [10, 1.5], [40, 14], [80, 60], [120, 120], [160, 210], [200, 365]];
+export const DAY_BATTLES = 20;
+export const battleExp = lv => 16 * toOldLv(lv);   // 제 레벨 사냥터 한 판의 경험치 (적 3~5, 두목 섞임) — resolveBattle과 같은 눈금
+function lvDays(lv) {
+  const P = LV_PLAN;
+  for (let i = 1; i < P.length; i++) if (lv < P[i][0]) {
+    const [a, da] = P[i - 1], [b, db] = P[i], n = b - a, p = n > 1 ? (lv - a) / (n - 1) : 0;
+    return (db - da) / n / 1.15 * (1 + 0.3 * p);
+  }
+  return 1;
+}
+// 경험치 덤 (새 시대). 덤끼리는 더한다: 쉬어 온 기운 +100%, 따라잡기 +50%, 함께 싸움 +30%
+// 쉬어 온 기운: 실제 날짜(한국)로 하루도 안 들어온 날마다 20판어치가 쌓이고 사흘치(60판)까지 모인다. 한 판에 하나씩 쓴다
+export const REST = { perDay: DAY_BATTLES, maxDays: 3 };
+export const kstDay = (t = Date.now()) => Math.floor((t + 9 * 3600e3) / 86400e3);
+export function restTick(s, now = Date.now()) {
+  const d = kstDay(now), r = (s.player.rest ??= { pool: 0, last: d });
+  if (d > r.last + 1) r.pool = Math.min(REST.perDay * REST.maxDays, r.pool + (d - r.last - 1) * REST.perDay);
+  if (d > r.last) r.last = d;
+  return r.pool;
+}
+export const guestOn = s => { const G = s.guest; return !!(G && G.snap && (G.until ?? 0) >= s.day && !G.off); };
+export function expBonus(s, coop) {
+  const L = [];
+  if (restTick(s) > 0) L.push({ k: 'rest', name: '쉬어 온 기운', add: 1 });
+  if (HOOK.behind(s)) L.push({ k: 'behind', name: '따라잡기', add: 0.5 });
+  if (coop) L.push({ k: 'coop', name: '함께 싸움', add: 0.3 });
+  return L;
+}
+export const expNeed = lv => Math.max(20, Math.round(lvDays(lv) * DAY_BATTLES * battleExp(lv) / 10) * 10);
 
+// 용병은 주인공 레벨 +5까지만 오른다 (넘치는 경험치는 다음 레벨 직전까지만 쌓인다)
+export const UNIT_OVER_HERO = 5;
+export function lvCap(s, u) { if (isHero(u)) return MAX_LEVEL; const h = s.units.find(isHero); return Math.min(MAX_LEVEL, (h?.lv || 1) + UNIT_OVER_HERO); }
 export function gainExp(s, u, n) {
-  const ups = [];
+  const ups = [], cap = lvCap(s, u);
   u.exp += n;
-  while (u.lv < MAX_LEVEL && u.exp >= expNeed(u.lv)) {
+  while (u.lv < cap && u.exp >= expNeed(u.lv)) {
     u.exp -= expNeed(u.lv); u.lv++; ups.push(u.lv);
   }
   if (u.lv >= MAX_LEVEL) u.exp = 0;
+  else if (u.lv >= cap) u.exp = Math.min(u.exp, expNeed(u.lv) - 1);
   return ups;
 }
 
 export const topRank = s => Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f)));
 // 거느릴 용병: 기본 10, 가장 높은 관직 단계마다 +3, 본거지 객사 단계마다 +2 (최대 28)
 export function rosterCap(s) { return 10 + 3 * topRank(s) + HOOK.roster(s); }
-// 출전 파티: 처음 5명, 관직 2·3·4단계에서 6·7·8명
-export const PARTY_BASE = 5, PARTY_MAX = 8;
-export function partyCap(s) { return Math.min(PARTY_MAX, PARTY_BASE + Math.max(0, topRank(s) - 1)); }
+// 출전 파티 (새 시대): 처음 3명, 가장 높은 관직 1·2·4단계에서 4·5·6명
+export const PARTY_BY_RANK = [3, 4, 5, 5, 6];
+export const PARTY_BASE = PARTY_BY_RANK[0], PARTY_MAX = PARTY_BY_RANK[PARTY_BY_RANK.length - 1];
+export function partyCap(s) { return PARTY_BY_RANK[Math.min(PARTY_BY_RANK.length - 1, topRank(s))]; }
 // 출전 인원을 늘리려면: 다음 인원에 필요한 관직 단계와, 거기에 가장 가까운 나라의 공적·조건
 export function partyNext(s) {
   const cap = partyCap(s);
   if (cap >= PARTY_MAX) return null;
-  const need = cap - PARTY_BASE + 2;   // 6명은 2단계, 7명은 3단계, 8명은 4단계
+  const need = PARTY_BY_RANK.findIndex(n => n > cap);   // 다음 인원이 열리는 관직 단계
   const best = Object.keys(FACTIONS).map(f => ({ f, r: rankOf(s, f), m: s.player.merit[f] || 0 }))
     .sort((a, b) => b.r - a.r || b.m - a.m)[0];
   const f = best.f, steps = [];
@@ -418,6 +532,7 @@ export function promote(s, uid) {
   if (s.player.gold < PROMOTE.cost) return '돈이 모자랍니다';
   const before = unitStats(s, u).hp;
   s.player.gold -= PROMOTE.cost; u.promoted = true; recordCodex(s, u);
+  logAct(s, 'grow', `${unitName(s, u)} 정예 전직 (Lv${Math.round(u.lv)})`);
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   unlock(s, 'promote');
   return null;
@@ -426,7 +541,6 @@ export function promote(s, uid) {
 export function dismiss(s, uid) {
   const u = unitById(s, uid);
   if (!u || isHero(u)) return;
-  for (const c of s.caravans) if (c.escort === uid) c.escort = null;
   let lost = 0;
   for (const k of ['w', 'h', 'a', 'r']) { const it = u.eq?.[k]; if (it && !toBag(s, { slot: k, ...it })) lost++; }
   s.units = s.units.filter(x => x !== u);
@@ -437,16 +551,15 @@ export function dismiss(s, uid) {
 export function togglePartyMember(s, uid) {
   const u = unitById(s, uid);
   if (!u || isHero(u)) return null;
-  if (s.caravans.some(c => c.escort === uid)) return '교역대 호위를 맡고 있습니다';
   if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
+  if (u.away) return '훈련소에 가 있습니다';
   if (s.party.length >= partyCap(s)) return 'full';   // 화면에서 누구와 바꿀지 묻는다
   s.party.push(uid); fixRows(s); return null;
 }
 // 파티가 가득 찼을 때: out 자리에 uid를 넣는다 (같은 줄에 선다)
 export function swapPartyMember(s, uid, out) {
   const u = unitById(s, uid), o = unitById(s, out);
-  if (!u || !o || isHero(o) || !s.party.includes(out) || s.party.includes(uid)) return '바꿀 수 없습니다';
-  if (s.caravans.some(c => c.escort === uid)) return '교역대 호위를 맡고 있습니다';
+  if (!u || !o || isHero(o) || !s.party.includes(out) || s.party.includes(uid) || u.away) return '바꿀 수 없습니다';
   s.party[s.party.indexOf(out)] = uid; u.row = rowOf(o);
   fixRows(s); return null;
 }
@@ -454,7 +567,7 @@ export function swapPartyMember(s, uid, out) {
 export const ROW_MAX = 4;
 export const rowOf = u => u.row || (['grd', 'asl'].includes(roleOf(UNITS[u.tid])) ? 'f' : 'b');
 export const rowCount = (s, row, except) => partyUnits(s).filter(u => u.uid !== except && rowOf(u) === row).length;
-// 넘치는 줄의 뒤쪽 사람을 다른 줄로 (파티는 여덟까지라 늘 들어간다)
+// 넘치는 줄의 뒤쪽 사람을 다른 줄로 (파티는 여섯까지라 늘 들어간다)
 export function fixRows(s) {
   const L = partyUnits(s);
   for (const r of ['f', 'b']) {
@@ -481,7 +594,7 @@ export function moveRow(s, uid, other) {
 export const AUTO_MODES = { bal: '균형', power: '최강', grow: '키우기', weak: '약점' };
 export function autoParty(s, mode, fam) {
   mode = AUTO_MODES[mode] ? mode : (s.autoMode || 'bal');
-  const busy = new Set(s.caravans.map(c => c.escort));
+  const busy = awayIds(s);
   const power = u => { const st = unitStats(s, u); return st.atk * Math.sqrt(st.hp) * (1 + st.def / 40); };
   const pool = s.units.filter(u => !isHero(u) && !busy.has(u.uid)).sort((a, b) => power(b) - power(a));
   const hero = s.units.find(isHero), cap = partyCap(s), pick = hero ? [hero.uid] : [], n = {};
@@ -524,12 +637,12 @@ export function savePreset(s, k) {
 export function loadPreset(s, k) {
   const L = s.presets?.[k];
   if (!L) return '저장된 편성이 없습니다';
-  const busy = new Set(s.caravans.map(c => c.escort)), hero = s.units.find(isHero);
+  const busy = awayIds(s), hero = s.units.find(isHero);
   const pick = hero ? [hero.uid] : [];
   for (const uid of L) if (!pick.includes(uid) && !busy.has(uid) && unitById(s, uid) && pick.length < partyCap(s)) pick.push(uid);
   const lost = L.filter(uid => !pick.includes(uid)).length;
   s.party = pick; fixRows(s);
-  return lost ? `${lost}명은 떠났거나 호위 중이라 빠졌습니다` : null;
+  return lost ? `${lost}명은 떠났거나 훈련소에 가 있어 빠졌습니다` : null;
 }
 
 export function monthlyWage(s) {
@@ -545,11 +658,20 @@ export function eventMult(s, c, g) {
   return m;
 }
 
-export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
-  stock += HOOK.flow(s, c, g);   // 시즌: 동료들이 이 도시에서 팔고 산 만큼(팔면 +, 사면 −)
+// 공유 시세: 동료들이 이 도시에서 팔고 산 만큼(팔면 +, 사면 −) 재고가 움직인 것으로 본다. 효과는 ±20%까지
+export const FLOW_CAP = 0.2;
+const stockF = (s, c, g, stock) => {
   const T = targetStock(c, g) * (s.cities[c].scarUntil > s.day && PRICE_MULT[c][g] < 1 ? 0.45 : 1);
-  const f = clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
-  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g)));
+  return clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
+};
+export function flowPct(s, c, g, stock = s.cities[c].stock[g]) {
+  const fl = HOOK.flow(s, c, g);
+  if (!fl) return 0;
+  return clamp(stockF(s, c, g, stock + fl) / stockF(s, c, g, stock) - 1, -FLOW_CAP, FLOW_CAP);
+}
+export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
+  const f = stockF(s, c, g, stock) * (1 + flowPct(s, c, g, stock));
+  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g) * HOOK.priceK(s, c, g)));
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
@@ -562,20 +684,10 @@ export function upgradeCart(s) {
   s.player.gold -= n.cost; s.player.cartLv++; return null;
 }
 
-export const hasMonopoly = (s, c, g) => !!s.player.monopoly && s.player.monopoly.city === c && s.player.monopoly.good === g;
+// 도시 깃발 (새 시대: 독점 허가를 합침): 그 도시 투자 1위는 그 도시 특산품을 싸게 산다
+export const hasMonopoly = (s, c, g) => PRICE_MULT[c][g] < 0.9 && HOOK.flag(s, c);
 export function monopolyOptions(s, c) {
   return Object.keys(GOODS).filter(g => PRICE_MULT[c][g] < 0.9);
-}
-export function buyMonopoly(s, g) {
-  const c = s.player.city, f = s.cities[c].owner;
-  if (rankOf(s, f) < MONOPOLY.rank) return `관직 ${RANKS[f][MONOPOLY.rank]} 이상이어야 합니다`;
-  if (!monopolyOptions(s, c).includes(g)) return '이 도시 특산품만 독점할 수 있습니다';
-  if (s.player.gold < MONOPOLY.cost) return '돈이 모자랍니다';
-  s.player.gold -= MONOPOLY.cost;
-  s.player.monopoly = { city: c, good: g };
-  log(s, `${CITIES[c].name}의 ${GOODS[g].name} 독점 허가를 받았다. 다른 상단은 이곳에서 ${GOODS[g].name}${josa(GOODS[g].name, '을', '를')} 살 수 없다.`);
-  unlock(s, 'monopoly');
-  return null;
 }
 
 // 공적으로 오를 수 있는 관직에서, 조건(참전·공성 승리)을 못 채운 단계는 막는다. 옛 저장에서 이미 오른 관직은 지킨다
@@ -611,6 +723,7 @@ export function rankRewards(s) {
 export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
 export function taxRate(s, c) {
+  if (HOOK.taxFree(s, c)) return 0;   // 원정 함락 혜택: 요새 도시 세금 0
   const f = s.cities[c].owner;
   if (hostile(s, f)) return Math.max(0, DIFF.taxHostile - HOOK.tax(s, c) - exTax(s, f));
   return Math.max(0, DIFF.tax - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - (s.player.egg?.gate?.[c] ? 0.005 : 0));
@@ -661,6 +774,7 @@ export function buy(s, g, q) {
   if (it.here?.c !== c) it.here = { c, q: 0 };
   it.here.q += q;
   HOOK.trade(s, c, g, -q);
+  if (cost >= ALOG_TRADE) logAct(s, 'trade', `${CITIES[c]?.name || c}에서 ${GOODS[g]?.name || g} ${q}개 삼 (${Math.round(cost).toLocaleString()}냥)`);
   traded(s, g);
   tutorialEvent(s, 'buy');
   return { cost };
@@ -680,6 +794,7 @@ export function sell(s, g, q, { supply = false } = {}) {
   s.player.gold += rev; it.q -= q;
   if (it.q <= 0) delete s.player.cargo[g];
   HOOK.profit(s, profit);
+  if (rev >= ALOG_TRADE) logAct(s, 'trade', `${CITIES[c]?.name || c}에서 ${GOODS[g]?.name || g} ${q}개 팖 (${Math.round(rev).toLocaleString()}냥, 이익 ${Math.round(profit).toLocaleString()})`);
   traded(s, g);
   if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
   if (profit >= 3000) unlock(s, 'big_profit');
@@ -712,7 +827,6 @@ export function assets(s) {
     v += Math.round(SHOP.price[c] * 0.5 * sh.lv);
     v += Object.entries(sh.store).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
   }
-  for (const cv of s.caravans || []) if (cv.cargo) v += cv.cargo.q * GOODS[cv.cargo.g].base;
   return v;
 }
 export function ranking(s) {
@@ -769,6 +883,7 @@ export function travelDay(s) {
   }
   if (t.left <= 0) {
     s.player.city = t.to; s.player.travel = null;
+    if (t.from && t.from !== t.to) s.trail = [{ a: t.from, b: t.to, t: Date.now() }, ...(s.trail || [])].filter(x => Date.now() - x.t < 2 * 86400e3).slice(0, 12);   // 친구 흔적: 최근 이틀 지나간 길
     arrivePrices(s, t.to);
     tutorialEvent(s, 'arrive');
     s.player.visited[t.to] = true;
@@ -778,6 +893,8 @@ export function travelDay(s) {
   return { encounter: enc?.foes, encTitle: enc?.title, storm, late, weather: SEA.weatherOf(s.day, t.to), news };
 }
 
+// 훈련소에 맡긴 용병 (새 시대)
+export const awayIds = s => new Set(s.units.filter(u => u.away).map(u => u.uid));
 export function partyUnits(s) { return s.party.map(id => unitById(s, id)).filter(Boolean); }
 export function avgLevel(s) { const p = partyUnits(s); return Math.round(p.reduce((t, u) => t + u.lv, 0) / p.length); }
 
@@ -833,13 +950,13 @@ export function refreshTavern(s, c) {
   }
   // 떠돌이 장수 (새 게임 첫 주점에는 나오지 않음)
   const free = WANDERERS.filter(t => !s.units.some(u => u.tid === t) && !Object.values(s.cities).some(x => x !== C && (x.tavern || []).some(o => o.tid === t)));
-  if (s.units.length && free.length && Math.random() < WANDER_CHANCE) {
+  if (s.units.length && free.length && Math.max(...s.units.map(u => u.lv)) >= WANDER_MIN_LV && Math.random() < WANDER_CHANCE) {
     const home = free.filter(t => UNITS[t].nation === C.owner);   // 떠돌이 장수도 그 나라 사람만
     if (home.length) C.tavern.push({ tid: pick(home), lv: hireLevel(s), wander: true });
   }
   C.tavernDay = s.day;
 }
-export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + o.lv * 60) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
+export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + Math.round(v1Lv(o.lv)) * 60) * (o.wander ? WANDER_PRICE_X : 1) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
 export function hire(s, idx) {
   const C = s.cities[s.player.city], o = C.tavern[idx];
   if (!o) return '이미 떠났습니다';
@@ -1098,7 +1215,7 @@ export function bossAvailable(s, h) {
 }
 
 // 전투 결과 처리. ctx: {kind:'road'|'hunt'|'boss'|'war'|'siege', hunt, war}
-const NO_LOSS = { trial: 1, tower: 1, weekly: 1, big: 1, dungeon: 1 };   // 져도 돈을 잃지 않는 싸움
+const NO_LOSS = { trial: 1, mtrial: 1, tower: 1, weekly: 1, big: 1, dungeon: 1 };   // 져도 돈을 잃지 않는 싸움
 const NO_TICK = { tower: 1, auto: 1, big: 1, dungeon: 1 };               // 한 번에 하루가 지나지 않는 싸움 (따로 하루를 센다)
 // ---------- 장비 얻기 (v0.18) ----------
 // 자동 분해 등급 이하(명품 제외)는 바로 재료로. 가방이 차도 재료로 바꾼다.
@@ -1176,11 +1293,17 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   if (seen >= BEAST_N) unlock(s, 'beast_all');
   const seasonal = enemies.some(e => e.season);
   out.exp = Math.round(lvSum * 4 * evMul('exp'));
+  const bon = out.exp ? expBonus(s, ctx.coop || guestOn(s)) : [];
+  if (bon.length) {
+    out.exp = Math.round(out.exp * (1 + bon.reduce((a, b) => a + b.add, 0)));
+    out.bonus = bon.map(b => b.name);
+    if (bon.some(b => b.k === 'rest')) s.player.rest.pool--;
+  }
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * (seasonal ? 1.25 : 1) * evMul('gold'));
   if (seasonal && won) (out.notes ??= []).push(`제철 사냥감을 잡았다! 돈 +25%`);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
-  // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다
+  // 대기 중인 용병도 출전 용병의 10%만큼 경험치를 얻는다 (뒤처진 용병은 훈련소에 맡긴다)
   if (out.exp) for (const u of s.units) if (!s.party.includes(u.uid)) {
     const ups = gainExp(s, u, Math.round(out.exp * BENCH_EXP * (1 + unitStats(s, u).exp)));
     if (ups.length) out.ups.push({ name: unitName(s, u), lv: u.lv, bench: true });
@@ -1213,7 +1336,8 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
       return out;
     }
     const owned = s.units.some(u => u.tid === bossId) || s.player.seals.includes(bossId);
-    if (!owned) { s.player.seals.push(bossId); out.seal = bossId; }
+    if (!owned && Math.random() < SEAL_CHANCE) { s.player.seals.push(bossId); out.seal = bossId; }
+    else if (!owned) { const g = Math.round((1000 + toOldLv(HUNTS[ctx.hunt].bossLv) * 50) / 100) * 100; s.player.gold += g; out.gold += g; (out.notes ??= []).push(`${ENEMIES[bossId]?.name || UNITS[bossId]?.name}${josa(ENEMIES[bossId]?.name || UNITS[bossId]?.name || '', '이', '가')} 봉인을 뿌리치고 달아났다. 봉인석은 얻지 못했다. (흘린 재물 ${g.toLocaleString()}냥)`); }
     else { const g = Math.max(3000, Math.round((1000 + toOldLv(HUNTS[ctx.hunt].bossLv) * 100) / 100) * 100); s.player.gold += g; out.gold += g; (out.notes ??= []).push(`이미 거느린 우두머리라 대신 ${g.toLocaleString()}냥을 받았다.`); }
     const ck = Object.keys(CHARMS).find(k => CHARMS[k].legend === bossId);
     const have = ck && (s.player.bag.some(i => i.kind === ck) || s.units.some(x => x.eq?.r?.kind === ck));
@@ -1225,6 +1349,10 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
   }
   if (ctx.kind === 'war') { warContribute(s, ctx.war, 9, 12); out.merit = 12; }
+  if (ctx.kind === 'mtrial') {
+    const u = unitById(s, ctx.uid);
+    if (u) { u.mtrial = true; (out.notes ??= []).push(`자기 그림자를 이겨 냈다! 이제 ${unitName(s, u)}은(는) 신화로 오를 수 있다. (용린 ${MYTH.mats.dragon}개·${MYTH.cost.toLocaleString()}냥)`); }
+  }
   if (ctx.kind === 'trial') {
     const u = unitById(s, ctx.uid);
     if (u) { u.trial = true; (out.notes ??= []).push(`「${TRIALS[u.tid].title}」${josa(TRIALS[u.tid].title, "을", "를")} 이겨 냈다! 이제 ${LEGEND_FORM[u.tid].name}(으)로 전직할 수 있다.`); }
@@ -1236,11 +1364,14 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   return out;
 }
 
+// 새 시대: 전설 요괴의 봉인석은 보스를 잡을 때마다 1% 확률로만 나온다 (거느리지 않은 요괴일 때)
+export const SEAL_CHANCE = 0.01;
 export function unseal(s, bossId) {
   if (!s.player.seals.includes(bossId)) return '봉인석이 없습니다';
   if (s.units.length >= rosterCap(s)) return '용병 자리가 없습니다';
   if (s.player.gold < UNSEAL_COST) return '해봉 비용이 모자랍니다';
-  s.player.gold -= UNSEAL_COST;
+  if ((s.player.mats.spirit || 0) < UNSEAL_SPIRIT) return `영석이 모자랍니다 (${UNSEAL_SPIRIT}개 필요)`;
+  s.player.gold -= UNSEAL_COST; s.player.mats.spirit -= UNSEAL_SPIRIT;
   s.player.seals = s.player.seals.filter(x => x !== bossId);
   const u = addUnit(s, bossId, clamp(avgLevel(s), toNewLv(10), MAX_LEVEL));
   if (s.party.length < partyCap(s)) { s.party.push(u.uid); fixRows(s); }
@@ -1251,6 +1382,7 @@ export function unseal(s, bossId) {
 // ---------- 전투 준비 ----------
 export function enemyDef(e) {
   if (e.general) return { name: `${fname(e.general)} 장수`, cls: 'cav', hp: 330, atk: 24, def: 12, spd: 11, mark: '將', skill: 'crane', nation: e.general, boss: true };
+  if (e.shadow) return { ...UNITS[e.tid], name: `${UNITS[e.tid].name}의 그림자`, mark: '影', nation: 'yokai', boss: true, skill: LEGEND_FORM[e.tid]?.skill || UNITS[e.tid].skill };
   if (e.tid) return { ...UNITS[e.tid], nation: UNITS[e.tid].nation };
   if (UNITS[e.eid]) { const T = UNITS[e.eid]; return { ...T, hp: T.hp * 2.6, atk: T.atk * 0.8, boss: true, tid: e.eid }; }
   return ENEMIES[e.eid];
@@ -1298,7 +1430,22 @@ export function checkNow(s) { checkAchievements(s); }
 // ---------- 저장 ----------
 export { save, wipe } from './storage.js';
 import { localLoad } from './storage.js';
-export const load = () => migrate(localLoad());
+import { ERA, TEST } from './env.js';
+// 새 시대: 시대 번호가 다른 저장은 이어 하지 않고 「지난 기록」으로만 남겨 새 시대 안내에 보여 준다
+// (시험판의 저장 키는 시험판 것뿐이므로 번호가 없으면 이번 시대로 본다)
+export const isCurrentEra = s => !!s && (s.era ?? (TEST ? ERA : 1)) === ERA;
+let legacySave = null;
+export function noteLegacy(s) {
+  if (!s?.player || isCurrentEra(s)) return;
+  const lv = Math.max(1, ...(s.units || []).map(u => u.lv || 1));
+  const cur = legacySave;
+  if (!cur || (s.savedAt || 0) > (cur.savedAt || 0)) legacySave = { name: s.player.name, lv: Math.round(lv), gold: Math.round(s.player.gold || 0), units: (s.units || []).length, savedAt: s.savedAt || 0 };
+}
+export function legacy() {
+  if (TEST && !legacySave) { try { const raw = typeof localStorage !== 'undefined' ? localStorage['cheonsang.save.v1'] : null; if (raw) noteLegacy({ era: 1, ...JSON.parse(raw) }); } catch (e) { /* */ } }   // 시험판: 지금 게임의 저장을 지난 기록으로 본다
+  return legacySave;
+}
+export const load = () => { const s = localLoad(); if (s && !isCurrentEra(s)) { noteLegacy(s); return null; } return migrate(s); };
 export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
 export function importCode(code) {
   const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));

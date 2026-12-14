@@ -1,6 +1,7 @@
 // 동료 실시간 (v0.20): 접속 표시, 세상 대화, 신호, 귓속말, 협동 초대, 자동 소식판, 지원군 감사.
 // 로그인한 뒤에만 불러온다. 실시간 DB의 coop/world/_live 아래를 쓴다 (지금 규칙 그대로 동작).
 import { $, esc, toast, modal } from './kit.js';
+import { RT } from './env.js';
 
 let K = null;            // { fb, rtdb, uid, me(), ctx, crestHtml, members(), joinRoom(id), roomId(), onTokens(n, why) }
 let offs = [], beat = null;
@@ -10,10 +11,10 @@ let dms = [];            // 나에게 온 귓속말 [{ id, u, n, t, x }]
 let unread = 0, dmUnread = 0, lastPost = 0, lastNews = 0, draft = '', viewing = false;
 const CHAT_MAX = 60, DM_KEEP = 3 * 86400000, ON_FRESH = 6 * 60000;
 export const SIGNALS = [
-  ['集', '모여라! 협동방 연다'], ['討', '레이드 같이 치자'], ['救', '도와줘!'],
+  ['集', '모여라! 협동방 연다'], ['討', '원정 같이 치자'], ['救', '도와줘!'],
   ['謝', '고마워!'], ['讚', '잘했다!'], ['別', '먼저 간다, 또 보자'],
 ];
-const P = (...p) => K.fb.dbRef(K.rtdb, ['coop', 'world', '_live', ...p].join('/'));
+const P = (...p) => K.fb.dbRef(K.rtdb, ['coop', RT, '_live', ...p].join('/'));
 const clip = (t, n = 80) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const hhmm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -132,7 +133,7 @@ export const dot = uid => isOnline(uid) ? '<b class="ondot" title="접속 중">�
 function line(m) {
   const mine = m.u === K?.uid;
   if (m.k === 'news') return `<div class="cm news"><small>${hhmm(m.t)}</small> <span class="nw">소식</span> <b>${esc(m.n)}</b> ${esc(m.x)}</div>`;
-  const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c)}<b>${esc(m.n)}</b></button>`;
+  const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c, false, m.u)}<b>${esc(m.n)}</b></button>`;
   if (m.k === 'sig') return `<div class="cm sig ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} <span class="sg">${esc(m.i || '')}</span> ${esc(m.x)}${K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}">✕</button>` : ''}</div>`;
   if (m.k === 'dm') return `<div class="cm dm"><small>${hhmm(m.t)}</small> <span class="nw">귓속말</span> ${m.to ? `→ <b>${esc(m.to)}</b>` : who} ${esc(m.x)}</div>`;
   const del = K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}" title="지우기">✕</button>` : '';
@@ -157,7 +158,7 @@ export function chatHtml() {
   const on = onlineList(), refocus = document.activeElement?.id === 'chatin';   // 다시 그려도 쓰던 자리에 그대로
   setTimeout(() => { const el = $('#chatlog'); if (el) { drawLog(); el.scrollTop = el.scrollHeight; } if (refocus) { const i = $('#chatin'); i?.focus(); } }, 0);
   return `<div class="sec">지금 접속 <span id="onlinen">${on.length}</span>명</div>
-    <div class="onrow">${on.map(o => `<button class="onp" data-act="so-dm" data-uid="${esc(o.uid)}" data-n="${esc(o.n)}" ${o.uid === K.uid ? 'disabled' : ''}>${K.crestHtml(o.c)}<b>${esc(o.n)}</b><small>Lv${o.lv || '?'}</small></button>`).join('') || '<span class="dim2">아무도 없다</span>'}</div>
+    <div class="onrow">${on.map(o => `<button class="onp" data-act="so-dm" data-uid="${esc(o.uid)}" data-n="${esc(o.n)}" ${o.uid === K.uid ? 'disabled' : ''}>${K.crestHtml(o.c, false, o.uid)}<b>${esc(o.n)}</b><small>Lv${o.lv || '?'}</small></button>`).join('') || '<span class="dim2">아무도 없다</span>'}</div>
     <div class="sec">세상 대화</div>
     <div class="card chat"><div id="chatlog" class="chatlog"></div>
       <div class="sigs">${SIGNALS.map(([ic, t], i) => `<button class="sm" data-act="so-sig" data-i="${i}" title="${esc(t)}"><b>${ic}</b>${esc(t.split(/[!,]/)[0])}</button>`).join('')}</div>
@@ -176,6 +177,8 @@ export async function handle(a, el) {
   return false;
 }
 
+// 관리 탭: 최근 소식 (새 것부터)
+export const recentNews = () => chat.filter(m => m.k === 'news').slice(-12).reverse();
 // 관리자: 대화 한 줄 지우기 (v0.33)
 export async function removeChat(id) {
   if (!K || !id || !K.isAdmin?.()) return;

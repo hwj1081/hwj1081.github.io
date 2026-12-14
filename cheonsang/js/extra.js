@@ -1,10 +1,9 @@
-// 상단 확장 화면: 점포·창고, 교역대, 대장간, 도박장, 독점 허가
-import { CITIES, GOODS, UNITS, MATS, SHOP, CARAVAN, MONOPOLY, RANKS, PRICE_MULT, EQUIP, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, BAG_MAX, roleOf, ROLES } from './data.js';
+// 상단 확장 화면: 점포·창고, 대장간
+import { CITIES, GOODS, UNITS, MATS, SHOP, MONOPOLY, RANKS, PRICE_MULT, EQUIP, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, BAG_MAX, roleOf, ROLES } from './data.js';
 import * as E from './engine.js';
 import * as X from './economy.js';
 import * as M from './smith.js';
 import { SETS, SET_ORDER, defaultSet, itemSet, charmSet, weaponName, ROLE_STAT, STAT_FMT, SUB_NAME } from './gear.js';
-import * as G from './gamble.js';
 import * as Q_ from './quest.js';
 import { FACTIONS } from './data.js';
 const FACTIONS_NAME = f => FACTIONS[f]?.name || f;
@@ -74,7 +73,7 @@ export function renderSmith() {
     ${x.price ? `<button class="sm" data-act="mat" data-m="${m}" data-n="5">5개 ${won(x.price * 5)}</button>` : ''}</div>`).join('');
   const list = [...E.partyUnits(s), ...s.units.filter(u => !s.party.includes(u.uid))];
   const rows = list.map(u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">
-      ${portrait(unitArtKey(s, u.tid, E.unitTier(u)), UNITS[u.tid])}
+      ${portrait(unitArtKey(s, u.tid, E.artTier(u)), UNITS[u.tid])}
       <div class="sp"><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}${s.party.includes(u.uid) ? ' · 출전' : ''}</span>
       <div class="eqicons">${slotIcons(u)}</div></div><span class="gold">›</span></button>`).join('');
   const L = bagList(s);
@@ -82,7 +81,7 @@ export function renderSmith() {
   const as = P.autoSalv ?? -1;
   const bulk = [0, 1, 2].map(g => { const n = M.bulkTargets(s, g).length; return `<button class="sm" data-act="bulk-salv" data-g="${g}" ${n ? '' : 'disabled'}>${GRADES[g].name}${g ? '까지' : ''} 분해 ${n}</button>`; }).join('');
   return `<div class="sec">재료</div><div class="card">${mats}</div>
-    <div class="dim2 hint" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·강적·신화 보스와 전설 장비 분해에서 얻는다.</div>
+    <div class="dim2 hint" style="margin:0 12px 6px">쇠가죽은 사냥과 전투에서도 떨어진다. 영석은 요괴에게서, 천외운철은 탑·원정 본진·대요괴와 전설 장비 분해에서, 용린은 대요괴·탑 150층 위·이번 주 원정 본진에서 얻는다.</div>
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
     <div class="card">
       <div class="chips">${SLOT_TABS.map(([k, n]) => `<button class="sm ${bagF === k ? 'pri' : ''}" data-act="bag-f" data-f="${k}">${n}</button>`).join('')}
@@ -183,7 +182,7 @@ export function openEquip(uid) {
       ${sw ? `<div class="dim2" style="margin-top:8px">가방에서 바꾸기 (좋은 순)</div>${sw}` : ''}</div>`;
   };
   const st = E.unitStats(s, u);
-  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid, E.unitTier(u)), T)}</div>
+  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid, E.artTier(u)), T)}</div>
       <div class="sp"><h3>${esc(E.unitName(s, u))}</h3><div class="stat">Lv${u.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
       <div class="dim2">가진 재료: ${Object.entries(MATS).map(([m, x]) => `${x.name} ${s.player.mats[m] || 0}`).join(' · ')} · ${won(s.player.gold)}</div></div></div>
     <div class="eqicons" style="margin:6px 0">${slotIcons(u)}</div>
@@ -212,92 +211,11 @@ export function equipLines(u) {
   return `<div class="stat">장비: ${['w', 'h', 'a', 'r'].filter(k => u.eq?.[k]).map(k => `${esc(M.eqName(u, k))} (${M.bonusText(u, k)})`).join(' · ') || '없음'}</div>`;
 }
 
-// ---------------- 도박장 (장터 › 주점) ----------------
-let bet = 100, last = null, guess = 'gae';
-export function gambleCard() {
-  return `<div class="sec">도박판</div><div class="card"><div class="row">
-    <div class="sp"><b>윷놀이</b><div class="stat">윷가락 넷의 결과를 맞힌다. 판돈 10~${G.BET_MAX.toLocaleString()}냥. 집이 조금 유리하다.</div></div>
-    <button class="sm" data-act="gamble">윷 던지러</button></div></div>`;
-}
-const sticks = arr => `<div class="sticks">${arr.map(f => `<i class="${f ? 'flat' : ''}"></i>`).join('')}</div>`;
-export function openGamble(fresh) {
-  if (fresh) last = null;
-  const s = S();
-  const bets = [100, 500, 1000, 2000].map(b => `<button class="sm ${bet === b ? 'pri' : ''}" data-act="bet" data-b="${b}">${b.toLocaleString()}</button>`).join('');
-  const opts = Object.entries(G.YUT).map(([k, y]) => `<button class="sm ${guess === k ? 'pri' : ''}" data-act="guess" data-k="${k}">${y.name} ×${y.pay}</button>`).join('');
-  const body = `<p class="muted">윷가락 넷을 던져 나올 결과를 맞힌다. 맞히면 판돈의 배당만큼 받는다.</p>
-      <div class="row" style="flex-wrap:wrap;gap:6px">${opts}</div>
-      ${last ? `${sticks(last.sticks)}<p class="${last.win ? 'gold' : 'up'}" style="text-align:center;font-weight:700">${G.YUT[last.result].name}! ${last.win ? `맞혔다 +${won(last.delta)}` : `틀렸다 ${won(-last.delta)}`}</p>` : ''}
-      <button class="pri" style="width:100%;margin-top:10px" data-act="yut-play">던지기 (${won(bet)}, ${G.YUT[guess].name})</button>`;
-  openSheet(`<h3>윷놀이</h3><div class="stat">가진 돈 ${won(s.player.gold)}</div>
-    <div class="row" style="margin:10px 0;gap:6px"><span class="dim2">판돈</span>${bets}</div>${body}`);
-}
-
-// ---------------- 교역대 (장터 › 상관) ----------------
-export function caravanSection() {
-  const s = S();
-  const list = s.caravans.map(cv => {
-    const where = cv.at === 'road' ? `${CITIES[cv.dest].name}로 가는 중 (${Math.max(0, cv.arrive - s.day)}일)` : `${CITIES[cv.at].name}에 머무는 중`;
-    const g = k => cv[k] ? GOODS[cv[k]].name : '빈 수레';
-    const guard = cv.escort && E.unitById(s, cv.escort);
-    return `<div class="card"><div class="row"><b class="sp">${esc(CITIES[cv.a].name)} ⇄ ${esc(CITIES[cv.b].name)}</b><button class="sm warn" data-act="cv-stop" data-id="${cv.id}">${cv.stopping ? '해산 대기' : '해산'}</button></div>
-      <div class="stat">가는 길 ${g('ga')} · 오는 길 ${g('gb')} · 한 번에 ${won(cv.budget)}까지 · 호위 ${guard ? esc(E.unitName(s, guard)) : '없음'}</div>
-      <div class="stat">${where} · ${cv.trips}번 거래 · 누적 <b class="${cv.profit >= 0 ? 'gold' : 'up'}">${cv.profit >= 0 ? '+' : ''}${won(cv.profit)}</b></div>
-      ${cv.note ? `<div class="dim2">${esc(cv.note)}</div>` : ''}</div>`;
-  }).join('');
-  return `<div class="sec">교역대 ${s.caravans.length}/${X.caravanSlots(s)}</div>${list || '<div class="empty">교역대를 꾸리면 두 도시를 오가며 알아서 장사한다.</div>'}
-    <div style="margin:0 12px"><button style="width:100%" data-act="cv-new" ${s.caravans.length >= X.caravanSlots(s) ? 'disabled' : ''}>교역대 꾸리기 ${won(X.cvSize(s).cost)}</button>
-    <div class="dim2" style="margin-top:4px">짐 ${X.cvSize(s).cap}개 · 시세의 ${CARAVAN.sell * 100}%에 판다 · 매달 유지비 ${won(X.cvSize(s).upkeep)} · 관직이 오르면 더 꾸릴 수 있다</div></div>`;
-}
-
+// ---------------- 점포 목록 (장터 › 상관) ----------------
 export function shopsSection() {
   const s = S();
   const rows = Object.entries(s.shops).map(([c, sh]) => `<div class="rank-row"><span class="sp">${esc(CITIES[c].name)} 점포 ${sh.lv}단계</span><span class="dim2">창고 ${X.storeCount(sh)} · 월 ${won(X.shopRent(s, c))}</span></div>`).join('');
   return rows ? `<div class="sec">점포</div><div class="card">${rows}</div>` : '';
-}
-
-let draft = null;
-export function openCaravanForm() {
-  const s = S();
-  draft ??= { a: s.player.city, b: Object.keys(CITIES).find(c => c !== s.player.city), ga: '', gb: '', budget: 5000, escort: '' };
-  const d = draft;
-  const opt = (v, label, cur) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
-  const cities = cur => Object.keys(CITIES).map(c => opt(c, CITIES[c].name, cur)).join('');
-  const goods = (cur, from) => opt('', '빈 수레', cur) + Object.keys(GOODS).map(g => opt(g, `${GOODS[g].name}${PRICE_MULT[from][g] < 0.9 ? ' (특산)' : ''}`, cur)).join('');
-  const bench = s.units.filter(u => !E.isHero(u) && !s.caravans.some(c => c.escort === u.uid));
-  const p = X.path(d.a, d.b);
-  const est = k => { const v = X.estimate(s, k === 'ga' ? d.a : d.b, k === 'ga' ? d.b : d.a, d[k]); return d[k] ? (v == null ? `${[d.a, d.b].filter(c => c !== s.player.city && !s.memory[c]).map(c => CITIES[c].name).join('·')} 시세를 몰라 예상 불가 (한 번 가 보면 안다)` : `한 번에 약 ${v >= 0 ? '+' : ''}${won(v)}`) : ''; };
-  openSheet(`<h3>교역대 꾸리기</h3>
-    <div class="sec" style="margin:8px 0 6px">추천 경로 (아는 시세 기준)</div>${recommendHtml()}
-    <div class="form">
-      <label>출발 도시<select data-f="a">${cities(d.a)}</select></label>
-      <label>도착 도시<select data-f="b">${cities(d.b)}</select></label>
-      <div class="dim2">${p ? `편도 ${p.days}일${p.seaLegs ? ` · 뱃길 ${p.seaLegs}번(뱃삯 ${won(p.seaLegs * E.ferryFee(s))})` : ''}${p.land ? ' · 육로에 도적 위험' : ''}` : ''}</div>
-      <label>가는 길에 실을 물건<select data-f="ga">${goods(d.ga, d.a)}</select></label><div class="dim2">${est('ga')}</div>
-      <label>오는 길에 실을 물건<select data-f="gb">${goods(d.gb, d.b)}</select></label><div class="dim2">${est('gb')}</div>
-      <label>한 번에 쓸 돈<select data-f="budget">${[...new Set([1000, 3000, 5000, 10000, 20000, 50000, 100000].filter(b => b <= Math.max(20000, X.cvSize(s).cap * 2000)).concat(d.budget))].sort((x, y) => x - y).map(b => opt(b, won(b), d.budget)).join('')}</select></label>
-      <label>호위 (도적 위험 12% → 3%)<select data-f="escort">${opt('', '없음', d.escort)}${bench.map(u => opt(u.uid, `${E.unitName(s, u)} Lv${u.lv}${s.party.includes(u.uid) ? ' (파티에서 빠짐)' : ''}`, d.escort)).join('')}</select></label>
-    </div>
-    <div class="dim2 hint" style="margin:6px 0">예상 이문은 내가 기억하는 시세 기준이다. 물건값은 출발할 때 내 돈에서 나간다.</div>
-    <button class="pri" style="width:100%" data-act="cv-create">꾸리기 ${won(X.cvSize(s).cost)}</button>`);
-  document.querySelectorAll('#sheet select').forEach(sel => sel.onchange = () => {
-    const f = sel.dataset.f;
-    d[f] = f === 'budget' ? +sel.value : f === 'escort' ? (sel.value ? +sel.value : '') : sel.value;
-    openCaravanForm();
-  });
-}
-
-// ---------------- 독점 허가 (v0.28: 시장의 특산품 창에서. 자격 전에는 숨김) ----------------
-export function monopolyCard() {   // 관청: 지금 가진 독점만 알려 준다
-  const mono = S().player.monopoly;
-  return mono ? `<div class="sec">특산품 독점</div><div class="card"><div class="gold">지금 독점: ${esc(CITIES[mono.city].name)}의 ${esc(GOODS[mono.good].name)}</div><div class="dim2">그곳 시장에서 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 사고, 다른 상단은 못 산다. 바꾸려면 다른 도시 특산품 창에서.</div></div>` : '';
-}
-export function monopolyLine(g) {   // 시장 › 물건 창
-  const s = S(), c = s.player.city, f = s.cities[c].owner;
-  if (!RANKS[f] || !E.monopolyOptions(s, c).includes(g)) return '';
-  if (E.hasMonopoly(s, c, g)) return `<div class="monoline gold">이 특산품은 내가 독점 중 — ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다</div>`;
-  if (E.rankOf(s, f) < MONOPOLY.rank) return '';
-  return `<div class="monoline"><span class="sp">독점 허가: 다른 상단은 못 사고 나는 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다 (한 번에 하나)</span><button class="sm" data-act="mono" data-g="${g}">${won(MONOPOLY.cost)}</button></div>`;
 }
 
 // ---------------- 조작 ----------------
@@ -382,40 +300,6 @@ export async function handle(a, el) {
       sfx.skill(); H.render(); openEquip(uid);
       toast(`${M.eqName(u, k)} 완성!`);
       break;
-    }
-    case 'gamble': openGamble(true); break;
-    case 'bet': bet = +el.dataset.b; openGamble(); break;
-    case 'guess': guess = el.dataset.k; openGamble(); break;
-    case 'yut-play': {
-      const r = G.yut(s, bet, guess);
-      if (fail(r.err)) break;
-      last = r; H.render(); openGamble();
-      if (r.god) setTimeout(() => { bigText('모! 모! 모!', '판이 뒤집혔다 — 윷의 신'); coinShower(40); }, 300);
-      if (r.pity) setTimeout(() => toast(`옆자리 노름꾼이 혀를 찬다. "이 사람아, 오늘은 그만하게." — ${r.pity.toLocaleString()}냥을 돌려받았다.`, 5000), 600);
-      if (r.win && r.delta >= 3000) jackpot(r.delta); else (r.win ? sfx.coin : sfx.hit)();
-      break;
-    }
-    case 'cv-new': draft = null; openCaravanForm(); break;
-    case 'cv-create': {
-      if (fail(X.createCaravan(s, draft))) break;
-      sfx.gong(); closeSheet(); H.render(); toast('교역대가 길을 나섰다.'); break;
-    }
-    case 'cv-stop': {
-      const ok = await modal('<h3>교역대 해산</h3><p>길 위에 있으면 짐을 판 뒤 해산한다.</p>', [{ label: '해산', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
-      if (!ok) break;
-      const m = X.stopCaravan(s, +el.dataset.id); if (m) toast(m);
-      H.render(); break;
-    }
-    case 'mono': {
-      const g = el.dataset.g;
-      const ok = await modal(`<h3>독점 허가</h3><p>${esc(GOODS[g].name)} 독점에 ${won(MONOPOLY.cost)}을 낼까?${s.player.monopoly ? ' 지금 가진 독점은 사라진다.' : ''}</p>`, [{ label: '허가 받기', cls: 'pri', value: true }, { label: '그만두기', value: false }]);
-      if (!ok) break;
-      if (fail(E.buyMonopoly(s, g))) break;
-      sfx.gong(); closeSheet(); H.render(); break;
-    }
-    case 'cv-rec': {
-      const r = recommendRoutes(s)[+el.dataset.i]; if (!r) break;
-      Object.assign(draft, { a: r.a, b: r.b, ga: r.ga, gb: r.gb }); sfx.tap(); openCaravanForm(); break;
     }
     case 'sell-all': sellAll(); break;
     case 'q-take': {
@@ -574,31 +458,6 @@ export function openPriceTable() {
       <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>
       <div class="pgo">${[r.lo.c, r.hi.c].filter(c => c !== s.player.city).map(c => `<button class="sm" data-act="dest" data-c="${c}">${esc(CITIES[c].name)}${c === r.lo.c ? '(사기)' : '(팔기)'} 길 안내</button>`).join('')}</div>`).join('')}</div>
     <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);
-}
-
-// ---------------- 교역대 추천 경로 ----------------
-export function recommendRoutes(s, n = 3) {
-  const K = knownPrices(s), cs = Object.keys(K), out = [];
-  const best = (a, b) => {
-    let g = '', v = 0;
-    for (const x of Object.keys(GOODS)) { const e = X.estimate(s, a, b, x); if (e != null && e > v) { v = e; g = x; } }
-    return { g, v };
-  };
-  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
-    const a = cs[i], b = cs[j], p = X.path(a, b);
-    if (!p) continue;
-    const go = best(a, b), back = best(b, a);
-    if (!go.g && !back.g) continue;
-    out.push({ a, b, ga: go.g, gb: back.g, trip: go.v + back.v, perDay: Math.round((go.v + back.v) / (p.days * 2)), days: p.days, land: p.land });
-  }
-  return out.sort((x, y) => y.perDay - x.perDay).slice(0, n);
-}
-function recommendHtml() {
-  const list = recommendRoutes(S());
-  if (!list.length) return '<div class="dim2">시세를 아는 도시가 늘면 추천 경로가 나온다.</div>';
-  return list.map((r, i) => `<button class="rec" data-act="cv-rec" data-i="${i}">
-    <b>${esc(CITIES[r.a].name)} ⇄ ${esc(CITIES[r.b].name)}</b> <span class="dim2">편도 ${r.days}일${r.land ? ' · 육로 포함' : ' · 뱃길'}</span>
-    <div class="stat">${r.ga ? GOODS[r.ga].name : '빈 수레'} / ${r.gb ? GOODS[r.gb].name : '빈 수레'} · 하루 약 ${won(r.perDay)}</div></button>`).join('');
 }
 
 // ---------------- 미션 도우미 (v0.33.1): 모자란 물건 사기·더 싼 곳·길 안내를 알아서 붙인다 ----------------
