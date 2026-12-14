@@ -1405,7 +1405,7 @@ export async function refresh(render = true) {
 async function startSocial() {
   try {
     SO ??= await import('./social.js');
-    if (SO.started()) return;
+    if (SO.started() || (AD.maintOn?.() && !isAdmin())) return;   // 점검 중에는 접속 표시·대화를 켜지 않는다
     SO.start({
       fb, rtdb: getRtdb(), uid: user.uid, ctx: { ...ctx, badge: navBadge }, crestHtml,
       me: () => { const S = ctx.getS(); return S ? { name: S.player.name, crest: crestOf(S), city: S.player.city, lv: Math.round(Math.max(...S.units.map(u => u.lv))) } : null; },

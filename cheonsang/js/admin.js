@@ -473,7 +473,8 @@ let maintTimer = null;
 function maintGate() {
   const m = maint(), block = m && !K.isAdmin();
   let el = document.getElementById('maint');
-  if (!block) { el?.remove(); clearInterval(maintTimer); maintTimer = null; return; }
+  if (!block) { if (el) { el.remove(); K.refresh?.(true).catch?.(() => {}); } clearInterval(maintTimer); maintTimer = null; return; }   // 점검이 풀리면 접속 표시·대화를 다시 켠다
+  try { K.SO()?.stop?.(); } catch (e) { /* */ }   // 점검 화면에 막힌 동안은 「접속 중」으로 보이지 않게
   if (!el) { el = document.createElement('div'); el.id = 'maint'; document.body.appendChild(el); }
   el.innerHTML = `<div class="mt-box"><div class="mt-mark">修</div><h2>점검 중</h2><p style="white-space:pre-wrap">${esc(m.text || '')}</p><p class="dim2">${m.until ? `${when(m.until)}쯤 끝난다.` : '곧 끝난다.'} 이 화면은 저절로 풀린다.</p></div>`;
   maintTimer ??= setInterval(() => { K.loadWorld().then(() => onWorld()).catch(() => {}); }, 60000);

@@ -1,7 +1,7 @@
 // 동료 실시간 (v0.20): 접속 표시, 세상 대화, 신호, 귓속말, 협동 초대, 자동 소식판, 지원군 감사.
 // 로그인한 뒤에만 불러온다. 실시간 DB의 coop/world/_live 아래를 쓴다 (지금 규칙 그대로 동작).
 import { $, esc, toast, modal } from './kit.js';
-import { RT } from './env.js';
+import { RT, ERA } from './env.js';
 
 let K = null;            // { fb, rtdb, uid, me(), ctx, crestHtml, members(), joinRoom(id), roomId(), onTokens(n, why) }
 let offs = [], beat = null;
@@ -25,7 +25,7 @@ export function start(k) {
   const { fb } = K;
   // 접속 표시: 2분마다 살아 있음을 알리고, 끊기면 지운다
   const me = P('on', K.uid);
-  const ping = () => { if (!K) return; const m = K.me(); if (m) fb.dbSet(me, { n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv }).catch(() => {}); };
+  const ping = () => { if (!K) return; const m = K.me(); if (m) fb.dbSet(me, { n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv, e: ERA }).catch(() => {}); };   // e: 이번 시대 버전에서 보낸 신호 (전환 전 옛 버전은 e가 없다)
   ping(); setTimeout(ping, 5000); try { fb.onDisconnect(me).remove(); } catch (e) { /* */ }
   beat = setInterval(ping, 120000);
   offs.push(fb.onValue(P('on'), snap => { online = snap.val() || {}; refreshBits(); }, () => {}));
@@ -121,7 +121,8 @@ export function thank(uid) {
 // ---------- 보기 ----------
 export const isOnline = uid => { const o = online[uid]; return !!o && Date.now() - (o.at || 0) < ON_FRESH; };
 export const onlineList = () => {
-  const list = Object.entries(online).filter(([u]) => isOnline(u)).map(([uid, o]) => ({ uid, ...o }));
+  // 옛 버전(전환 전 게임)을 켜 둔 사람도 같은 자리에 신호를 보낸다: 동료에게는 숨기고 관리자에게만 「옛 버전」으로 보인다
+  const list = Object.entries(online).filter(([u]) => isOnline(u)).map(([uid, o]) => ({ uid, ...o, old: o.e !== ERA })).filter(o => !o.old || K?.isAdmin?.());
   // 나 자신은 서버 기록이 늦거나 기기 시계가 어긋나도 늘 센다 (맨 앞)
   const m = K?.me?.();
   if (K && m && !list.some(o => o.uid === K.uid)) list.unshift({ uid: K.uid, n: m.name, c: m.crest, at: Date.now(), city: m.city, lv: m.lv });
@@ -158,7 +159,7 @@ export function chatHtml() {
   const on = onlineList(), refocus = document.activeElement?.id === 'chatin';   // 다시 그려도 쓰던 자리에 그대로
   setTimeout(() => { const el = $('#chatlog'); if (el) { drawLog(); el.scrollTop = el.scrollHeight; } if (refocus) { const i = $('#chatin'); i?.focus(); } }, 0);
   return `<div class="sec">지금 접속 <span id="onlinen">${on.length}</span>명</div>
-    <div class="onrow">${on.map(o => `<button class="onp" data-act="so-dm" data-uid="${esc(o.uid)}" data-n="${esc(o.n)}" ${o.uid === K.uid ? 'disabled' : ''}>${K.crestHtml(o.c, false, o.uid)}<b>${esc(o.n)}</b><small>Lv${o.lv || '?'}</small></button>`).join('') || '<span class="dim2">아무도 없다</span>'}</div>
+    <div class="onrow">${on.map(o => `<button class="onp" data-act="so-dm" data-uid="${esc(o.uid)}" data-n="${esc(o.n)}" ${o.uid === K.uid ? 'disabled' : ''}>${K.crestHtml(o.c, false, o.uid)}<b>${esc(o.n)}</b><small>${o.old ? '옛 버전' : `Lv${o.lv || '?'}`}</small></button>`).join('') || '<span class="dim2">아무도 없다</span>'}</div>
     <div class="sec">세상 대화</div>
     <div class="card chat"><div id="chatlog" class="chatlog"></div>
       <div class="sigs">${SIGNALS.map(([ic, t], i) => `<button class="sm" data-act="so-sig" data-i="${i}" title="${esc(t)}"><b>${ic}</b>${esc(t.split(/[!,]/)[0])}</button>`).join('')}</div>
