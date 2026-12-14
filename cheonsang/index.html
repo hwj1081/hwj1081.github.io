@@ -25,6 +25,20 @@
 <div id="battle" hidden></div>
 <div id="toast"></div>
 <div id="fx"></div>
+<script>
+// 업데이트 직후 옛 파일과 새 파일이 섞여 게임이 시작되지 않으면, 10초 뒤 「다시 불러오기」를 보여 준다
+setTimeout(function () {
+  var a = document.getElementById('app');
+  if (!a || a.children.length) return;
+  a.innerHTML = '<div style="padding:48px 24px;text-align:center;color:#e8dcc0;font:16px/1.7 sans-serif">새 버전을 받는 중에 멈췄습니다.<br>아래 버튼을 눌러 주세요.<br><br><button id="cs-fix" style="font-size:17px;padding:12px 22px;border-radius:10px;border:1px solid #c9a24a;background:#2a2016;color:#f3e2b4">다시 불러오기</button></div>';
+  document.getElementById('cs-fix').onclick = function () {
+    var p = [];
+    if (window.caches) p.push(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf('cheonsang-') === 0; }).map(function (x) { return caches.delete(x); })); }));
+    if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.filter(function (x) { return x.scope.indexOf('/cheonsang/') >= 0; }).map(function (x) { return x.unregister(); })); }));
+    Promise.all(p).catch(function () {}).then(function () { location.replace(location.pathname + '?r=' + Date.now()); });
+  };
+}, 10000);
+</script>
 <script type="module" src="js/env.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -2,15 +2,16 @@
 // 캐시 이름은 모두 'cheonsang-'로 시작하고, 정리할 때도 이 접두어가 붙은 캐시만 지운다.
 // (같은 사이트의 다른 게임 캐시는 건드리지 않는다)
 const PREFIX = 'cheonsang-';
-const CACHE = PREFIX + 'v111';
+const CACHE = PREFIX + 'v112';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'css/style.css',
   'js/main.js', 'js/env.js', 'js/admin.js', 'js/art-list.js', 'js/art.js', 'js/battle.js', 'js/battleview.js', 'js/bgm-list.js', 'js/daily.js', 'js/data.js', 'js/dungeon.js', 'js/economy.js', 'js/egg.js', 'js/engine.js', 'js/explore-data.js', 'js/explore.js', 'js/exploreview.js', 'js/extra.js', 'js/fx.js', 'js/gainfx.js', 'js/gear.js', 'js/grade.js', 'js/itemart.js', 'js/items.js', 'js/kit.js', 'js/late.js', 'js/lateview.js', 'js/music.js', 'js/online.js', 'js/quest.js', 'js/retro.js', 'js/road.js', 'js/scenes.js', 'js/season.js', 'js/siege.js', 'js/smith.js', 'js/social.js', 'js/storage.js', 'js/story.js', 'js/visual.js', 'assets/ui/inksplat.svg', 'assets/ui/inksplat2.svg', 'assets/ui/inkstroke.svg',
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 
+// 설치할 때는 브라우저에 남은 옛 파일을 섞지 않게 늘 새로 받는다 (cache: 'reload')
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -58,6 +59,7 @@ async function cacheFirst(req) {
 function fetchWithTimeout(req, ms) {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('timeout')), ms);
-    fetch(req).then(r => { clearTimeout(t); resolve(r); }, err => { clearTimeout(t); reject(err); });
+    fetch(req, { cache: 'no-cache' }).then(r =>   // 옛 파일과 새 파일이 섞이면 화면이 멈춘다: 매번 서버에 바뀌었는지 묻는다
+      { clearTimeout(t); resolve(r); }, err => { clearTimeout(t); reject(err); });
   });
 }
