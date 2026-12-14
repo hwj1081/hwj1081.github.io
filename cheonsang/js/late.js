@@ -570,3 +570,16 @@ export function buyLot(s, k) {
   E.log(s, `[진귀각] 재료 묶음을 ${won(L.cost)}에 샀다.`);
   return null;
 }
+
+// 상단 가치 (동료 순위): 재산 + 도시 투자 + 본거지·꾸밈·배에 들인 돈 + 진귀각에 쓴 돈·경매에 맡긴 돈.
+// 돈을 쓰거나 투자해도 순위가 떨어지지 않게 한다
+export function estateValue(s) {
+  let v = E.assets(s) + Object.values(s.invest || {}).reduce((a, b) => a + (b || 0), 0) + (s.lux?.spent || 0) + Object.values(s.auc?.held || {}).reduce((a, b) => a + b, 0);
+  for (let i = 1; i <= (s.player.ship || 0); i++) v += SHIPS[i]?.cost || 0;
+  if (s.base) {
+    v += BASE.build;
+    for (const lv of Object.values(s.base.b || {})) for (let i = 1; i <= lv; i++) v += BASE.cost[i] || 0;
+    for (const lv of Object.values(s.base.deco || {})) for (let i = 1; i <= lv; i++) v += DECO.cost[i] || 0;
+  }
+  return Math.round(v);
+}

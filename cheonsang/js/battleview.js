@@ -43,7 +43,7 @@ function lunge(el, up, big) {   // A: 때리는 쪽이 상대 쪽으로 움찔
 function brushCut(root, ptHtml, skName, who, enemy, theme) {   // B: 붓 띠가 화면을 가로지르며 장수 그림이 크게
   const c = document.createElement('div'); c.className = 'bcut' + (enemy ? ' e' : '') + (theme ? ' t-' + theme : '');
   c.innerHTML = `<div class="bc-band"></div><div class="bc-pt">${ptHtml}</div><div class="bc-tx"><small>${who}</small><b>${skName}</b></div>`;
-  root.appendChild(c); setTimeout(() => c.remove(), 900);
+  root.appendChild(c); setTimeout(() => c.remove(), 620);
 }
 function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
   const [x, y, w] = ctr(root, el); const d = tfx(root, 'inkout', x, y, '', 1000); const s = w * 1.5; d.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;
@@ -51,7 +51,9 @@ function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
 }
 function chainBig(root, n, pct) {   // E: 연계 숫자를 붓글씨로 크게
   const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(5, n);
-  d.innerHTML = `<b>${n}</b><span>연계!</span><small>필살기 +${pct}%</small>`; root.appendChild(d); setTimeout(() => d.remove(), 1200);
+  d.innerHTML = `<b>${n}</b><span>연계!</span><small>필살기 +${pct}%</small>`;
+  const m = root.querySelector('.bt-mid'); if (m) { const r = m.getBoundingClientRect(), R = root.getBoundingClientRect(); d.style.top = (r.top - R.top + r.height / 2) + 'px'; }
+  root.appendChild(d); setTimeout(() => d.remove(), 1200);
 }
 function claw(root, el) { const [x, y, w] = ctr(root, el); for (let i = 0; i < 3; i++) { const d = tfx(root, 'claw', x + (i - 1) * w * .16, y, '', 520); d.style.width = w * .95 + 'px'; d.style.marginLeft = -w * .47 + 'px'; d.style.animationDelay = i * 40 + 'ms'; } }
 function shot(root, a, t, kind) { const [x1, y1] = ctr(root, a), [x2, y2] = ctr(root, t), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
@@ -128,7 +130,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         return F.length && Bk.length   // 앞줄(적 쪽)과 뒷줄을 따로 줄 세운다 (v0.35.2)
           ? `<div class="side allies rows2"><div class="arow">${F.map(f => card(s, f)).join('')}</div><div class="arow">${Bk.map(f => card(s, f)).join('')}</div></div>`
           : `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
-      <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할로 치면 1.3배' : ''}</div>
+      <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할 1.3배' : ''}</div>
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
         ${ctx?.live ? '<span class="dim2">필살기 자동 · 함께 보는 중</span>' : `<button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>`}
@@ -151,8 +153,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     function fit() {
       // v0.35.3: 화면을 적·아군 반반으로 나누고, 두 쪽 카드는 같은 크기, 한 장은 화면 폭의 1/4까지
       const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25;
-      const MAXW = Math.min(W > 700 ? 210 : 999, (W - GAP * 3) / 4);
-      const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 64;   // 여백 + 가운데 최소
+      const MAXW = Math.min(W > 700 ? 230 : 999, (W - GAP * 2) / 3);
+      const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 56;   // 여백 + 가운데 최소
       const half = (H - fixed) / 2;
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
@@ -254,7 +256,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           chainN = e.n; root.classList.remove('chained'); void root.offsetWidth; root.classList.add('chained');
           root.dataset.chain = Math.min(5, e.n);
           chainBig(root, e.n, e.pct); if (e.n >= 3) XV.shake(shk, e.n >= 4);
-          sfx.crit(); logEl.textContent = `${els[e.id].f.name} — ${e.n}연계! 필살기 +${e.pct}%`;
+          sfx.crit(); logEl.textContent = '';   // 연계 큰 글씨가 같은 자리에 뜬다
         }
         else if (e.type === 'skill') {
           const F = els[e.id].f, SK = SKILLS[F.skill];
@@ -264,8 +266,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           brushCut(root, portrait(F.art || (F.side === 'a' ? unitArtKey(s, F.tid, F.atier ?? F.tier ?? 0) : F.tid), { nation: F.nation || 'enemy', cls: F.cls, mark: F.mark }), esc(SK.name), esc(F.name), F.side === 'e', theme);
           XV.skillFx(root, theme, F.side === 'e');
           blink(els[e.id].el, 'atk', 700); blink(els[e.id].el, 'skl', 650);
-          fxBox.innerHTML = `<div class="bt-skill t-${theme} ${e.side === 'e' ? 'e' : ''}">${esc(SK.name)}</div>`;
-          logEl.textContent = `${F.name}의 필살기!`;
+          fxBox.innerHTML = '';
+          logEl.textContent = `${F.name} — 필살기`;
         } else if (e.type === 'end') finish(e.result);
       }
     };
@@ -308,6 +310,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     root.querySelectorAll('.ft.a').forEach(el => el.onclick = () => {
       const f = b.allies.find(x => x.id === el.dataset.id);
       if (!f || !mine(f)) return;
+      if (!canSkill(f)) { blink(el, 'nope', 320); return; }
+      blink(el, 'tapd', 260); navigator.vibrate?.(18);
       if (mirror) { if (canSkill(f)) mirror.skill(f.id); return; }
       const ev = useSkill(b, el.dataset.id); handle(ev); host?.push(ev);
     });

@@ -1672,3 +1672,36 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 /* 이벤트 띠: 자르지 않고 두 줄까지 */
 .band .evbanner.ev:not(.off) { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
 .band .evbanner.ev .evend { white-space: nowrap; }
+/* 동료 순위 부문 */
+.rktabs { margin: 0 12px 6px; position: static; }
+.rkn { width: 22px; text-align: center; font-weight: 700; color: var(--ink2); }
+.rkn.top1 { color: #f1cf7a; } .rkn.top2 { color: #d8d8d8; } .rkn.top3 { color: #d09a6a; }
+.rkrest summary { cursor: pointer; }
+/* 전투 화면 다듬기 (v130): 필살기 띠는 위쪽에 얇고 짧게, 연계 글씨는 가운데 빈 곳, 글씨 크게, 누를 때 반응 */
+#battle .bcut { top: calc(var(--sat, 0px) + 2px); height: 56px; }
+#battle .bc-band { inset: 4% -10%; background: linear-gradient(90deg, rgba(10,7,5,0), rgba(10,7,5,.82) 12%, rgba(30,20,10,.82) 88%, rgba(10,7,5,0)); border-block-width: 2px; animation-duration: .6s; }
+#battle .bcut.e .bc-band { background: linear-gradient(90deg, rgba(40,6,4,0), rgba(48,8,6,.84) 12%, rgba(48,8,6,.84) 88%, rgba(40,6,4,0)); }
+#battle .bc-pt { width: 30%; animation-duration: .6s; }
+#battle .bc-tx { left: 34%; animation-duration: .6s; flex-direction: row; align-items: baseline; gap: 8px; }
+#battle .bcut.e .bc-tx { left: 4%; right: 34%; justify-content: flex-end; }
+#battle .bc-tx small { font-size: 12px; letter-spacing: .1em; }
+#battle .bc-tx b { font-size: clamp(22px, 6.4vw, 34px); }
+#battle .bt-chainbig { top: 50%; }
+#battle .bt-chainbig b { font-size: 46px; } #battle .bt-chainbig span { font-size: 24px; } #battle .bt-chainbig small { font-size: 12px; }
+#battle .bt-chainbig.c3 b { font-size: 54px; } #battle .bt-chainbig.c4 b, #battle .bt-chainbig.c5 b { font-size: 62px; }
+#battle .bt-emb { font-size: 96px; }
+#battle .bt-top .dim2 { font-size: 12px; }
+#battle .hint { font-size: 12.5px; color: var(--ink2); }
+#battle .bt-log { font-size: 13px; color: var(--ink); }
+#battle .ft .hp { height: 6px; } #battle .ft .spb { height: 5px; }
+#battle .ft .hpn { font-size: 11px; }
+#battle .dmg { font-size: calc(21px * var(--k, 1)); }
+#battle .dmg.crit { font-size: calc(27px * var(--k, 1)); color: #ffe08a; }
+#battle .ft.a.ready { box-shadow: 0 0 0 2px #f1cf7a, 0 0 18px 2px rgba(241,207,122,.85); }
+#battle .ft.ready::after { font-size: 12px; padding: 2px 8px; }
+#battle .ft.tapd { transform: scale(.94); transition: transform .08s; }
+#battle .ft.nope .ftp { animation: nope .3s; }
+@keyframes nope { 25% { transform: translateX(-4px) } 75% { transform: translateX(4px) } }
+#battle .ft.charging::before { content: "큰 공격!"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 6; white-space: nowrap; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: #c0261e; color: #fff3cf; box-shadow: 0 0 10px rgba(255,80,40,.8); }
+#battle .ft.boss.charging::before { top: 14px; }
+#battle .bt-ctl button.on { background: linear-gradient(#4a3720, #2e2214); border-color: var(--gold); color: var(--gold); font-weight: 700; }

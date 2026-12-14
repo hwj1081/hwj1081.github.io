@@ -11,7 +11,7 @@ import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
 import * as SG from './siege.js';
-import { giveMythGear, DECO, LUX, LUX_ITEMS, luxOpen, luxEnsure, luxSpend, luxTitle, aucLots, realWeek } from './late.js';
+import { giveMythGear, DECO, estateValue, LUX, LUX_ITEMS, luxOpen, luxEnsure, luxSpend, luxTitle, aucLots, realWeek } from './late.js';
 import * as ST from './story.js';
 import * as AD from './admin.js';
 
@@ -307,7 +307,7 @@ function profileOf(s) {
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
     top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
-    city: P.city, at: Date.now(), grade: gradeOf(s).name, lux: luxTitle(s),
+    city: P.city, at: Date.now(), grade: gradeOf(s).name, lux: luxTitle(s), val: estateValue(s), tw: s.tower?.best || 0, wv: s.wk ? { k: s.wk.k, g: estateValue(s) - (s.wk.v ?? s.wk.a ?? 0) } : null,
     ...battleInfo(s),
     mk: mkOut(), inv: s.invest || {}, invAt: s.investAt || {}, trail: (s.trail || []).filter(x => Date.now() - x.t < 2 * DAY), wk: s.wk ? { k: s.wk.k, gain: Math.round(E.assets(s)) - s.wk.a } : null, wkPrev: s.wkPrev || null, since: (s.online ??= {}).since ??= Date.now(),
     ds: s.dsnap, inq: s.online.inq || null,
@@ -1028,6 +1028,7 @@ export async function pickCrest() {
 
 // ---------- 관리자 ----------
 // 관리자 한 명(이 세상을 연 사람). 처음 한 번 「관리자 등록」을 누른 계정이 관리자가 된다.
+let rkTab = 'val';   // 순위 부문: val 상단 가치 · wk 이번 주 · lv 최고 레벨 · tw 시련의 탑
 let ftab = 'talk';   // 동료 탭 안의 작은 탭: talk · rank · together · gift · admin
 // 아래 동료 탭을 다시 누르면 안의 탭을 차례로 (로그인해서 탭이 보일 때만)
 export function setFtab(k) { ftab = k; }
@@ -2303,9 +2304,7 @@ export function render() {
     <div class="card" style="display:grid;gap:4px">${list.filter(m => m.uid !== user.uid).map(m => `<div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${ago(m.at)}</span></span><button class="sm" data-act="on-gift" data-uid="${esc(m.uid)}">선물</button></div>`).join('') || '<div class="dim2">아직 다른 동료가 없다.</div>'}
       <div class="dim2">돈(1천·1만·10만냥), 재료, 수레의 물건을 보낼 수 있다. 받는 사람은 이 탭에서 받는다.</div></div>`;
   else body = `
-    <div class="sec">동료 순위 (재산) · ${list.length}명</div>
-    <div class="card">${list.map((m, i) => `<div class="rank-row ${m.uid === user.uid ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
-        <span style="width:22px">${i + 1}</span>${crestHtml(m.crest, false, m.uid)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.lux ? ` <span class="luxt">${esc(m.lux)}</span>` : ''}${m.uid === user.uid ? ' <span class="tag">나</span>' : ''} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${esc(E.dateText(m.day))} · ${ago(m.at)}</span></span><span class="num">${won(m.worth)}</span></div>`).join('')}${!list.some(m => m.uid === user.uid) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}</div>
+    ${rankHtml()}
     <div class="sec">대전 전적</div>
     <div class="card">${[...members].sort((a, b) => (b.pvp?.w || 0) - (a.pvp?.w || 0)).map(m => { const v = S.online?.vs?.[m.uid];
       return `<div class="row" style="gap:6px;align-items:center;padding:3px 0">${crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${m.pvp?.w || 0}승 ${m.pvp?.l || 0}패${v && m.uid !== user.uid ? ` · 나와 ${v.w}승 ${v.l}패` : ''}</span></span>${m.uid === user.uid ? '<span class="dim2">나</span>' : `${canLivePvp(m.uid) ? `<button class="sm pri" data-act="on-livepvp" data-uid="${esc(m.uid)}">실시간</button>` : ''}<button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}">대전</button><button class="sm" data-act="on-pvp" data-uid="${esc(m.uid)}" data-even="1">Lv${EVEN_LV} 맞춤</button>`}</div>`; }).join('')}
@@ -2315,6 +2314,29 @@ export function render() {
   return head + bar + body;
 }
 
+// 동료 순위 (부문별): 최근 14일 안에 들어온 사람만 순위에, 그 밖은 「쉬는 중」으로 접는다
+const RK = {
+  val: ['상단 가치', m => m.val ?? m.worth ?? 0, v => won(v), '재산 + 도시 투자 + 본거지·꾸밈·배 + 진귀각에 쓴 돈. 돈을 써도 순위가 떨어지지 않는다'],
+  wk:  ['이번 주', m => m.wv?.k === 'w' + realWeek() ? m.wv.g : null, v => (v >= 0 ? '+' : '') + won(v), '월요일 0시부터 늘어난 상단 가치. 늦게 온 동료도 1등을 노릴 수 있다'],
+  lv:  ['최고 레벨', m => m.top || 0, v => 'Lv' + Math.round(v), '용병 가운데 가장 높은 레벨'],
+  tw:  ['시련의 탑', m => m.tw || 0, v => v + '층', '시련의 탑 가장 높이 오른 층'],
+};
+const ACTIVE_DAYS = 14;
+function rankHtml() {
+  const [name, get, fmt, note] = RK[rkTab] || RK.val, now = Date.now();
+  const me = m => m.uid === user.uid;
+  const act = members.filter(m => me(m) || now - (m.at || 0) < ACTIVE_DAYS * DAY), rest = members.filter(m => !act.includes(m));
+  const list = act.filter(m => get(m) != null).sort((a, b) => get(b) - get(a));
+  const none = act.filter(m => get(m) == null);
+  const row = (m, i) => `<div class="rank-row ${me(m) ? 'me' : ''}" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;align-items:center;gap:6px">
+        <span class="rkn ${i < 3 ? 'top' + (i + 1) : ''}">${i + 1}</span>${crestHtml(m.crest, false, m.uid)}<span class="sp">${SO?.dot(m.uid) || ''}<b>${esc(m.name)}</b>${m.lux ? ` <span class="luxt">${esc(m.lux)}</span>` : ''}${me(m) ? ' <span class="tag">나</span>' : ''} <span class="dim2">${m.grade ? `${esc(m.grade)} · ` : ''}${esc(FACTIONS[m.nation]?.name || '')} · ${esc(m.rank || '')} · 최고 Lv${m.top} · ${ago(m.at)}</span></span><span class="num">${fmt(get(m))}</span></div>`;
+  return `<div class="sec">동료 순위 · ${list.length}명</div>
+    <div class="ftabs rktabs">${Object.entries(RK).map(([k, x]) => `<button class="${k === rkTab ? 'on' : ''}" data-act="on-rk" data-k="${k}">${x[0]}</button>`).join('')}</div>
+    <div class="card">${list.map(row).join('') || '<div class="dim2">아직 아무도 없다.</div>'}${!members.some(me) ? '<div class="rank-row"><span class="sp dim2">나 — 정보 올리는 중… 새로고침을 눌러 보자</span></div>' : ''}
+      ${none.length ? `<div class="dim2" style="margin-top:6px">이번 주 기록 없음: ${none.map(m => esc(m.name)).join(', ')}</div>` : ''}
+      <div class="dim2" style="margin-top:6px">${esc(note)}. 최근 ${ACTIVE_DAYS}일 안에 들어온 동료만 센다.</div></div>
+    ${rest.length ? `<details class="card rkrest"><summary class="dim2">쉬는 중 ${rest.length}명 (${ACTIVE_DAYS}일 넘게 안 들어옴)</summary>${rest.sort((a, b) => (b.at || 0) - (a.at || 0)).map(m => `<div class="row" data-act="on-view" data-uid="${esc(m.uid)}" style="cursor:pointer;gap:6px;padding:3px 0">${crestHtml(m.crest, false, m.uid)}<span class="sp">${esc(m.name)} <span class="dim2">${ago(m.at)}</span></span></div>`).join('')}</details>` : ''}`;
+}
 export function view(uid) {
   const m = members.find(x => x.uid === uid);
   if (!m) return;
@@ -2351,6 +2373,7 @@ export async function handle(a, el) {
     case 'on-auc-bid': await aucBid(el.dataset.k); return true;
     case 'on-admin': ctx.goAdmin?.(); return true;
     case 'on-ftab': ftab = el.dataset.k; ctx.render(); return true;
+    case 'on-rk': rkTab = el.dataset.k; ctx.render(); return true;
     case 'on-gift': await sendGift(el.dataset.uid); return true;
     case 'on-adm-claim': await claimAdmin(); return true;
     case 'on-adm-notice': if (isAdmin()) await adminNotice(!!el.dataset.clear); return true;
