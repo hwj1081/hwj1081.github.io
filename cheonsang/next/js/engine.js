@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1 };
+export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -129,7 +129,7 @@ export function migrate(s) {
   if (s.units?.length) for (const c of Object.values(s.cities || {})) for (const o of c.tavern || []) o.lv = Math.min(o.lv, hireLevel(s));
   s.codex ??= {};
   for (const u of s.units) recordCodex(s, u);
-  P.monopoly ??= null;
+  delete P.monopoly;   // 독점 허가 → 도시 깃발
   P.visited ??= { [P.city]: true };
   s.shops ??= {};
   s.ledger ??= { rent: 0, consign: 0 };
@@ -646,10 +646,19 @@ export function eventMult(s, c, g) {
   return m;
 }
 
-export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
-  stock += HOOK.flow(s, c, g);   // 시즌: 동료들이 이 도시에서 팔고 산 만큼(팔면 +, 사면 −)
+// 공유 시세: 동료들이 이 도시에서 팔고 산 만큼(팔면 +, 사면 −) 재고가 움직인 것으로 본다. 효과는 ±20%까지
+export const FLOW_CAP = 0.2;
+const stockF = (s, c, g, stock) => {
   const T = targetStock(c, g) * (s.cities[c].scarUntil > s.day && PRICE_MULT[c][g] < 1 ? 0.45 : 1);
-  const f = clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
+  return clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
+};
+export function flowPct(s, c, g, stock = s.cities[c].stock[g]) {
+  const fl = HOOK.flow(s, c, g);
+  if (!fl) return 0;
+  return clamp(stockF(s, c, g, stock + fl) / stockF(s, c, g, stock) - 1, -FLOW_CAP, FLOW_CAP);
+}
+export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
+  const f = stockF(s, c, g, stock) * (1 + flowPct(s, c, g, stock));
   return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g) * HOOK.priceK(s, c, g)));
 }
 
@@ -663,20 +672,10 @@ export function upgradeCart(s) {
   s.player.gold -= n.cost; s.player.cartLv++; return null;
 }
 
-export const hasMonopoly = (s, c, g) => !!s.player.monopoly && s.player.monopoly.city === c && s.player.monopoly.good === g;
+// 도시 깃발 (새 시대: 독점 허가를 합침): 그 도시 투자 1위는 그 도시 특산품을 싸게 산다
+export const hasMonopoly = (s, c, g) => PRICE_MULT[c][g] < 0.9 && HOOK.flag(s, c);
 export function monopolyOptions(s, c) {
   return Object.keys(GOODS).filter(g => PRICE_MULT[c][g] < 0.9);
-}
-export function buyMonopoly(s, g) {
-  const c = s.player.city, f = s.cities[c].owner;
-  if (rankOf(s, f) < MONOPOLY.rank) return `관직 ${RANKS[f][MONOPOLY.rank]} 이상이어야 합니다`;
-  if (!monopolyOptions(s, c).includes(g)) return '이 도시 특산품만 독점할 수 있습니다';
-  if (s.player.gold < MONOPOLY.cost) return '돈이 모자랍니다';
-  s.player.gold -= MONOPOLY.cost;
-  s.player.monopoly = { city: c, good: g };
-  log(s, `${CITIES[c].name}의 ${GOODS[g].name} 독점 허가를 받았다. 다른 상단은 이곳에서 ${GOODS[g].name}${josa(GOODS[g].name, '을', '를')} 살 수 없다.`);
-  unlock(s, 'monopoly');
-  return null;
 }
 
 // 공적으로 오를 수 있는 관직에서, 조건(참전·공성 승리)을 못 채운 단계는 막는다. 옛 저장에서 이미 오른 관직은 지킨다

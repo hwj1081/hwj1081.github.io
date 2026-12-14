@@ -1047,6 +1047,9 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 .sgst .bar i { background: linear-gradient(90deg, #a3402a, #ff8a5c); }
 .sgst.done .bar i { background: #7fae6a; }
 .sgm { fill: #ff8a5c; font-weight: 800; paint-order: stroke; stroke: #2a0d08; stroke-width: 3px; }
+.flagm { fill: #cfc3ad; font-weight: 800; paint-order: stroke; stroke: #1a120a; stroke-width: 3px; }
+.flagm.mine { fill: #f1cf7a; }
+.tag.fl { background: #2c3a4a; color: #bfe0ff; }
 .crw.fr-sg { filter: drop-shadow(0 0 1px #ffb08a) drop-shadow(0 0 1px #a3402a) drop-shadow(0 0 3px rgba(255,120,80,.5)); }
 .ti.ot { display: flex; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); margin-bottom: 8px; }
 .ti.ot b, .ti.gift b { color: var(--gold); flex: none; font-family: var(--serif); }

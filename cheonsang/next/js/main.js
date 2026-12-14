@@ -1,6 +1,6 @@
 // 화면과 조작
 import {
-  FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
+  FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, MONOPOLY, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, RANK_REQ, DIFF, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
   ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
 } from './data.js';
@@ -332,12 +332,27 @@ document.addEventListener('toggle', e => {
 }, true);
 
 // ---------------- 시장 ----------------
+// 공유 시세의 까닭: 「○○상단 매입으로 +8%」
+function flowLine(c, g) {
+  const fp = E.flowPct(S, c, g), who = ON.flowWho(c, g);
+  if (Math.abs(fp) < 0.01 || !who) return '';
+  return `<div class="monoline dim2">${esc(who.name)} 상단${who.v < 0 ? ' 매입' : ' 매도'} 등 동료 거래로 ${fp > 0 ? '+' : '−'}${Math.round(Math.abs(fp) * 100)}% (6시간마다 절반, 최대 ±${E.FLOW_CAP * 100}%)</div>`;
+}
+// 도시 깃발: 특산품 창에서 깃발 주인과 혜택
+function flagLine(c, g) {
+  if (PRICE_MULT[c][g] >= 0.9) return '';
+  const f = ON.flagOf(c), off = Math.round((1 - MONOPOLY.discount) * 100);
+  if (f?.mine) return `<div class="monoline gold">⚑ 내 깃발 — 이 도시 특산품을 ${off}% 싸게 산다</div>`;
+  return `<div class="monoline dim2">⚑ ${f ? `${esc(f.name)} 상단의 깃발 (투자 ${won(f.v)})` : '깃발 없음'} · 이 도시 투자 1위가 깃발을 꽂고 특산품을 ${off}% 싸게 산다 (장터 › 상관)</div>`;
+}
 function goodTags(c, g) {
   const m = PRICE_MULT[c][g];
   let t = '';
-  if (m < 0.9) t += E.hasMonopoly(S, c, g) ? '<span class="tag gold">독점</span>' : '<span class="tag sp">특산</span>';
+  if (m < 0.9) t += E.hasMonopoly(S, c, g) ? '<span class="tag gold">깃발</span>' : '<span class="tag sp">특산</span>';
   else if (m >= 1.6) t += '<span class="tag rare">귀함</span>';
   if (WAR_BOOM[g] && E.warOf(S, S.cities[c].owner)) t += '<span class="tag war">전쟁특수</span>';
+  const fp = E.flowPct(S, c, g);
+  if (Math.abs(fp) >= 0.03) t += `<span class="tag fl">동료 ${fp > 0 ? '+' : '−'}${Math.round(Math.abs(fp) * 100)}%</span>`;
   const ev = S.events.find(e => e.city === c && e.goods[g] && e.start <= S.day && S.day < e.end);
   if (ev) t += ev.jp ? `<span class="tag jp">${ev.jp === 'boom' ? '대박' : '헐값'}</span>` : `<span class="tag ev">${ev.goods[g] > 1 ? '귀해짐' : '흔해짐'}</span>`;
   return t;
@@ -363,7 +378,7 @@ function renderMarket() {
   return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${XT.destCard()}${ON.siegeHtml(S, true)}
+    ${XT.destCard()}${ON.siegeHtml(S, true)}${ON.ordersHtml(S, true)}
     <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>${EG.coinHere(S) ? '<button class="dropcoin" data-act="egg-coin" aria-label="엽전"></button>' : ''}`;
 }
 
@@ -414,7 +429,7 @@ function openGood(g, keepQ = false) {
       <button class="pri" data-act="buy" data-g="${g}" ${gq < 1 || gq > maxB ? 'disabled' : ''}>사기<small>${gq > 0 ? won(buyT) : '-'}</small></button>
       <button data-act="sell" data-g="${g}" ${sellQ < 1 ? 'disabled' : ''}>팔기 ${sellQ ? sellQ + '개' : ''}<small>${sellQ ? `${won(sellT)} · <span class="${profit >= 0 ? 'up' : 'dn'}">${profit >= 0 ? '+' : ''}${profit.toLocaleString()}</span>` : '-'}</small></button>
     </div>
-    ${XT.monopolyLine(g)}${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
+    ${flowLine(c, g)}${flagLine(c, g)}${ON.isOnline?.() ? `<button class="sm" style="width:100%;margin-top:6px" data-act="on-ord-post" data-g="${g}">구매 의뢰 넣기 (동료가 가져다주면 돈을 받는다)</button>` : ''}${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
     <div class="sec" style="margin:16px 0 4px">기억하는 다른 도시 시세</div>
     ${mems.length ? `<div class="mem">${mems.map(o => `<span>${CITIES[o.x].name}</span><span class="num ${o === best ? 'best' : ''}">${won(o.m.prices[g])}</span><span class="dim2">${S.day - o.m.day}일 전</span>`).join('')}</div>` : '<div class="dim2">아직 다른 도시에 가 보지 않았다.</div>'}
     <div class="dim2" style="margin-top:8px">많이 사면 값이 오르고, 많이 팔면 값이 내려간다. 팔 때 세금 ${Math.round(E.taxRate(S, c) * 100)}%.</div>`);
@@ -458,6 +473,13 @@ function renderTavern() {
 }
 
 // ---------------- 관청 ----------------
+// 관청: 내 깃발과 남의 깃발
+function flagCard() {
+  const rows = Object.keys(CITIES).map(c => ({ c, f: ON.flagOf(c) })).filter(x => x.f);
+  if (!rows.length) return '';
+  return `<div class="sec">도시 깃발</div><div class="card"><div class="mem">${rows.map(({ c, f }) => `<span>${f.mine ? '<b class="gold">⚑</b>' : '⚑'} ${esc(CITIES[c].name)}</span><span>${esc(f.name)}</span><span class="num dim2">${won(f.v)}</span>`).join('')}</div>
+    <div class="dim2" style="margin-top:6px">도시마다 투자 1위(같으면 먼저 채운 사람)가 깃발 주인이다. 깃발 주인은 그 도시 특산품을 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다. 투자는 장터 › 상관에서.</div></div>`;
+}
 function renderOffice() {
   const c = S.player.city, owner = S.cities[c].owner;
   const r = E.rankOf(S, owner), merit = S.player.merit[owner];
@@ -497,7 +519,7 @@ function renderOffice() {
   if (pw && pw.known) html += `<div class="card war"><b>소문</b> · ${esc(jo(FACTIONS[pw.att].name, '이', '가'))} ${esc(CITIES[pw.city].name)} 침공을 준비 중. 무기와 화약을 미리 사 두면 큰돈이 된다.</div>`;
   if (!wars.length) html += '<div class="empty">지금은 이 나라에 전쟁이 없다.</div>';
   html += LV.officeExtra(owner);
-  html += XT.monopolyCard();
+  html += flagCard();
   html += `<div class="sec">나라별 관계</div><div class="card">${Object.keys(FACTIONS).map(f => `<div class="row"><span class="sp">${fTag(f)} ${esc(E.rankName(S, f))}</span><span class="dim2">공적 ${S.player.merit[f]}${E.hostile(S, f) ? ' · <span class="up">적대</span>' : ''} · 국력 ${E.factionPower(S, f)}</span></div>`).join('')}</div>`;
   return html;
 }
@@ -559,6 +581,7 @@ function renderMap() {
       ${(() => { const wk = SEA.weatherOf(S.day, id); return wk === 'clear' ? '' : `<text class="wmk" x="${C.x + 11}" y="${C.y + 4}" font-size="11">${SEA.WEATHER[wk].icon}</text>`; })()}
       ${qCities.has(id) ? `<text class="qmk" x="${C.x - 24}" y="${C.y + 6}" font-size="13">依</text>` : ''}
       ${S.player.dest === id ? `<circle class="destring" cx="${C.x}" cy="${C.y}" r="17" fill="none" stroke="#7fd6ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
+      ${(() => { const f = ON.flagOf(id); return f ? `<text class="flagm ${f.mine ? 'mine' : ''}" x="${C.x - 8}" y="${C.y - 12}" font-size="12">⚑</text>` : ''; })()}
       ${sgCity === id ? `<text class="sgm" x="${C.x + 12}" y="${C.y - 8}" font-size="13">城</text>` : ''}
       ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;

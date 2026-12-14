@@ -4,7 +4,7 @@ import { TEST, ERA, uf, eraId, RT } from './env.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, v1Lv, fromV1, MAX_LEVEL, BAG_MAX } from './data.js';
+import { UNITS, GOODS, SHOP, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, v1Lv, fromV1, MAX_LEVEL, BAG_MAX } from './data.js';
 import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE, WEAK_OF } from './battle.js';
 import { setSaveHook, wipeSeason, localLoadSeason, replaceSave } from './storage.js';
 import { BOX, itemName } from './items.js';
@@ -295,6 +295,7 @@ function profileOf(s) {
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
     city: P.city, at: Date.now(), grade: gradeOf(s).name,
     ...battleInfo(s),
+    mk: mkOut(), inv: s.invest || {}, invAt: s.investAt || {},
   };
 }
 
@@ -726,6 +727,121 @@ export function siegeHtml(S, here) {
       <div class="dim2">보급이 차야 성문이 열린다. 성문·성벽·본진은 이기든 지든 깎은 만큼 보탠다(이기면 ×1.25, 함께 1.5~2배, 금요일부터 ×1.5). 깬 단계마다 보탠 사람이 내 레벨만큼 돈·인장·상자, 본진은 용린·천외운철·영석과 신화 장비 기회(제 몫 이상 2%).</div>
     </div>`;
 }
+// ---------- 구매 의뢰 (새 시대 F): 「화약 50개 구함, 개당 600냥」. 대금은 미리 묶어 두고, 누구나 나눠 납품하면 바로 받는다 ----------
+// 레이드 모음의 'orders' 문서 하나에 모두 (한 사람 한 건). 3일이 지나면 남은 대금은 의뢰한 사람에게 돌아간다
+export const isOnline = () => !!(user && guild);
+export const ORDER = { days: 3, maxQ: 500, priceMax: 3 };   // 개당 값은 기본값의 3배까지
+let orders = {};
+const ordRef = () => raidRef('orders');
+async function loadOrders() {
+  if (!guild) { orders = {}; return; }
+  const snap = await fb.getDoc(ordRef()).catch(() => null);
+  orders = Object.fromEntries(Object.entries(snap?.exists() ? (snap.data().o || {}) : {}).filter(([, o]) => o));
+  await settleMine().catch(() => {});
+}
+export const ordersAt = c => Object.values(orders).filter(o => o.city === c && o.got < o.need && Date.now() < o.until && !o.closed);
+export const myOrder = () => user && orders[user.uid] || null;
+// 내 의뢰 정리: 도착한 물건 받기 · 기한이 지났으면 남은 대금 돌려받기 · 다 끝났으면 지우기 (거래로 한 번만)
+async function settleMine() {
+  const S = ctx.getS(), o = myOrder();
+  if (!S || !o || S.owner !== user.uid) return;
+  const due = o.got - (o.taken || 0), over = Date.now() >= o.until || o.closed;
+  if (due <= 0 && !(over && !o.refunded)) return;
+  let res = null;
+  await fb.runTransaction(db, async tx => {
+    const d = (await tx.get(ordRef())).data() || {}, x = d.o?.[user.uid];
+    if (!x || x.at !== o.at) return;
+    const dueNow = x.got - (x.taken || 0), over2 = Date.now() >= x.until || x.closed;
+    const refund = over2 && !x.refunded ? (x.need - x.got) * x.price : 0;
+    const done = over2 || x.got >= x.need;
+    tx.update(ordRef(), done ? { [`o.${user.uid}`]: null } : { [`o.${user.uid}.taken`]: x.got });   // 끝난 의뢰는 비운다
+    res = { due: dueNow, refund, g: x.good, c: x.city, price: x.price };
+  });
+  if (!res) return;
+  if (res.due > 0) {
+    const sh = S.shops?.[res.c], room = sh ? SHOP.store[sh.lv] - Object.values(sh.store).reduce((t, x) => t + x.q, 0) : 0, inStore = Math.max(0, Math.min(res.due, room));
+    const put = (box, q) => { if (q <= 0) return; const it = box[res.g] || (box[res.g] = { q: 0, cost: 0 }); it.cost = Math.round((it.cost * it.q + res.price * q) / (it.q + q)); it.q += q; };
+    put(sh?.store || {}, inStore); put(S.player.cargo, res.due - inStore);
+    toast(`구매 의뢰: ${GOODS[res.g].name} ${res.due}개가 도착했다 (${inStore ? `${CITIES[res.c].name} 창고 ${inStore}개` : ''}${inStore && res.due - inStore ? ' · ' : ''}${res.due - inStore ? `수레 ${res.due - inStore}개` : ''})`, 3600);
+  }
+  if (res.refund > 0) { S.player.gold += res.refund; toast(`구매 의뢰가 끝나 남은 대금 ${won(res.refund)}을 돌려받았다.`, 3600); }
+  E.save(S);
+  const snap = await fb.getDoc(ordRef()).catch(() => null); orders = Object.fromEntries(Object.entries(snap?.exists() ? (snap.data().o || {}) : {}).filter(([, o]) => o));
+}
+// 의뢰 넣기 (지금 도시에 받는다)
+export async function orderPost(g) {
+  const S = ctx.getS();
+  if (!S || !user || !guild) return;
+  if (myOrder()) { toast('구매 의뢰는 한 사람 한 건이다. 지난 의뢰가 끝나거나 거두어야 새로 넣는다.'); return; }
+  const c = S.player.city, base = E.priceAt(S, c, g), maxP = Math.round(GOODS[g].base * ORDER.priceMax);
+  const val = { q: 50, p: Math.min(maxP, Math.round(base * 1.2)) };
+  const pr = modal(`<h3>구매 의뢰 · ${esc(GOODS[g].name)}</h3><p class="dim2">${esc(CITIES[c].name)}에서 받는다. 대금은 지금 묶어 두고, 동료가 가져올 때마다 개당 값을 받는다. ${ORDER.days}일이 지나면 남은 대금은 돌아온다.</p>
+    <div class="row" style="gap:8px;align-items:center"><span>수량</span><input id="oq" type="number" min="1" max="${ORDER.maxQ}" value="${val.q}" style="width:90px"><span>개당</span><input id="op" type="number" min="1" max="${maxP}" value="${val.p}" style="width:100px"><span>냥</span></div>
+    <p class="dim2">지금 이곳 시세 ${won(base)} · 개당 ${won(maxP)}까지 · 묶일 돈 <b id="ot">${won(val.q * val.p)}</b></p>`, [{ label: '그만두기', value: false }, { label: '의뢰 넣기', cls: 'pri', value: true }]);
+  const upd = () => { val.q = Math.max(1, Math.min(ORDER.maxQ, Math.floor(+$('#oq')?.value || 0))); val.p = Math.max(1, Math.min(maxP, Math.floor(+$('#op')?.value || 0))); const t = $('#ot'); if (t) t.textContent = won(val.q * val.p); };
+  $('#oq')?.addEventListener('input', upd); $('#op')?.addEventListener('input', upd);
+  if (!await pr) return;
+  const total = val.q * val.p;
+  if (S.player.gold < total) { toast('돈이 모자란다.'); return; }
+  await run(async () => {
+    const o = { uid: user.uid, name: S.player.name, city: c, good: g, need: val.q, got: 0, taken: 0, price: val.p, at: Date.now(), until: Date.now() + ORDER.days * DAY, by: {} };
+    if (!(await fb.getDoc(ordRef())).exists()) await fb.setDoc(ordRef(), { made: Date.now() }, { merge: true });
+    let ok = false;
+    await fb.runTransaction(db, async tx => {
+      const x = (await tx.get(ordRef())).data()?.o?.[user.uid];
+      if (x) return;   // 다른 기기에서 이미 넣었다
+      tx.update(ordRef(), { [`o.${user.uid}`]: o }); ok = true;
+    });
+    if (!ok) { await loadOrders(); return; }
+    S.player.gold -= total; E.save(S);
+    news(`구매 의뢰: ${CITIES[c].name}에서 ${GOODS[g].name} ${val.q}개 구함 (개당 ${won(val.p)})`);
+    await loadOrders();
+  });
+  ctx.full?.();
+}
+// 의뢰 거두기: 더 받지 않고 남은 대금을 돌려받는다
+export async function orderCancel() {
+  if (!myOrder()) return;
+  await run(async () => { await fb.updateDoc(ordRef(), { [`o.${user.uid}.closed`]: true }); await loadOrders(); });
+  ctx.full?.();
+}
+// 납품: 그 도시에서 가진 만큼(남은 양까지) 넘기고 개당 값을 받는다
+export async function orderFill(uid) {
+  const S = ctx.getS(), o = orders[uid];
+  if (!S || !o || uid === user.uid || S.player.city !== o.city) return;
+  const have = S.player.cargo[o.good]?.q || 0;
+  if (!have) { toast(`${GOODS[o.good].name}이(가) 없다.`); return; }
+  let put = 0;
+  await run(async () => {
+    await fb.runTransaction(db, async tx => {
+      const d = (await tx.get(ordRef())).data() || {}, x = d.o?.[uid];
+      if (!x || x.at !== o.at || x.closed || Date.now() >= x.until) { put = 0; return; }
+      put = Math.min(have, x.need - x.got);
+      if (put > 0) tx.update(ordRef(), { [`o.${uid}.got`]: x.got + put, [`o.${uid}.by.${user.uid}`]: (x.by?.[user.uid] || 0) + put });
+    });
+    if (put > 0) {
+      const it = S.player.cargo[o.good], pay = put * o.price, profit = pay - it.cost * put;
+      it.q -= put; if (it.q <= 0) delete S.player.cargo[o.good];
+      S.player.gold += pay; E.HOOK.profit(S, profit); E.save(S);
+      toast(`${esc(o.name)} 상단에 ${GOODS[o.good].name} ${put}개 납품 · ${won(pay)} (${profit >= 0 ? '+' : ''}${won(profit)})`, 3600);
+    } else toast('이미 다 찼거나 끝난 의뢰다.');
+    await loadOrders();
+  });
+  ctx.full?.();
+}
+// 장터(here: 지금 도시의 의뢰만)·동료 › 함께에 보이는 카드
+export function ordersHtml(S, here) {
+  if (!user || !guild || !S) return '';
+  const mine = myOrder(), list = (here ? ordersAt(S.player.city) : Object.values(orders).filter(o => o.got < o.need && Date.now() < o.until && !o.closed)).filter(o => o.uid !== user.uid);
+  if (here && !list.length) return '';
+  const row = o => { const have = S.player.cargo[o.good]?.q || 0, left = o.need - o.got, at = S.player.city === o.city;
+    return `<div class="row" style="gap:6px;align-items:center"><span class="sp">${memberCrest(o.uid)} <b>${esc(o.name)}</b> · ${esc(CITIES[o.city].name)} ${esc(GOODS[o.good].name)} ${left}/${o.need}개 · 개당 <b class="gold">${won(o.price)}</b> <small class="dim2">${Math.max(0, Math.ceil((o.until - Date.now()) / 3600000))}시간 남음</small></span>
+      ${at ? `<button class="sm ${have ? 'pri' : ''}" data-act="on-ord-fill" data-u="${esc(o.uid)}" ${have ? '' : 'disabled'}>${have ? `${Math.min(have, left)}개 납품` : '없음'}</button>` : ''}</div>`; };
+  const mineHtml = mine ? `<div class="row" style="gap:6px;align-items:center"><span class="sp">내 의뢰: ${esc(CITIES[mine.city].name)} ${esc(GOODS[mine.good].name)} ${mine.got}/${mine.need}개 · 개당 ${won(mine.price)}${mine.closed ? ' · 거둠' : ''}</span>${mine.closed ? '' : '<button class="sm" data-act="on-ord-cancel">거두기</button>'}</div>` : '';
+  return `<div class="sec">구매 의뢰${here ? ` · ${esc(CITIES[S.player.city].name)}` : ''}</div><div class="card" style="display:grid;gap:6px">${list.map(row).join('') || '<div class="dim2">지금 열린 의뢰가 없다.</div>'}${here ? '' : mineHtml}
+    ${here ? '' : `<div class="dim2">시장에서 물건을 눌러 「구매 의뢰」를 넣는다. 대금은 미리 묶이고, 동료가 나눠 가져올 때마다 바로 치른다. 받은 물건은 그 도시 창고(없으면 수레)로. ${ORDER.days}일이 지나거나 거두면 남은 대금이 돌아온다. 한 사람 한 건.</div>`}</div>`;
+}
+
 // 내가 빌려줄 용병 고르기
 export async function pickLend() {
   const S = ctx.getS();
@@ -984,7 +1100,6 @@ async function adminSeasonX(kind) {
     if (kind === 'reset') await fb.updateDoc(seasonRef(season.sid), { ep: (season.ep || 0) + 1, results: null });
     if (kind === 'del') await fb.deleteDoc(seasonRef(season.sid));
     if (kind === 'reopen') await fb.updateDoc(seasonRef(season.sid), { results: null, endAt: dayEnd(Date.now() + 7 * DAY) });
-    myFlow = { f: {}, feed: [] };
     await loadSeason();
     toast({ reset: '시즌 점수를 0으로 되돌렸다.', del: '시즌을 지웠다.', reopen: '시즌을 7일 더 이어 간다.' }[kind], 3600);
   });
@@ -1202,9 +1317,12 @@ export async function refresh(render = true) {
         const main = ctx.getS() || E.load();
         if (main?.owner === user.uid) { await pushProfile(main); members = await read(); }
       }
+      { const me = members.find(m => m.uid === user.uid); if (me?.mk) myFlow = { f: { ...(me.mk.f || {}), ...pendingFlow(myFlow.f, me.mk.f) }, feed: me.mk.feed || myFlow.feed }; }
+      startMkTimer(read);
       const gs = TEST ? null : await fb.getDocs(fb.query(fb.collection(db, 'guilds', WORLD, 'gifts'), fb.where('to', '==', user.uid)));
       gifts = gs ? gs.docs.map(d => ({ id: d.id, ...d.data() })).filter(g => g.era === ERA).sort((a, b) => a.at - b.at) : [];
       await loadExp().catch(() => {});
+      await loadOrders().catch(() => {});
       applyAdm();
       await loadSeason();
       try { watchRooms(); } catch (e) { /* */ }
@@ -1408,7 +1526,6 @@ async function loadSeason() {
   const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
   flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
   const mine = flows.find(x => x.uid === user.uid);
-  if (mine) myFlow = { f: { ...(mine.f || {}), ...pendingFlow(myFlow.f, mine.f) }, feed: mine.feed || [] };
   // 옛 방식(따로 기록) 시즌이 진행 중이면 지금 재산 순위로 바로 결산한다
   if (!season.results && season.v !== 2) {
     const results = flows.map(F => ({ uid: F.uid, name: F.name, worth: F.final?.worth ?? F.worth ?? 0, final: true })).sort((a, b) => b.worth - a.worth);
@@ -1422,6 +1539,11 @@ async function loadSeason() {
   startFlowTimer();
 }
 // 아직 못 올린 내 흐름은 서버 값보다 앞선다
+let mkTimer = null;
+function startMkTimer(read) {   // 동료 흐름·깃발: 2분마다 다시 읽는다
+  clearInterval(mkTimer);
+  mkTimer = setInterval(async () => { if (!user || !guild || document.hidden) return; try { members = await read(); await loadOrders(); } catch (e) { /* */ } }, 120000);
+}
 function pendingFlow(local, server = {}) { const o = {}; for (const [k, x] of Object.entries(local)) if (!server[k] || x.t > server[k].t) o[k] = x; return o; }
 function startFlowTimer() {
   clearInterval(flowTimer);
@@ -1461,20 +1583,44 @@ export function behindMedian() {
   return L.length % 2 ? L[k] : (L[k - 1] + L[k]) / 2;
 }
 E.HOOK.behind = s => { const m = behindMedian(); return m > 0 && myTop(s) < m; };
+// 공유 시세 (새 시대: 늘 켠다). 동료들이 어느 도시에서 무엇을 팔고 샀는지(흐름)가 내 시세에 반영된다 (나는 빼고, 6시간마다 절반)
+const flowOf = (m, k) => m.uid !== user?.uid && m.mk?.f?.[k] ? decay(m.mk.f[k].v, m.mk.f[k].t) : 0;
 E.HOOK.flow = (s, c, g) => {
-  if (!seasonActive()) return 0;
+  if (!user || !guild) return 0;
   let v = 0; const k = c + '|' + g;
-  for (const F of flows) if (F.uid !== user?.uid && F.f?.[k]) v += decay(F.f[k].v, F.f[k].t);
+  for (const m of members) v += flowOf(m, k);
   return Math.round(v);
 };
+// 시세가 움직인 까닭: 가장 크게 움직인 동료 (+: 팔아서 쌓임 → 값 내림, −: 사 가서 값 올림)
+export function flowWho(c, g) {
+  if (!user || !guild) return null;
+  const k = c + '|' + g; let top = null;
+  for (const m of members) { const v = flowOf(m, k); if (Math.abs(v) >= 1 && (!top || Math.abs(v) > Math.abs(top.v))) top = { name: m.name, v }; }
+  return top;
+}
 E.HOOK.trade = (s, c, g, q) => {
-  if (!seasonActive() || !user) return;
+  if (!user) return;
   const k = c + '|' + g, x = myFlow.f[k];
   myFlow.f[k] = { v: Math.round((x ? decay(x.v, x.t) : 0) + q), t: Date.now() };
   if (Math.abs(q) >= 30) {
     myFlow.feed = [{ t: Date.now(), text: `${s.player.name}: ${CITIES[c].name}에서 ${GOODS[g].name} ${Math.abs(q)}개 ${q > 0 ? '팔았다' : '샀다'}` }, ...(myFlow.feed || [])].slice(0, 8);
   }
 };
+// 도시 깃발: 그 도시 투자 1위 (같으면 먼저 채운 사람). 나는 지금 기록으로 센다
+export function flagOf(c, S = ctx.getS()) {
+  let top = null;
+  const cand = members.filter(m => m.uid !== user?.uid).map(m => ({ uid: m.uid, name: m.name, crest: m.crest, v: m.inv?.[c] || 0, t: m.invAt?.[c] || 0 }));
+  if (S && user) cand.push({ uid: user.uid, name: S.player.name, crest: crestOf(S), v: S.invest?.[c] || 0, t: S.investAt?.[c] || 0, mine: true });
+  for (const x of cand) if (x.v > 0 && (!top || x.v > top.v || (x.v === top.v && x.t < top.t))) top = x;
+  return top;
+}
+const lateFlag = E.HOOK.flag;
+E.HOOK.flag = (s, c) => (user && guild ? !!flagOf(c, s)?.mine : lateFlag(s, c));
+// 내 흐름 (동료 요약에 실어 보낸다): 다 사라진 것은 뺀다
+function mkOut() {
+  for (const [k, x] of Object.entries(myFlow.f)) if (Math.abs(decay(x.v, x.t)) < 1) delete myFlow.f[k];
+  return { f: myFlow.f, feed: (myFlow.feed || []).filter(x => Date.now() - x.t < 2 * DAY) };
+}
 E.HOOK.profit = (s, profit) => { if (profit > 0) seasonAdd(s, 'trade', profit / norm(s)); };
 // 전투로 얻는 시즌 점수
 E.BATTLE_HOOKS.push((s, ctx, win) => {
@@ -1494,9 +1640,8 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
 });
 async function pushFlow(s) {
   if (!guild || !seasonActive()) return;
-  for (const [k, x] of Object.entries(myFlow.f)) if (Math.abs(decay(x.v, x.t)) < 1) delete myFlow.f[k];
   const R = run_(s);
-  await fb.setDoc(flowRef(season.sid, user.uid), { ep: season.ep || 0, name: s.player.name, pts: R?.pts || 0, trade: R?.trade || 0, deeds: R?.deeds || 0, f: myFlow.f, feed: myFlow.feed || [], at: Date.now() });
+  await fb.setDoc(flowRef(season.sid, user.uid), { ep: season.ep || 0, name: s.player.name, pts: R?.pts || 0, trade: R?.trade || 0, deeds: R?.deeds || 0, at: Date.now() });
 }
 function standings() {
   const S = ctx.getS();
@@ -1519,7 +1664,6 @@ export async function startSeason() {
   await run(async () => {
     const n = (season?.n || 0) + 1, sid = 's' + Date.now().toString(36);
     await fb.setDoc(seasonRef(sid), { n, v: 2, era: ERA, startAt: Date.now(), endAt: dayEnd(Date.now() + chosen * DAY), by: user.uid, byName: ctx.getS()?.player.name || '', results: null, claimed: {} });
-    myFlow = { f: {}, feed: [] };
     await loadSeason();
     toast(`시즌 ${n}이 시작됐다. 모두 지금 기록 그대로 점수를 쌓는다.`, 4000);
   });
@@ -1545,7 +1689,7 @@ function seasonHtml(S) {
   const left = season ? season.endAt - Date.now() : 0;
   const dleft = left > 0 ? (left > 86400000 ? `${Math.ceil(left / 86400000)}일` : `${Math.ceil(left / 3600000)}시간`) : '';
   const st = season ? (season.results && season.v === 2 ? season.results : season.results ? season.results.map(r => ({ ...r, pts: null })) : standings()) : [];
-  const feed = flows.flatMap(F => F.uid === user.uid ? [] : (F.feed || [])).sort((a, b) => b.t - a.t).slice(0, 6);
+  const feed = members.flatMap(m => m.uid === user.uid ? [] : (m.mk?.feed || [])).sort((a, b) => b.t - a.t).slice(0, 6);
   const mine = S?.seasonRun?.sid === season?.sid ? S.seasonRun : null;
   let body;
   if (!season || (season.results && season.claimed?.[user.uid]) || (season.results && !season.results.some(r => r.uid === user.uid))) {
@@ -1888,6 +2032,7 @@ export function render() {
   else if (ftab === 'talk') body = SO?.chatHtml() || '<div class="empty">대화 연결 중…</div>';
   else if (ftab === 'together') body = `
     ${siegeHtml(S, false)}
+    ${ordersHtml(S, false)}
     ${coopHtml()}
     ${seasonHtml(S)}
     <div class="sec">지원군</div>
@@ -1987,6 +2132,9 @@ export async function handle(a, el) {
     case 'on-livepvp': await askLivePvp(el.dataset.uid); return true;
     case 'on-pvp': await pvp(el.dataset.uid, !!el.dataset.even); return true;
     case 'on-siege': await siegeFight(); return true;
+    case 'on-ord-post': await orderPost(el.dataset.g); return true;
+    case 'on-ord-fill': await orderFill(el.dataset.u); return true;
+    case 'on-ord-cancel': await orderCancel(); return true;
     case 'on-siege-sup': await siegeSupply(); return true;
     case 'on-siege-claim': await siegeClaim(el.dataset.w || 'cur', +el.dataset.s); return true;
     case 'on-siege-room': if (!roomId) await openRoom('siege'); else { showRoom(); if (room?.host === user.uid) await coopFoe(null, null, 'siege'); } return true;

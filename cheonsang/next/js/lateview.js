@@ -134,8 +134,8 @@ function investSection(s, here) {
   const v = s.invest[here] || 0, list = Object.entries(s.invest);
   return `<div class="card"><b>도시 투자</b>
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
-    <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
-    <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
+    <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 배당은 ${won(L.INVEST.divMax)}까지. <b>이 도시 투자 1위가 도시 깃발</b>을 꽂고 특산품을 10% 싸게 산다(같은 금액이면 먼저 채운 사람). 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
+    <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="invest" data-n="50">+50만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
     ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}</div>`;
 }
 

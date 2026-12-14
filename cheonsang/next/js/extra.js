@@ -1,4 +1,4 @@
-// 상단 확장 화면: 점포·창고, 대장간, 독점 허가
+// 상단 확장 화면: 점포·창고, 대장간
 import { CITIES, GOODS, UNITS, MATS, SHOP, MONOPOLY, RANKS, PRICE_MULT, EQUIP, CHARMS, CHARM_STATS, CHARM_CRAFT, CHARM_MAX, BAG_MAX, roleOf, ROLES } from './data.js';
 import * as E from './engine.js';
 import * as X from './economy.js';
@@ -216,19 +216,6 @@ export function shopsSection() {
   const s = S();
   const rows = Object.entries(s.shops).map(([c, sh]) => `<div class="rank-row"><span class="sp">${esc(CITIES[c].name)} 점포 ${sh.lv}단계</span><span class="dim2">창고 ${X.storeCount(sh)} · 월 ${won(X.shopRent(s, c))}</span></div>`).join('');
   return rows ? `<div class="sec">점포</div><div class="card">${rows}</div>` : '';
-}
-
-// ---------------- 독점 허가 (v0.28: 시장의 특산품 창에서. 자격 전에는 숨김) ----------------
-export function monopolyCard() {   // 관청: 지금 가진 독점만 알려 준다
-  const mono = S().player.monopoly;
-  return mono ? `<div class="sec">특산품 독점</div><div class="card"><div class="gold">지금 독점: ${esc(CITIES[mono.city].name)}의 ${esc(GOODS[mono.good].name)}</div><div class="dim2">그곳 시장에서 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 사고, 다른 상단은 못 산다. 바꾸려면 다른 도시 특산품 창에서.</div></div>` : '';
-}
-export function monopolyLine(g) {   // 시장 › 물건 창
-  const s = S(), c = s.player.city, f = s.cities[c].owner;
-  if (!RANKS[f] || !E.monopolyOptions(s, c).includes(g)) return '';
-  if (E.hasMonopoly(s, c, g)) return `<div class="monoline gold">이 특산품은 내가 독점 중 — ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다</div>`;
-  if (E.rankOf(s, f) < MONOPOLY.rank) return '';
-  return `<div class="monoline"><span class="sp">독점 허가: 다른 상단은 못 사고 나는 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다 (한 번에 하나)</span><button class="sm" data-act="mono" data-g="${g}">${won(MONOPOLY.cost)}</button></div>`;
 }
 
 // ---------------- 조작 ----------------

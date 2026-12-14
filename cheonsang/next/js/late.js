@@ -205,13 +205,15 @@ export function buyShip(s) {
 }
 
 // ======================= 도시 투자 =======================
-export const INVEST = { step: 10000, max: 200000, div: 0.015, back: 0.8, tax: [[100000, 3], [30000, 2], [10000, 1]] };
+// 새 시대: 도시마다 투자 1위가 「도시 깃발」 주인 (그 도시 특산품 10% 싸게). 배당은 20만 냥까지만, 그 위는 깃발 다툼
+export const INVEST = { step: 10000, max: 3000000, divMax: 200000, div: 0.015, back: 0.8, tax: [[100000, 3], [30000, 2], [10000, 1]] };
 export function invest(s, c, n) {
   ensure(s);
   const cur = s.invest[c] || 0, amt = n * INVEST.step;
   if (cur + amt > INVEST.max) return `한 도시에 ${won(INVEST.max)}까지 투자할 수 있습니다`;
   if (s.player.gold < amt) return '돈이 모자랍니다';
-  s.player.gold -= amt; s.invest[c] = cur + amt;
+  s.player.gold -= amt; s.invest[c] = cur + amt; (s.investAt ??= {})[c] = Date.now();   // 같은 금액이면 먼저 채운 사람이 깃발
+  if (E.HOOK.flag(s, c)) E.unlock(s, 'monopoly');
   if (Object.values(s.invest).reduce((t, x) => t + x, 0) >= 300000) E.unlock(s, 'investor');
   return null;
 }
@@ -220,11 +222,11 @@ export function divest(s, c) {
   if (!cur) return '투자한 돈이 없습니다';
   const amt = Math.min(cur, INVEST.step);
   s.invest[c] = cur - amt; s.player.gold += Math.round(amt * INVEST.back);
-  if (!s.invest[c]) delete s.invest[c];
+  if (!s.invest[c]) { delete s.invest[c]; delete s.investAt?.[c]; }
   return null;
 }
 export const investTax = (s, c) => { const v = s.invest?.[c] || 0; return (INVEST.tax.find(([n]) => v >= n)?.[1] || 0) / 100; };
-export const dividend = (s, c) => Math.round((s.invest[c] || 0) * INVEST.div * (E.warOf(s, s.cities[c].owner)?.city === c ? 0 : 1));
+export const dividend = (s, c) => Math.round(Math.min(INVEST.divMax, s.invest[c] || 0) * INVEST.div * (E.warOf(s, s.cities[c].owner)?.city === c ? 0 : 1));
 
 // ======================= 훈련소 (새 시대) =======================
 // 대기 용병을 맡겨 두면 실제 시간 8시간 뒤 반나절 사냥(10판)만큼 경험치를 얻는다. 자리는 1칸, 본거지 훈련장 2·3단계에서 2·3칸
@@ -415,6 +417,8 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
 
 // ======================= 엔진 계산에 끼워 넣기 =======================
 E.HOOK.cart = s => { ensure(s); return [0, 20, 40, 70][bLv(s, 'store')] + (onSea(s) ? shipHold(s) : 0); };
+// 혼자 할 때(동료 정보 없음)는 투자만 하면 깃발. 동료가 있으면 online.js가 1위를 가린다
+E.HOOK.flag = (s, c) => (s.invest?.[c] || 0) > 0;
 E.HOOK.tax = (s, c) => (s.warBonus?.[c] >= s.day ? 1 : 0) + investTax(s, c) + (s.base?.city === c ? bLv(s, 'hall') / 100 : 0);
 E.HOOK.roster = s => bLv(s, 'inn') * 2;
 E.HOOK.storm = s => 0.08 * (SHIPS[s.player.ship || 0]?.storm ?? 1);
