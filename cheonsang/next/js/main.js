@@ -1415,7 +1415,7 @@ document.addEventListener('click', async ev => {
       const ta = $('#code'); let val = '';
       ta.oninput = () => { val = ta.value; };
       if (await p !== 'go') break;
-      try { S = E.importCode(val); setTab('market', 'market'); E.save(S); render(); toast('불러왔다.'); } catch (e) { toast('코드가 올바르지 않다.'); }
+      try { S = E.importCode(val); setTab('market', 'market'); E.save(S); render(); toast('불러왔다.'); } catch (e) { toast(e.message === 'old-era' ? '지난 시대의 백업 코드는 새 시대에서 불러올 수 없다. 새 상단으로 시작해 주세요.' : '코드가 올바르지 않다.', 4000); }
       break;
     }
     case 'reset': {

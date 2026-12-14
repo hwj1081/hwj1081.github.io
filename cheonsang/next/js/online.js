@@ -94,6 +94,7 @@ async function pasteSaveCode() {
   let sv = null;
   try { sv = JSON.parse(decodeURIComponent(escape(atob(t.startsWith(CODE_HEAD) ? t.slice(CODE_HEAD.length) : t)))); } catch (e) { /* */ }
   if (!sv?.player || !Array.isArray(sv.units)) { toast('코드가 맞지 않다. 처음부터 끝까지 모두 붙여 넣어 주세요.', 4000); return; }
+  if (!E.isCurrentEra(sv)) { toast('지난 시대의 기록 코드는 새 시대에서 불러올 수 없다. 새 상단으로 시작해 주세요.', 4000); return; }
   delete sv.owner;
   try { localStorage.setItem('cheonsang.__t', '1'); localStorage.removeItem('cheonsang.__t'); } catch (e) { toast('저장할 수 없는 환경이다.'); return; }
   replaceSave(JSON.stringify(sv));
@@ -252,7 +253,7 @@ function leavePush(json) {
   try {
     if (!user || !idTok || Date.now() - idTokAt > 55 * 60000) return;
     const s = JSON.parse(json);
-    if (s.owner !== user.uid) return;
+    if (s.owner !== user.uid || !E.isCurrentEra(s)) return;   // 지난 시대 기록은 올리지 않는다
     const body = JSON.stringify({ fields: { [uf('json')]: { stringValue: json }, [uf('savedAt')]: { integerValue: String(s.savedAt || Date.now()) } } });
     if (new Blob([body]).size > 60000) return;   // keepalive 요청은 64KB까지
     fetch(`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents/users/${user.uid}?updateMask.fieldPaths=${uf('json')}&updateMask.fieldPaths=${uf('savedAt')}`,
@@ -266,7 +267,7 @@ async function pushNow(json) {
   try {
     const s = JSON.parse(json);
     // 주인이 이 계정인 기록만 올린다 (친구 기기에서 로그인해도 남의 기록이 섞이지 않게)
-    if (s.owner === user.uid) {
+    if (s.owner === user.uid && E.isCurrentEra(s)) {   // 지난 시대 기록(옛 백업 코드 등)은 클라우드·순위에 올리지 않는다
       await setMine({ json, savedAt: s.savedAt || Date.now(), name: s.player.name, acct: user.displayName || '', alog: s.alog || [] });
       lastPushed = Date.now(); refreshTok();
       await pushProfile(s);
@@ -280,8 +281,8 @@ async function pushNow(json) {
 }
 // 동료에게 보이는 내 요약. Firestore는 undefined 값을 받지 않으므로 JSON으로 한 번 걸러 올린다
 async function pushProfile(s) {
-  if (!guild || isBanned() || !s?.player || s.owner !== user.uid) return;
-  const prof = JSON.parse(JSON.stringify({ ...profileOf(s), era: ERA }));
+  if (!guild || isBanned() || !s?.player || s.owner !== user.uid || !E.isCurrentEra(s)) return;
+  const prof = JSON.parse(JSON.stringify({ ...profileOf(s), era: ERA, ev: ERA }));   // ev: 이번 시대 기록임을 확인하고 올린 요약 (예전엔 옛 기록도 era만 붙어 올라갔다)
   const mref = fb.doc(db, 'guilds', WORLD, 'members', user.uid);
   await (TEST ? fb.setDoc(mref, { t: prof }, { merge: true }) : fb.setDoc(mref, prof));
 }
@@ -1356,7 +1357,7 @@ export async function refresh(render = true) {
   try {
     await loadWorld();
     if (!isBanned()) {
-      const read = async () => (await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'members'))).docs.map(d => TEST ? d.data().t : d.data()).filter(m => m?.uid && m.era === ERA);   // 이번 시대 기록만
+      const read = async () => (await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'members'))).docs.map(d => TEST ? d.data().t : d.data()).filter(m => m?.uid && m.era === ERA && m.ev === ERA);   // 이번 시대 기록만 (확인 표시 ev가 있는 것)
       members = await read();
       // 내 정보가 아직 없으면 지금 올리고 다시 읽는다
       if (!members.some(m => m.uid === user.uid)) {
@@ -1545,6 +1546,7 @@ const SEASON_PRIZE = [100000, 50000, 30000], SEASON_JOIN = 10000;
 export const SEASON_PTS = { boss: 3, den: 2, tower: 1, weekly: 2, mythic: 6, coop: 4, raid: 8, quest: 1 };   // 하루 기대 수입 몇 배인가
 let season = null;       // { sid, n, startAt, endAt, results, claimed, v }
 let flows = [];          // 동료들의 흐름·점수 문서
+const okFlow = f => !members.length || members.some(m => m.uid === f.uid);   // 이번 시대 동료의 점수만 (지난 시대 기록이 섞여 올린 점수는 뺀다)
 let myFlow = { f: {}, feed: [] };
 let flowTimer = null;
 const seasonRef = sid => fb.doc(db, 'guilds', WORLD, 'season', sid);
@@ -1590,7 +1592,7 @@ async function loadSeason() {
   if (!season) { flows = []; return; }
   if (!season.results && season.endAt) season.endAt = dayEnd(season.endAt);   // 예전 시즌도 마지막 날 23:59(한국)에 맞춘다
   const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
-  flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
+  flows = fs.docs.map(d => ({ uid: d.id, ...d.data() })).filter(okFlow);
   const mine = flows.find(x => x.uid === user.uid);
   // 옛 방식(따로 기록) 시즌이 진행 중이면 지금 재산 순위로 바로 결산한다
   if (!season.results && season.v !== 2) {
@@ -1617,7 +1619,7 @@ function startFlowTimer() {
     if (!user || !guild || !seasonActive() || document.hidden) return;
     try {
       const fs = await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'season', season.sid, 'flow'));
-      flows = fs.docs.map(d => ({ uid: d.id, ...d.data() }));
+      flows = fs.docs.map(d => ({ uid: d.id, ...d.data() })).filter(okFlow);
     } catch (e) { /* */ }
   }, 120000);
 }

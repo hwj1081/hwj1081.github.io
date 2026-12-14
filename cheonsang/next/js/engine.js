@@ -1450,5 +1450,6 @@ export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.str
 export function importCode(code) {
   const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
   if (!s || s.v !== 1 || !s.player) throw new Error('bad');
+  if (!isCurrentEra(s)) throw new Error('old-era');   // 지난 시대 백업은 새 시대에서 이어 하지 않는다
   return migrate(s);
 }
