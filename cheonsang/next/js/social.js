@@ -179,6 +179,14 @@ export async function handle(a, el) {
 
 // 관리 탭: 최근 소식 (새 것부터)
 export const recentNews = () => chat.filter(m => m.k === 'news').slice(-12).reverse();
+// 관리자: 세상 대화 기록 모두 지우기 (귓속말·초대는 그대로)
+export async function clearChat() {
+  if (!K || !K.isAdmin?.()) return;
+  const ok = await modal(`<h3>세상 대화 모두 지우기</h3><p>지금까지의 세상 대화와 서버 소식(${chat.length}줄)을 모두 지운다. 되돌릴 수 없다.</p><p class="dim2">귓속말과 공지는 지워지지 않는다.</p>`, [{ label: '취소', value: false }, { label: '모두 지우기', cls: 'warn', value: true }]);
+  if (!ok) return;
+  try { await K.fb.dbRemove(P('chat')); chat = []; drawLog(); toast('세상 대화를 모두 지웠다.'); K.log?.('세상 대화 모두 지움'); }
+  catch (e) { toast('지우지 못했다.'); }
+}
 // 관리자: 대화 한 줄 지우기 (v0.33)
 export async function removeChat(id) {
   if (!K || !id || !K.isAdmin?.()) return;

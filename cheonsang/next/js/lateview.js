@@ -57,7 +57,7 @@ function dungeonCard(s) {
       ${dgTrack(s)}
       <div class="dim2 hint">${esc(T.tale)} 층마다 문 두세 개 중 하나를 골라 내려간다. 戰 싸움 · 精 정예(세고 보상 두 배) · 寶 보물(가끔 매복) · 休 쉼터(체력 35% 회복). 5층은 두목(쇠 상자), 10층은 굴의 주인(금 상자·천외운철, 주마다 첫 정복 보너스). 체력은 층을 넘어 이어지고, 지면 굴 밖으로 나온다(돈은 잃지 않음). 하루에 한 번 들어가고, 나오면 하루가 지난다. 굴은 이레마다 바뀐다.</div>
       <div class="two" style="margin-top:8px"><button data-act="autoparty" data-k="weak" data-fam="${D.theme}" ${open ? '' : 'disabled'}>약점 편성<small>${WEAK_NAME[D.theme]} 먼저</small></button>
-        <button class="pri" data-act="delve" ${why ? 'disabled' : ''}>${!open ? `주인공 Lv${DG.DUNGEON.unlock}부터` : D.run ? `${D.run.floor}층부터 이어 가기` : why ? esc(why) : '굴에 들어가기'}</button></div></div>`;
+        <button class="pri" data-act="delve" ${why ? 'disabled' : ''}>${!open ? `🔒 주인공 Lv${DG.DUNGEON.unlock}부터` : D.run ? `${D.run.floor}층부터 이어 가기` : why ? esc(why) : '굴에 들어가기'}</button></div></div>`;
 }
 async function delve() {
   const s = S();
@@ -96,7 +96,7 @@ function challengeSection(s) {
       <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
       <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
       <div class="floor">${T.best}</div></div>
-      <button class="pri" style="width:100%;margin-top:8px" data-act="tower" ${open ? '' : 'disabled'}>${open ? '탑 오르기' : `주인공 Lv${L.TOWER.unlock}부터`}</button></div>`;
+      <button class="pri" style="width:100%;margin-top:8px" data-act="tower" ${open ? '' : 'disabled'}>${open ? '탑 오르기' : `🔒 주인공 Lv${L.TOWER.unlock}부터`}</button></div>`;
   const beaten = L.bossesBeaten(s);
   html += `<div class="card"><h4>대요괴</h4>
     <div class="dim2">${L.mythicOpen(s) ? '사방에 대요괴가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다. 대요괴마다 한 주(월요일 시작)에 한 번 보상을 준다.' : `요괴 깊은 골의 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
@@ -142,7 +142,7 @@ function investSection(s, here) {
   return `<div class="card"><b>도시 투자</b>
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
     <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 배당은 ${won(L.INVEST.divMax)}까지. <b>이 도시 투자 1위가 도시 깃발</b>을 꽂고 특산품을 10% 싸게 산다(같은 금액이면 먼저 채운 사람). 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
-    <div class="row" style="margin-top:8px;gap:6px"><button class="sm pri sp" data-act="invest" data-n="1">+1만</button><button class="sm sp" data-act="invest" data-n="5">+5만</button><button class="sm sp" data-act="invest" data-n="50">+50만</button><button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
+    <div class="row" style="margin-top:8px;gap:6px">${[1, 5, 50].map((n, i) => `<button class="sm ${i ? '' : 'pri'} sp" data-act="invest" data-n="${n}" ${s.player.gold >= n * L.INVEST.step && v + n * L.INVEST.step <= L.INVEST.max ? '' : 'disabled'}>+${n}만</button>`).join('')}<button class="sm sp" data-act="divest" ${v ? '' : 'disabled'}>1만 되찾기</button></div>
     ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}</div>`;
 }
 

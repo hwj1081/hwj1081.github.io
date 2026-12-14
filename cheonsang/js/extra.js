@@ -72,10 +72,12 @@ export function renderSmith() {
     <div class="sp">${x.name} <b class="num">${P.mats[m] || 0}</b><div class="dim2">${x.price ? `개당 ${won(x.price)}` : (x.note || '요괴에게서만 얻음')}</div></div>
     ${x.price ? `<button class="sm" data-act="mat" data-m="${m}" data-n="5">5개 ${won(x.price * 5)}</button>` : ''}</div>`).join('');
   const list = [...E.partyUnits(s), ...s.units.filter(u => !s.party.includes(u.uid))];
-  const rows = list.map(u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">
+  const eqRow = u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">
       ${portrait(unitArtKey(s, u.tid, E.artTier(u)), UNITS[u.tid])}
       <div class="sp"><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}${s.party.includes(u.uid) ? ' · 출전' : ''}</span>
-      <div class="eqicons">${slotIcons(u)}</div></div><span class="gold">›</span></button>`).join('');
+      <div class="eqicons">${slotIcons(u)}</div></div><span class="gold">›</span></button>`;
+  const front = list.filter(u => E.isHero(u) || s.party.includes(u.uid)), bench = list.filter(u => !front.includes(u));
+  const rows = front.map(eqRow).join('') + (bench.length ? `<div class="sec">대기 용병 장비 ${bench.length}명</div>${bench.map(eqRow).join('')}` : '');
   const L = bagList(s);
   const grid = L.map(it => `<button class="icell" data-act="item" data-id="${it.id}">${itemIcon(it)}<small>${it.kind ? '' : `Lv${it.ilv || 1}`}</small></button>`).join('');
   const as = P.autoSalv ?? -1;
@@ -506,6 +508,6 @@ export function questSection() {
   const list = offers.map(o => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[o.kind]}</span><b class="sp">${esc(o.title)}</b>
       <button class="sm ${Q.active.length < Q_.QUEST_MAX ? 'pri' : ''}" data-act="q-take" data-id="${o.id}" ${Q.active.length < Q_.QUEST_MAX ? '' : 'disabled'}>맡기</button></div>
       <div class="stat">${esc(o.desc)}</div><div class="dim2">기한 ${o.days}일 · 보상 ${won(o.reward)}, 공적 +${o.merit}${o.mats ? ` · ${Object.entries(o.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}` : ''}</div></div>`).join('');
-  return `<div class="sec">맡은 의뢰 ${Q.active.length}/${Q_.QUEST_MAX}</div>${active || '<div class="empty">맡은 의뢰가 없다.</div>'}
+  return `${active ? `<div class="sec">맡은 의뢰 ${Q.active.length}/${Q_.QUEST_MAX}</div>${active}` : ''}
     <div class="sec">의뢰판 · 열흘마다 바뀜</div>${list || '<div class="empty">오늘은 의뢰가 없다.</div>'}`;
 }

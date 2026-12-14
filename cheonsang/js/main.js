@@ -262,9 +262,9 @@ function render() {
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
-      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)}${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
+      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -285,7 +285,7 @@ function render() {
   XT.checkEnding();
   // 업데이트 뒤 처음 켤 때 한 번: 바뀐 곳 안내 (새로 시작한 상단은 건너뛴다)
   // 같은 내용은 한 번만: 내용 지문을 이 기기와 저장(다른 기기에도 따라감)에 남긴다
-  if (!S.player.travel && !$('#modal-wrap:not([hidden])') && !chgSeen()) {
+  if (CHANGES && !S.player.travel && !$('#modal-wrap:not([hidden])') && !chgSeen()) {
     try { localStorage.setItem('cheonsang.seenVer', CHANGES.v); localStorage.setItem('cheonsang.seenChg', CHG_KEY); } catch (e) { /* */ }
     S.player.seenChg = CHG_KEY; E.save(S);
     if (S.day > 1) { setTimeout(() => modal(CHANGES.html).then(() => render()), 300); return; }   // 출석·포상은 닫은 뒤에
@@ -322,12 +322,14 @@ function render() {
 const seenVer = () => { try { return localStorage.getItem('cheonsang.seenVer'); } catch (e) { return null; } };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const chgSeen = () => seenVer() === CHANGES.v || lsGet('cheonsang.seenChg') === CHG_KEY || S.player.seenChg === CHG_KEY;
-const CHANGES = { v: '0.36', html: `<h3>바뀐 곳 (v0.36)</h3>
+// 업데이트 안내 창: 새 시대는 「새 시대 안내」가 대신하므로 비워 둔다. 다음 업데이트 때 { v, html } 로 채운다
+const CHANGES = null;
+const CHANGES_OLD = { v: '0.36', html: `<h3>바뀐 곳 (v0.36)</h3>
   <p><b>주점은 그 나라 용병만</b> — 도시를 다스리는 나라의 병종만 고용할 수 있다. 떠돌이 장수도 그 나라 사람만 들른다.</p>
   <p><b>새 병종 8</b> — 대월 수군·약사, 시암 쌍검사·점성가, 포르투갈 머스킷총병·수도사, 반텐 취관수·두쿤. 각성과 전설(막당중, 쑤리요타이, 알부케르크, 하비에르 등)까지 있다.</p>
   <p><b>전투 화면</b> — 그림이 크고 얼굴이 보이게, 타격감·필살기 붓 띠·우두머리 연출. 적과 내 편이 화면을 반씩, 내 편은 앞줄·뒷줄을 나눠 선다.</p>
   <p class="dim2">자동 반복 사냥과 자동 이어하기를 뺐다. 글씨체를 바꿨다(함렛·Pretendard).</p>` };
-const CHG_KEY = (h => { for (const ch of CHANGES.html.replace(/<[^>]+>|\s+/g, '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'c' + (h >>> 0).toString(36); })(7);
+const CHG_KEY = CHANGES && (h => { for (const ch of CHANGES.html.replace(/<[^>]+>|\s+/g, '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'c' + (h >>> 0).toString(36); })(7);
 
 // v0.19 메뉴: 아래 탭 다섯 개, 탭마다 작은 탭
 const TABS = {
@@ -371,7 +373,7 @@ function subBar() {
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배/;
+const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|천하 상단 순위|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -441,7 +443,7 @@ function renderMarket() {
     return { key, i, html: `<button class="good cmp" data-act="good" data-g="${g}">
       <div class="gico">${GOODS[g].icon}</div>
       <div class="gname"><b>${GOODS[g].name}</b>${tags}<small>${own ? `<span class="own">보유 ${own.q}개 · 평균 ${won(own.cost)}</span>` : `재고 ${Math.round(C.stock[g])}`}${hint}</small></div>
-      <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d == null ? '처음' : d ? `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%` : '그대로'}</small></div>
+      <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d ? `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%` : ''}</small></div>
     </button>` };
   }).sort((a, b) => a.key - b.key || a.i - b.i).map(r => r.html).join('');
   return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
@@ -462,6 +464,7 @@ function sceneHtml(C, lines, open) {
       return `<div class="say"><i class="av">${esc(who[0])}</i><div><b>${esc(who)}</b><p>${esc(m ? m[2] : l)}</p></div></div>`; }).join('')}
     ${open ? `<div class="sc-goals">${C.goals.map(g => `<span><i>${g.ic}</i>${esc(g.t)}</span>`).join('')}</div>` : ''}</div>`;
 }
+let nowMore = false;   // 이야기 카드: 나머지 목표 펼침
 function nowCard() {
   const ch = ST.chapter(S);
   const urgent = E.paydayIn(S) <= 5 && E.monthlyWage(S) > S.player.gold ? { t: `${E.paydayIn(S)}일 뒤 급료 ${won(E.monthlyWage(S))} — 돈이 모자라다`, go: 'units' } : null;
@@ -473,9 +476,8 @@ function nowCard() {
     <button class="pri nowdone" data-act="story-done">장 마치기<small>보상 ${won(C.reward.gold)}${C.reward.box ? ` + ${['', '나무', '쇠', '금'][C.reward.box]} 상자` : ''}${ST.openedAt(ch.i + 1).length ? ` · 새 기능 ${ST.openedAt(ch.i + 1).length}가지 열림` : C.opens ? ` · ${esc(C.opens)}` : ''}</small></button></div>${urg}`;
   const i = goals.findIndex(g => !g.done), g = goals[i];
   return `<div class="nowc">${head}
-    <div class="nowlbl">지금 할 일</div>
     <button class="nowg" data-act="story-go" data-i="${i}"><i class="nowic">${g.ic}</i><span class="sp"><b>${esc(g.t)}</b><em class="bar"><i style="width:${pctOf(g)}%"></i></em></span><big class="num">${goalNum(g)}</big><span class="nowgo">가기 ›</span></button>
-    <div class="nowl">${goals.map((x, k) => k === i ? '' : `<button class="${x.done ? 'on' : ''}" data-act="story-go" data-i="${k}"><i>${x.done ? '✓' : x.ic}</i>${esc(x.t)}<small>${x.done ? '' : goalNum(x)}</small></button>`).join('')}</div></div>${urg}`;
+    ${nowMore ? '' : `<button class="nowmore" data-act="now-more">나머지 목표 ${goals.length - 1}개 ▾</button>`}<div class="nowl" ${nowMore ? '' : 'hidden'}>${goals.map((x, k) => k === i ? '' : `<button class="${x.done ? 'on' : ''}" data-act="story-go" data-i="${k}"><i>${x.done ? '✓' : x.ic}</i>${esc(x.t)}<small>${x.done ? '' : goalNum(x)}</small></button>`).join('')}</div></div>${urg}`;
 }
 
 let gq = 1;
@@ -533,7 +535,7 @@ function renderTavern() {
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
       <div class="row" style="margin-top:10px">
         ${free ? '<button class="pri sp" data-act="rumor" data-free="1">공짜 소문 듣기</button>' : ''}
-        <button class="${free ? '' : 'pri'} sp" data-act="rumor">소문 사기 ${won(E.rumorCost(S))}</button></div>
+        <button class="sm" data-act="rumor">소문 사기 ${won(E.rumorCost(S))}</button></div>
       <div class="dim2 hint" style="margin-top:6px">소문은 앞으로 터질 시세 변동, 요괴 출현, 전쟁 소식을 먼저 알려 준다.</div></div>
     ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
@@ -673,7 +675,7 @@ function renderMap() {
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${bossWord} 도전</button></div></div>
-      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : `보스가 기다리고 있다.${H.yokai && !S.units.some(u => u.tid === H.boss) && !S.player.seals.includes(H.boss) ? ` 잡으면 ${Math.round(E.SEAL_CHANCE * 100)}% 확률로 봉인석을 얻는다.` : ''}`) : `${HUNT_STAGES}번 이기면 ${H.den ? '두령이' : H.field ? '우두머리가' : '보스가'} 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다.`}</div></div>`;
+      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : `보스가 기다리고 있다.${H.yokai && !S.units.some(u => u.tid === H.boss) && !S.player.seals.includes(H.boss) ? ` 잡으면 ${Math.round(E.SEAL_CHANCE * 100)}% 확률로 봉인석을 얻는다.` : ''}`) : ''}</div></div>`;
   }).join('');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
@@ -685,7 +687,7 @@ function renderMap() {
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 ${won(E.ferryFee(S))}).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
-    <div class="sec">근처 사냥터·산채</div>${expBonusLine(S)}${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
+    <div class="sec">근처 사냥터·산채</div><div class="dim2 hint">한 곳에서 ${HUNT_STAGES}번 이기면(점 ${HUNT_STAGES}개) 우두머리·두령·보스가 나타난다. 소문으로 출현을 들으면 바로 도전할 수 있다. 「버거움」은 일행보다 적이 훨씬 세다는 뜻이다.</div>${expBonusLine(S)}${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
     <div class="dim2 hint" style="margin:8px 12px">시련의 탑·대요괴는 위의 「도전」, 이번 주 원정은 동료 › 함께에 있다.</div>`;
 }
 
@@ -732,7 +734,7 @@ function unitGrid(list, clickable = true) {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid, E.artTier(u)), T)}<span class="lv">Lv${u.lv}</span>${u.away ? `<span class="nstep">훈련 중</span>` : ""}
-      ${(() => { const n = clickable && E.nextStep(S, u); return n ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv}에 ${n.to}`}</span>` : ''; })()}
+      ${(() => { const n = clickable && E.nextStep(S, u); return n && (n.ready || n.lv - u.lv <= 10) ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv}에 ${n.to}`}</span>` : ''; })()}
       <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(roleOf(T))) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
@@ -867,14 +869,14 @@ function renderSettings() {
       <div class="dim2 hint">다른 기기로 옮길 때: 동료 탭에서 구글 로그인하면 저절로 이어진다. 로그인 없이 옮기려면 백업 코드를 쓴다.</div>
       <button data-act="export">백업 코드 만들기</button>
       <button data-act="import">백업 코드로 불러오기</button>
-      <button class="warn" data-act="reset">처음부터 새로 하기</button>
     </div>
     <div class="sec">조작 도움말</div>
     <div class="card dim2" style="display:grid;gap:4px">
       <div>· 아래 탭을 한 번 더 누르면 그 안의 작은 탭(시장 → 주점 → 상관…)으로 넘어간다.</div>
       <div>· 휴대폰 뒤로 버튼: 열린 창을 닫고, 창이 없으면 장터로. 장터에서 두 번 누르면 나간다.</div>
       <div>· 오른쪽 위 종(鐘): 할 일·받을 보상·소식을 한곳에서 본다.</div>
-    </div>`;
+    </div>
+    <div style="margin:28px 12px 12px;text-align:center"><button class="sm warn" data-act="reset">처음부터 새로 하기</button><div class="dim2" style="margin-top:4px">이 기기 기록을 지우고 새 상단으로 시작한다</div></div>`;
 }
 
 const FAM_NAME = { thief: '도적', pirate: '해적', beast: '짐승', yokai: '요괴' };
@@ -1125,6 +1127,7 @@ document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const a = el.dataset.act;
+  if (a === 'now-more') { nowMore = true; render(); return; }
   if (a === 'notice') { sfx.tap(); ON.openNotice?.(); return; }
   if (a === 'qhelp') { ev.preventDefault(); sfx.tap(); modal(`<div class="qhtxt">${el.dataset.h}</div>`); return; }   // 「?」 설명 (접힌 제목 안에서도 접히지 않게)
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };

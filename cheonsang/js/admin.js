@@ -472,7 +472,7 @@ export function render(sub) {
   const head = TEST ? '<div class="card dim2">시험판: 세상 문서·저장 문서의 시험 칸(t_)만 바꾼다. 운영 선물·내보내기·초기화·공지·시즌은 진짜 기록 보호를 위해 막혀 있다.</div>' : '';
   if (sub === 'people') return head + K.adminHtml('people');
   if (sub === 'content') return head + K.adminHtml('content') + expCard() + mythCard() + econCard();
-  if (sub === 'talk') return head + inqCard() + K.adminHtml('talk') + schedCard() + maintCard() + logCard();
+  if (sub === 'talk') return head + inqCard() + K.adminHtml('talk') + `<div class="card" style="display:grid;gap:6px"><b>세상 대화 기록</b><div class="dim2">동료 탭의 세상 대화와 서버 소식을 모두 지운다. 한 줄씩 지우려면 대화 옆 ✕를 누른다.</div><button class="sm warn" data-act="on-adm-chatclear">세상 대화 모두 지우기</button></div>` + schedCard() + maintCard() + logCard();
   return head + statusHtml();
 }
 export async function handle(a, el) {

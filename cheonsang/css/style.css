@@ -1635,3 +1635,8 @@ path.trail { stroke: #8fe3ff; stroke-width: 4; stroke-dasharray: 1 7; stroke-lin
 #maint .mt-box { max-width: 340px; text-align: center; display: grid; gap: 8px; }
 #maint .mt-mark { font-family: var(--serif); font-size: 54px; font-weight: 800; color: var(--gold); text-shadow: 0 0 18px rgba(241,210,122,.35); }
 #maint h2 { margin: 0; font-family: var(--serif); }
+
+/* 화면 재점검 (새 시대): 잠긴·못 누르는 주요 버튼은 금색 대신 회색 */
+button.pri:disabled, button.warn:disabled { background: #2b2621 !important; color: #8d8474 !important; border-color: #463e35 !important; box-shadow: none !important; opacity: .8; }
+.hero .cname .rk { font-family: var(--sans, inherit); font-size: 10.5px; letter-spacing: 0; font-weight: 600; vertical-align: middle; padding: 1px 7px; border-radius: 99px; color: #c7cfe8; background: rgba(23,18,14,.72); border: 1px solid rgba(124,137,180,.4); }
+.nowmore { display: block; margin: 6px 0 0; padding: 4px 2px; min-height: 0; background: none; border: 0; color: var(--ink2); font-size: 12px; text-align: left; box-shadow: none; }

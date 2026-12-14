@@ -2243,6 +2243,7 @@ export async function handle(a, el) {
     case 'on-adm-bk': if (isAdmin()) await adminBackups(el.dataset.uid); return true;
     case 'on-adm-mute': if (isAdmin()) await adminMute(el.dataset.uid, +el.dataset.h); return true;
     case 'on-adm-ev': if (isAdmin()) await adminEvent(!!el.dataset.stop); return true;
+    case 'on-adm-chatclear': if (isAdmin()) await SO?.clearChat?.(); return true;
     case 'on-adm-chatdel': if (isAdmin()) await SO?.removeChat?.(el.dataset.id); return true;
     case 'on-adm-raid': if (isAdmin()) await adminExp(); return true;
     case 'on-adm-founders': if (isAdmin()) await adminFounders(); return true;
