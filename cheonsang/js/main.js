@@ -442,11 +442,11 @@ function renderMarket() {
     const tags = goodTags(c, g), key = own ? 0 : hint ? 1 : tags ? 2 : 3;
     return { key, i, html: `<button class="good cmp" data-act="good" data-g="${g}">
       <div class="gico">${GOODS[g].icon}</div>
-      <div class="gname"><b>${GOODS[g].name}</b>${tags}<small>${own ? `<span class="own">보유 ${own.q}개 · 평균 ${won(own.cost)}</span>` : `재고 ${Math.round(C.stock[g])}`}${hint}</small></div>
+      <div class="gname"><b>${GOODS[g].name}</b>${tags}<small>${own ? `<span class="own">보유 ${own.q}개 · 평균 ${won(own.cost)}</span>` : `재고 ${Math.round(C.stock[g] * E.tradeDK(S))}`}${hint}</small></div>
       <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d ? `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%` : ''}</small></div>
     </button>` };
   }).sort((a, b) => a.key - b.key || a.i - b.i).map(r => r.html).join('');
-  return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
+  return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><button class="sm taxbtn" data-act="tax-info">세금 ${E.pct(E.taxRate(S, c))} ▸</button>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}${ST.isOpen(S, 'together') ? ON.siegeHtml(S, true) : ''}${ST.isOpen(S, 'order') ? ON.ordersHtml(S, true) : ''}
@@ -491,6 +491,14 @@ function openGood(g, keepQ = false) {
   const sellQ = own ? Math.min(gq, own.q) : 0;
   const sellT = sellQ ? E.quoteSell(S, c, g, sellQ) : 0;
   const profit = sellQ ? sellT - own.cost * sellQ : 0;
+  const tr = E.taxRate(S, c), sellTax = sellQ && tr < 1 ? Math.round(sellT / (1 - tr) * tr) : 0;
+  // 살 때 목적지 미리보기: 이 수량을 아는 시세 중 가장 남는 도시에 팔면 (값 오르내림·그 도시 세금 넣음)
+  const room = Math.max(0, E.cartCap(S) - E.cargoCount(S)), bd = XT.bestDest(S, g, Math.max(gq, 1));
+  const dst = bd ? E.tradeEst(S, bd.c, g, gq) : null, bdFull = bd ? E.tradeEst(S, bd.c, g, Math.min(room, maxB)) : null;
+  const preview = gq > 0 && maxB > 0 ? (bd && dst ? `<div class="card" style="margin-top:8px;padding:8px 10px"><div class="stat">${gq}개를 사서 <b>${esc(CITIES[bd.c].name)}</b>에 팔면 약 <b class="${dst.profit >= 0 ? 'up' : 'dn'}">${dst.profit >= 0 ? '+' : ''}${won(dst.profit)}</b> <span class="dim2">(${S.day === S.memory[bd.c].day ? '오늘' : `${S.day - S.memory[bd.c].day}일 전`} 시세 · 그곳 세금 ${E.pct(dst.tax)})</span></div>
+      <div class="stat dim2">${bdFull.best < Math.min(room, maxB) ? `${bdFull.best}개까지만 사면 가장 많이 남는다` : `살 수 있는 ${bdFull.best}개를 다 사도 남는다`} (약 +${won(bdFull.bestProfit)})${gq > bdFull.best ? ' — <span class="dn">지금 수량은 너무 많다</span>' : ''}${S.day - S.memory[bd.c].day >= XT.STALE ? ' · <span class="dn">오래된 시세라 달라졌을 수 있다</span>' : ''}</div>
+      ${gq !== bdFull.best && bdFull.best > 0 ? `<button class="sm" style="margin-top:4px" data-act="q" data-set="${bdFull.best}">남는 만큼(${bdFull.best}개)으로</button>` : ''}</div>`
+      : `<div class="dim2" style="margin-top:8px">아는 시세로는 이 물건을 사서 남길 곳이 없다 (세금·값 내림까지 따지면).</div>`) : '';
   const mems = Object.keys(CITIES).filter(x => x !== c).map(x => ({ x, m: S.memory[x] })).filter(o => o.m);
   const best = mems.reduce((a, o) => !a || o.m.prices[g] > a.m.prices[g] ? o : a, null);
   openSheet(`<div class="row"><div class="gico">${GOODS[g].icon}</div><div class="sp"><h3>${GOODS[g].name}</h3><div class="muted">${goodTags(c, g)} 지금 시세 <b class="gold">${won(p)}</b></div></div></div>
@@ -499,12 +507,12 @@ function openGood(g, keepQ = false) {
     <div class="row"><button class="sm sp" data-act="q" data-set="${maxB}">살 수 있는 만큼</button>${own ? `<button class="sm sp" data-act="q" data-set="${own.q}">가진 것 전부</button>` : ''}</div>
     <div class="two">
       <button class="pri" data-act="buy" data-g="${g}" ${gq < 1 || gq > maxB ? 'disabled' : ''}>사기<small>${gq > 0 ? won(buyT) : '-'}</small></button>
-      <button data-act="sell" data-g="${g}" ${sellQ < 1 ? 'disabled' : ''}>팔기 ${sellQ ? sellQ + '개' : ''}<small>${sellQ ? `${won(sellT)} · <span class="${profit >= 0 ? 'up' : 'dn'}">${profit >= 0 ? '+' : ''}${profit.toLocaleString()}</span>` : '-'}</small></button>
-    </div>
+      <button data-act="sell" data-g="${g}" ${sellQ < 1 ? 'disabled' : ''}>팔기 ${sellQ ? sellQ + '개' : ''}<small>${sellQ ? `${won(sellT)} · <span class="${profit >= 0 ? 'up' : 'dn'}">${profit >= 0 ? '+' : ''}${profit.toLocaleString()}</span>${sellTax ? ` · 세금 ${won(sellTax)}` : ''}` : '-'}</small></button>
+    </div>${preview}
     ${flowLine(c, g)}${flagLine(c, g)}${ON.isOnline?.() && ST.isOpen(S, 'order') ? `<button class="sm" style="width:100%;margin-top:6px" data-act="on-ord-post" data-g="${g}">구매 의뢰 넣기 (동료가 가져다주면 돈을 받는다)</button>` : ''}${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
     <div class="sec" style="margin:16px 0 4px">기억하는 다른 도시 시세</div>
     ${mems.length ? `<div class="mem">${mems.map(o => `<span>${CITIES[o.x].name}</span><span class="num ${o === best ? 'best' : ''}">${won(o.m.prices[g])}</span><span class="dim2">${S.day - o.m.day}일 전</span>`).join('')}</div>` : '<div class="dim2">아직 다른 도시에 가 보지 않았다.</div>'}
-    <div class="dim2" style="margin-top:8px">많이 사면 값이 오르고, 많이 팔면 값이 내려간다. 팔 때 세금 ${Math.round(E.taxRate(S, c) * 100)}%.</div>`);
+    <div class="dim2" style="margin-top:8px">많이 사면 값이 오르고, 많이 팔면 값이 내려간다. 이곳에서 팔 때 세금 ${E.pct(tr)} <button class="sm" data-act="tax-info">내역</button></div>`);
   openSheet.g = g;
 }
 
@@ -708,11 +716,12 @@ function openCity(id) {
       <div class="two"><button data-act="dest" data-c="${id}">${S.player.dest === id ? '안내 중' : '길 안내 켜기'}</button><button class="pri" data-act="go" data-c="${rt.next}">${esc(ro(CITIES[rt.next].name))} 출발</button></div>`
       : '<p class="muted">지금은 갈 길이 막혀 있다.</p>';
   }
+  body += `<div class="sec" style="margin:12px 0 4px">이 도시 세금</div>${XT.taxHtml(S, id, true)}${id === here ? '<button class="sm" style="margin-top:6px" data-act="tax-info">세금 내역·줄이는 법</button>' : ''}`;
   const spec = Object.keys(GOODS).filter(g => PRICE_MULT[id][g] < 0.9);
   if (spec.length) body += `<div class="stat" style="margin-top:8px">특산(싸게 삼): ${spec.map(g => GOODS[g].name).join(', ')}</div>`;
   const myCargo = Object.entries(S.player.cargo).filter(([, x]) => x.q > 0);
-  if (m && myCargo.length && id !== here) body += `<div class="sec" style="margin:12px 0 4px">내 짐을 여기서 팔면 (${S.day - m.day}일 전 시세)</div><div class="mem">${myCargo.map(([g, x]) => { const d = m.prices[g] - x.cost;
-    return `<span>${GOODS[g].name} ${x.q}개</span><span class="num">${won(m.prices[g])}</span><span class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${Math.round(d / x.cost * 100)}%</span>`; }).join('')}</div>`;
+  if (m && myCargo.length && id !== here) body += `<div class="sec" style="margin:12px 0 4px">내 짐을 여기서 다 팔면 <small class="dim2">${S.day - m.day}일 전 시세 · 세금·값 내림 넣음</small></div><div class="mem">${myCargo.map(([g, x]) => { const net = E.estSell(S, id, g, m.prices[g], m.st?.[g], x.q), d = net - x.cost * x.q;
+    return `<span>${GOODS[g].name} ${x.q}개</span><span class="num">${won(net)}</span><span class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${won(d)}</span>`; }).join('')}</div>`;
   let mem = '';
   if (m) {
     const list = Object.keys(GOODS).sort((a, b) => m.prices[b] / GOODS[b].base - m.prices[a] / GOODS[a].base);
@@ -1207,6 +1216,8 @@ document.addEventListener('click', async ev => {
     case 'go-explore': closeSheet(); setTab('market', 'explore'); sfx.tap(); render(); break;
     case 'close-sheet': closeSheet(); break;
     case 'good': openGood(el.dataset.g); break;
+    case 'good-q': gq = Math.max(1, +el.dataset.q || 1); openGood(el.dataset.g, true); break;
+    case 'tax-info': XT.openTaxInfo(); break;
     case 'q': {
       if (el.dataset.set !== undefined) gq = +el.dataset.set; else gq = Math.max(0, gq + +el.dataset.d);
       openGood(openSheet.g, true); break;
@@ -1220,7 +1231,7 @@ document.addEventListener('click', async ev => {
       const g = el.dataset.g, q = Math.min(gq, S.player.cargo[g]?.q || 0), r = E.sell(S, g, q);
       if (fail(r.err)) break;
       closeSheet(); render();
-      if (r.big) jackpot(r.profit); else { sfx.coin(); toast(`${GOODS[g].name} ${q}개를 ${won(r.rev)}에 팔았다. ${r.profit >= 0 ? '이익' : '손해'} ${won(Math.abs(r.profit))}${r.evb ? ` (잔치 덤 +${won(r.evb)})` : ''}`); }
+      if (r.big) jackpot(r.profit); else { sfx.coin(); toast(`${GOODS[g].name} ${q}개를 ${won(r.rev)}에 팔았다. ${r.profit >= 0 ? '이익' : '손해'} ${won(Math.abs(r.profit))}${r.evb ? ` (잔치 덤 +${won(r.evb)})` : ''}${r.tax ? ` · 세금 ${won(r.tax)}` : ''}${r.saved ? ` (감면으로 ${won(r.saved)} 아낌)` : ''}`); }
       break;
     }
     case 'cart': { if (fail(E.upgradeCart(S))) break; sfx.coin(); toast(`수레를 늘렸다. 이제 ${E.cartCap(S)}개까지 싣는다.`); render(); break; }

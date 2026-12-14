@@ -1,7 +1,7 @@
 // 의뢰(배달·서찰·토벌·납품)와 역사 연표 소식, 영웅 사연.
 // 역사는 배경으로만 쓴다: 연표 소식은 시세와 나라 사이 관계에만 영향을 주고, 전쟁을 강제로 일으키지 않는다.
 import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT, DIFF, v1Lv } from './data.js';
-import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox } from './engine.js';
+import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox, cartCap, tradePK } from './engine.js';
 import { itemName } from './items.js';
 import { path } from './economy.js';
 
@@ -55,9 +55,17 @@ function makeOffer(s, from) {
   if (kind === 'deliver') {
     const to = pick(others), p = path(from, to);
     const goods = Object.keys(GOODS).filter(g => PRICE_MULT[to][g] >= 1);
-    const g = pick(goods), q = ri(4, 12);
+    const g = pick(goods), pk = tradePK(s);
+    // 대량 주문 (2026-12-14): 주인공 Lv15부터 배달의 절반은 수레 30~60%를 채우는 큰 주문. 그 도시 한 개 값의 1.4배(세금·값 내림 없음)
+    if (heroLv(s) >= 15 && Math.random() < 0.5) {
+      const q = Math.max(20, Math.round(cartCap(s) * (0.3 + Math.random() * 0.3)));
+      return { id, kind, bulk: true, from, to, g, q, client: pick(['객주 행수', '선주', '관아 아전', '포목점 주인']), days: p.days * 2 + 10,
+        reward: Math.round(GOODS[g].base * PRICE_MULT[to][g] * pk * q * 1.4 + 200 * p.days * pk), merit: ri(6, 10),
+        title: `대량 주문: ${GOODS[g].name} ${q}개를 ${CITIES[to].name}로`, desc: `${CITIES[to].name}의 큰 상점이 ${GOODS[g].name} ${q}개를 한꺼번에 주문했다. 물건은 직접 마련해야 한다. 도착하면 세금 없이 시세보다 후하게 쳐 준다.` };
+    }
+    const q = ri(4, 12);
     return { id, kind, from, to, g, q, client, days: p.days * 2 + 8,
-      reward: Math.round(GOODS[g].base * q * 1.15 + 70 * p.days), merit: ri(3, 6),
+      reward: Math.round((GOODS[g].base * q * 1.15 + 70 * p.days) * pk), merit: ri(3, 6),
       title: `${GOODS[g].name} ${q}개를 ${CITIES[to].name}로`, desc: `${CITIES[to].name}에 있는 친척에게 ${GOODS[g].name} ${q}개를 보내 달라는 ${client}의 부탁. 물건은 직접 마련해야 한다. 도착하면 저절로 건넨다.` };
   }
   if (kind === 'letter') {

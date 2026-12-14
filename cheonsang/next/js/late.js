@@ -446,6 +446,18 @@ E.HOOK.cart = s => { ensure(s); return [0, 20, 40, 70][bLv(s, 'store')] + (onSea
 // 혼자 할 때(동료 정보 없음)는 투자만 하면 깃발. 동료가 있으면 online.js가 1위를 가린다
 E.HOOK.flag = (s, c) => (s.invest?.[c] || 0) > 0;
 E.HOOK.tax = (s, c) => (s.warBonus?.[c] >= s.day ? 1 : 0) + investTax(s, c) + (s.base?.city === c ? bLv(s, 'hall') / 100 : 0);
+// 세금 내역에 보일 감면 (위 HOOK.tax와 같은 것을 하나씩)
+E.HOOK.taxParts = (s, c) => {
+  const out = [], iv = s.invest?.[c] || 0;
+  if (s.warBonus?.[c] >= s.day) out.push({ n: `전쟁 공신 (${s.warBonus[c] - s.day}일 남음, 세금 없음)`, v: 1 });
+  if (investTax(s, c)) out.push({ n: `도시 투자 ${won(iv)}`, v: investTax(s, c) });
+  if (s.base?.city === c && bLv(s, 'hall')) out.push({ n: `본거지 상회 ${bLv(s, 'hall')}단계`, v: bLv(s, 'hall') / 100 });
+  return out;
+};
+E.HOOK.taxTips = (s, c) => {
+  const iv = s.invest?.[c] || 0, nx = [...INVEST.tax].reverse().find(([n]) => iv < n);
+  return nx ? [`이 도시에 ${won(nx[0] - iv)} 더 투자하면 투자 감면이 −${nx[1]}%p가 된다 (투자 ${won(nx[0])}부터)`] : [];
+};
 E.HOOK.roster = s => bLv(s, 'inn') * 2;
 E.HOOK.storm = s => 0.08 * (SHIPS[s.player.ship || 0]?.storm ?? 1);
 E.HOOK.route = (s, r) => {

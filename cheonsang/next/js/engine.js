@@ -4,7 +4,7 @@ import {
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
-  toNewLv, toOldLv, shiftLv, hardAt, HARD, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
+  toNewLv, toOldLv, shiftLv, hardAt, HARD, tradeScale, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
 export const gLv = s => s.player.gradeGot || 0;
@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
+export const HOOK = { taxParts: (s, c) => [], loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -678,9 +678,13 @@ export function flowPct(s, c, g, stock = s.cities[c].stock[g]) {
   if (!fl) return 0;
   return clamp(stockF(s, c, g, stock + fl) / stockF(s, c, g, stock) - 1, -FLOW_CAP, FLOW_CAP);
 }
+// 교역 규모: 주인공 레벨에 따른 물건값 배율(PK)·시장 깊이(DK)
+const tradeLv = s => s.units?.find(isHero)?.lv || 1;
+export const tradePK = s => tradeScale('price', tradeLv(s));
+export const tradeDK = s => tradeScale('depth', tradeLv(s));
 export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
   const f = stockF(s, c, g, stock) * (1 + flowPct(s, c, g, stock));
-  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g) * HOOK.priceK(s, c, g)));
+  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g) * HOOK.priceK(s, c, g) * tradePK(s)));
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
@@ -744,13 +748,15 @@ export function quoteBuy(s, c, g, q) {
   let hg = 1 - perkVal(s, 'haggle') / 100;
   if (hasMonopoly(s, c, g)) hg *= MONOPOLY.discount;
   if (s.player.egg?.reg?.[g]) hg *= 0.99;   // 단골
-  for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st -= 1; }
+  const dk = 1 / tradeDK(s);
+  for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st -= dk; }
   return t;
 }
 export function quoteSell(s, c, g, q) {
   let st = s.cities[c].stock[g], t = 0;
   const hg = 1 + (perkVal(s, 'haggle') + exB(s, 'sell')) / 100;
-  for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st += 1; }
+  const dk = 1 / tradeDK(s);
+  for (let i = 0; i < q; i++) { t += Math.round(priceAt(s, c, g, st) * hg); st += dk; }
   t = Math.round(t * (1 - taxRate(s, c)));
   // 이번에 이 도시에서 산 물건을 그대로 되팔면 산 값을 넘겨 받을 수 없다 (사고팔기만으로 돈 불리기 방지)
   const n = resaleQ(s, c, g, q), it = s.player.cargo[g];
@@ -765,7 +771,7 @@ export function resaleQ(s, c, g, q = Infinity) {
 }
 export function maxBuy(s, c, g) {
   const room = cartCap(s) - cargoCount(s);
-  let lo = 0, hi = Math.min(room, Math.floor(s.cities[c].stock[g]) - 1);
+  let lo = 0, hi = Math.min(room, Math.floor((s.cities[c].stock[g] - 1) * tradeDK(s)));
   while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (quoteBuy(s, c, g, m) <= s.player.gold) lo = m; else hi = m - 1; }
   return Math.max(0, lo);
 }
@@ -777,12 +783,12 @@ export function buy(s, g, q) {
   const cost = quoteBuy(s, c, g, q);
   if (cost > s.player.gold) return { err: '돈이 모자랍니다' };
   s.player.gold -= cost;
-  s.cities[c].stock[g] -= q;
+  s.cities[c].stock[g] -= q / tradeDK(s);
   const it = s.player.cargo[g] || (s.player.cargo[g] = { q: 0, cost: 0 });
   it.cost = Math.round((it.cost * it.q + cost) / (it.q + q)); it.q += q;
   if (it.here?.c !== c) it.here = { c, q: 0 };
   it.here.q += q;
-  HOOK.trade(s, c, g, -q);
+  HOOK.trade(s, c, g, -q / tradeDK(s), -q);
   if (cost >= ALOG_TRADE) logAct(s, 'trade', `${CITIES[c]?.name || c}에서 ${GOODS[g]?.name || g} ${q}개 삼 (${Math.round(cost).toLocaleString()}냥)`);
   traded(s, g);
   tutorialEvent(s, 'buy');
@@ -794,8 +800,8 @@ export function sell(s, g, q, { supply = false } = {}) {
   if (!it || q <= 0 || q > it.q) return { err: '팔 물건이 없습니다' };
   let rev = quoteSell(s, c, g, q);
   if (supply) rev = Math.round(quoteSell(s, c, g, q) / (1 - taxRate(s, c)) * 1.15);
-  s.cities[c].stock[g] += q;
-  HOOK.trade(s, c, g, q);
+  s.cities[c].stock[g] += q / tradeDK(s);
+  HOOK.trade(s, c, g, q / tradeDK(s), q);
   if (it.here) it.here.q = Math.max(0, it.here.q - q);
   let profit = rev - it.cost * q;
   const evb = profit > 0 && evMul('trade') > 1 ? Math.round(profit * (evMul('trade') - 1)) : 0;   // 관리자 이벤트: 장사 이익 배수
@@ -807,7 +813,10 @@ export function sell(s, g, q, { supply = false } = {}) {
   traded(s, g);
   if (profit > 0) { unlock(s, 'first_profit'); tutorialEvent(s, 'profit'); }
   if (profit >= 3000) unlock(s, 'big_profit');
-  return { rev, profit, evb, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };
+  // 세금 (2026-12-14): 낸 세금과 감면으로 아낀 돈을 보여 준다
+  const tr = taxRate(s, c), gross = !supply && tr < 1 ? (rev - evb) / (1 - tr) : 0, ti = supply ? null : taxInfo(s, c);
+  const tax = Math.round(gross * tr), saved = ti ? Math.max(0, Math.round(gross * (ti.base - tr))) : 0;
+  return { rev, profit, evb, tax, saved, big: profit >= 1500 || (profit > 300 && profit >= rev * 0.45) };
 }
 
 export function snapshotPrices(s, c) { for (const g in GOODS) s.cities[c].prev[g] = priceAt(s, c, g); }
@@ -827,7 +836,55 @@ export function arrivePrices(s, c) {
 export function remember(s, c) {
   const prices = {};
   for (const g in GOODS) prices[g] = priceAt(s, c, g);
-  s.memory[c] = { day: s.day, prices };
+  const st = {};
+  for (const g in GOODS) st[g] = Math.round(s.cities[c].stock[g] * 10) / 10;
+  s.memory[c] = { day: s.day, prices, st };   // st: 그때 재고 (많이 팔면 값이 얼마나 내려갈지 어림하는 데 쓴다)
+}
+
+// ---------- 세금 내역 (2026-12-14): 기본 세율과 감면을 하나씩 ----------
+// { rate, base, hostile, free, parts: [{ n: 이름, v: 감면 비율 }], tips: [더 줄이는 방법] }
+export function taxInfo(s, c) {
+  const f = s.cities[c].owner, rate = taxRate(s, c);
+  if (HOOK.taxFree(s, c)) return { rate: 0, base: 0, hostile: false, free: true, parts: [{ n: '원정 함락 혜택 (요새 도시 세금 없음)', v: 0 }], tips: [] };
+  const hos = hostile(s, f), base = hos ? DIFF.taxHostile : DIFF.tax, parts = [], tips = [], rk = rankOf(s, f);
+  if (!hos && rk) parts.push({ n: `${fname(f)} 관직 ${RANKS[f]?.[rk] || rk + '단계'}`, v: rk * 0.0125 });
+  for (const x of HOOK.taxParts(s, c)) parts.push(x);
+  if (exTax(s, f)) parts.push({ n: `${fname(f)} 견문 완수`, v: exTax(s, f) });
+  if (!hos && s.player.egg?.gate?.[c]) parts.push({ n: '성문지기 단골', v: 0.005 });
+  if (hos) tips.push(`${fname(f)}에 적으로 찍혀 세금이 무겁다 (${Math.round(DIFF.taxHostile * 100)}%). 평판이 회복되면 ${Math.round(DIFF.tax * 100)}%부터 다시 깎인다.`);
+  else if (rk < 4) tips.push(`${fname(f)} 관직이 한 단계 오르면 −1.25%p`);
+  if (!exTax(s, f) && !hos) tips.push(`${fname(f)} 견문을 모두 채우면 −1%p`);
+  tips.push(...HOOK.taxTips?.(s, c) || []);
+  return { rate, base, hostile: hos, free: false, parts, tips };
+}
+export const pct = v => `${Math.round(v * 1000) / 10}%`;
+
+// ---------- 거래 어림 (2026-12-14): 한 개 값이 아니라 실제 수량으로 ----------
+// 기억한 값 p(재고 st일 때)에서 q개를 팔면 받는 돈 (세금 뒤). 많이 팔수록 값이 내려간다
+export function estSell(s, c, g, p, st, q) {
+  st = Math.max(1, st ?? targetStock(c, g));
+  const dk = 1 / tradeDK(s), hg = 1 + (perkVal(s, 'haggle') + exB(s, 'sell')) / 100;
+  let t = 0, x = st;
+  for (let i = 0; i < q; i++) { t += Math.round(p * Math.sqrt(st / x) * hg); x += dk; }
+  return Math.round(t * (1 - taxRate(s, c)));
+}
+// 지금 도시(a)에서 g를 사서 b에 팔 때: 몇 개까지 남는지(best), 그때 이익, 수레 가득(qMax)일 때 이익.
+// b 시세는 기억(memory)으로, 지금 있는 도시면 지금 값으로
+export function tradeEst(s, b, g, qMax) {
+  const a = s.player.city, m = b === a ? { prices: { [g]: priceAt(s, b, g) }, st: { [g]: s.cities[b].stock[g] }, day: s.day } : s.memory[b];
+  if (!m || !m.prices?.[g]) return null;
+  const pb = m.prices[g], stb = m.st?.[g], tx = 1 - taxRate(s, b), dk = 1 / tradeDK(s);
+  const hgS = 1 + (perkVal(s, 'haggle') + exB(s, 'sell')) / 100;
+  let hgB = 1 - perkVal(s, 'haggle') / 100; if (hasMonopoly(s, a, g)) hgB *= MONOPOLY.discount; if (s.player.egg?.reg?.[g]) hgB *= 0.99;
+  let sa = s.cities[a].stock[g], sb = Math.max(1, stb ?? targetStock(b, g)), sb0 = sb, profit = 0, best = 0, bestP = 0, cost = 0, rev = 0;
+  qMax = Math.max(0, qMax);
+  for (let i = 1; i <= qMax; i++) {
+    if (sa - dk < 1) break;
+    const buyP = Math.round(priceAt(s, a, g, sa) * hgB), sellP = Math.round(pb * Math.sqrt(sb0 / sb) * hgS) * tx;
+    profit += sellP - buyP; cost += buyP; rev += sellP; sa -= dk; sb += dk;
+    if (profit > bestP) { bestP = profit; best = i; }
+  }
+  return { best, bestProfit: Math.round(bestP), profit: Math.round(profit), cost, rev: Math.round(rev), age: s.day - m.day, tax: taxRate(s, b) };
 }
 
 export function assets(s) {
@@ -1288,7 +1345,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   const lvSum = enemies.reduce((t, e) => t + toOldLv(e.lv) * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
   if (!won) {
     // 지면 가진 돈의 10%를 잃되, 이 싸움을 이겼을 때 받을 돈까지만 (부자가 한 번 져서 사냥 수백 판 벌이를 날리지 않게. 반 넘게 이기면 남는다)
-    out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(Math.min(Math.max(0, s.player.gold) * 0.1, lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold));
+    out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(Math.min(Math.max(0, s.player.gold) * 0.1, lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s))));
     // 사냥터에서 지면 단계가 하나 내려간다 (너무 높아진 단계에 갇혀 계속 지지 않게)
     if (ctx.kind === 'hunt' && s.hunts[ctx.hunt]?.stage > 0) { s.hunts[ctx.hunt].stage--; out.stageDown = true; }
     s.player.gold -= out.lost;
@@ -1312,7 +1369,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     out.bonus = bon.map(b => b.name);
     if (bon.some(b => b.k === 'rest')) s.player.rest.pool--;
   }
-  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * (seasonal ? 1.25 : 1) * evMul('gold'));
+  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s)) * (seasonal ? 1.25 : 1) * evMul('gold'));
   if (seasonal && won) (out.notes ??= []).push(`제철 사냥감을 잡았다! 돈 +25%`);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }

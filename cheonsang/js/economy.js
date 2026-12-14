@@ -1,6 +1,6 @@
 // 점포·창고·위탁 판매, 길 찾기. DOM에 의존하지 않는다.
 import { CITIES, ROUTES, GOODS, SHOP } from './data.js';
-import { DAILY, priceAt, taxRate, cargoCount, cartCap, log, unlock, unitById, rankOf, perkVal, ferryFee, gLv, exB } from './engine.js';
+import { DAILY, priceAt, taxRate, cargoCount, cartCap, log, unlock, unitById, rankOf, perkVal, ferryFee, gLv, exB, tradeDK } from './engine.js';
 
 const won = n => `${Math.round(n).toLocaleString()}냥`;
 
@@ -76,7 +76,7 @@ function shopsTick(s) {
       while (left > 0 && st.q > 0) {
         const p = Math.round(priceAt(s, c, g) * 0.97 * (1 + perkVal(s, 'haggle') / 100) * (1 - taxRate(s, c)));
         s.player.gold += p; s.ledger.consign += p - st.cost;
-        s.cities[c].stock[g] += 1; st.q--; left--;
+        s.cities[c].stock[g] += 1 / tradeDK(s); st.q--; left--;
       }
       if (st.q <= 0) { delete sh.store[g]; delete sh.consign[g]; }
     }

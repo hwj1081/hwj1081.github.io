@@ -419,47 +419,84 @@ export function destCard() {
     <button class="pri" style="width:100%;margin-top:6px" data-act="go" data-c="${r.next}">${esc(ro(CITIES[r.next].name))} 출발</button></div>`;
 }
 
+// 시세 비교표 (2026-12-14 보완): 한 개 값이 아니라 「내 수레로 실제로 사고팔 때」 남는 돈 — 많이 사면 오르고 많이 팔면 내리는 값, 파는 도시 세금까지.
+// 오래된 시세(STALE일 넘음)는 흐리게·경고
+export const STALE = 5;
+const ageTxt = (s, c, K) => c === s.player.city ? '지금' : s.day === K[c].day ? '오늘' : `${s.day - K[c].day}일 전`;
+const staleTag = (s, c, K) => c !== s.player.city && s.day - K[c].day >= STALE ? ' <span class="tag war">오래된 시세</span>' : '';
+const taxTag = (s, c) => { const t = E.taxRate(s, c); return `<span class="${t >= 0.1 ? 'dn' : 'dim2'}">세금 ${E.pct(t)}</span>`; };
+// 지금 도시에서 g를 살 때 가장 남는 목적지 (아는 시세 중). room: 실을 수 있는 개수
+export function bestDest(s, g, room) {
+  const here = s.player.city, K = knownPrices(s);
+  let best = null;
+  for (const c of Object.keys(K)) {
+    if (c === here) continue;
+    const e = E.tradeEst(s, c, g, room);
+    if (e && e.best > 0 && (!best || e.bestProfit > best.e.bestProfit)) best = { c, e };
+  }
+  return best;
+}
 export function openPriceTable() {
   const s = S(), K = knownPrices(s), cs = Object.keys(K);
   if (cs.length < 2) { toast('두 도시 이상 가 봐야 비교할 수 있다.'); return; }
+  const here = s.player.city, stock = s.cities[here].stock, room = Math.max(1, E.cartCap(s) - E.cargoCount(s)), dk = E.tradeDK(s);
   const rows = Object.keys(GOODS).map(g => {
     const sorted = cs.map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => a.p - b.p);
     const lo = sorted[0], hi = sorted[sorted.length - 1], m = Math.round((hi.p / lo.p - 1) * 100);
     return { g, lo, hi, m };
   }).sort((a, b) => b.m - a.m);
-  const age = c => c === s.player.city ? '지금' : `${s.day - K[c].day}일 전`;
-  // 지금 이 도시에서 사서 다른 곳에 팔면 남는 것 (재고가 있는 것만)
-  const here = s.player.city, stock = s.cities[here].stock;
-  const buyHere = Object.keys(GOODS).filter(g => (stock[g] || 0) >= 1).map(g => {
-    const p = K[here].prices[g], best = cs.filter(c => c !== here).map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => b.p - a.p)[0];
-    return { g, p, best, m: best ? Math.round((best.p / p - 1) * 100) : 0 };
-  }).filter(x => x.m > 0).sort((a, b) => b.m - a.m).slice(0, 6);
-  const hereHtml = buyHere.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">지금 ${esc(CITIES[here].name)}에서 사면 좋은 것</div>
-    <div class="ptab here">${buyHere.map(x => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
-      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="buyhere">여기서 살 수 있음</span><div class="stat">여기 ${won(x.p)} (재고 ${Math.round(stock[x.g])}) → ${esc(CITIES[x.best.c].name)} ${won(x.best.p)}</div></div>
-      <b class="${x.m >= 60 ? 'gold' : 'dim2'}">+${x.m}%</b></div>
-      <div class="pgo"><button class="sm" data-act="good" data-g="${x.g}">여기서 사기</button><button class="sm" data-act="dest" data-c="${x.best.c}">${esc(CITIES[x.best.c].name)}(팔기) 길 안내</button></div>`).join('')}</div>`
-    : `<div class="dim2" style="margin-top:8px">아는 시세로는 ${esc(CITIES[here].name)}에서 사서 남길 만한 물건이 없다.</div>`;
-  // 수레에 실은 짐: 어디서 팔면 가장 남는지 (산 값 평균과 비교). 사고 나서 다시 열어도 길 안내가 남는다
+  // 지금 이 도시에서 사서 다른 곳에 팔면 실제로 남는 것: 수레 빈칸만큼, 값 오르내림·세금을 넣어서
+  const buyHere = Object.keys(GOODS).filter(g => (stock[g] || 0) >= 2).map(g => {
+    const b = bestDest(s, g, Math.min(room, E.maxBuy(s, here, g) || room));
+    return b ? { g, ...b } : null;
+  }).filter(Boolean).sort((a, b) => b.e.bestProfit - a.e.bestProfit).slice(0, 6);
+  const hereHtml = buyHere.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">지금 ${esc(CITIES[here].name)}에서 사면 남는 것 <small class="dim2">수레 빈칸 ${room}개 기준 · 값 오르내림·세금 넣음</small></div>
+    <div class="ptab here">${buyHere.map(x => { const st = s.day - K[x.c].day >= STALE;
+      return `<div class="prow${st ? ' stale' : ''}"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
+      <div class="sp"><b>${GOODS[x.g].name}</b> → ${esc(CITIES[x.c].name)}${staleTag(s, x.c, K)}
+      <div class="stat">${x.e.best < room ? `<b>${x.e.best}개</b>까지만 사면 가장 많이 남는다` : `수레 빈칸 ${room}개를 다 채워도 남는다`} · 약 <b class="up">+${won(x.e.bestProfit)}</b>${x.e.best < room ? ' <span class="dim2">(더 사면 이익이 줄어든다)</span>' : ''}</div>
+      <div class="stat dim2">여기 ${won(E.priceAt(s, here, x.g))} (재고 ${Math.round(stock[x.g] * dk)}) → ${esc(CITIES[x.c].name)} ${won(K[x.c].prices[x.g])} · ${taxTag(s, x.c)} · ${ageTxt(s, x.c, K)} 시세</div></div></div>
+      <div class="pgo"><button class="sm" data-act="good-q" data-g="${x.g}" data-q="${x.e.best}">${x.e.best}개 사기</button><button class="sm" data-act="dest" data-c="${x.c}">${esc(CITIES[x.c].name)}(팔기) 길 안내</button></div>`; }).join('')}</div>`
+    : `<div class="dim2" style="margin-top:8px">아는 시세로는 ${esc(CITIES[here].name)}에서 사서 남길 만한 물건이 없다 (세금·값 내림까지 따지면).</div>`;
+  // 수레 짐: 어디서 다 팔면 실제로 얼마 남는지 (값 내림·세금 넣음)
   const cargo = Object.entries(s.player.cargo).filter(([, x]) => x.q > 0).map(([g, x]) => {
-    const avg = x.cost, best = cs.filter(c => c !== here).map(c => ({ c, p: K[c].prices[g] })).sort((a, b) => b.p - a.p)[0];
-    return { g, q: x.q, avg, best, gain: best ? Math.round((best.p - avg) * x.q) : 0, m: best ? Math.round((best.p / avg - 1) * 100) : 0 };
+    const opts = cs.filter(c => c !== here).map(c => ({ c, net: E.estSell(s, c, g, K[c].prices[g], K[c].st?.[g], x.q) })).sort((a, b) => b.net - a.net), best = opts[0];
+    return { g, q: x.q, avg: x.cost, best, gain: best ? Math.round(best.net - x.cost * x.q) : 0 };
   }).sort((a, b) => b.gain - a.gain);
   const dest = s.player.dest;
-  const cargoHtml = cargo.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">수레 짐 · 팔 곳</div>
-    <div class="ptab here">${cargo.map(x => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
-      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="dim2">${x.q}개 · 산 값 ${won(Math.round(x.avg))}</span>
-      <div class="stat">${x.best ? `${esc(CITIES[x.best.c].name)} ${won(x.best.p)} · 다 팔면 ${x.gain >= 0 ? '+' : ''}${won(x.gain)}` : '비교할 도시 시세가 없다'}</div></div>
-      ${x.best ? `<b class="${x.m >= 30 ? 'gold' : x.m < 0 ? 'down' : 'dim2'}">${x.m >= 0 ? '+' : ''}${x.m}%</b>` : ''}</div>
+  const cargoHtml = cargo.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">수레 짐 · 팔 곳 <small class="dim2">다 팔 때 받는 돈(세금 뒤) 기준</small></div>
+    <div class="ptab here">${cargo.map(x => `<div class="prow${x.best && s.day - K[x.best.c].day >= STALE ? ' stale' : ''}"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
+      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="dim2">${x.q}개 · 산 값 ${won(Math.round(x.avg))}</span>${x.best ? staleTag(s, x.best.c, K) : ''}
+      <div class="stat">${x.best ? `${esc(CITIES[x.best.c].name)}에서 다 팔면 ${won(x.best.net)} · ${x.gain >= 0 ? '<b class="up">+' : '<b class="dn">'}${won(x.gain)}</b> · ${taxTag(s, x.best.c)}` : '비교할 도시 시세가 없다'}</div></div></div>
       ${x.best && x.best.c !== here ? `<div class="pgo"><button class="sm ${dest === x.best.c ? 'pri' : ''}" data-act="dest" data-c="${x.best.c}">${dest === x.best.c ? '안내 중 · ' : ''}${esc(CITIES[x.best.c].name)}(팔기) 길 안내</button></div>` : ''}`).join('')}</div>` : '';
   const destHtml = dest && CITIES[dest] ? `<div class="card dest" style="margin:8px 0"><b>길 안내 중:</b> ${esc(CITIES[dest].name)} <button class="sm" data-act="dest-off">안내 끄기</button></div>` : '';
-  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 오래된 시세는 달라졌을 수 있다.</div>${destHtml}${cargoHtml}${hereHtml}
-    <div class="sec" style="margin:12px 0 2px;padding:0">모든 물건 · 도시 사이 차이가 큰 순</div>
+  const stale = cs.filter(c => c !== here && s.day - K[c].day >= STALE);
+  openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 많이 사면 값이 오르고, 많이 팔면 내려가고, 팔 때 그 도시 세금을 낸다 — 아래 「남는 돈」은 그것까지 넣은 어림이다.</div>
+    ${stale.length ? `<div class="dn" style="margin-top:4px">${stale.map(c => esc(CITIES[c].name)).join('·')} 시세는 ${STALE}일 넘게 지나 지금은 많이 달라졌을 수 있다.</div>` : ''}${destHtml}${cargoHtml}${hereHtml}
+    <div class="sec" style="margin:12px 0 2px;padding:0">모든 물건 · 도시 사이 한 개 값 차이가 큰 순 <small class="dim2">세금·값 내림 전</small></div>
     <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
-      <div class="sp"><b>${GOODS[r.g].name}</b>${r.lo.c === here ? ' <span class="buyhere">여기가 가장 쌈</span>' : ''}<div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)}</div></div>
+      <div class="sp"><b>${GOODS[r.g].name}</b>${r.lo.c === here ? ' <span class="buyhere">여기가 가장 쌈</span>' : ''}<div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)} · ${taxTag(s, r.hi.c)}${staleTag(s, r.hi.c, K)}</div></div>
       <b class="${r.m >= 60 ? 'gold' : 'dim2'}">+${r.m}%</b></div>
       <div class="pgo">${[r.lo.c, r.hi.c].filter(c => c !== s.player.city).map(c => `<button class="sm" data-act="dest" data-c="${c}">${esc(CITIES[c].name)}${c === r.lo.c ? '(사기)' : '(팔기)'} 길 안내</button>`).join('')}</div>`).join('')}</div>
-    <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${age(c)})`).join(' · ')}</div>`);
+    <div class="dim2" style="margin-top:8px">기준: ${cs.map(c => `${CITIES[c].name}(${ageTxt(s, c, K)})`).join(' · ')}</div>`);
+}
+
+// ---------------- 세금 내역 (2026-12-14) ----------------
+export function taxHtml(s, c, short = false) {
+  const T = E.taxInfo(s, c);
+  if (T.free) return `<div class="stat">세금 <b class="up">없음</b> · ${esc(T.parts[0].n)}</div>`;
+  const lines = [`<span>기본 세율${T.hostile ? ' (적대국)' : ''}</span><span class="num">${E.pct(T.base)}</span>`,
+    ...T.parts.map(x => `<span>${esc(x.n)}</span><span class="num up">${x.v >= 1 ? '면제' : '−' + E.pct(x.v)}</span>`),
+    `<span><b>지금 내는 세금</b></span><span class="num"><b class="${T.rate >= 0.1 ? 'dn' : ''}">${E.pct(T.rate)}</b></span>`];
+  return `<div class="mem tax">${lines.join('')}</div>${!short && T.tips.length ? `<div class="dim2 hint" style="margin-top:6px">더 줄이려면: ${T.tips.map(esc).join(' · ')}</div>` : ''}`;
+}
+export function openTaxInfo() {
+  const s = S(), here = s.player.city;
+  const all = Object.keys(CITIES).map(c => ({ c, t: E.taxRate(s, c), h: E.hostile(s, s.cities[c].owner) })).sort((a, b) => a.t - b.t);
+  openSheet(`<h3>세금 · ${esc(CITIES[here].name)}</h3><div class="dim2">물건을 팔 때 받는 돈에서 떼어 간다. 사는 값에는 붙지 않는다.</div>
+    ${taxHtml(s, here)}
+    <div class="sec" style="margin:14px 0 4px">도시별 세금 <small class="dim2">낮은 순</small></div>
+    <div class="mem">${all.map(x => `<span>${esc(CITIES[x.c].name)}${x.c === here ? ' (여기)' : ''}</span><span class="num ${x.t >= 0.1 ? 'dn' : x.t <= 0.03 ? 'up' : ''}">${E.pct(x.t)}</span><span class="dim2">${x.h ? '적대' : esc(FACTIONS[s.cities[x.c].owner]?.name || '')}</span>`).join('')}</div>`);
 }
 
 // ---------------- 미션 도우미 (v0.33.1): 모자란 물건 사기·더 싼 곳·길 안내를 알아서 붙인다 ----------------
@@ -502,10 +539,10 @@ export function questSection() {
   const s = S(), c = s.player.city, Q = Q_.ensureQuests(s);
   const offers = Q_.board(s, c);
   const kindTag = { deliver: '배달', letter: '서찰', supply: '납품', hunt: '토벌' };
-  const active = Q.active.map(q => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[q.kind]}</span><b class="sp">${esc(q.title)}</b>
+  const active = Q.active.map(q => `<div class="card quest"><div class="row"><span class="tag ev">${q.bulk ? "대량 주문" : kindTag[q.kind]}</span><b class="sp">${esc(q.title)}</b>
       ${Q_.canHandIn(s, q) ? `<button class="sm pri" data-act="q-hand" data-id="${q.id}">건네기</button>` : `<button class="sm" data-act="q-drop" data-id="${q.id}">포기</button>`}</div>
       <div class="stat">${esc(Q_.progressText(s, q))} · 보상 ${won(q.reward)}, ${esc(FACTIONS_NAME(q.faction))} 공적 +${q.merit}</div>${q.kind === 'deliver' && c !== q.to ? needHtml(q.g, q.q) : ''}${questGuide(s, q)}</div>`).join('');
-  const list = offers.map(o => `<div class="card quest"><div class="row"><span class="tag ev">${kindTag[o.kind]}</span><b class="sp">${esc(o.title)}</b>
+  const list = offers.map(o => `<div class="card quest"><div class="row"><span class="tag ev">${o.bulk ? "대량 주문" : kindTag[o.kind]}</span><b class="sp">${esc(o.title)}</b>
       <button class="sm ${Q.active.length < Q_.QUEST_MAX ? 'pri' : ''}" data-act="q-take" data-id="${o.id}" ${Q.active.length < Q_.QUEST_MAX ? '' : 'disabled'}>맡기</button></div>
       <div class="stat">${esc(o.desc)}</div><div class="dim2">기한 ${o.days}일 · 보상 ${won(o.reward)}, 공적 +${o.merit}${o.mats ? ` · ${Object.entries(o.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}` : ''}</div></div>`).join('');
   return `${active ? `<div class="sec">맡은 의뢰 ${Q.active.length}/${Q_.QUEST_MAX}</div>${active}` : ''}

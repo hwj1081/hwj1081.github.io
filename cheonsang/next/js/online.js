@@ -789,7 +789,7 @@ export async function orderPost(g) {
   const S = ctx.getS();
   if (!S || !user || !guild) return;
   if (myOrder()) { toast('구매 의뢰는 한 사람 한 건이다. 지난 의뢰가 끝나거나 거두어야 새로 넣는다.'); return; }
-  const c = S.player.city, base = E.priceAt(S, c, g), maxP = Math.round(GOODS[g].base * ORDER.priceMax);
+  const c = S.player.city, base = E.priceAt(S, c, g), maxP = Math.round(GOODS[g].base * ORDER.priceMax * E.tradePK(S));   // 교역 규모(물건값 배율)만큼 상한도 올림
   const val = { q: 50, p: Math.min(maxP, Math.round(base * 1.2)) };
   const pr = modal(`<h3>구매 의뢰 · ${esc(GOODS[g].name)}</h3><p class="dim2">${esc(CITIES[c].name)}에서 받는다. 대금은 지금 묶어 두고, 동료가 가져올 때마다 개당 값을 받는다. ${ORDER.days}일이 지나면 남은 대금은 돌아온다.</p>
     <div class="row" style="gap:8px;align-items:center"><span>수량</span><input id="oq" type="number" min="1" max="${ORDER.maxQ}" value="${val.q}" style="width:90px"><span>개당</span><input id="op" type="number" min="1" max="${maxP}" value="${val.p}" style="width:100px"><span>냥</span></div>
@@ -1680,12 +1680,12 @@ export function flowWho(c, g) {
   for (const m of members) { const v = flowOf(m, k); if (Math.abs(v) >= 1 && (!top || Math.abs(v) > Math.abs(top.v))) top = { name: m.name, v }; }
   return top;
 }
-E.HOOK.trade = (s, c, g, q) => {
+E.HOOK.trade = (s, c, g, q, n = q) => {   // q: 시세에 주는 몫(시장 깊이로 나눔), n: 실제 개수
   if (!user) return;
   const k = c + '|' + g, x = myFlow.f[k];
   myFlow.f[k] = { v: Math.round((x ? decay(x.v, x.t) : 0) + q), t: Date.now() };
-  if (Math.abs(q) >= 30) {
-    myFlow.feed = [{ t: Date.now(), c, g, q, text: `${s.player.name}: ${CITIES[c].name}에서 ${GOODS[g].name} ${Math.abs(q)}개 ${q > 0 ? '팔았다' : '샀다'}` }, ...(myFlow.feed || [])].slice(0, 8);
+  if (Math.abs(n) >= 30) {
+    myFlow.feed = [{ t: Date.now(), c, g, q: n, text: `${s.player.name}: ${CITIES[c].name}에서 ${GOODS[g].name} ${Math.abs(n)}개 ${n > 0 ? '팔았다' : '샀다'}` }, ...(myFlow.feed || [])].slice(0, 8);
   }
   s.mkf = { f: { ...myFlow.f }, feed: [...(myFlow.feed || [])] };   // 올리기 전에 창을 닫아도 다음에 이어 올린다
 };

@@ -1647,3 +1647,7 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .farhunt { margin: 4px 12px 8px; }
 .farhunt > summary { padding: 8px 4px; cursor: pointer; list-style: none; }
 .farhunt > .card { margin-left: 0; margin-right: 0; }
+/* 세금 내역·시세표 보완 (2026-12-14) */
+.mem.tax { grid-template-columns: 1fr auto; }
+.prow.stale { opacity: .6; }
+.cart .taxbtn { padding: 2px 8px; font-size: 12px; }
