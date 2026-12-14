@@ -78,6 +78,24 @@ async function loginGate() {
   await ON.login();
   return ON.signedIn();
 }
+// 홈 화면에 바로가기 (앱처럼 설치). 안드로이드 크롬은 설치 창을 바로 띄우고, 아이폰·앱 안 브라우저는 방법을 알려 준다
+let installEv = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+window.addEventListener('appinstalled', () => { installEv = null; toast('홈 화면에 천상을 추가했다.'); });
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const homeBtn = () => isInstalled() ? '' : '<button data-act="a2hs">📲 홈 화면에 바로가기 추가</button>';
+async function addHome() {
+  if (installEv) { const ev = installEv; installEv = null; ev.prompt(); await ev.userChoice.catch(() => null); return; }
+  const ua = navigator.userAgent;
+  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+  const body = framed ? '<p>지금은 다른 페이지 안에서 열려 있어 바로 추가할 수 없다. 게임 주소를 브라우저에서 직접 연 뒤 다시 눌러 주세요.</p>'
+    : inApp ? '<p>카카오톡·네이버 같은 앱 안의 브라우저에서는 추가할 수 없다. 메뉴(⋮ 또는 ⋯)에서 <b>「다른 브라우저로 열기」</b>를 누른 뒤 다시 해 주세요.</p>'
+    : ios ? '<p><b>사파리</b> 아래쪽 <b>공유 버튼(□↑)</b> → <b>「홈 화면에 추가」</b> → 오른쪽 위 <b>「추가」</b></p><p class="dim2">아이폰·아이패드는 사파리에서만 추가할 수 있다.</p>'
+    : '<p>브라우저 오른쪽 위 메뉴(⋮) → <b>「홈 화면에 추가」</b> 또는 <b>「앱 설치」</b></p><p class="dim2">삼성 인터넷: 아래 메뉴(≡) → 「현재 페이지 추가」 → 「홈 화면」</p>';
+  await modal(`<h3>홈 화면에 바로가기 추가</h3>${body}<p class="dim2">추가하면 앱처럼 전체 화면으로 열리고, 한 번 누르면 바로 천상이 시작된다.</p>`);
+}
 function renderTitle() {
   music('title'); XV.setWeather(sessionStorage.getItem('cheonsang.coinrain') ? 'coin' : 'petal'); XV.resetMoney();
   app.innerHTML = `<section class="title">
@@ -88,6 +106,7 @@ function renderTitle() {
       ${S ? recCard(S) + `<button class="pri" data-act="continue">이어하기</button>` : ''}
       <button class="${S ? '' : 'pri'}" data-act="new">새 게임</button>
       <button data-act="import">백업 코드로 불러오기</button>
+      ${homeBtn()}
       ${ON.signedIn() ? `<span class="dim2"><b class="ok-t">●</b> ${esc(ON.accountName())} 계정으로 로그인됨</span>` : '<button data-act="on-login">구글 로그인</button><span class="dim2">이어하기·새 게임은 구글 로그인 뒤에 할 수 있다.</span>'}
     </div>
   </section>`;
@@ -1055,6 +1074,7 @@ document.addEventListener('click', async ev => {
     case 'egg-tteok': { const t = EG.tteok(S); if (t) { sfx.heal(); commit(); toast(t, 4000); render(); } break; }
     case 'egg-cat': { const t = EG.petCat(S); if (t) { sfx.coin(); commit(); toast(t, 3500); render(); } break; }
     case 'title': renderTitle(); break;
+    case 'a2hs': await addHome(); break;
     case 'new': if (!(await loginGate())) break; draft = { name: '', nation: 'joseon', gender: 'm', job: 'sword', perk: 'haggle' }; renderCreate(); break;
     case 'draft': draft[el.dataset.k] = el.dataset.v; renderCreate(); break;
     case 'start':

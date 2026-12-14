@@ -8,7 +8,7 @@
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"          # cheonsang/
 DST="${1:-$SRC}"
-VER="${CACHE_VER:-v110}"
+VER="${CACHE_VER:-v111}"
 if [ "$DST" != "$SRC" ]; then
 
   rm -rf "$DST" && mkdir -p "$DST" && cp -a "$SRC/." "$DST/"
@@ -31,9 +31,10 @@ src, dst = sys.argv[1], sys.argv[2]
 s = open(src, encoding='utf-8').read()
 s = s.replace('<title>천상 새 시대 (시험판)</title>', '<title>천상 — 16세기 상단 RPG</title>')
 s = s.replace('<meta name="robots" content="noindex">\n', '')
+s = s.replace('href="../icon-180.png"', 'href="icon-180.png"')
 if 'rel="manifest"' not in s:
     s = s.replace('<link rel="icon"', '<link rel="manifest" href="manifest.json">\n<link rel="icon"', 1)
-assert '시험판' not in s and 'noindex' not in s and 'manifest.json' in s, '머리말 바꾸기 실패'
+assert '시험판' not in s and 'noindex' not in s and 'manifest.json' in s and '../' not in s, '머리말 바꾸기 실패'
 open(dst, 'w', encoding='utf-8').write(s)
 PY
 
@@ -47,7 +48,7 @@ js = sorted(f for f in os.listdir(os.path.join(d, 'js')) if f.endswith('.js'))
 lead = ['main.js', 'env.js']
 js = lead + [f for f in js if f not in lead]
 ui = [f"'assets/ui/{f}'" for f in sorted(os.listdir(os.path.join(d, 'assets/ui'))) if f.startswith('ink')]
-shell = "const SHELL = [\n  './', 'index.html', 'manifest.json', 'icon.svg', 'css/style.css',\n  " + ', '.join(f"'js/{f}'" for f in js) + ', ' + ', '.join(ui) + ',\n];'
+shell = "const SHELL = [\n  './', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'css/style.css',\n  " + ', '.join(f"'js/{f}'" for f in js) + ', ' + ', '.join(ui) + ',\n];'
 s, n = re.subn(r"const SHELL = \[.*?\];", shell, s, flags=re.S)
 assert n == 1
 open(p, 'w', encoding='utf-8').write(s)
