@@ -9,6 +9,7 @@ import { rankHtml, itemsHtml } from './battleview.js';
 import * as XT from './extra.js';
 import * as DG from './dungeon.js';
 import { sceneArt } from './scenes.js';
+import * as ST from './story.js';
 
 let H = null;   // { getS, render, runBattle, setTab, commit }
 export function init(h) { H = h; }
@@ -149,7 +150,7 @@ function investSection(s, here) {
 export function trainButton(u) {
   const s = S(), cap = L.trainCap(s);
   if (u.away) return `<button style="width:100%;margin-top:8px" data-act="train-back" data-u="${u.uid}">훈련소에서 데려오기<small>${L.awayDone(u) ? `다 되었다 · 경험치 +${u.away.exp}` : `${awayLeft(u)} 남음 · 지금 데려오면 경험치 없음`}</small></button>`;
-  const away = E.isHero(u) || u.lv >= E.lvCap(s, u) ? '' : `<button style="width:100%;margin-top:8px" data-act="train-away" data-u="${u.uid}">훈련소에 맡기기<small>${won(L.trainAwayCost(s, u))} · ${L.TRAIN_AWAY.hours}시간 뒤 경험치 +${L.trainAwayExp(u)} · 자리 ${L.awayList(s).length}/${L.trainSlots(s)}</small></button>`;
+  const away = E.isHero(u) || u.lv >= E.lvCap(s, u) || !ST.isOpen(s, 'train') ? '' : `<button style="width:100%;margin-top:8px" data-act="train-away" data-u="${u.uid}">훈련소에 맡기기<small>${won(L.trainAwayCost(s, u))} · ${L.TRAIN_AWAY.hours}시간 뒤 경험치 +${L.trainAwayExp(u)} · 자리 ${L.awayList(s).length}/${L.trainSlots(s)}</small></button>`;
   return away + (u.lv < cap ? `<button style="width:100%;margin-top:8px" data-act="train" data-u="${u.uid}">특훈 Lv${u.lv} → ${u.lv + 1}<small>${won(L.trainCost(s, u))} · Lv${cap}까지</small></button>` : '');
 }
 const awayLeft = u => { const m = Math.max(0, Math.ceil((u.away.until - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };

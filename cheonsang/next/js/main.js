@@ -8,6 +8,7 @@ import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
 import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
 import { claimDaily, dailyHtml } from './daily.js';
+import * as RT from './retro.js';
 import * as GR from './grade.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx, rainAmb } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet, backPress } from './kit.js';
@@ -26,7 +27,7 @@ import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
 import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
-import { TEST } from './env.js';
+import { TEST, ERA } from './env.js';
 import * as GF from './gainfx.js';
 import * as ST from './story.js';
 import { sceneArt, ROAD_SCENE } from './scenes.js';
@@ -92,6 +93,25 @@ function renderTitle() {
       ${ON.signedIn() ? `<span class="dim2"><b class="ok-t">●</b> ${esc(ON.accountName())} 계정으로 로그인됨</span>` : '<button data-act="on-login">구글 로그인</button><span class="dim2">이어하기·새 게임은 구글 로그인 뒤에 할 수 있다.</span>'}
     </div>
   </section>`;
+  eraNotice();
+}
+
+// 새 시대 안내 (지난 시대 기록이 있고, 이번 시대 기록이 없을 때 한 번): 개국 공신 · 내 지난 기록 · 바뀐 점 세 줄 → 새 게임
+const ERA_SEEN = 'cheonsang.eraSeen';
+function eraNotice(force) {
+  const L = E.legacy();
+  if (S || !L || (!force && localStorage.getItem(ERA_SEEN) === String(ERA)) || $('#modal-wrap:not([hidden])')) return;
+  localStorage.setItem(ERA_SEEN, String(ERA));
+  const F = ON.founders?.() || [];
+  setTimeout(() => modal(`<div class="eranote"><div class="en-h">新時代</div><h3>새 시대가 열렸다</h3>
+    <p>천하의 모든 상단이 같은 출발선에 섰다. 지난 시대의 기록은 이름으로만 남는다.</p>
+    ${F.length ? `<div class="rt-sec"><div class="rt-h">개국 공신</div>${F.map(f => `<div>🏅 <b>${esc(f.name)}</b> 상단</div>`).join('')}<div class="dim2">지난 시대를 이끈 세 상단. 칭호와 금빛 문장으로 기억된다.</div></div>` : ''}
+    <div class="rt-sec"><div class="rt-h">내 지난 기록</div><div><b>${esc(L.name)}</b> 상단 · 최고 Lv${L.lv} · ${won(L.gold)} · 용병 ${L.units}명</div></div>
+    <div class="rt-sec"><div class="rt-h">무엇이 바뀌었나</div>
+      <div>· 레벨 200까지, 신화 용병·신화 장비 (1년짜리 여정)</div>
+      <div>· 동료와 함께하는 「이번 주 원정」, 공유 시세·도시 깃발·구매 의뢰</div>
+      <div>· 처음엔 3명으로, 이야기를 따라 기능이 하나씩 열린다</div></div></div>`,
+    [{ label: '새 상단 만들기', cls: 'pri', value: true }]).then(v => { if (v && !S) $('[data-act=new]')?.click(); }), 500);
 }
 
 // 이 기기에 있는 기록이 누구 것인지 한눈에: 문장·상단 이름·주인 계정·마지막 저장
@@ -100,7 +120,7 @@ function recCard(s) {
   const own = st === 'off' ? (s.ownerName ? `주인 ${esc(s.ownerName)} 계정 · 로그인하면 이어서 저장` : '로그인하지 않은 기록')
     : st === 'other' ? `<b class="warn-t">⚠ 다른 계정(${esc(s.ownerName || '알 수 없음')})의 기록 — 지금 계정(${esc(ON.accountName())})으로는 저장되지 않음</b>`
     : `<b class="ok-t">●</b> ${esc(ON.accountName())} 계정의 기록`;
-  return `<div class="card reccard"><div class="row" style="gap:10px;align-items:center">${ON.crestHtml(ON.crestOf(s), true)}<div class="sp" style="text-align:left"><b class="serif" style="font-size:18px">${esc(s.player.name)} 상단</b>${ON.seasonBadge() ? ` <span class="tag">${esc(ON.seasonBadge())}</span>` : ''}
+  return `<div class="card reccard"><div class="row" style="gap:10px;align-items:center">${ON.crestHtml(ON.crestOf(s), true, s.owner)}<div class="sp" style="text-align:left"><b class="serif" style="font-size:18px">${esc(s.player.name)} 상단</b>${ON.seasonBadge() ? ` <span class="tag">${esc(ON.seasonBadge())}</span>` : ''}
     <div class="dim2">${FACTIONS[s.player.nation]?.name || ''} · ${E.dateText(s.day)} · ${won(s.player.gold)} · 용병 ${s.units.length}명</div>
     <div class="dim2">${own}</div><div class="dim2">마지막 저장 ${s.savedAt ? new Date(s.savedAt).toLocaleString() : '-'}</div></div></div></div>`;
 }
@@ -215,7 +235,7 @@ function render() {
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
         <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span><span class="rk">${esc(E.rankName(S, C.owner))}</span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
-    <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${TABS[tab].subs[sub][1]()}</div>
+    <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main')); foldHints($('.main'));
   $('.main').scrollTop = prevScroll;
@@ -246,6 +266,15 @@ function render() {
     const C = ST.CHAPTERS[sst.ch];
     setTimeout(() => { if ($('#modal-wrap:not([hidden])')) { sst.seen = sst.ch - 1; return; }   // 다른 창이 먼저 떴으면 다음 화면에서
       modal(sceneHtml(C, C.intro, true), [{ label: '시작하기', cls: 'pri', value: true }]).then(() => render()); }, 300); return;
+  }
+  // 한 주 회고: 월요일 00:00(한국) 뒤 첫 화면에서 한 번 (출석보다 먼저)
+  RT.weekTick(S);
+  const rp = RT.pending(S);
+  if (rp && !S.player.travel && !$('#modal-wrap:not([hidden])')) {
+    rp.shown = true; E.save(S);
+    setTimeout(async () => { let on = ''; try { on = await ON.retroOnline(S, rp); } catch (e) { /* 혼자 할 때는 내 성과만 */ } E.save(S);
+      modal(`<div class="retro"><h3>지난 한 주 돌아보기</h3>${RT.retroMine(rp)}${on}</div>`, [{ label: '이번 주도 힘내기', cls: 'pri', value: true }]).then(() => render()); }, 300);
+    return;
   }
   // 출석 도장: 하루 첫 화면에서 한 번
   if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); setTimeout(() => modal(dailyHtml(S, got)), 400); } }
@@ -294,10 +323,16 @@ function goTab(t) {
   if (a) setTab(a[0], a[1]); else setTab(t);
   render();
 }
+// 장을 마칠 때 「새 기능 열림」
+const unlockedHtml = done => { const ks = ST.openedAt(done); return ks.length ? `<div class="unlocked"><div class="ul-h">새 기능 열림</div>${ks.map(k => `<div class="ul-i">🔓 ${esc(ST.UNLOCK_NAME[k])}</div>`).join('')}</div>` : ''; };
+// 이야기 장에 따라 잠긴 작은 탭
+const SUB_LOCK = { smith: 'smith', challenge: 'challenge', house: 'house' };
+const lockedHtml = k => `<div class="card locked"><div class="lk">鎖</div><b>${esc(ST.UNLOCK_NAME[k])}</b><div class="dim2">${esc(ST.lockText(k))}</div>
+  <button class="pri" style="margin-top:10px" data-act="tab" data-t="market" data-k="market">지금 할 일 보기</button></div>`;
 const subDot = k => (k === 'heal' && S.player.seals.length) || (k === 'units' && LV.companyAlert()) || (k === 'explore' && XP.dot());
 function subBar() {
   const list = Object.entries(TABS[tab].subs);
-  return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''}" data-act="sub" data-k="${k}">${nm}${subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
+  return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''} ${SUB_LOCK[k] && !ST.isOpen(S, SUB_LOCK[k]) ? 'lock' : ''}" data-act="sub" data-k="${k}">${nm}${SUB_LOCK[k] && !ST.isOpen(S, SUB_LOCK[k]) ? ' 🔒' : subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
@@ -378,7 +413,8 @@ function renderMarket() {
   return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${XT.destCard()}${ON.siegeHtml(S, true)}${ON.ordersHtml(S, true)}
+    ${XT.destCard()}${ST.isOpen(S, 'together') ? ON.siegeHtml(S, true) : ''}${ST.isOpen(S, 'order') ? ON.ordersHtml(S, true) : ''}
+    ${(() => { const tr = ON.cityTrace?.(c); return tr ? `<div class="trace">👣 ${esc(tr)}</div>` : ''; })()}
     <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>${EG.coinHere(S) ? '<button class="dropcoin" data-act="egg-coin" aria-label="엽전"></button>' : ''}`;
 }
 
@@ -400,7 +436,7 @@ function nowCard() {
   const { C, goals } = ch, done = goals.filter(g => g.done).length;
   const head = `<div class="nowh"><span class="nowno">第${C.no}章</span><b>${esc(C.title)}</b><small>${done}/${goals.length}</small><button class="sm nowtalk" data-act="story-talk" aria-label="이야기 다시 보기">話</button></div>`;
   if (ch.ready) return `<div class="nowc ready">${head}
-    <button class="pri nowdone" data-act="story-done">장 마치기<small>보상 ${won(C.reward.gold)}${C.reward.box ? ` + ${['', '나무', '쇠', '금'][C.reward.box]} 상자` : ''}${C.opens ? ` · ${esc(C.opens)}` : ''}</small></button></div>${urg}`;
+    <button class="pri nowdone" data-act="story-done">장 마치기<small>보상 ${won(C.reward.gold)}${C.reward.box ? ` + ${['', '나무', '쇠', '금'][C.reward.box]} 상자` : ''}${ST.openedAt(ch.i + 1).length ? ` · 새 기능 ${ST.openedAt(ch.i + 1).length}가지 열림` : C.opens ? ` · ${esc(C.opens)}` : ''}</small></button></div>${urg}`;
   const i = goals.findIndex(g => !g.done), g = goals[i];
   return `<div class="nowc">${head}
     <div class="nowlbl">지금 할 일</div>
@@ -429,7 +465,7 @@ function openGood(g, keepQ = false) {
       <button class="pri" data-act="buy" data-g="${g}" ${gq < 1 || gq > maxB ? 'disabled' : ''}>사기<small>${gq > 0 ? won(buyT) : '-'}</small></button>
       <button data-act="sell" data-g="${g}" ${sellQ < 1 ? 'disabled' : ''}>팔기 ${sellQ ? sellQ + '개' : ''}<small>${sellQ ? `${won(sellT)} · <span class="${profit >= 0 ? 'up' : 'dn'}">${profit >= 0 ? '+' : ''}${profit.toLocaleString()}</span>` : '-'}</small></button>
     </div>
-    ${flowLine(c, g)}${flagLine(c, g)}${ON.isOnline?.() ? `<button class="sm" style="width:100%;margin-top:6px" data-act="on-ord-post" data-g="${g}">구매 의뢰 넣기 (동료가 가져다주면 돈을 받는다)</button>` : ''}${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
+    ${flowLine(c, g)}${flagLine(c, g)}${ON.isOnline?.() && ST.isOpen(S, 'order') ? `<button class="sm" style="width:100%;margin-top:6px" data-act="on-ord-post" data-g="${g}">구매 의뢰 넣기 (동료가 가져다주면 돈을 받는다)</button>` : ''}${E.resaleQ(S, c, g) ? `<div class="dim2 resale">방금 여기서 산 ${E.resaleQ(S, c, g)}개는 이곳에 되팔면 산 값의 ${Math.round(E.RESALE * 100)}%까지만 받는다. 다른 도시에 가서 팔자.</div>` : ''}
     <div class="sec" style="margin:16px 0 4px">기억하는 다른 도시 시세</div>
     ${mems.length ? `<div class="mem">${mems.map(o => `<span>${CITIES[o.x].name}</span><span class="num ${o === best ? 'best' : ''}">${won(o.m.prices[g])}</span><span class="dim2">${S.day - o.m.day}일 전</span>`).join('')}</div>` : '<div class="dim2">아직 다른 도시에 가 보지 않았다.</div>'}
     <div class="dim2" style="margin-top:8px">많이 사면 값이 오르고, 많이 팔면 값이 내려간다. 팔 때 세금 ${Math.round(E.taxRate(S, c) * 100)}%.</div>`);
@@ -561,6 +597,10 @@ function renderMap() {
   const routes = ROUTES.map(([a, b, , sea, via]) => { const on = a === here || b === here, A = CITIES[a], Bc = CITIES[b];
     const d = via ? `M${A.x} ${A.y} Q${2 * via[0] - (A.x + Bc.x) / 2} ${2 * via[1] - (A.y + Bc.y) / 2} ${Bc.x} ${Bc.y}` : `M${A.x} ${A.y} L${Bc.x} ${Bc.y}`;
     return `<path class="${sea ? 'sea-route' : ''}" d="${d}" fill="none" stroke="${sea ? '#f2f8ff' : '#4a2c0c'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round" stroke-dasharray="${sea ? '6 4' : ''}" opacity="${on ? 1 : .45}" ${on ? 'filter="url(#glow)"' : ''}/>`; }).join('');
+  // 친구 흔적: 최근 이틀 동료가 지나간 길 (같은 길은 한 번만, 이름은 가장 최근 사람)
+  const rd = new Map(ROUTES.map(([a, b, , , via]) => { const A = CITIES[a], Bc = CITIES[b]; return [[a, b].sort().join('|'), via ? `M${A.x} ${A.y} Q${2 * via[0] - (A.x + Bc.x) / 2} ${2 * via[1] - (A.y + Bc.y) / 2} ${Bc.x} ${Bc.y}` : `M${A.x} ${A.y} L${Bc.x} ${Bc.y}`]; }));
+  const trails = new Map(); for (const x of (ON.friendTrails?.() || []).sort((p, q) => q.t - p.t)) { const k = [x.a, x.b].sort().join('|'); if (rd.has(k) && !trails.has(k)) trails.set(k, x); }
+  const trailSvg = [...trails].map(([k, x]) => `<path class="trail" d="${rd.get(k)}" fill="none"><title>${esc(x.name)} 상단이 지나간 길</title></path>`).join('');
   // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
@@ -607,7 +647,7 @@ function renderMap() {
       <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
       <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${MAP_LABELS.map(([t, x, y, sz, v, sea]) => `<text class="natl ${sea ? 'sea' : ''}" x="${x}" y="${y}" font-size="${sz}" text-anchor="middle">${v ? [...t].map((ch, i) => `<tspan x="${x}" dy="${i ? sz * 1.05 : 0}">${ch}</tspan>`).join('') : t}</text>`).join('')}
-      <circle class="egg-sea" cx="${EG.ISLE.x}" cy="${EG.ISLE.y}" r="18" fill="transparent"/>${routes}${cities}</svg></div></div>
+      <circle class="egg-sea" cx="${EG.ISLE.x}" cy="${EG.ISLE.y}" r="18" fill="transparent"/>${routes}${trailSvg}${cities}</svg></div></div>
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 ${won(E.ferryFee(S))}).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
@@ -1225,7 +1265,7 @@ document.addEventListener('click', async ev => {
     case 'story-done': {
       const r = ST.finish(S); if (!r) break;
       sfx.bigcoin(); coinShower(30); commit();
-      modal(`${sceneHtml(r.C, r.C.outro)}<div class="sc-rw"><b class="gold">+${won(r.gold)}</b>${itemsHtml(r.items)}${r.C.opens ? `<div class="dim2">이제 해 볼 것: ${esc(r.C.opens)}</div>` : ''}</div>`, [{ label: '다음 장으로', cls: 'pri', value: true }]).then(() => render());
+      modal(`${sceneHtml(r.C, r.C.outro)}<div class="sc-rw"><b class="gold">+${won(r.gold)}</b>${itemsHtml(r.items)}${unlockedHtml(S.story.done)}${r.C.opens ? `<div class="dim2">이제 해 볼 것: ${esc(r.C.opens)}</div>` : ''}</div>`, [{ label: '다음 장으로', cls: 'pri', value: true }]).then(() => render());
       break; }
     case 'tut-show': { const t = E.TUTORIAL[S.player.tutorial]; if (!t?.go) break; sfx.tap(); setTab(t.go[0], t.go[1]); render(); guideHl(t.go[2], true); break; }
     case 'tut-end': S.player.tutorial = E.TUTORIAL.length; sfx.tap(); commit(); render(); toast('허 행수: "그럼 이제 혼자 해 보게."'); break;

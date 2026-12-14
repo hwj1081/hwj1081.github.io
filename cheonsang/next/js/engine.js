@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
+export const HOOK = { loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -60,7 +60,7 @@ function targetStock(c, g) {
 
 export function newGame({ name, nation, gender, job, perk }) {
   const s = {
-    v: 1, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
+    v: 1, era: ERA, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
     player: {
       name, nation, gender, job, perk, gold: 3000, city: START_CITY[nation], cargo: {}, cartLv: 0, travel: null,
       merit: { joseon: 0, ming: 0, japan: 0 }, standing: { joseon: 0, ming: 0, japan: 0 },
@@ -276,7 +276,7 @@ export function charmStats(it) {
 export function toBag(s, item) {
   if (!item) return true;
   if (s.player.bag.length >= BAG_MAX) return false;
-  s.player.bag.push(item); return true;
+  s.player.bag.push(item); HOOK.loot(s, item); return true;
 }
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
@@ -869,6 +869,7 @@ export function travelDay(s) {
   }
   if (t.left <= 0) {
     s.player.city = t.to; s.player.travel = null;
+    if (t.from && t.from !== t.to) s.trail = [{ a: t.from, b: t.to, t: Date.now() }, ...(s.trail || [])].filter(x => Date.now() - x.t < 2 * 86400e3).slice(0, 12);   // 친구 흔적: 최근 이틀 지나간 길
     arrivePrices(s, t.to);
     tutorialEvent(s, 'arrive');
     s.player.visited[t.to] = true;
@@ -1414,7 +1415,22 @@ export function checkNow(s) { checkAchievements(s); }
 // ---------- 저장 ----------
 export { save, wipe } from './storage.js';
 import { localLoad } from './storage.js';
-export const load = () => migrate(localLoad());
+import { ERA, TEST } from './env.js';
+// 새 시대: 시대 번호가 다른 저장은 이어 하지 않고 「지난 기록」으로만 남겨 새 시대 안내에 보여 준다
+// (시험판의 저장 키는 시험판 것뿐이므로 번호가 없으면 이번 시대로 본다)
+export const isCurrentEra = s => !!s && (s.era ?? (TEST ? ERA : 1)) === ERA;
+let legacySave = null;
+export function noteLegacy(s) {
+  if (!s?.player || isCurrentEra(s)) return;
+  const lv = Math.max(1, ...(s.units || []).map(u => u.lv || 1));
+  const cur = legacySave;
+  if (!cur || (s.savedAt || 0) > (cur.savedAt || 0)) legacySave = { name: s.player.name, lv: Math.round(lv), gold: Math.round(s.player.gold || 0), units: (s.units || []).length, savedAt: s.savedAt || 0 };
+}
+export function legacy() {
+  if (TEST && !legacySave) { try { const raw = typeof localStorage !== 'undefined' ? localStorage['cheonsang.save.v1'] : null; if (raw) noteLegacy({ era: 1, ...JSON.parse(raw) }); } catch (e) { /* */ } }   // 시험판: 지금 게임의 저장을 지난 기록으로 본다
+  return legacySave;
+}
+export const load = () => { const s = localLoad(); if (s && !isCurrentEra(s)) { noteLegacy(s); return null; } return migrate(s); };
 export function exportCode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
 export function importCode(code) {
   const s = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));

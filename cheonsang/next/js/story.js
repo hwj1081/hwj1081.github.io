@@ -34,7 +34,7 @@ export const CHAPTERS = [
       G('賣', '이문 남기고 팔기', 1, s => ev(s, 'profit'), ['market', 'market', '[data-act=sell-all]'], 1),
       G('人', '주점에서 용병 고용하기', 1, s => ev(s, 'hire'), ['market', 'tavern', '[data-act=hire]'], 1),
     ],
-    reward: { gold: 1000, box: 1 }, opens: '사냥터와 주점 의뢰',
+    reward: { gold: 1000, box: 1 }, opens: '',
     outro: ['좋아, 이제 장사꾼 꼴이 나는군.', '길에는 도적과 요괴가 있다네. 다음은 칼을 쓸 줄 알아야 해.'] },
   { no: '二', title: '길 위의 칼', who: '허 행수',
     intro: ['장삿길은 곧 싸움길이지.', '사냥터에서 일행을 단련하고, 주점 의뢰로 이름을 알리게.'],
@@ -44,7 +44,7 @@ export const CHAPTERS = [
       G('文', '주점 의뢰 1건 마치기', 1, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
       visitG(4), assetsG(8000),
     ],
-    reward: { gold: 2000, box: 1 }, opens: '대장간 제작·강화, 상단 등급',
+    reward: { gold: 2000, box: 1 }, opens: '',
     outro: ['칼끝이 제법 매서워졌군.', '산마다 주인이 있다네. 이제 그놈들을 잡을 차례야.'] },
   { no: '三', title: '산의 주인', who: '사냥꾼 막손',
     intro: ['허 행수가 보낸 상인이오? 저 산 꼭대기엔 진짜 주인이 산다오.', '사냥터를 끝까지 깨면 보스가 나오지. 일행을 셋은 채워 가시오.'],
@@ -55,7 +55,7 @@ export const CHAPTERS = [
       G('文', '의뢰 3건 마치기', 3, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
       assetsG(15000),
     ],
-    reward: { gold: 3000, box: 2 }, opens: '전설 시험 전투',
+    reward: { gold: 3000, box: 2 }, opens: '',
     outro: ['허허, 보스를 잡다니! 소문이 장터마다 퍼지겠소.', '이름이 나면 관청에서도 찾는 법이지.'] },
   { no: '四', title: '객주의 깃발', who: '허 행수',
     intro: ['관청이 자네 이름을 알기 시작했어.', '나라 일을 도우면 관직을 주고, 관직이 있으면 세금이 깎이지.', '용병도 더 모으게. 상단은 사람이 재산이야.'],
@@ -65,7 +65,7 @@ export const CHAPTERS = [
       G('人', '용병 6명 거느리기', 6, s => s.units.length, ['market', 'tavern', '[data-act=hire]']),
       visitG(8), assetsG(30000),
     ],
-    reward: { gold: 5000, box: 2 }, opens: '본거지, 도시 투자',
+    reward: { gold: 5000, box: 2 }, opens: '',
     outro: ['이제 어엿한 객주로군.', '떠돌기만 해서는 큰 상단이 못 되네. 뿌리를 내리게.'] },
   { no: '五', title: '내 땅, 내 집', who: '허 행수',
     intro: ['본거지를 세우면 객사·상회·훈련장을 올릴 수 있지.', '도시에 돈을 넣으면, 자네가 쉬는 동안에도 돈이 돈다네.'],
@@ -76,7 +76,7 @@ export const CHAPTERS = [
       bossG(3),
       G('名', `상단 등급 「${GR.GRADES[3].name}」`, 3, s => GR.gradeOf(s).g, ['office', 'fame', '.card.grade']),
     ],
-    reward: { gold: 10000, box: 2 }, opens: '시련의 탑, 무역선',
+    reward: { gold: 10000, box: 2 }, opens: '',
     outro: ['집이 생기니 사람이 모이는군.', '헌데 요즘 국경이 시끄럽네. 전쟁은 장사꾼에게 위기이자 기회지.'] },
   { no: '六', title: '칼바람', who: '도원수 권 대감',
     intro: ['그대가 소문난 상단주인가. 나라에 일이 났소.', '무기와 화약을 실어 오고, 용병을 이끌고 싸움에 나서 주시오.', '공을 세우면 높은 관직으로 갚으리다.'],
@@ -86,7 +86,7 @@ export const CHAPTERS = [
       G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, ['office', 'office', '[data-act=mission]']),
       visitG(12), assetsG(100000),
     ],
-    reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의, 이번 주 원정',
+    reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의',
     outro: ['그대 덕에 성을 지켰소. 이 은혜 잊지 않으리다.', '(허 행수) 이제 바다 건너까지 이름을 떨칠 때로군.'] },
   { no: '七', title: '바다 너머', who: '허 행수',
     intro: ['남쪽 바다엔 처음 보는 요괴와 보물이 가득하다네.', '전설 요괴를 거느리고, 시련의 탑을 오르게. 천하가 자네를 볼 걸세.'],
@@ -123,6 +123,19 @@ export function ensure(s) {
   }
   return s.story;
 }
+
+// 새 시대 · 기능 차례 열기: 마친 장 수(done)에 따라 연다. 핵심은 첫 주 안에 다 열린다
+// (1장 마침 ≈ 첫날, 2장 Lv8 ≈ 1~2일, 3장 Lv20 ≈ 6일)
+export const UNLOCK = { smith: 1, train: 1, challenge: 2, house: 2, order: 2, together: 3 };
+export const UNLOCK_NAME = {
+  smith: '대장간 — 장비 만들기·강화', train: '훈련소 — 대기 용병 맡기기',
+  challenge: '도전 — 시련의 탑·전설 시험', house: '상관 — 본거지·도시 투자·도시 깃발', order: '구매 의뢰',
+  together: '함께 — 이번 주 원정·함께 싸우기·대전',
+};
+export const isOpen = (s, k) => (ensure(s).done || 0) >= (UNLOCK[k] || 0);
+export const openedAt = done => Object.keys(UNLOCK).filter(k => UNLOCK[k] === done);
+// 잠긴 기능: 몇 장을 마쳐야 열리는지
+export const lockText = k => `이야기 ${UNLOCK[k]}장 「${CHAPTERS[UNLOCK[k] - 1]?.title || ''}」까지 마치면 열린다`;
 
 export function chapter(s) {
   const st = ensure(s);

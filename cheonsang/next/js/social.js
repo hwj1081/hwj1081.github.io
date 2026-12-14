@@ -133,7 +133,7 @@ export const dot = uid => isOnline(uid) ? '<b class="ondot" title="접속 중">�
 function line(m) {
   const mine = m.u === K?.uid;
   if (m.k === 'news') return `<div class="cm news"><small>${hhmm(m.t)}</small> <span class="nw">소식</span> <b>${esc(m.n)}</b> ${esc(m.x)}</div>`;
-  const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c)}<b>${esc(m.n)}</b></button>`;
+  const who = `<button class="cmn" data-act="so-dm" data-uid="${esc(m.u)}" data-n="${esc(m.n)}" ${mine ? 'disabled' : ''}>${K.crestHtml(m.c, false, m.u)}<b>${esc(m.n)}</b></button>`;
   if (m.k === 'sig') return `<div class="cm sig ${mine ? 'me' : ''}"><small>${hhmm(m.t)}</small> ${who} <span class="sg">${esc(m.i || '')}</span> ${esc(m.x)}${K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}">✕</button>` : ''}</div>`;
   if (m.k === 'dm') return `<div class="cm dm"><small>${hhmm(m.t)}</small> <span class="nw">귓속말</span> ${m.to ? `→ <b>${esc(m.to)}</b>` : who} ${esc(m.x)}</div>`;
   const del = K.isAdmin?.() && m.id ? ` <button class="cmdel" data-act="on-adm-chatdel" data-id="${esc(m.id)}" title="지우기">✕</button>` : '';
@@ -158,7 +158,7 @@ export function chatHtml() {
   const on = onlineList(), refocus = document.activeElement?.id === 'chatin';   // 다시 그려도 쓰던 자리에 그대로
   setTimeout(() => { const el = $('#chatlog'); if (el) { drawLog(); el.scrollTop = el.scrollHeight; } if (refocus) { const i = $('#chatin'); i?.focus(); } }, 0);
   return `<div class="sec">지금 접속 <span id="onlinen">${on.length}</span>명</div>
-    <div class="onrow">${on.map(o => `<button class="onp" data-act="so-dm" data-uid="${esc(o.uid)}" data-n="${esc(o.n)}" ${o.uid === K.uid ? 'disabled' : ''}>${K.crestHtml(o.c)}<b>${esc(o.n)}</b><small>Lv${o.lv || '?'}</small></button>`).join('') || '<span class="dim2">아무도 없다</span>'}</div>
+    <div class="onrow">${on.map(o => `<button class="onp" data-act="so-dm" data-uid="${esc(o.uid)}" data-n="${esc(o.n)}" ${o.uid === K.uid ? 'disabled' : ''}>${K.crestHtml(o.c, false, o.uid)}<b>${esc(o.n)}</b><small>Lv${o.lv || '?'}</small></button>`).join('') || '<span class="dim2">아무도 없다</span>'}</div>
     <div class="sec">세상 대화</div>
     <div class="card chat"><div id="chatlog" class="chatlog"></div>
       <div class="sigs">${SIGNALS.map(([ic, t], i) => `<button class="sm" data-act="so-sig" data-i="${i}" title="${esc(t)}"><b>${ic}</b>${esc(t.split(/[!,]/)[0])}</button>`).join('')}</div>
