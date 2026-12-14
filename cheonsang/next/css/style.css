@@ -1579,3 +1579,16 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .legbtn.myth { border-color: #ff8a5c; }
 .gainfx.r5 { --gfc: #ff6b6b; }
 @media (prefers-reduced-motion: reduce) { .ucard.r5::before { animation: none; } }
+/* 본거지 꾸미기 */
+.decos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+.decos.view { grid-template-columns: repeat(4, 1fr); }
+.deco { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 8px; opacity: .55; }
+.deco.on { opacity: 1; }
+.deco .di { grid-row: span 2; font-size: 22px; width: 30px; text-align: center; }
+.deco button, .deco .gold { grid-column: 1 / -1; margin-top: 4px; }
+.decos.view .deco { grid-template-columns: 1fr; text-align: center; }
+.decos.view .deco .di { grid-row: auto; width: auto; }
+.deco.l1 .di { color: #6b5a44; }
+.deco.l2 .di { color: #2f6f73; }
+.deco.l3 .di { color: #b8862b; text-shadow: 0 0 6px rgba(212,165,60,.6); }
+.deco.l3 { border-color: #c9a24a; }

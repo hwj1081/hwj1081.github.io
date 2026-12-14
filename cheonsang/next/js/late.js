@@ -181,6 +181,31 @@ export function upgradeBuilding(s, k) {
 }
 export const atBase = s => s.base && s.player.city === s.base.city;
 
+// 본거지 꾸미기: 힘에는 영향이 없는 장식. 동료 화면에 보인다 (돈 쓸 곳)
+export const DECO = {
+  cost: [null, 50000, 250000, 1000000],
+  list: {
+    lamp:   { name: '석등', icon: '燈' }, garden: { name: '정원', icon: '園' },
+    screen: { name: '병풍', icon: '屛' }, sign:   { name: '현판', icon: '扁' },
+    pole:   { name: '깃대', icon: '旗' }, pond:   { name: '연못', icon: '池' },
+    pavil:  { name: '정자', icon: '亭' }, bell:   { name: '풍경', icon: '鈴' },
+  },
+  lvName: ['', '소박한', '번듯한', '화려한'],
+};
+export const decoLv = (s, k) => s.base?.deco?.[k] || 0;
+export const decoScore = s => Object.values(s.base?.deco || {}).reduce((a, b) => a + b, 0);
+export function buyDeco(s, k) {
+  if (!s.base) return '먼저 본거지를 지어야 합니다';
+  if (!DECO.list[k]) return '없는 장식입니다';
+  if (s.player.city !== s.base.city) return '본거지 도시에서만 꾸밀 수 있습니다';
+  const lv = decoLv(s, k), cost = DECO.cost[lv + 1];
+  if (!cost) return '더 꾸밀 수 없습니다';
+  if (s.player.gold < cost) return '돈이 모자랍니다';
+  s.player.gold -= cost; (s.base.deco ||= {})[k] = lv + 1;
+  E.log(s, `본거지에 ${DECO.lvName[lv + 1]} ${DECO.list[k].name}을(를) 들였다.`);
+  return null;
+}
+
 // ======================= 무역선 =======================
 // 뱃길 전용 큰 짐칸: 바닷가 도시에 있거나 바다 위일 때만 수레에 더해진다. 짐이 수레보다 많으면 육로로는 못 간다
 export const SHIPS = [null,

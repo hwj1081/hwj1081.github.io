@@ -114,8 +114,14 @@ function baseSection(s, here) {
     return `<div class="bld"><div><b>${b.name}</b> <span class="dim2">${lv}/3단계</span><div class="stat">${lv ? esc(b.desc(lv)) : '아직 없음'}</div>${cost ? `<div class="dim2">다음: ${esc(b.desc(lv + 1))}</div>` : ''}</div>
       ${cost ? `<button class="sm ${at && !noDock ? 'pri' : ''}" data-act="bld" data-k="${k}" ${at && !noDock ? '' : 'disabled'}>${noDock ? '바닷가 아님' : won(cost)}</button>` : '<span class="gold">완성</span>'}</div>`;
   }).join('');
+  const deco = Object.entries(L.DECO.list).map(([k, d]) => {
+    const lv = L.decoLv(s, k), cost = L.DECO.cost[lv + 1];
+    return `<div class="deco ${lv ? 'on l' + lv : ''}"><span class="di">${d.icon}</span><b>${d.name}</b><span class="dim2">${lv ? L.DECO.lvName[lv] : '없음'}</span>
+      ${cost ? `<button class="sm ${at ? 'pri' : ''}" data-act="deco" data-k="${k}" ${at ? '' : 'disabled'}>${won(cost)}</button>` : '<span class="gold">완성</span>'}</div>`;
+  }).join('');
+  const decoCard = `<div class="sec">본거지 꾸미기 · 점수 ${L.decoScore(s)}</div><div class="card"><div class="dim2">힘에는 영향이 없다. 동료가 내 상단을 보면 보인다.</div><div class="decos">${deco}</div></div>`;
   return `<div class="sec">상단 본거지 · ${esc(CITIES[B.city].name)}</div><div class="card">${rows}
-    ${at ? '<div class="dim2" style="margin-top:6px">본거지 도시에서만 건물을 올린다.</div>' : `<button style="width:100%;margin-top:8px" data-act="base-build">본거지를 ${esc(CITIES[here].name)}${QJ(CITIES[here].name)} 옮기기 ${won(L.BASE.move)}</button><div class="dim2">건물은 그대로 옮겨 간다. 조선소는 바닷가 도시에서만 쓸모가 있다.</div>`}</div>`;
+    ${at ? '<div class="dim2" style="margin-top:6px">본거지 도시에서만 건물을 올린다.</div>' : `<button style="width:100%;margin-top:8px" data-act="base-build">본거지를 ${esc(CITIES[here].name)}${QJ(CITIES[here].name)} 옮기기 ${won(L.BASE.move)}</button><div class="dim2">건물은 그대로 옮겨 간다. 조선소는 바닷가 도시에서만 쓸모가 있다.</div>`}</div>${decoCard}`;
 }
 const QJ = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 && c % 28 && c % 28 !== 8) ? '으로' : '로'; };
 
@@ -248,6 +254,7 @@ export async function handle(a, el) {
       }
       return true;
     }
+    case 'deco': { const k = el.dataset.k; if (fail(L.buyDeco(s, k))) return true; sfx.bigcoin(); toast(`${L.DECO.lvName[L.decoLv(s, k)]} ${L.DECO.list[k].name}`); H.render(); return true; }
     case 'bld': { const k = el.dataset.k; if (fail(L.upgradeBuilding(s, k))) return true; sfx.bigcoin(); toast(`${L.BASE.b[k].name} ${L.bLv(s, k)}단계`); H.render(); return true; }
     case 'ship': { if (fail(L.buyShip(s))) return true; sfx.bigcoin(); coinShower(16); bigText('진수', L.SHIPS[s.player.ship].name); H.render(); return true; }
     case 'invest': { if (fail(L.invest(s, s.player.city, +el.dataset.n))) return true; sfx.coin(); H.render(); return true; }

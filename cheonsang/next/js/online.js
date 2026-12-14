@@ -11,7 +11,7 @@ import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
 import * as SG from './siege.js';
-import { giveMythGear } from './late.js';
+import { giveMythGear, DECO } from './late.js';
 
 const CFG = {
   apiKey: 'AIzaSyCauaVgX4eUhSQjXCPDj495IAr3PQy8jvk',
@@ -284,10 +284,17 @@ async function pushProfile(s) {
 }
 
 // 동료에게 보이는 내 정보 (저장 전체가 아니라 요약만)
+// 동료 본거지 미리보기: 들인 장식을 단계별 색으로 늘어놓는다
+function baseView(b) {
+  const d = Object.entries(b?.deco || {}).filter(([k, v]) => v && DECO.list[k]);
+  if (!d.length) return '';
+  const sc = d.reduce((a, [, v]) => a + v, 0);
+  return `<div class="decos view">${d.map(([k, v]) => `<div class="deco on l${v}" title="${DECO.lvName[v]} ${DECO.list[k].name}"><span class="di">${DECO.list[k].icon}</span><b>${DECO.list[k].name}</b><span class="dim2">${DECO.lvName[v]}</span></div>`).join('')}</div><div class="dim2">꾸미기 점수 ${sc}</div>`;
+}
 function profileOf(s) {
   const P = s.player;
   const party = E.partyUnits(s).map(u => ({ tid: u.tid, tier: E.unitTier(u), lv: Math.round(u.lv), name: E.unitName(s, u) }));
-  const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0) } : null;
+  const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0), deco: { ...(s.base.deco || {}) } } : null;
   return {
     uid: user.uid, name: P.name, acct: user.displayName || '', crest: crestOf(s), nation: P.nation, gender: P.gender, job: P.job,
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
@@ -1317,7 +1324,14 @@ export async function refresh(render = true) {
         const main = ctx.getS() || E.load();
         if (main?.owner === user.uid) { await pushProfile(main); members = await read(); }
       }
-      { const me = members.find(m => m.uid === user.uid); if (me?.mk) myFlow = { f: { ...(me.mk.f || {}), ...pendingFlow(myFlow.f, me.mk.f) }, feed: me.mk.feed || myFlow.feed }; }
+      { // 내 흐름: 서버(동료 요약)·저장(아직 못 올린 것)·메모리 중 더 새것을 합친다
+        const me = members.find(m => m.uid === user.uid), sv = me?.mk || { f: {}, feed: [] }, cur = ctx.getS() || E.load(), loc = cur?.owner === user.uid ? cur.mkf : null;
+        const lf = { ...(loc?.f || {}), ...pendingFlow(myFlow.f, loc?.f) }, ft = x => x?.[0]?.t || 0;
+        const feeds = [sv.feed, loc?.feed, myFlow.feed].filter(Boolean).sort((a, b) => ft(b) - ft(a));
+        const late = pendingFlow(lf, sv.f);
+        myFlow = { f: { ...(sv.f || {}), ...late }, feed: feeds[0] || [] };
+        if (Object.keys(late).length && cur?.owner === user.uid) pushProfile(cur).catch(() => {});   // 지난번에 못 올린 거래를 바로 알린다
+      }
       startMkTimer(read);
       const gs = TEST ? null : await fb.getDocs(fb.query(fb.collection(db, 'guilds', WORLD, 'gifts'), fb.where('to', '==', user.uid)));
       gifts = gs ? gs.docs.map(d => ({ id: d.id, ...d.data() })).filter(g => g.era === ERA).sort((a, b) => a.at - b.at) : [];
@@ -1605,6 +1619,7 @@ E.HOOK.trade = (s, c, g, q) => {
   if (Math.abs(q) >= 30) {
     myFlow.feed = [{ t: Date.now(), text: `${s.player.name}: ${CITIES[c].name}에서 ${GOODS[g].name} ${Math.abs(q)}개 ${q > 0 ? '팔았다' : '샀다'}` }, ...(myFlow.feed || [])].slice(0, 8);
   }
+  s.mkf = { f: { ...myFlow.f }, feed: [...(myFlow.feed || [])] };   // 올리기 전에 창을 닫아도 다음에 이어 올린다
 };
 // 도시 깃발: 그 도시 투자 1위 (같으면 먼저 채운 사람). 나는 지금 기록으로 센다
 export function flagOf(c, S = ctx.getS()) {
@@ -2072,7 +2087,7 @@ export function view(uid) {
     <div class="card" style="display:grid;gap:4px">
       <div>재산 <b>${won(m.worth)}</b> (현금 ${won(m.gold)})</div>
       <div>용병 ${m.units}명 · 최고 Lv${m.top} · 다녀간 도시 ${m.visited}곳 · 업적 ${m.ach}개</div>
-      <div>본거지 ${m.base ? `${esc(CITIES[m.base.city]?.name || '')} (시설 합계 Lv${m.base.lv})` : '없음'}</div>
+      <div>본거지 ${m.base ? `${esc(CITIES[m.base.city]?.name || '')} (시설 합계 Lv${m.base.lv})` : '없음'}</div>${baseView(m.base)}
     </div>
     <div class="sec">출전 파티</div><div class="cxrow">${party || '<span class="dim2">없음</span>'}</div>`;
   const lend = m.lend ? `<div class="sec">빌려주는 용병</div><div class="card">${esc(m.lend.name)} Lv${Math.round(m.lend.lv)}</div>` : '';

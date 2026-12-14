@@ -60,11 +60,13 @@ export function craftCost(g, slot) {
   if (slot !== 'h') return { cost: T.cost, mats: { ...T.mats } };
   return { cost: Math.round(T.cost * HELM_K / 10) * 10, mats: Object.fromEntries(Object.entries(T.mats).map(([m, n]) => [m, Math.max(1, Math.round(n * HELM_K))])) };
 }
+// 새 시대 돈 속도: 높은 레벨 장비일수록 만들기·강화 값이 오른다 (Lv20까지 1배, Lv80 3.7배, Lv120 5.5배, Lv200 9.2배)
+export const ilvK = ilv => 1 + Math.max(0, (ilv || 1) - 20) / 22;
 export function craftInfo(u, slot, g) {
   if (slot === 'r') return null;
   if (g == null) { const cur = gradeOf(u.eq?.[slot]); g = Math.min(4, Math.max(1, cur + 1)); }
   const c = craftCost(g, slot);
-  return c ? { g, tier: g, name: GRADES[g].name, ilv: u.lv, ...c } : null;
+  return c ? { g, tier: g, name: GRADES[g].name, ilv: u.lv, ...c, cost: Math.round(c.cost * ilvK(u.lv) / 10) * 10 } : null;
 }
 export function craftItem(u, slot, g, set) {
   const T = UNITS[u.tid];
@@ -92,7 +94,7 @@ export function enhanceInfo(u, slot) {
   }
   if (!it || it.plus >= EQUIP.maxPlus) return null;
   const g = Math.max(1, gradeOf(it)), k = slot === 'h' ? HELM_K : 1;
-  return { cost: Math.round(EQUIP.enhanceCost(g, it.plus) * k / 10) * 10, mat: enhMat(it), next: it.plus + 1 };
+  return { cost: Math.round(EQUIP.enhanceCost(g, it.plus) * k * ilvK(it.ilv) / 10) * 10, mat: enhMat(it), next: it.plus + 1 };
 }
 export function enhance(s, uid, slot) {
   const u = unitById(s, uid), info = u && enhanceInfo(u, slot);
