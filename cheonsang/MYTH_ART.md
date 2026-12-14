@@ -1,7 +1,7 @@
 # 천상 — 신화 그림 요청서 (새 시대)
 
 `node tools/myth_art.mjs`가 assets/portraits를 보고 만든 목록이다. **여기 '그려야 할 그림'에 있는 것만 그린다.** 손으로 고치지 말고, 그림을 넣은 뒤 다시 돌린다.
-**남은 그림 47장 / 전체 47장** (일반 병종 41장 + 주인공 6장)
+**남은 그림 6장 / 전체 47장** (일반 병종 41장 + 주인공 6장)
 
 그림이 오기 전에는 게임이 **전설 그림 + 금빛 테두리·빛 효과**로 대신 보여 준다. 그림 파일이 들어오면 곧바로 신화 용병에게 쓰인다 (`art.js`의 `_myth`).
 
@@ -31,101 +31,19 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 
 그림 파일을 Claude에게 올리면 `python3 tools/add_art.py <파일> <파일 이름>`으로 넣고, `node tools/myth_art.mjs`를 다시 돌려 이 목록을 줄인다.
 
-## 그려야 할 그림 (47장)
+## 그려야 할 그림 (6장)
 
 | # | 무리 | 용병 | 표식 | 새로 그릴 파일 이름 | 참조 그림 (이미 있음, 얼굴 참고용) |
 |---|---|---|---|---|---|
-| 1 | 조선 | 조선 궁수 · 이순신 (병종) | 弓 | `joseon_archer_myth` | `yi_sunsin` |
-| 2 | 조선 | 조선 승병 · 사명대사 (병종) | 僧 | `joseon_monk_myth` | `joseon_monk_legend` |
-| 3 | 명 | 명 창병 · 이여송 (병종) | 槍 | `ming_spearman_myth` | `ming_spearman_legend` |
-| 4 | 명 | 명 등패수 · 척계광 (병종) | 盾 | `ming_shield_myth` | `ming_shield_legend` |
-| 5 | 명 | 명 도사 · 이시진 (병종) | 道 | `ming_taoist_myth` | `ming_taoist_legend` |
-| 6 | 일본 | 일본 철포병 · 사이카 마고이치 (병종) | 銃 | `japan_gunner_myth` | `japan_gunner_legend` |
-| 7 | 일본 | 일본 무사 · 미야모토 무사시 (병종) | 劍 | `japan_samurai_myth` | `japan_samurai_legend` |
-| 8 | 여진 | 여진 도끼병 · 에이두 (병종) | 斧 | `jurchen_axe_myth` | `jurchen_axe_legend` |
-| 9 | 류큐 | 류큐 봉술가 · 자나 우에카타 (병종) | 棒 | `ryukyu_staff_myth` | `ryukyu_staff_legend` |
-| 10 | 루손 | 남만 화승총병 · 라자 술레이만 (병종) | 南 | `namman_gunner_myth` | `namman_gunner_legend` |
-| 11 | 조선 | 조선 보병 · 권율 (병종) | 兵 | `joseon_infantry_myth` | `joseon_infantry_legend` |
-| 12 | 조선 | 조선 의병 · 곽재우 (병종) | 義 | `joseon_militia_myth` | `joseon_militia_legend` |
-| 13 | 명 | 명 수군 창병 · 등자룡 (병종) | 水 | `ming_marine_myth` | `ming_marine_legend` |
-| 14 | 조선 | 조선 기병 · 정기룡 (병종) | 馬 | `joseon_cavalry_myth` | `joseon_cavalry_legend` |
-| 15 | 조선 | 조선 화포수 · 김시민 (병종) | 火 | `joseon_cannon_myth` | `joseon_cannon_legend` |
-| 16 | 명 | 명 철기 · 유정 (병종) | 鐵 | `ming_cavalry_myth` | `ming_cavalry_legend` |
-| 17 | 명 | 명 수군 포수 · 진린 (병종) | 船 | `ming_navy_myth` | `ming_navy_legend` |
-| 18 | 일본 | 일본 창병 · 혼다 다다카쓰 (병종) | 鑓 | `japan_spear_myth` | `japan_spear_legend` |
-| 19 | 일본 | 일본 닌자 · 핫토리 한조 (병종) | 忍 | `japan_ninja_myth` | `japan_ninja_legend` |
-| 20 | 일본 | 일본 기마무사 · 사나다 유키무라 (병종) | 騎 | `japan_cavalry_myth` | `japan_cavalry_legend` |
-| 21 | 대월 | 대월 쇠뇌수 · 응우옌 호앙 (병종) | 弩 | `daiviet_crossbow_myth` | `daiviet_crossbow_legend` |
-| 22 | 시암 | 시암 코끼리병 · 나레쑤언 (병종) | 象 | `siam_elephant_myth` | `siam_elephant_legend` |
-| 23 | 포르투갈 | 포르투갈 미늘창병 · 페르낭 멘데스 핀투 (병종) | 戟 | `portugal_halberd_myth` | `portugal_halberd_legend` |
-| 24 | 반텐 | 반텐 창병 · 하사누딘 (병종) | 槍 | `banten_pikeman_myth` | `banten_pikeman_legend` |
-| 25 | 루손 | 루손 칼잡이 · 라푸라푸 (병종) | 刃 | `luzon_kris_myth` | `luzon_kris_legend` |
-| 26 | 여진 | 여진 기마궁수 · 누르하치 (병종) | 騎 | `jurchen_rider_myth` | `jurchen_rider_legend` |
-| 27 | 조선 | 조선 참모 · 류성룡 (병종) | 策 | `joseon_strategist_myth` | `joseon_strategist_legend` |
-| 28 | 명 | 명 모사 · 서광계 (병종) | 謀 | `ming_strategist_myth` | `ming_strategist_legend` |
-| 29 | 일본 | 일본 죽속병 · 도리이 모토타다 (병종) | 竹 | `japan_shield_myth` | `japan_shield_legend` |
-| 30 | 일본 | 일본 야마부시 · 마나세 도산 (병종) | 山 | `japan_yamabushi_myth` | `japan_yamabushi_legend` |
-| 31 | 여진 | 여진 철갑기병 · 피옹돈 (병종) | 甲 | `jurchen_ironclad_myth` | `jurchen_ironclad_legend` |
-| 32 | 류큐 | 류큐 노로 · 기코에오오기미 (병종) | 祝 | `ryukyu_noro_myth` | `ryukyu_noro_legend` |
-| 33 | 루손 | 루손 바바이란 · 라칸둘라 (병종) | 巫 | `luzon_babaylan_myth` | `luzon_babaylan_legend` |
-| 34 | 대월 | 대월 수군 · 막당중 (병종) | 舟 | `daiviet_marine_myth` | `daiviet_marine_legend` |
-| 35 | 대월 | 대월 약사 · 뚜에띤 (병종) | 藥 | `daiviet_herbal_myth` | `daiviet_herbal_legend` |
-| 36 | 시암 | 시암 쌍검사 · 쑤리요타이 (병종) | 劍 | `siam_krabi_myth` | `siam_krabi_legend` |
-| 37 | 시암 | 시암 점성가 · 프라 호라티보디 (병종) | 星 | `siam_hora_myth` | `siam_hora_legend` |
-| 38 | 포르투갈 | 포르투갈 머스킷총병 · 아폰수 드 알부케르크 (병종) | 銃 | `portugal_musket_myth` | `portugal_musket_legend` |
-| 39 | 포르투갈 | 포르투갈 수도사 · 프란시스코 하비에르 (병종) | 祈 | `portugal_friar_myth` | `portugal_friar_legend` |
-| 40 | 반텐 | 반텐 취관수 · 마울라나 유숩 (병종) | 吹 | `banten_sumpit_myth` | `banten_sumpit_legend` |
-| 41 | 반텐 | 반텐 두쿤 · 술탄 아궁 티르타야사 (병종) | 呪 | `banten_dukun_myth` | `banten_dukun_legend` |
-| 42 | 주인공 | 주인공 남 · 검객 (주인공) | 商 | `hero_m_sword_myth` | `hero_m_sword_legend` |
-| 43 | 주인공 | 주인공 남 · 궁사 (주인공) | 商 | `hero_m_bow_myth` | `hero_m_bow_legend` |
-| 44 | 주인공 | 주인공 남 · 도사 (주인공) | 商 | `hero_m_taoist_myth` | `hero_m_taoist_legend` |
-| 45 | 주인공 | 주인공 여 · 검객 (주인공) | 商 | `hero_f_sword_myth` | `hero_f_sword_legend` |
-| 46 | 주인공 | 주인공 여 · 궁사 (주인공) | 商 | `hero_f_bow_myth` | `hero_f_bow_legend` |
-| 47 | 주인공 | 주인공 여 · 도사 (주인공) | 商 | `hero_f_taoist_myth` | `hero_f_taoist_legend` |
+| 1 | 주인공 | 주인공 남 · 검객 (주인공) | 商 | `hero_m_sword_myth` | `hero_m_sword_legend` |
+| 2 | 주인공 | 주인공 남 · 궁사 (주인공) | 商 | `hero_m_bow_myth` | `hero_m_bow_legend` |
+| 3 | 주인공 | 주인공 남 · 도사 (주인공) | 商 | `hero_m_taoist_myth` | `hero_m_taoist_legend` |
+| 4 | 주인공 | 주인공 여 · 검객 (주인공) | 商 | `hero_f_sword_myth` | `hero_f_sword_legend` |
+| 5 | 주인공 | 주인공 여 · 궁사 (주인공) | 商 | `hero_f_bow_myth` | `hero_f_bow_legend` |
+| 6 | 주인공 | 주인공 여 · 도사 (주인공) | 商 | `hero_f_taoist_myth` | `hero_f_taoist_legend` |
 
 ## 그림 설명 (영문 프롬프트)
 
-- `joseon_archer_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 이순신 (legendary form of the joseon archer), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `joseon_monk_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 사명대사 (legendary form of the joseon monk), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_spearman_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 이여송 (legendary form of the ming spearman), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_shield_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 척계광 (legendary form of the ming shield), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_taoist_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 이시진 (legendary form of the ming taoist), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_gunner_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 사이카 마고이치 (legendary form of the japan gunner), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_samurai_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 미야모토 무사시 (legendary form of the japan samurai), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `jurchen_axe_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 에이두 (legendary form of the jurchen axe), Jurchen steppe, fur and bronze scale, wolf and eagle motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ryukyu_staff_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 자나 우에카타 (legendary form of the ryukyu staff), Ryukyu kingdom, coral red and sea blue, shisa lion motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `namman_gunner_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 라자 술레이만 (legendary form of the namman gunner), Luzon islands, woven gold and red, sun and sea-serpent motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `joseon_infantry_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 권율 (legendary form of the joseon infantry), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `joseon_militia_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 곽재우 (legendary form of the joseon militia), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_marine_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 등자룡 (legendary form of the ming marine), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `joseon_cavalry_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 정기룡 (legendary form of the joseon cavalry), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `joseon_cannon_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 김시민 (legendary form of the joseon cannon), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_cavalry_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 유정 (legendary form of the ming cavalry), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_navy_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 진린 (legendary form of the ming navy), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_spear_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 혼다 다다카쓰 (legendary form of the japan spear), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_ninja_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 핫토리 한조 (legendary form of the japan ninja), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_cavalry_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 사나다 유키무라 (legendary form of the japan cavalry), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `daiviet_crossbow_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 응우옌 호앙 (legendary form of the daiviet crossbow), Đại Việt, lacquered bronze and jade, Lạc bird and dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `siam_elephant_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 나레쑤언 (legendary form of the siam elephant), Ayutthaya Siam, gilded pagoda gold and deep green, naga serpent motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `portugal_halberd_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 페르낭 멘데스 핀투 (legendary form of the portugal halberd), Portuguese, burnished steel and crimson velvet, compass rose and cross motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `banten_pikeman_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 하사누딘 (legendary form of the banten pikeman), Banten sultanate, batik indigo and gold, garuda and kris motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `luzon_kris_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 라푸라푸 (legendary form of the luzon kris), Luzon islands, woven gold and red, sun and sea-serpent motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `jurchen_rider_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 누르하치 (legendary form of the jurchen rider), Jurchen steppe, fur and bronze scale, wolf and eagle motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `joseon_strategist_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 류성룡 (legendary form of the joseon strategist), Joseon Korea, white and indigo silk, phoenix and crane motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ming_strategist_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 서광계 (legendary form of the ming strategist), Ming China, crimson and gold brocade, coiling dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_shield_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 도리이 모토타다 (legendary form of the japan shield), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `japan_yamabushi_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 마나세 도산 (legendary form of the japan yamabushi), Sengoku Japan, black lacquer and vermilion, rising wave and flame motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `jurchen_ironclad_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 피옹돈 (legendary form of the jurchen ironclad), Jurchen steppe, fur and bronze scale, wolf and eagle motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `ryukyu_noro_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 기코에오오기미 (legendary form of the ryukyu noro), Ryukyu kingdom, coral red and sea blue, shisa lion motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `luzon_babaylan_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 라칸둘라 (legendary form of the luzon babaylan), Luzon islands, woven gold and red, sun and sea-serpent motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `daiviet_marine_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 막당중 (legendary form of the daiviet marine), Đại Việt, lacquered bronze and jade, Lạc bird and dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `daiviet_herbal_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 뚜에띤 (legendary form of the daiviet herbal), Đại Việt, lacquered bronze and jade, Lạc bird and dragon motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `siam_krabi_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 쑤리요타이 (legendary form of the siam krabi), Ayutthaya Siam, gilded pagoda gold and deep green, naga serpent motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `siam_hora_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 프라 호라티보디 (legendary form of the siam hora), Ayutthaya Siam, gilded pagoda gold and deep green, naga serpent motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `portugal_musket_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 아폰수 드 알부케르크 (legendary form of the portugal musket), Portuguese, burnished steel and crimson velvet, compass rose and cross motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `portugal_friar_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 프란시스코 하비에르 (legendary form of the portugal friar), Portuguese, burnished steel and crimson velvet, compass rose and cross motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `banten_sumpit_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 마울라나 유숩 (legendary form of the banten sumpit), Banten sultanate, batik indigo and gold, garuda and kris motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
-- `banten_dukun_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, 술탄 아궁 티르타야사 (legendary form of the banten dukun), Banten sultanate, batik indigo and gold, garuda and kris motifs. MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
 - `hero_m_sword_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, the protagonist man, merchant-swordsman leader of a great trading house, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
 - `hero_m_bow_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, the protagonist man, merchant-archer leader of a great trading house, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
 - `hero_m_taoist_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, the protagonist man, merchant-taoist sage leader of a great trading house, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
@@ -133,6 +51,46 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 - `hero_f_bow_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, the protagonist woman, merchant-archer leader of a great trading house, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
 - `hero_f_taoist_myth`: NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, the protagonist woman, merchant-taoist sage leader of a great trading house, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, MYTHIC ascension: the same person transcended into a living legend, radiant gold-and-crimson aura, ornate ceremonial armour with gold filigree, ink-brush clouds and sparks of light swirling around, calm overwhelming presence
 
-## 이미 있음 — 다시 그리지 말 것 (0장)
+## 이미 있음 — 다시 그리지 말 것 (41장)
 
-없음
+- `joseon_archer_myth`
+- `joseon_monk_myth`
+- `ming_spearman_myth`
+- `ming_shield_myth`
+- `ming_taoist_myth`
+- `japan_gunner_myth`
+- `japan_samurai_myth`
+- `jurchen_axe_myth`
+- `ryukyu_staff_myth`
+- `namman_gunner_myth`
+- `joseon_infantry_myth`
+- `joseon_militia_myth`
+- `ming_marine_myth`
+- `joseon_cavalry_myth`
+- `joseon_cannon_myth`
+- `ming_cavalry_myth`
+- `ming_navy_myth`
+- `japan_spear_myth`
+- `japan_ninja_myth`
+- `japan_cavalry_myth`
+- `daiviet_crossbow_myth`
+- `siam_elephant_myth`
+- `portugal_halberd_myth`
+- `banten_pikeman_myth`
+- `luzon_kris_myth`
+- `jurchen_rider_myth`
+- `joseon_strategist_myth`
+- `ming_strategist_myth`
+- `japan_shield_myth`
+- `japan_yamabushi_myth`
+- `jurchen_ironclad_myth`
+- `ryukyu_noro_myth`
+- `luzon_babaylan_myth`
+- `daiviet_marine_myth`
+- `daiviet_herbal_myth`
+- `siam_krabi_myth`
+- `siam_hora_myth`
+- `portugal_musket_myth`
+- `portugal_friar_myth`
+- `banten_sumpit_myth`
+- `banten_dukun_myth`
