@@ -1,5 +1,6 @@
 // 저장: 브라우저 저장(localStorage)에 더해, Claude 링크로 열었을 때는 개인 클라우드 저장소에도 저장한다.
 // 화면을 벗어날 때(뒤로 가기, 앱 전환, 탭 닫기)도 바로 저장한다.
+import { ERA } from './env.js';
 const KEY = 'cheonsang.save.v1';
 const SEASON_KEY = 'cheonsang.season.v1';   // v0.18까지의 따로 둔 시즌 기록 (v0.19부터 정리만 한다)
 let ref = null;          // 클라우드 문서
@@ -9,6 +10,12 @@ let timer = null;
 let getState = () => null;
 let hook = null;          // 온라인(구글 로그인) 저장에 알리기
 export function setSaveHook(fn) { hook = fn; }
+
+// 새 시대: 이 기기에 남은 지난 시대 저장은 새 게임이 덮기 전에 따로 한 벌 남긴다 (cheonsang.save.era1)
+try {
+  const t = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
+  if (t && !localStorage.getItem('cheonsang.save.era1') && (JSON.parse(t).era ?? 1) < ERA) localStorage.setItem('cheonsang.save.era1', t);
+} catch (e) { /* 저장 불가한 환경 */ }
 
 export function localLoad(key = KEY) {
   try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch (e) { return null; }

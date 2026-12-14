@@ -1,6 +1,6 @@
 // 화면과 조작
 import {
-  FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, MONOPOLY, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST,
+  FACTIONS, CITIES, ROUTES, GOODS, PRICE_MULT, WAR_BOOM, MONOPOLY, UNITS, SKILLS, CLASS, RARITY, PROMOTE, UNSEAL_COST, UNSEAL_SPIRIT,
   HUNTS, HUNT_STAGES, JOBS, PERKS, RIVALS, ACHIEVEMENTS, RANK_MERIT, RANK_REQ, DIFF, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MATS, BONDS, NATION_BOND, WANDERERS, EX_TIDS,
   ENEMIES, FOE_FAMS, AB_NAMES, MAP_BOX, MAP_LABELS, perkText, perkValue,
 } from './data.js';
@@ -507,7 +507,7 @@ function renderTavern() {
     ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
-    <div class="dim2 hint" style="margin:4px 12px">어느 주점에나 드물게 떠돌이 장수가 들른다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
+    <div class="dim2 hint" style="margin:4px 12px">떠돌이 장수는 아주 드물게(일행 최고 Lv80부터) 들르고 몸값이 비싸다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
     ${XT.questSection()}`;
 }
 
@@ -568,14 +568,14 @@ function renderTemple() {
   const instant = E.healCost(S, true), rest = E.healCost(S, false);
   const seals = S.player.seals.map(b => `<div class="offer" style="border-color:var(--gold2)">${portrait(b, UNITS[b])}
     <div class="sp"><b>${esc(UNITS[b].name)}의 봉인석</b> ${stars(4)}<div class="stat">해봉하면 전설 용병이 된다.</div></div>
-    <button class="pri sm" data-act="unseal" data-b="${b}">해봉 ${won(UNSEAL_COST)}</button></div>`).join('');
+    <button class="pri sm" data-act="unseal" data-b="${b}">해봉 ${won(UNSEAL_COST)} · 영석 ${UNSEAL_SPIRIT}</button></div>`).join('');
   return `<div class="sec">일행의 상태</div>${unitGrid(E.partyUnits(S), false)}
     <div class="sec">치료</div>
     <div class="card"><div class="two" style="margin-top:0">
       <button class="pri" data-act="heal" data-i="1" ${instant ? '' : 'disabled'}>의원 치료<small>바로 · ${instant ? won(instant) : '다친 이 없음'}</small></button>
       <button data-act="heal" data-i="0" ${rest ? '' : 'disabled'}>여관에서 하루 쉬기<small>하루 · ${rest ? won(rest) : '다친 이 없음'}</small></button></div>
       <div class="dim2 hint" style="margin-top:6px">길을 걸을 때도 하루에 체력 10%씩 회복한다.</div></div>
-    <div class="sec">봉인석</div>${seals || '<div class="empty">사냥터의 요괴 보스를 쓰러뜨리면 봉인석을 얻는다.</div>'}`;
+    <div class="sec">봉인석</div>${seals || `<div class="empty">깊은 골의 요괴 보스를 쓰러뜨리면 아주 드물게(${Math.round(E.SEAL_CHANCE * 100)}%) 봉인석을 얻는다. 해봉에는 ${won(UNSEAL_COST)}과 영석 ${UNSEAL_SPIRIT}개가 든다.</div>`}`;
 }
 
 // ---------------- 지도 ----------------

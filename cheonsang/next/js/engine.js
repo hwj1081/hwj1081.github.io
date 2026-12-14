@@ -1,7 +1,7 @@
 // 게임 규칙. DOM에 의존하지 않는다.
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_MERIT_V1, RANK_REQ, OLD_RANK_MERIT, DIFF, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
-  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
+  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
   toNewLv, toOldLv, shiftLv, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
@@ -949,13 +949,13 @@ export function refreshTavern(s, c) {
   }
   // 떠돌이 장수 (새 게임 첫 주점에는 나오지 않음)
   const free = WANDERERS.filter(t => !s.units.some(u => u.tid === t) && !Object.values(s.cities).some(x => x !== C && (x.tavern || []).some(o => o.tid === t)));
-  if (s.units.length && free.length && Math.random() < WANDER_CHANCE) {
+  if (s.units.length && free.length && Math.max(...s.units.map(u => u.lv)) >= WANDER_MIN_LV && Math.random() < WANDER_CHANCE) {
     const home = free.filter(t => UNITS[t].nation === C.owner);   // 떠돌이 장수도 그 나라 사람만
     if (home.length) C.tavern.push({ tid: pick(home), lv: hireLevel(s), wander: true });
   }
   C.tavernDay = s.day;
 }
-export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + Math.round(v1Lv(o.lv)) * 60) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
+export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + Math.round(v1Lv(o.lv)) * 60) * (o.wander ? WANDER_PRICE_X : 1) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
 export function hire(s, idx) {
   const C = s.cities[s.player.city], o = C.tavern[idx];
   if (!o) return '이미 떠났습니다';
@@ -1363,13 +1363,14 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   return out;
 }
 
-// 새 시대: 전설 요괴의 봉인석은 보스를 잡을 때마다 10% 확률로만 나온다 (거느리지 않은 요괴일 때)
-export const SEAL_CHANCE = 0.1;
+// 새 시대: 전설 요괴의 봉인석은 보스를 잡을 때마다 1% 확률로만 나온다 (거느리지 않은 요괴일 때)
+export const SEAL_CHANCE = 0.01;
 export function unseal(s, bossId) {
   if (!s.player.seals.includes(bossId)) return '봉인석이 없습니다';
   if (s.units.length >= rosterCap(s)) return '용병 자리가 없습니다';
   if (s.player.gold < UNSEAL_COST) return '해봉 비용이 모자랍니다';
-  s.player.gold -= UNSEAL_COST;
+  if ((s.player.mats.spirit || 0) < UNSEAL_SPIRIT) return `영석이 모자랍니다 (${UNSEAL_SPIRIT}개 필요)`;
+  s.player.gold -= UNSEAL_COST; s.player.mats.spirit -= UNSEAL_SPIRIT;
   s.player.seals = s.player.seals.filter(x => x !== bossId);
   const u = addUnit(s, bossId, clamp(avgLevel(s), toNewLv(10), MAX_LEVEL));
   if (s.party.length < partyCap(s)) { s.party.push(u.uid); fixRows(s); }

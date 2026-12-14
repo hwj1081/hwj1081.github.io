@@ -642,7 +642,9 @@ export const ASCEND_FORM = {
   banten_pikeman:{ name: '술탄 친위대장', skill: 'a_bpike' },
 };
 export const HIRE_PRICE = { 1: 400 };
-export const UNSEAL_COST = 1500;
+// 새 시대: 전설 요괴는 매우 드물다. 해봉에 큰돈과 영석(요괴에게서만 나옴)이 든다
+export const UNSEAL_COST = 50000;
+export const UNSEAL_SPIRIT = 20;
 export const MAX_LEVEL = 200;
 // 레벨 눈금: 힘의 크기는 옛 눈금(옛 레벨)으로 재서 능력치·적 세기·돈 공식은 그대로 두고, 화면에 보이는 레벨만 새 눈금이다. [옛, 새]
 // 새 시대: 전직 40·80·120, 신화 160, 최고 200. 옛 눈금 100 위(100~140)는 극지 사냥터 몫이다
@@ -707,7 +709,10 @@ export const MIGRATE_HEROES = { yi_sunsin: 'joseon_archer', gwak_jaeu: 'joseon_m
 for (const [k, v] of Object.entries(EX_UNITS)) UNITS[k] = v;
 export const EX_TIDS = Object.keys(EX_UNITS);
 export const WANDERERS = ['baekun', 'lan_xu', 'mumyo', 'haedong', 'nodo', 'forte'];
-export const WANDER_CHANCE = 0.07;
+// 새 시대: 아주 드물게 (주점이 바뀔 때 0.3%), 일행 최고 레벨 80 이상부터, 몸값은 열 배
+export const WANDER_CHANCE = 0.003;
+export const WANDER_MIN_LV = 80;
+export const WANDER_PRICE_X = 10;
 
 // 적. fam: thief 도적 / pirate 해적 / beast 짐승 / yokai 요괴
 // ab(특수 능력): flee 도주(체력이 적으면 달아남), poison 독(맞으면 잠시 체력이 깎임), regen 재생(차례마다 회복),
