@@ -29,7 +29,7 @@ export const RANKS = {
   portugal:['평민', '통역', '상관 서기', '카피탕 대리', '카피탕 모르'],
   banten: ['평민', '항무 서기', '샤반다르', '파티', '술탄 고문'],
 };
-export const RANK_MERIT = [0, 200, 600, 1400, 3000];   // v0.32: 공적 문턱 2배
+export const RANK_MERIT = [0, 500, 1500, 3500, 7500];   // 새 시대: 1년 속도에 맞춰 지난 판(v0.32)의 2.5배
 export const RANK_MERIT_V1 = [0, 100, 300, 700, 1500];   // v0.31까지의 문턱 (옛 저장의 관직 지키기용)
 // 난이도 (v0.32): 적 능력치 배수, 전투·의뢰·견문 돈 보상 배수, 세금 기본
 export const DIFF = { foe: 1.18, gold: 0.85, tax: 0.06, taxHostile: 0.16 };
@@ -886,6 +886,36 @@ for (const [id, city, name, lv, fam, bname, mark, base] of FIELD_HUNTS) {
     boss: true, fb: true, chief: false, artAlt: base, bounty: Math.max(800, Math.round(bossLv * 100 / 100) * 100), ab: [...new Set([...(B.ab || []), 'summon'])], summon: base };
   HUNTS[id] = { name, city, lv, foes, boss: fb, bossLv, field: true, chief: lv >= 26 ? R.chief : undefined };
 }
+// 새 시대: 전설 요괴(봉인석으로 거느리는 ★4)는 높은 곳으로 옮긴다. 원래 사냥터는 그 레벨에 그대로 두고 보스만 들판 우두머리(fb)로 바꾸고,
+// 요괴는 같은 산의 「깊은 골」(새 Lv100~190, 예전 순서 그대로)에서 나온다. 잡아도 봉인석은 낮은 확률로만 나온다 (engine SEAL_CHANCE)
+{
+  const Y = Object.keys(HUNTS).filter(h => !HUNTS[h].den && !HUNTS[h].field && UNITS[HUNTS[h].boss]?.rarity === 4).sort((a, b) => HUNTS[a].lv - HUNTS[b].lv);
+  Y.forEach((h, i) => {
+    const H = HUNTS[h], nl = 100 + Math.round(i * 90 / Math.max(1, Y.length - 1));
+    HUNTS[h + '_deep'] = { ...H, name: H.name.replace(/ .*$/, '') + ' 깊은 골', lv: Math.round(toOldLv(nl)), bossLv: Math.round(toOldLv(Math.min(MAX_LEVEL, nl + 10))), yokai: true };
+    const base = H.foes.find(f => ENEMIES[f] && !ENEMIES[f].boss) || H.foes[0], B = ENEMIES[base], fb = 'fb_' + h, bossLv = Math.min(95, H.lv + 12);
+    ENEMIES[fb] = { ...B, name: `${H.name.replace(/ .*$/, '')} ${B.name} 두목`, hp: Math.round(B.hp * 4.5), atk: Math.round(B.atk * 1.3), def: Math.round(B.def * 1.5),
+      boss: true, fb: true, chief: false, artAlt: base, bounty: Math.max(800, bossLv * 100), ab: [...new Set([...(B.ab || []), 'summon'])], summon: base };
+    Object.assign(H, { boss: fb, bossLv, field: true });
+  });
+}
+// 새 시대 극지 사냥터: 높은 사냥터가 모자란 다섯 도시에 하나씩 (새 Lv150~195). 그 고장 적을 크게 키운 우두머리
+const POLAR_HUNTS = [
+  ['pearlriver', 'guangzhou', '주강 어귀 폭풍 바다', 150, 'thief', '폭풍 바다 해적왕', '颶', 'wako_gun'],
+  ['yalu_ice', 'uiju', '압록강 얼음 협곡', 160, 'beast', '얼음 협곡 백곰', '氷', 'bear'],
+  ['abyss', 'naha', '류큐 해구', 172, 'yokai', '해구의 선유령 제독', '淵', 'funayurei'],
+  ['typhoon', 'macau', '태풍의 눈 무인도', 184, 'thief', '무인도 반역 함장', '颱', 'renegade'],
+  ['cheonji', 'geonju', '백두산 천지 얼음굴', 195, 'beast', '천지 얼음 산군', '雪', 'tiger'],
+];
+for (const [id, city, name, nl, fam, bname, mark, base] of POLAR_HUNTS) {
+  const R = REGION_FOES[CITIES[city].owner], B = ENEMIES[base];
+  const other = fam === 'yokai' ? 'beast' : fam === 'beast' ? 'thief' : 'beast';
+  const foes = [...new Set([...R[fam].slice(0, 3), R[other][0]])];
+  const lv = Math.round(toOldLv(nl)), bossLv = Math.round(toOldLv(Math.min(MAX_LEVEL, nl + 5))), fb = 'fb_' + id;
+  ENEMIES[fb] = { ...B, name: bname, mark, hp: Math.round(B.hp * 5.5), atk: Math.round(B.atk * 1.45), def: Math.round(B.def * 1.6),
+    boss: true, fb: true, chief: false, artAlt: base, bounty: Math.round(bossLv * 150 / 100) * 100, ab: [...new Set([...(B.ab || []), 'summon'])], summon: base };
+  HUNTS[id] = { name, city, lv, foes, boss: fb, bossLv, field: true, polar: true, chief: R.chief };
+}
 // 사냥터 레벨은 옛 눈금으로 적어 두고 새 눈금으로 바꿔 쓴다 (lv0: 옛 눈금, 보상 계산용)
 for (const H of Object.values(HUNTS)) { H.lv0 = H.lv; H.lv = toNewLv(H.lv); H.bossLv = toNewLv(H.bossLv); }
 export const HUNT_STAGES = 3;
@@ -968,6 +998,10 @@ export const ACHIEVEMENTS = [
   { id: 'ssireum',      name: '천하장사',     desc: '단오 씨름판에서 이기기', title: '천하장사' },
   { id: 'monopoly',     name: '독점',         desc: '특산품 독점 허가 받기', title: '도고' },
   { id: 'tower30',      name: '탑의 주인',     desc: '시련의 탑 30층 오르기', title: '등천객' },
+  { id: 'tower50',      name: '구름 위',       desc: '시련의 탑 50층 오르기', title: '운상객' },
+  { id: 'tower100',     name: '백 층의 바람',   desc: '시련의 탑 100층 오르기', title: '백층 장사' },
+  { id: 'tower150',     name: '별에 닿은 손',   desc: '시련의 탑 150층 오르기', title: '적성객' },
+  { id: 'tower200',     name: '하늘 꼭대기',   desc: '시련의 탑 200층 오르기', title: '천정 상인' },
   { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },
   { id: 'weekly',       name: '강적 사냥',     desc: '주간 강적을 끝까지 쓰러뜨리기', title: '강적 사냥꾼' },
   { id: 'mythic',       name: '신화를 베다',   desc: '신화 보스 하나 쓰러뜨리기', title: '신화의 적수' },

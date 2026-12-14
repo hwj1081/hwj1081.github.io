@@ -33,25 +33,28 @@ const topLevel = s => Math.max(...s.units.map(u => u.lv));
 export const heroLv = s => s.units.find(E.isHero)?.lv || 1;
 
 // ======================= 시련의 탑 =======================
-// 층마다 싸움. 체력은 이어지고 5층마다 쉼터에서 회복. 지면 다음엔 1층부터. 한 번 오를 때 하루.
-export const TOWER = { unlock: toNewLv(50), max: 100, rest: 5 };
+// 층마다 싸움. 체력은 이어지고 5층마다 쉼터에서 회복. 한 번 오를 때 하루.
+// 새 시대: 200층, n층 적은 Lv n쯤 (190층 위는 조금 더 세다). 다시 오를 땐 최고 기록 아래 10층 단위(한 칸 아래)에서 시작
+export const TOWER = { unlock: 40, max: 200, rest: 5, milestone: 50 };
+export const towerFrom = s => Math.max(0, Math.floor((s.tower?.best || 0) / 10) * 10 - 10);
 // 층마다 같은 적이 나오도록 층 번호로 정한 순서
 const seeded = n => { let x = (n * 2654435761) >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const TOWER_POOL = Object.keys(ENEMIES).filter(k => !ENEMIES[k].boss && !ENEMIES[k].bounty);
 export function towerFoes(n) {
-  const R = seeded(n), lv = Math.min(MAX_LEVEL, toNewLv(50 + n)), mult = n > 50 ? 1 + (n - 50) * 0.02 : 1;
+  const R = seeded(n), lv = Math.min(MAX_LEVEL, Math.max(1, n)), mult = n > 190 ? 1 + (n - 190) * 0.02 : 1;
   if (n % 10 === 0) {
     const bs = yokaiBosses(), boss = bs[(n / 10 - 1) % bs.length];
     return [{ eid: boss, boss: true, lv, mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }];
   }
-  const cnt = Math.min(5, 3 + Math.floor(n / 20));
+  const cnt = Math.min(5, 3 + Math.floor(n / 40));
   return Array.from({ length: cnt }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, R() < 0.3 ? 1 : 0), mult }));
 }
 export const towerOpen = s => heroLv(s) >= TOWER.unlock;
 export function towerStart(s) {
   ensure(s);
   if (!towerOpen(s)) return `주인공이 Lv${TOWER.unlock} 이상이어야 오를 수 있습니다`;
-  s.tower.cur = 0;
+  if (s.tower.cur >= TOWER.max) return '탑 꼭대기에 이미 올랐다';
+  s.tower.cur = towerFrom(s);
   for (const u of E.partyUnits(s)) u.hp = E.unitStats(s, u).hp;   // 탑 앞에서 몸을 추스르고 오른다
   return null;
 }
@@ -63,7 +66,7 @@ export function towerReward(n) {
 // 한 층의 결과 (BATTLE_HOOKS에서)
 function towerAfter(s, win, out) {
   const T = s.tower, n = T.cur + 1;
-  if (!win) { (out.notes ??= []).push(`${n}층에서 물러났다. 다음엔 1층부터 다시 오른다. (최고 ${T.best}층)`); T.cur = 0; return; }
+  if (!win) { (out.notes ??= []).push(`${n}층에서 물러났다. 다음엔 ${towerFrom(s) + 1}층부터 다시 오른다. (최고 ${T.best}층)`); T.cur = 0; return; }
   T.cur = n; T.best = Math.max(T.best, n);
   if (n % TOWER.rest === 0) { for (const u of E.partyUnits(s)) u.hp = E.unitStats(s, u).hp; (out.notes ??= []).push(`${n}층 쉼터에서 일행이 기운을 되찾았다.`); }
   if (n % 10 === 0 && n > T.claimed) {
@@ -71,10 +74,13 @@ function towerAfter(s, win, out) {
     s.player.gold += R.gold; addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
     (out.notes ??= []).push(`${n}층 첫 돌파 보상: ${won(R.gold)}, 영석 ${R.spirit}${R.star ? `, 천외운철 ${R.star}` : ''}`);
     E.openBox(s, n >= 50 ? 3 : 2, out, { src: `${n}층 보상 상자` });
+    // 50층마다 큰 보상: 금 상자 하나 더, 업적
+    if (n % TOWER.milestone === 0) { E.openBox(s, 3, out, { src: `${n}층 큰 보상` }); E.unlock(s, 'tower' + n); (out.notes ??= []).push(`${n}층에 올랐다! 큰 보상 상자를 하나 더 받았다.`); }
   }
   if (n >= 30) E.unlock(s, 'tower30');
 }
 export function towerEnd(s) { s.tower.cur = 0; E.tick(s); }
+
 
 // ======================= 주간 강적 =======================
 // 7일마다 바뀌는 아주 단단한 보스. 한 주에 세 번. 깎은 체력만큼 보상(25·50·75·100%)

@@ -1568,3 +1568,4 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .drill { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 4px; }
 .drill button { padding: 6px 4px; font-size: 13px; }
 .drill button small { display: block; font-size: 11px; opacity: .75; }
+.htier.t5 { color: #e8c6ff; border-color: #7a4aa6; }

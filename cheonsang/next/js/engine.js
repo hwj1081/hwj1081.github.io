@@ -1277,7 +1277,8 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
       return out;
     }
     const owned = s.units.some(u => u.tid === bossId) || s.player.seals.includes(bossId);
-    if (!owned) { s.player.seals.push(bossId); out.seal = bossId; }
+    if (!owned && Math.random() < SEAL_CHANCE) { s.player.seals.push(bossId); out.seal = bossId; }
+    else if (!owned) { const g = Math.round((1000 + toOldLv(HUNTS[ctx.hunt].bossLv) * 50) / 100) * 100; s.player.gold += g; out.gold += g; (out.notes ??= []).push(`${ENEMIES[bossId]?.name || UNITS[bossId]?.name}${josa(ENEMIES[bossId]?.name || UNITS[bossId]?.name || '', '이', '가')} 봉인을 뿌리치고 달아났다. 봉인석은 얻지 못했다. (흘린 재물 ${g.toLocaleString()}냥)`); }
     else { const g = Math.max(3000, Math.round((1000 + toOldLv(HUNTS[ctx.hunt].bossLv) * 100) / 100) * 100); s.player.gold += g; out.gold += g; (out.notes ??= []).push(`이미 거느린 우두머리라 대신 ${g.toLocaleString()}냥을 받았다.`); }
     const ck = Object.keys(CHARMS).find(k => CHARMS[k].legend === bossId);
     const have = ck && (s.player.bag.some(i => i.kind === ck) || s.units.some(x => x.eq?.r?.kind === ck));
@@ -1300,6 +1301,8 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   return out;
 }
 
+// 새 시대: 전설 요괴의 봉인석은 보스를 잡을 때마다 10% 확률로만 나온다 (거느리지 않은 요괴일 때)
+export const SEAL_CHANCE = 0.1;
 export function unseal(s, bossId) {
   if (!s.player.seals.includes(bossId)) return '봉인석이 없습니다';
   if (s.units.length >= rosterCap(s)) return '용병 자리가 없습니다';
