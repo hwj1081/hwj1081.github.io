@@ -295,10 +295,10 @@ export function unitName(s, u) {
 export const unitRarity = u => u.mythic ? 5 : u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
 // 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
 export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
-export const artTier = u => u.mythic ? 4 : unitTier(u);   // 그림 단계: 신화는 4 (<병종>_myth 그림, 없으면 전설 그림)
+export const artTier = u => u.mythic || u.awakened ? 4 : unitTier(u);   // 그림 단계 4: 신화(<병종>_myth) 또는 각성(<이름>_awake). 그림이 없으면 아래 단계 그림
 // 도감: 병종마다 다다른 가장 높은 전직 단계
 export function recordCodex(s, u) {
-  s.codex ??= {}; const t = u.mythic ? 4 : unitTier(u);   // 4: 신화
+  s.codex ??= {}; const t = u.mythic || u.awakened ? 4 : unitTier(u);   // 4: 신화 (떠돌이·견문 장수·전설 요괴는 각성)
   if ((s.codex[u.tid] ?? -1) >= t) return;
   s.codex[u.tid] = t;
   const commons = Object.keys(UNITS).filter(x => UNITS[x].rarity === 1);
@@ -376,7 +376,7 @@ export function awaken(s, uid) {
   const before = unitStats(s, u).hp;
   s.player.gold -= AWAKEN.cost;
   for (const [m, n] of Object.entries(AWAKEN.mats)) s.player.mats[m] -= n;
-  u.awakened = true;
+  u.awakened = true; recordCodex(s, u);
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   return null;
 }

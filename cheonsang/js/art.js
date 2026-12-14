@@ -42,7 +42,8 @@ export function unitArtKey(s, tid, tier = 0) {
     for (let t = Math.min(tier, 4); t >= 1; t--) { const k = b + ['', '_elite', '_hero', '_legend', '_myth'][t]; if (HAS_PT.has(k)) return k; }
     return b;
   }
-  if (tier >= 4 && HAS_PT.has(tid + '_myth')) return tid + '_myth';   // 새 시대 신화 그림 (요청서 MYTH_ART.md)
+  if (tier >= 4 && HAS_PT.has(tid + '_myth')) return tid + '_myth';
+  if (tier >= 4 && HAS_PT.has(tid + '_awake')) return tid + '_awake';   // 떠돌이·견문 장수·전설 요괴 각성 그림   // 새 시대 신화 그림 (요청서 MYTH_ART.md)
   if (tier >= 3 && HAS_PT.has(tid + '_legend')) return tid + '_legend';
   if (tier >= 3 && HAS_PT.has(LEGEND_FORM[tid]?.art)) return LEGEND_FORM[tid].art;   // 이순신 등 이미 있는 인물 그림
   if (tier >= 2 && HAS_PT.has(tid + '_hero')) return tid + '_hero';

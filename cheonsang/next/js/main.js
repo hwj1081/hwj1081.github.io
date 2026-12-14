@@ -773,16 +773,18 @@ function codexSection() {
   const commons = Object.keys(UNITS).filter(t => UNITS[t].rarity === 1);
   const others = [...WANDERERS, ...EX_TIDS, ...Object.keys(UNITS).filter(t => UNITS[t].rarity === 4)];
   const cx = S.codex || {};
-  const filled = commons.reduce((n, t) => n + (cx[t] ?? -1) + 1, 0) + others.filter(t => S.collection[t]).length;
-  const total = commons.length * 5 + others.length;
+  const awk = t => (cx[t] ?? -1) >= 4;   // 각성 칸
+  const filled = commons.reduce((n, t) => n + (cx[t] ?? -1) + 1, 0) + others.filter(t => S.collection[t]).length + others.filter(awk).length;
+  const total = commons.length * 5 + others.length * 2;
   const names = t => [UNITS[t].name, '정예 ' + UNITS[t].name, ASCEND_FORM[t].name, LEGEND_FORM[t].name, '신화 ' + LEGEND_FORM[t].name];
   const rows = commons.map(t => { const m = cx[t] ?? -1; return `<div class="cxrow">${names(t).map((n, i) =>
     `<div class="cx ${i <= m ? 'on' : ''} ${i >= 3 ? 'leg' : ''}">${i <= m ? portrait(unitArtKey(S, t, i), UNITS[t]) : '<div class="pt q">?</div>'}<small>${i <= m ? esc(n) : '???'}</small></div>`).join('')}</div>`; }).join('');
-  const oth = others.map(t => `<div class="ucard r${UNITS[t].rarity} ${S.collection[t] ? '' : 'no'}">${portrait(t, UNITS[t])}<div class="cap" style="font-size:10px">${esc(S.collection[t] ? UNITS[t].name : '???')}</div></div>`).join('');
+  const cell = (on, key, t, n, leg) => `<div class="cx ${on ? 'on' : ''} ${leg ? 'leg' : ''}">${on ? portrait(key, UNITS[t]) : '<div class="pt q">?</div>'}<small>${on ? esc(n) : '???'}</small></div>`;
+  const oth = others.map(t => cell(S.collection[t], t, t, UNITS[t].name) + cell(awk(t), unitArtKey(S, t, 4), t, '각성 ' + UNITS[t].name, true)).join('');
   return `<div class="sec">용병 도감 ${filled}/${total}</div>
     <div class="dim2 hint" style="margin:0 12px 6px">병종마다 일반 · 정예 · 영웅 · 전설 · 신화 다섯 칸. 전설 5명이면 「열전」, 모든 병종을 전설까지 채우면 「천하 인물지」 업적. 신화 칸은 Lv${MYTH.level} 신화 전직(병종마다 한 명)으로 채운다.</div>
     <a class="btnlink" style="margin:0 12px 8px" href="gallery.html" target="_blank" rel="noopener">장수 그림첩 열기 (그림·능력치 모아 보기)</a>
-    <div class="codex">${rows}</div><div class="sec" style="font-size:13px">떠돌이 장수와 전설 요괴</div><div class="col-grid">${oth}</div>
+    <div class="codex">${rows}</div><div class="sec" style="font-size:13px">떠돌이·견문 장수와 전설 요괴</div><div class="dim2 hint" style="margin:0 12px 6px">한 사람에 두 칸: 처음 거느렸을 때 · Lv${AWAKEN.level} 각성.</div><div class="codex one"><div class="cxrow cxaw">${oth}</div></div>
     ${bestiarySection()}`;
 }
 // 적 도감: 쓰러뜨린 적과 그 수. 누르면 자세히

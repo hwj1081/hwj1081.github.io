@@ -134,7 +134,7 @@ def add(path, name):
         scan()
         print(f'장면 {name} → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
         return
-    if re.fullmatch(r'[a-z0-9_]+_myth', name):   # 새 시대 신화 그림 (MYTH_ART.md): 초상화로 넣는다
+    if re.fullmatch(r'[a-z0-9_]+_(myth|awake)', name):   # 새 시대 신화·각성 그림 (MYTH_ART.md·ART_REQ.md): 초상화로 넣는다
         portraits = set(portraits) | {name}
     if name not in cities and name not in portraits:
         sys.exit(f'모르는 이름: {name}\n--list로 넣을 수 있는 이름을 확인하세요.')
