@@ -54,6 +54,7 @@ export function makeExpedition(week, n, basis) {
     by: [{}, {}, {}, {}], names: {}, tries: {}, claimed: {}, honor: {}, fellAt: null, at: Date.now() };
 }
 // 싸움 단계(1~3)의 적. lv: 싸우는 사람의 레벨, size: 출전 인원 (6명보다 적으면 적도 그만큼 약하게 → 누구나 한 사람 몫)
+// 7·8명은 전투의 큰 파티 보정(5명 넘는 한 명당 적 체력 +15%)으로 맞춰진다 (8명 모의전이 6명보다 약 4% 셈)
 export const sizeK = size => Math.pow(Math.min(6, Math.max(1, size || 6)) / 6, SIZE_POW);
 export let SIZE_POW = 0.6;   // 3·4명 모의전이 6명과 비슷하게 깎는 값
 export const setSizePow = v => { SIZE_POW = v; };

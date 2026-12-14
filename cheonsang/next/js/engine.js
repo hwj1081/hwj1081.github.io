@@ -60,7 +60,7 @@ function targetStock(c, g) {
 
 export function newGame({ name, nation, gender, job, perk }) {
   const s = {
-    v: 1, era: ERA, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
+    v: 1, era: ERA, p8: 1, day: 0, nextUid: 1, nextId: 1, lv100: true, lvScale: true, lvScale2: true,
     player: {
       name, nation, gender, job, perk, gold: 3000, city: START_CITY[nation], cargo: {}, cartLv: 0, travel: null,
       merit: { joseon: 0, ming: 0, japan: 0 }, standing: { joseon: 0, ming: 0, japan: 0 },
@@ -176,7 +176,14 @@ export function migrate(s) {
   s.player.autoSalv ??= -1;
   s.player.autoGear ??= false;
   s.player.rest ??= { pool: 0, last: kstDay() };
-  if (s.party?.length > partyCap(s)) s.party.length = partyCap(s);   // 새 시대: 파티 최대 6
+  if (s.party?.length > partyCap(s)) s.party.length = partyCap(s);   // 파티 최대 8
+  // 출전 3→5명 되돌림: 한 번만, 빈 자리를 대기 용병(레벨 높은 순)으로 채운다
+  if (!s.p8 && s.units?.length && s.party) {
+    s.p8 = 1;
+    const bench = s.units.filter(u => !s.party.includes(u.uid) && !u.away).sort((a, b) => b.lv - a.lv);
+    while (s.party.length < partyCap(s) && bench.length) s.party.push(bench.shift().uid);
+    fixRows(s);
+  }
   delete s.season;   // v0.19: 시즌은 따로 기록을 두지 않는다
   for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
@@ -506,8 +513,8 @@ export function gainExp(s, u, n) {
 export const topRank = s => Math.max(...Object.keys(FACTIONS).map(f => rankOf(s, f)));
 // 거느릴 용병: 기본 10, 가장 높은 관직 단계마다 +3, 본거지 객사 단계마다 +2 (최대 28)
 export function rosterCap(s) { return 10 + 3 * topRank(s) + HOOK.roster(s); }
-// 출전 파티 (새 시대): 처음 3명, 가장 높은 관직 1·2·4단계에서 4·5·6명
-export const PARTY_BY_RANK = [3, 4, 5, 5, 6];
+// 출전 파티: 처음 5명, 가장 높은 관직 2·3·4단계에서 6·7·8명
+export const PARTY_BY_RANK = [5, 5, 6, 7, 8];
 export const PARTY_BASE = PARTY_BY_RANK[0], PARTY_MAX = PARTY_BY_RANK[PARTY_BY_RANK.length - 1];
 export function partyCap(s) { return PARTY_BY_RANK[Math.min(PARTY_BY_RANK.length - 1, topRank(s))]; }
 // 출전 인원을 늘리려면: 다음 인원에 필요한 관직 단계와, 거기에 가장 가까운 나라의 공적·조건
@@ -1277,6 +1284,8 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
   if (!won) {
     out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(s.player.gold * 0.1);
+    // 사냥터에서 지면 단계가 하나 내려간다 (너무 높아진 단계에 갇혀 계속 지지 않게)
+    if (ctx.kind === 'hunt' && s.hunts[ctx.hunt]?.stage > 0) { s.hunts[ctx.hunt].stage--; out.stageDown = true; }
     s.player.gold -= out.lost;
     for (const u of partyUnits(s)) u.hp = Math.max(1, Math.round(unitStats(s, u).hp * 0.15));
     if (!NO_TICK[ctx.kind]) tick(s);

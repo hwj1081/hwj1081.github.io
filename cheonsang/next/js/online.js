@@ -1874,7 +1874,7 @@ const COOP_FIT = { heukryong: 0.43, daidara: 0.44, den_nanhai: 0.6, garuda: 0.57
 // 레벨별 세기: 여섯 명(그 레벨 장비·단련)이 「어려움」을 반쯤 이기는 값 (Lv10~200 모의전: 보통 0.96~1, 어려움 0.42~0.65, 지옥 0.06~0.42)
 const COOP_LV = [[1, 1.3], [20, 1.55], [39, 1.75], [40, 2], [60, 2.5], [79, 2.6], [80, 3.3], [100, 3.3], [119, 3.1], [120, 4.8], [160, 4.8], [200, 4.7]];   // 전직(40·80·120)에서 힘이 뛰어 계단으로
 const coopLvK = lv => { const K = COOP_LV; if (lv <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (lv <= K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i]; return x + (y - x) * (lv - a) / (b - a); } return K[K.length - 1][1]; };
-const COOP_MAX = 6;   // 함께 싸우기: 사람도, 출전 용병도 모두 합쳐 여섯
+const COOP_MAX = 8;   // 함께 싸우기: 사람도, 출전 용병도 모두 합쳐 여덟
 // 함께 사냥 (v0.21): 출전 용병 수만큼(난이도마다 하나씩 더, 여섯까지) 사냥터 무리가 나온다. 이기면 각자 내 용병이 경험치를 크게 받는다
 const HUNT_DIFF = { 1: { more: 0, mult: 1 }, 2: { more: 1, mult: 1.3 }, 3: { more: 2, mult: 1.7 } };
 const HUNT_EXP = 1.5;
@@ -1893,7 +1893,7 @@ const R = (...p) => fb.dbRef(rtdb, ['rooms', RT, ...p].join('/'));
 const C = (...p) => fb.dbRef(rtdb, ['coop', RT, ...p].join('/'));   // 전투 프레임·입력은 방 목록과 따로 (목록이 가벼워지게)
 const clean = o => JSON.parse(JSON.stringify(o));
 const getRtdb = () => (rtdb ??= fb.getDatabase(fbApp));
-const perHead = n => Math.max(1, Math.min(3, Math.floor(COOP_MAX / Math.max(1, n))));
+const perHead = n => Math.max(1, Math.min(4, Math.floor(COOP_MAX / Math.max(1, n))));
 // 모임의 열린 방 목록을 지켜본다
 function watchRooms() {
   if (!guild || roomsOff) return;
@@ -2140,7 +2140,7 @@ function coopHtml() {
     <div class="card" style="display:grid;gap:6px">
       ${roomId ? `<button class="pri" data-act="on-coop-show">내 방 보기</button>` : `<button class="pri" data-act="on-coop-open">방 열기</button>`}
       ${list.filter(([id]) => id !== roomId).map(([id, r]) => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${crestHtml(r.hostCrest)} <b>${esc(r.hostName)}</b>의 방 · ${Object.keys(r.members || {}).length}명 · ${esc(r.foe?.mode === 'siege' ? '이번 주 원정' : r.foe?.mode === 'hunt' ? `${HUNTS[r.foe.hunt]?.name || ''} 사냥` : ENEMIES[r.foe?.eid]?.name || '')} ${r.state === 'lobby' ? '' : '<span class="tag">싸우는 중</span>'}</span>${r.state === 'lobby' && !roomId ? `<button class="sm" data-act="on-coop-join" data-id="${esc(id)}">들어가기</button>` : ''}</div>`).join('')}
-      <div class="dim2">보스 토벌 또는 <b>함께 사냥</b>(내 용병 경험치 1.5배). 둘이 함께 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배에 인장까지. 모였을 때 각자 용병을 내서 한 파티(최대 6명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
+      <div class="dim2">보스 토벌 또는 <b>함께 사냥</b>(내 용병 경험치 1.5배). 둘이 함께 이기면 보상 1.5배, 셋 1.75배, 넷 이상 2배에 인장까지. 모였을 때 각자 용병을 내서 한 파티(최대 8명)로 보스와 싸운다. 방장 폰이 전투를 돌리고, 각자 자기 용병의 필살기를 누른다. 끊긴 사람의 용병은 자동으로 싸운다.</div>
     </div>`;
 }
 
