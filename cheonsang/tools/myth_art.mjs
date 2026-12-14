@@ -39,13 +39,13 @@ for (const [tid, U] of Object.entries(D.UNITS)) {
   const kind = U.rarity === 4 ? '요괴' : U.rarity === 3 ? '고수' : '병종';
   const who = U.rarity === 4 ? `the yokai ${tid.replace(/_/g, ' ')} awakened as a great divine spirit` : LF ? `${LF.name} (legendary form of the ${tid.replace(/_/g, ' ')})` : `${U.name} master (${tid.replace(/_/g, ' ')})`;
   rows.push({ key: tid + '_myth', group: D.FACTIONS[U.nation]?.name || '요괴', name: `${U.name}${LF ? ` · ${LF.name}` : ''}`, mark: U.mark, kind, ref: ref(tid),
-    prompt: `same character as the reference image, ${who}, ${NATION_LOOK[U.nation] || NATION_LOOK.yokai}. ${U.rarity === 4 ? MYTH_YOKAI : MYTH_LOOK}` });
+    prompt: `NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, ${who}, ${NATION_LOOK[U.nation] || NATION_LOOK.yokai}. ${U.rarity === 4 ? MYTH_YOKAI : MYTH_LOOK}` });
 }
 const JOB_LOOK = { sword: 'merchant-swordsman leader of a great trading house', bow: 'merchant-archer leader of a great trading house', taoist: 'merchant-taoist sage leader of a great trading house' };
 for (const g of ['m', 'f']) for (const j of Object.keys(D.JOBS)) {
   const b = `hero_${g}_${j}`, r = [b + '_legend', b + '_hero', b + '_elite', b].find(k => have.has(k)) || b;
   rows.push({ key: b + '_myth', group: '주인공', name: `주인공 ${g === 'm' ? '남' : '여'} · ${D.JOBS[j].name}`, mark: '商', kind: '주인공', ref: r,
-    prompt: `same character as the reference image, the protagonist ${g === 'm' ? 'man' : 'woman'}, ${JOB_LOOK[j]}, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, ${MYTH_LOOK}` });
+    prompt: `NEW artwork, 5th and highest MYTHIC tier (not the existing legend art). Same character and face as the reference image, the protagonist ${g === 'm' ? 'man' : 'woman'}, ${JOB_LOOK[j]}, now called "Cheonsang" (heavenly merchant), robes of gold-thread silk with a merchant seal and abacus charm, ${MYTH_LOOK}` });
 }
 const need = rows.filter(r => !have.has(r.key)), done = rows.filter(r => have.has(r.key));
 
@@ -58,12 +58,19 @@ const md = `# 천상 — 신화 그림 요청서 (새 시대)
 
 ## GPT에게 줄 때 붙일 말
 
+> 무리(나라)별 묶음 \`myth_<무리>.zip\`을 쓰면 편하다: 참조 그림(\`ref_….png\`)과 이 무리의 요청문(\`요청.txt\`)이 들어 있다.
+> 묶음은 \`sh tools/myth_pack.sh <폴더>\`로 만든다. 요청문을 붙이고 참조 그림을 함께 올리면 된다.
+
 \`\`\`
-아래 표의 그림만 한 번에 한 장씩 그려 줘. 각 그림마다 "참조 그림" 칸의 그림을 함께 올릴 테니,
-같은 인물·같은 얼굴·같은 화풍으로, 신화 단계로 오른 모습으로 그려 줘.
-프롬프트 = "그림 설명" + 아래 공통 스타일 문구. 세로 2:3, 글자·워터마크·테두리·서명은 넣지 마.
-얼굴은 그림 위쪽 1/3 안에 오게 해 줘 (카드 아래가 잘릴 수 있다). 실존 게임·작품의 캐릭터를 따라 그리지 마.
-파일 이름은 표의 "파일 이름" 그대로 (예: joseon_archer_myth.png).
+지금부터 그릴 것은 모두 "아직 한 번도 그린 적 없는 새 그림"이다.
+게임에는 용병마다 기본·정예·영웅·전설 4단계 그림이 이미 있다. 이번에 그릴 것은 그 위의
+5번째이자 가장 높은 "신화(MYTHIC)" 단계 그림이다. 함께 올리는 ref_ 그림은 이미 있는 전설 단계 그림이고,
+얼굴·인물·화풍을 맞추기 위한 참고일 뿐이다. 참조 그림을 그대로 돌려주거나 조금만 고치지 말고,
+같은 인물이 신으로 오른 듯한 새 장면을 새로 그려 줘 (금빛·붉은 기운, 더 화려한 갑옷과 의상, 빛과 먹구름).
+한 번에 한 장씩, 세로 2:3, 글자·워터마크·테두리·서명 없이. 얼굴은 위쪽 1/3 안에.
+실존 게임·작품의 캐릭터를 따라 그리지 마.
+프롬프트 = 아래 목록의 "그림 설명" + 공통 스타일 문구.
+파일 이름은 목록의 파일 이름 그대로 (예: banten_sumpit_myth.png). 반드시 _myth로 끝나야 한다.
 \`\`\`
 
 공통 스타일 문구 (초상화, 세로 2:3):
@@ -78,7 +85,7 @@ textured woodblock print and watercolor on rough paper, fine ink hatching, muted
 
 ## 그려야 할 그림 (${need.length}장)
 
-| # | 무리 | 용병 | 표식 | 파일 이름 | 참조 그림 |
+| # | 무리 | 용병 | 표식 | 새로 그릴 파일 이름 | 참조 그림 (이미 있음, 얼굴 참고용) |
 |---|---|---|---|---|---|
 ${need.map((r, i) => `| ${i + 1} | ${r.group} | ${r.name} (${r.kind}) | ${r.mark} | \`${r.key}\` | \`${r.ref}\` |`).join('\n')}
 
@@ -91,4 +98,21 @@ ${need.map(r => `- \`${r.key}\`: ${r.prompt}`).join('\n')}
 ${done.length ? done.map(r => `- \`${r.key}\``).join('\n') : '없음'}
 `;
 writeFileSync(join(ROOT, 'MYTH_ART.md'), md);
+
+// --pack <폴더>: 무리별로 참조 그림 목록과 요청문을 만든다 (그림 변환·압축은 tools/myth_pack.sh)
+const pi = process.argv.indexOf('--pack');
+if (pi > 0) {
+  const out = process.argv[pi + 1], { mkdirSync } = await import('node:fs');
+  const head = md.slice(md.indexOf('```\n') + 4, md.indexOf('\n```', md.indexOf('```\n') + 4));
+  const style = md.match(/공통 스타일 문구[^`]*```\n([^`]*)\n```/)[1];
+  const groups = {};
+  for (const r of need) (groups[r.group] ||= []).push(r);
+  for (const [g, list] of Object.entries(groups)) {
+    const d = join(out, g); mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'refs.txt'), list.map(r => `${r.ref} ${r.key}`).join('\n') + '\n');
+    writeFileSync(join(d, '요청.txt'), `${head}\n\n공통 스타일 문구:\n${style}\n\n이번 묶음: ${g} ${list.length}장\n\n` +
+      list.map((r, i) => `${i + 1}. 새로 그릴 파일: ${r.key}.png\n   참조 그림: ref_${r.key}.png (이미 있는 ${r.name}의 전설 그림)\n   그림 설명: ${r.prompt}`).join('\n\n') + '\n');
+  }
+  console.log('묶음:', Object.keys(groups).map(g => `${g} ${groups[g].length}`).join(', '));
+}
 console.log(`MYTH_ART.md: 남은 ${need.length} / 전체 ${rows.length}`);
