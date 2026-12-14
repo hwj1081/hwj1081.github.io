@@ -92,7 +92,7 @@ function eraCard() {
     ${step(false, '4. 새 시대 안내', '전환 뒤 첫 접속에 저절로 뜬다.')}</div>`;
 }
 async function archiveAll() {
-  const ok = await modal(`<h3>모든 저장 보관</h3><p>모든 계정의 지금 기록을 각자 문서의 보관 칸(arch${ERA})에 복사한다. 게임에서는 쓰지 않고 관리자만 본다.</p>${TEST ? '<p class="dim2">시험판: 시험 기록(t_)만 보관한다.</p>' : ''}`, [{ label: '취소', value: false }, { label: '보관', cls: 'pri', value: true }]);
+  const ok = await modal(`<h3>모든 저장 보관</h3><p>모든 계정의 지금 기록을 각자 문서의 보관 칸(arch+그 기록의 시대 번호)에 복사한다. 게임에서는 쓰지 않고 관리자만 본다.</p>${TEST ? '<p class="dim2">시험판: 시험 기록(t_)만 보관한다.</p>' : ''}`, [{ label: '취소', value: false }, { label: '보관', cls: 'pri', value: true }]);
   if (!ok) return;
   await K.run(async () => {
     const all = await K.fb.getDocs(K.fb.collection(K.db(), 'users'));
@@ -100,7 +100,8 @@ async function archiveAll() {
     for (const d of all.docs) {
       const x = K.unpre(d.data() || {}) || {};
       if (!x.json) continue;
-      try { await writeUser(d.id, { ['arch' + ERA]: { at: Date.now(), json: x.json } }); n++; } catch (e) { fail++; }
+      let era = 1; try { era = JSON.parse(x.json)?.era || 1; } catch (e) { /* */ }
+      try { await writeUser(d.id, { ['arch' + era]: { at: Date.now(), json: x.json } }); n++; } catch (e) { fail++; }
     }
     await K.fb.updateDoc(K.worldRef(), { [uf('archAt')]: Date.now(), [uf('archN')]: n, [uf('archFail')]: fail });
     await K.loadWorld();

@@ -1074,6 +1074,40 @@ async function adminRooms() {
   if (!ok) return;
   await run(async () => { getRtdb(); await fb.dbRemove(fb.dbRef(rtdb, 'rooms/' + WORLD)); await fb.dbRemove(fb.dbRef(rtdb, 'coop/' + WORLD)); toast('협동방을 정리했다.'); });
 }
+// ---------- 새 시대 준비: 개국 공신(재산 40 · 최고 레벨 30 · 업적 20 · 다녀간 도시 10, 항목 1등=100) ----------
+const FOUNDER_W = { worth: 40, top: 30, ach: 20, visited: 10 };
+function founderRank(list) {
+  const mx = Object.fromEntries(Object.keys(FOUNDER_W).map(k => [k, Math.max(1, ...list.map(m => +m[k] || 0))]));
+  return list.map(m => ({ uid: m.uid, name: m.name, score: Math.round(Object.entries(FOUNDER_W).reduce((t, [k, w]) => t + w * (+m[k] || 0) / mx[k], 0) * 10) / 10 }))
+    .sort((a, b) => b.score - a.score);
+}
+async function adminFounders() {
+  const all = (await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'members'))).docs.map(d => d.data()).filter(m => m?.uid && !(guild.banned || []).includes(m.uid));
+  if (!all.length) { toast('동료 기록이 없다.'); return; }
+  const R = founderRank(all), top = R.slice(0, 3);
+  const ok = await modal(`<h3>개국 공신 정하기</h3><p class="dim2">재산 40 · 최고 레벨 30 · 업적 20 · 다녀간 도시 10 (항목마다 1등을 100으로)</p>
+    <div class="card" style="display:grid;gap:3px">${R.slice(0, 8).map((r, i) => `<div class="row"><span class="sp">${i < 3 ? '🏅' : `${i + 1}.`} ${esc(r.name || '?')}</span><span class="num">${r.score}</span></div>`).join('')}</div>
+    <p class="dim2">새 시대가 열리면 세 상단 이름 옆에 🏅와 금빛 테두리가 붙는다.</p>`,
+    [{ label: '그만두기', value: false }, { label: '이 셋으로 확정', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await run(async () => { await fb.updateDoc(worldRef(), { founders: top.map(r => ({ uid: r.uid, name: r.name || '' })) }); await loadWorld(); toast('개국 공신을 정했다.'); });
+}
+async function adminArchive() {
+  const ok = await modal('<h3>모든 저장 보관</h3><p>모든 계정의 지금 기록을 각자 문서의 보관 칸(arch1)에 그대로 한 벌 복사한다. 게임에서는 쓰지 않고 관리자만 본다.</p>', [{ label: '취소', value: false }, { label: '보관', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await run(async () => {
+    const all = await fb.getDocs(fb.collection(db, 'users'));
+    let n = 0, fail = 0;
+    for (const d of all.docs) {
+      const x = d.data() || {};
+      if (!x.json) continue;
+      try { await fb.setDoc(fb.doc(db, 'users', d.id), { arch1: { at: Date.now(), json: x.json } }, { merge: true }); n++; } catch (e) { fail++; }
+    }
+    await fb.updateDoc(worldRef(), { archAt: Date.now(), archN: n, archFail: fail });
+    await loadWorld();
+    toast(`${n}명의 기록을 보관했다.${fail ? ` 실패 ${fail}명.` : ''}`, 4000);
+  });
+}
 async function adminView(uid) {
   await run(async () => {
     const d = (await fb.getDoc(fb.doc(db, 'users', uid))).data() || {};
@@ -1320,6 +1354,12 @@ function adminHtml() {
       <div class="row" style="gap:4px;flex-wrap:wrap">${RAID_BOSSES.map(e => `<button class="sm" data-act="on-adm-raid" data-e="${e}">${esc(ENEMIES[e].name)}</button>`).join('')}</div>
       <b>협동방</b>
       <div class="row" style="gap:6px"><span class="sp dim2">열린 방 ${Object.keys(openRooms || {}).length}개</span><button class="sm" data-act="on-adm-rooms">모두 닫기</button></div>
+    </div>
+    <div class="card" style="display:grid;gap:6px">
+      <b>새 시대 준비 (초기화 날 직전에)</b>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">1. 개국 공신: ${(guild.founders || []).length ? guild.founders.map(f => '🏅 ' + esc(f.name)).join(' · ') : '<span class="dim2">아직 없음</span>'}</span><button class="sm" data-act="on-adm-founders">상위 3 정하기</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">2. 모든 저장 보관: ${guild.archAt ? `${new Date(guild.archAt).toLocaleString()} · ${guild.archN || 0}명${guild.archFail ? ` · 실패 ${guild.archFail}` : ''}` : '<span class="dim2">아직 안 함</span>'}</span><button class="sm" data-act="on-adm-arch">${guild.archAt ? '다시 보관' : '보관하기'}</button></div>
+      <div class="dim2">둘 다 끝나면 Claude에게 알려 주세요. 그 뒤 새 시대로 바꿔 올린다.</div>
     </div>
     <div class="card" style="display:grid;gap:4px">
       <b>동료 ${members.length}명</b>
@@ -2077,6 +2117,8 @@ export async function handle(a, el) {
     case 'on-adm-chatdel': if (isAdmin()) await SO?.removeChat?.(el.dataset.id); return true;
     case 'on-adm-raid': if (isAdmin()) await adminRaid(el.dataset.e || null); return true;
     case 'on-adm-rooms': if (isAdmin()) await adminRooms(); return true;
+    case 'on-adm-founders': if (isAdmin()) await adminFounders(); return true;
+    case 'on-adm-arch': if (isAdmin()) await adminArchive(); return true;
     case 'on-adm-view': if (isAdmin()) await adminView(el.dataset.uid); return true;
     case 'on-adm-reset': if (isAdmin()) await adminReset(el.dataset.uid); return true;
     case 'on-adm-drop': if (isAdmin()) await adminDrop(el.dataset.uid); return true;
