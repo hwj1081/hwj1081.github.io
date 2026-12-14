@@ -1640,3 +1640,6 @@ path.trail { stroke: #8fe3ff; stroke-width: 4; stroke-dasharray: 1 7; stroke-lin
 button.pri:disabled, button.warn:disabled { background: #2b2621 !important; color: #8d8474 !important; border-color: #463e35 !important; box-shadow: none !important; opacity: .8; }
 .hero .cname .rk { font-family: var(--sans, inherit); font-size: 10.5px; letter-spacing: 0; font-weight: 600; vertical-align: middle; padding: 1px 7px; border-radius: 99px; color: #c7cfe8; background: rgba(23,18,14,.72); border: 1px solid rgba(124,137,180,.4); }
 .nowmore { display: block; margin: 6px 0 0; padding: 4px 2px; min-height: 0; background: none; border: 0; color: var(--ink2); font-size: 12px; text-align: left; box-shadow: none; }
+.farhunt { margin: 4px 12px 8px; }
+.farhunt > summary { padding: 8px 4px; cursor: pointer; list-style: none; }
+.farhunt > .card { margin-left: 0; margin-right: 0; }

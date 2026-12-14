@@ -308,7 +308,7 @@ function render() {
     return;
   }
   // 출석 도장: 하루 첫 화면에서 한 번
-  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); setTimeout(() => modal(dailyHtml(S, got)), 400); } }
+  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); if (got.items?.length || got.streak === 1 || got.i === 6) setTimeout(() => modal(dailyHtml(S, got)), 400); else toast(`출석 ${got.streak}일째 · ${got.text}`, 3500); } }   // 접속 때 창이 줄줄이 뜨지 않게: 상자·첫날·7일째만 창, 나머지는 알림 한 줄
   if (!S.player.travel && !$('#modal-wrap:not([hidden])')) {   // 관직 승진 포상 (v0.18)
     const rr = E.rankRewards(S);
     const gr = rr.length ? [] : GR.gradeRewards(S);   // 상단 등급이 오르면 큰 연출 (v0.20)
@@ -666,7 +666,7 @@ function renderMap() {
   const tierOf = H => H.polar ? ['극지', 't5'] : H.yokai ? ['요괴', 't5'] : H.lv0 <= 10 ? ['초급', 't1'] : H.lv0 <= 25 ? ['중급', 't2'] : H.lv0 <= 48 ? ['상급', 't3'] : ['고급', 't4'];
   const myLv = Math.max(1, ...E.partyUnits(S).map(u => u.lv));
   const sight = S.sightings.filter(x => x.known);
-  const huntCards = nearHunt.map(([h, H]) => {
+  const huntCard = ([h, H]) => {
     const st = S.hunts[h], bossOk = E.bossAvailable(S, h);
     const [tn, tc] = tierOf(H), bossWord = H.den ? '두령' : H.field ? '우두머리' : '보스', fit = H.lv > myLv + 8 ? ' <span class="tag war">버거움</span>' : H.lv < myLv - 25 ? ' <span class="tag">쉬움</span>' : '';
     return `<div class="card"><div class="hunt"><div class="sp"><h4><span class="htier ${tc}">${tn}</span> ${esc(H.name)}${fit}</h4>
@@ -676,7 +676,12 @@ function renderMap() {
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${bossWord} 도전</button></div></div>
       <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : `보스가 기다리고 있다.${H.yokai && !S.units.some(u => u.tid === H.boss) && !S.player.seals.includes(H.boss) ? ` 잡으면 ${Math.round(E.SEAL_CHANCE * 100)}% 확률로 봉인석을 얻는다.` : ''}`) : ''}</div></div>`;
-  }).join('');
+  };
+  // 초반 정리: 일행보다 20레벨 넘게 센 사냥터는 아래로 접는다 (하나는 다음 목표로 남김)
+  const far = H => H.lv > myLv + 20 && !S.hunts[Object.keys(HUNTS).find(k => HUNTS[k] === H)]?.stage;
+  const nearL = nearHunt.filter(([, H]) => !far(H)), farL = nearHunt.filter(([, H]) => far(H));
+  if (!nearL.length && farL.length) nearL.push(farL.shift());
+  const huntCards = nearL.map(huntCard).join('') + (farL.length ? `<details class="farhunt"><summary class="dim2">더 높은 사냥터 ${farL.length}곳 (적 레벨 ${Math.round(farL[0][1].lv)}~) ▸</summary>${farL.map(huntCard).join('')}</details>` : '');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
   return `${XT.destCard()}<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">

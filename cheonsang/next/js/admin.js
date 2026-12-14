@@ -78,7 +78,34 @@ function statusHtml() {
       ${an.map(({ m, why }) => `<div class="an-row"><b>${esc(m.name)}</b> <span class="dim2">${esc(m.acct || '')}</span>${why.map(w => `<div class="warn-t">• ${esc(w)}</div>`).join('')}
         <div class="row" style="gap:4px"><button class="sm" data-act="ad-log" data-uid="${esc(m.uid)}">활동 기록</button><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="on-adm-bk" data-uid="${esc(m.uid)}">백업</button></div></div>`).join('')}
       <div class="dim2">오늘(한국 날짜) 첫 기록보다 재산이 100만 냥 넘게·세 배 넘게 늘었거나, 최고 레벨이 15 넘게 오른 사람(Lv20 이상)을 보여 준다. 알림만 하고, 조치는 직접 한다.</div></div>
-    ${eraCard()}`;
+    ${switchCard()}${eraCard()}`;
+}
+// ---------- 전환 현황 (새 시대로 넘어왔는가) ----------
+const OLD_NOTICE = '새 시대가 열렸습니다! 앱(또는 브라우저 탭)을 완전히 껐다가 다시 켜 주세요. 지난 기록은 보관되어 있고, 새 상단으로 함께 다시 시작합니다.';
+function switchCard() {
+  const all = K.allMembers(), at = W('archAt') || 0, now = Date.now();
+  const by = k => all.filter(m => K.memberEra(m) === k);
+  const ok = by('ok'), unver = by('unver'), old = by('old');
+  const stillOld = old.filter(m => (m.at || 0) > at && at);   // 보관(전환 직전) 뒤에도 옛 버전으로 저장한 사람
+  const names = l => l.slice(0, 15).map(m => esc(m.name)).join(' · ') + (l.length > 15 ? ` 외 ${l.length - 15}명` : '');
+  const mb = G().minBuild || 0;
+  return `<div class="card" style="display:grid;gap:6px"><b>전환 현황 (시대 ${ERA})</b>
+    <div><b class="ok-t">${ok.length}</b>명 새 시대에서 하는 중 <span class="dim2">${names(ok)}</span></div>
+    <div><b>${unver.length}</b>명 새 시대 · 확인 전 <span class="dim2">(새 버전을 받았고 다음 저장 때 순위에 올라옴) ${names(unver)}</span></div>
+    <div><b class="${stillOld.length ? 'warn-t' : ''}">${stillOld.length}</b>명 아직 옛 버전으로 하는 중 <span class="dim2">(전환 뒤에도 지난 시대 기록을 저장함) ${names(stillOld)}</span></div>
+    <div class="dim2">전환 뒤 아직 안 들어온 사람 ${old.length - stillOld.length}명</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="sm ${stillOld.length ? 'pri' : ''}" data-act="ad-notice-old">옛 버전 사용자에게 공지 올리기</button><button class="sm" data-act="ad-reload-all">켜 둔 창 모두 새로고침 요청</button></div>
+    <div class="dim2">공지: 옛 버전도 새 공지는 창으로 띄우므로 「앱을 껐다 켜 달라」는 안내가 간다. 새로고침 요청: 이 배포(${K.BUILD}번)보다 옛 새 버전 창에 「새 버전으로 열기」 창을 띄운다 (앞으로의 업데이트용${mb ? ` · 지금 요청 ${mb}번` : ''}).</div></div>`;
+}
+async function noticeOld() {
+  const ok = await modal(`<h3>옛 버전 사용자에게 공지</h3><p class="serif">${esc(OLD_NOTICE)}</p><p class="dim2">지금 공지를 이 글로 바꾼다. 모두의 맨 위 띠에도 보인다.</p>`, [{ label: '취소', value: false }, { label: '공지 올리기', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await K.run(async () => { await K.fb.updateDoc(K.worldRef(), { notice: { text: OLD_NOTICE, at: Date.now() } }); await log('공지: 옛 버전 안내'); await K.loadWorld(); toast('공지를 올렸다.'); });
+}
+async function reloadAll() {
+  const ok = await modal(`<h3>켜 둔 창 모두 새로고침 요청</h3><p>지금 배포(${K.BUILD}번)보다 옛 버전으로 켜 둔 창에 「새 버전으로 열기」 창이 뜬다 (2분 안쪽, 다음 새로 읽기 때). 기록은 먼저 저장된다.</p><p class="dim2">이 기능이 들어가기 전 버전(전환 전 옛 게임)에는 닿지 않는다. 그쪽은 공지로 안내한다.</p>`, [{ label: '취소', value: false }, { label: '요청하기', cls: 'pri', value: true }]);
+  if (!ok) return;
+  await K.run(async () => { await K.fb.updateDoc(K.worldRef(), { minBuild: K.BUILD }); await log(`새로고침 요청 (${K.BUILD}번)`); await K.loadWorld(); toast('요청했다.'); });
 }
 // ---------- 초기화 날 도구 ----------
 function eraCard() {
@@ -483,6 +510,8 @@ export async function handle(a, el) {
   switch (a) {
     case 'ad-log': await showLog(d.uid); break;
     case 'ad-arch': await archiveAll(); break;
+    case 'ad-notice-old': await noticeOld(); break;
+    case 'ad-reload-all': await reloadAll(); break;
     case 'ad-undo': await undo(d.id); break;
     case 'ad-x-n': await expDo('n'); break;
     case 'ad-x-skip': await expDo('skip'); break;

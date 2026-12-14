@@ -1,6 +1,6 @@
 // 온라인: 구글 로그인, 클라우드 저장, 하나의 세상(로그인한 모두가 동료), 순위표, 본거지 구경, 선물, 관리자.
 // Firebase는 이 폴더 안의 js/vendor/firebase.js에서 필요할 때만 불러온다(혼자 하기·오프라인에는 영향 없음).
-import { TEST, ERA, uf, eraId, RT } from './env.js';
+import { TEST, ERA, BUILD, uf, eraId, RT } from './env.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
@@ -32,7 +32,9 @@ let fb = null, auth = null, db = null, rtdb = null, fbApp = null, user = null, b
 let SO = null;            // 실시간 소통 (js/social.js, 로그인 뒤에 불러옴)
 let ctx = { getS: () => null, setS: () => {}, render: () => {} };
 let guild = null;          // 세상 문서 { code: 'world', admin, adminName, banned: [uid], notice: {text, at} }
-let members = [];          // 동료들의 공개 정보
+let members = [];          // 동료들의 공개 정보 (이번 시대로 확인된 요약만: 순위·대화·선물 등)
+let allMembers = [];       // 관리 화면용: 지난 시대·옛 버전 요약까지 모두
+export const memberEra = m => m.era === ERA && m.ev === ERA ? 'ok' : m.era === ERA ? 'unver' : 'old';
 let gifts = [];            // 나에게 온 선물
 let busy = false, loaded = false, lastErr = '';
 let pushTimer = null, pushing = false, lastPushed = 0, pushAgain = null;
@@ -878,11 +880,22 @@ export async function pickLend() {
 // ---------- 하나의 세상 (방 없음) ----------
 // 로그인한 사람은 모두 같은 세상의 동료다. 세상 문서 guilds/world에는 관리자·내보낸 사람·공지만 있다.
 const worldRef = () => fb.doc(db, 'guilds', WORLD);
+let reloadAsked = false;
 async function loadWorld() {
   const g = await fb.getDoc(worldRef());
   guild = { code: WORLD, admin: null, adminName: '', banned: [], notice: null, ...(g.exists() ? g.data() : {}) };
   E.LIVE.ev = guild.event ? { ...guild.event, until: dayEnd(guild.event.until) } : null;
   AD.onWorld();
+  // 관리자가 「모두 새로고침」을 누른 뒤: 이 창이 그보다 옛 배포면 새 버전을 받으라고 한 번 알린다
+  if ((guild.minBuild || 0) > BUILD && !reloadAsked) {
+    reloadAsked = true;
+    setTimeout(async () => {
+      await modal('<h3>새 버전이 나왔다</h3><p>게임이 바뀌었다. 지금 기록을 저장하고 새 버전으로 다시 연다.</p>', [{ label: '새 버전으로 열기', cls: 'pri', value: 1 }]);
+      try { await flush(); } catch (e) { /* */ }
+      try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('cheonsang-')) await caches.delete(k); } catch (e) { /* */ }
+      location.replace(location.pathname + '?r=' + Date.now());
+    }, 500);
+  }
   const n = guild.notice;
   if (n?.text && n.at > +(ls.get(K_NOTICE) || 0)) {
     ls.set(K_NOTICE, String(n.at));
@@ -1305,7 +1318,8 @@ export const muteUntil = () => (user && guild?.muted?.[user.uid]) || 0;
 
 export function adminHtml(sec) {
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
-  const list = [...members].sort((a, b) => (b.at || 0) - (a.at || 0));
+  const list = [...allMembers].sort((a, b) => (b.at || 0) - (a.at || 0));
+  const eraTag = m => ({ ok: '', unver: ' <span class="tag">확인 전 · 다음 저장 때 순위에 나옴</span>', old: ' <span class="tag war">지난 시대·옛 버전</span>' })[memberEra(m)];
   const ev = liveEvent(), sel = (f, opts) => `<select data-f="${f}">${opts.map(([v, t]) => opt(v, t, form[f])).join('')}</select>`;
   const evCard = `<div class="card" style="display:grid;gap:6px"><b>기간 이벤트</b>
       ${ev ? `<div class="row" style="gap:6px"><span class="sp gold">진행 중: 「${esc(ev.name)}」 · ${new Date(ev.until).toLocaleString()}까지</span><button class="sm warn" data-act="on-adm-ev" data-stop="1">끝내기</button></div>` : ''}
@@ -1316,9 +1330,9 @@ export function adminHtml(sec) {
       <div class="dim2">모두의 화면 위에 띠로 보인다. 실제 시간 기준.</div></div>`;
   if (sec === 'status') return adminStats();
   if (sec === 'people') return `    <div class="card" style="display:grid;gap:4px">
-      <b>동료 ${members.length}명</b>
+      <b>동료 ${allMembers.length}명</b> <span class="dim2">이번 시대 ${members.length} · 확인 전 ${allMembers.filter(m => memberEra(m) === 'unver').length} · 지난 시대·옛 버전 ${allMembers.filter(m => memberEra(m) === 'old').length}</span>
       ${list.map(m => `<div style="border-top:1px solid var(--line);padding:5px 0;display:grid;gap:4px">
-        <div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b> <span class="dim2">${esc(m.acct || '')} · ${ago(m.at)} · ${esc((m.uid || '').slice(0, 6))}</span></span></div>
+        <div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b>${eraTag(m)} <span class="dim2">${esc(m.acct || '')} · ${ago(m.at)} · ${esc((m.uid || '').slice(0, 6))}</span></span></div>
         <div class="row" style="gap:4px;flex-wrap:wrap"><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="ad-log" data-uid="${esc(m.uid)}">활동 기록</button><button class="sm" data-act="on-adm-drop" data-uid="${esc(m.uid)}">순위 정보 지우기</button><button class="sm pri" data-act="on-adm-edit" data-uid="${esc(m.uid)}">기록 고치기</button><button class="sm" data-act="on-adm-bk" data-uid="${esc(m.uid)}">백업</button>${guild.muted?.[m.uid] > Date.now() ? `<button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="0">대화 금지 풀기</button>` : `<button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="1">대화 1시간 금지</button><button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="24">하루 금지</button>`}<button class="sm warn" data-act="on-adm-reset" data-uid="${esc(m.uid)}">기록 초기화</button>${m.uid === user.uid ? '' : `<button class="sm warn" data-act="on-adm-ban" data-uid="${esc(m.uid)}">내보내기</button>`}</div></div>`).join('')}
       ${(guild.banned || []).length ? `<b style="margin-top:6px">내보낸 계정</b>${guild.banned.map(u => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${esc(guild.bannedName?.[u] || u.slice(0, 6))}</span><button class="sm" data-act="on-adm-view" data-uid="${esc(u)}">기록 보기</button><button class="sm" data-act="on-adm-unban" data-uid="${esc(u)}">다시 허용</button></div>`).join('')}` : ''}
     </div>`;
@@ -1357,7 +1371,7 @@ export async function refresh(render = true) {
   try {
     await loadWorld();
     if (!isBanned()) {
-      const read = async () => (await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'members'))).docs.map(d => TEST ? d.data().t : d.data()).filter(m => m?.uid && m.era === ERA && m.ev === ERA);   // 이번 시대 기록만 (확인 표시 ev가 있는 것)
+      const read = async () => { allMembers = (await fb.getDocs(fb.collection(db, 'guilds', WORLD, 'members'))).docs.map(d => TEST ? d.data().t : d.data()).filter(m => m?.uid); return allMembers.filter(m => memberEra(m) === 'ok'); };   // 이번 시대 기록만 (확인 표시 ev가 있는 것)
       members = await read();
       // 내 정보가 아직 없으면 지금 올리고 다시 읽는다
       if (!members.some(m => m.uid === user.uid)) {
@@ -2286,7 +2300,7 @@ export async function handle(a, el) {
 }
 // 관리 탭(admin.js)에 넘기는 도구 모음. 변수는 로그인 뒤에 정해지므로 함수로 넘긴다
 AD.init({
-  get fb() { return fb; }, db: () => db, user: () => user, guild: () => guild, members: () => members, WORLD,
+  get fb() { return fb; }, db: () => db, user: () => user, guild: () => guild, members: () => members, allMembers: () => allMembers, memberEra, BUILD, WORLD,
   worldRef, raidRef, expRef, ordRef, exp: () => exp, orders: () => orders, loadWorld, loadExp, loadOrders, refresh, run,
   get ctx() { return ctx; }, form, nameOf, sendAdm, pre, unpre, SO: () => SO, isAdmin, adminHtml, myDoc, setMine, flagOf,
 });

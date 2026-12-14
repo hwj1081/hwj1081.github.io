@@ -1,6 +1,8 @@
 // 새 시대(시대 2) 환경. 시험판(주소에 /next/)이면 지금 게임과 저장·온라인 기록이 섞이지 않게 나눈다.
 // 초기화 날 next/를 본 주소로 옮기면 TEST가 저절로 false가 되어 그대로 진짜 게임이 된다.
 export const ERA = 2;
+// 배포 번호: 배포할 때마다 sw.js 캐시 번호와 같이 올린다. 관리자가 「모두 새로고침」을 누르면 이보다 낮은 창은 새 버전을 받으라는 안내를 띄운다
+export const BUILD = 116;
 export const TEST = typeof location !== 'undefined' && /\/next\//.test(location.pathname);
 // Firestore 내 저장 문서(users/{uid})의 칸 이름: 시험판은 t_를 붙인다
 export const uf = k => TEST ? 't_' + k : k;

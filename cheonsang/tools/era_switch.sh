@@ -8,7 +8,7 @@
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"          # cheonsang/
 DST="${1:-$SRC}"
-VER="${CACHE_VER:-v116}"
+VER="${CACHE_VER:-v117}"
 if [ "$DST" != "$SRC" ]; then
 
   rm -rf "$DST" && mkdir -p "$DST" && cp -a "$SRC/." "$DST/"
@@ -55,4 +55,6 @@ open(p, 'w', encoding='utf-8').write(s)
 PY
 # 손 확인: 상대 경로만, 시험판 경로가 남지 않았는지
 ! grep -n "'/cheonsang\|\"/cheonsang" "$DST/index.html" "$DST/sw.js"
+# 배포 번호(env.js BUILD)를 캐시 번호와 맞춘다 (관리자 「모두 새로고침」 비교용)
+sed -i "s/export const BUILD = [0-9]*;/export const BUILD = ${VER#v};/" "$DST/js/env.js"
 echo "전환 완료 → $DST (캐시 $VER)"
