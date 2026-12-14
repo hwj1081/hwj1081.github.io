@@ -1328,7 +1328,13 @@ function adminHtml() {
         <label>이름 (선택)</label><input data-f="evn" maxlength="30" placeholder="예: 추석 맞이 잔치" value="${esc(form.evn || '')}"></div>
       <button class="sm pri" data-act="on-adm-ev">${ev ? '새 이벤트로 바꾸기' : '이벤트 시작'}</button>
       <div class="dim2">모두의 화면 위에 띠로 보인다. 실제 시간 기준.</div></div>`;
-  return `<div class="sec">관리 (관리자 전용)</div>${adminStats()}${evCard}
+  return `<div class="sec">관리 (관리자 전용)</div>
+    <div class="card" style="display:grid;gap:6px;border-color:var(--gold2)">
+      <b>새 시대 준비 (초기화 날 직전에)</b>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">1. 개국 공신: ${(guild.founders || []).length ? guild.founders.map(f => '🏅 ' + esc(f.name)).join(' · ') : '<span class="dim2">아직 없음</span>'}</span><button class="sm" data-act="on-adm-founders">상위 3 정하기</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">2. 모든 저장 보관: ${guild.archAt ? `${new Date(guild.archAt).toLocaleString()} · ${guild.archN || 0}명${guild.archFail ? ` · 실패 ${guild.archFail}` : ''}` : '<span class="dim2">아직 안 함</span>'}</span><button class="sm" data-act="on-adm-arch">${guild.archAt ? '다시 보관' : '보관하기'}</button></div>
+      <div class="dim2">둘 다 끝나면 Claude에게 알려 주세요. 그 뒤 새 시대로 바꿔 올린다.</div>
+    </div>${adminStats()}${evCard}
     <div class="card" style="display:grid;gap:6px">
       <b>공지</b>
       <textarea data-f="notice" rows="3" maxlength="300" placeholder="모두에게 보일 공지 (접속하면 한 번 뜨고, 동료 탭 위에 계속 보인다)" style="width:100%;box-sizing:border-box">${esc(form.notice ?? guild.notice?.text ?? '')}</textarea>
@@ -1355,12 +1361,7 @@ function adminHtml() {
       <b>협동방</b>
       <div class="row" style="gap:6px"><span class="sp dim2">열린 방 ${Object.keys(openRooms || {}).length}개</span><button class="sm" data-act="on-adm-rooms">모두 닫기</button></div>
     </div>
-    <div class="card" style="display:grid;gap:6px">
-      <b>새 시대 준비 (초기화 날 직전에)</b>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">1. 개국 공신: ${(guild.founders || []).length ? guild.founders.map(f => '🏅 ' + esc(f.name)).join(' · ') : '<span class="dim2">아직 없음</span>'}</span><button class="sm" data-act="on-adm-founders">상위 3 정하기</button></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sp">2. 모든 저장 보관: ${guild.archAt ? `${new Date(guild.archAt).toLocaleString()} · ${guild.archN || 0}명${guild.archFail ? ` · 실패 ${guild.archFail}` : ''}` : '<span class="dim2">아직 안 함</span>'}</span><button class="sm" data-act="on-adm-arch">${guild.archAt ? '다시 보관' : '보관하기'}</button></div>
-      <div class="dim2">둘 다 끝나면 Claude에게 알려 주세요. 그 뒤 새 시대로 바꿔 올린다.</div>
-    </div>
+
     <div class="card" style="display:grid;gap:4px">
       <b>동료 ${members.length}명</b>
       ${list.map(m => `<div style="border-top:1px solid var(--line);padding:5px 0;display:grid;gap:4px">
