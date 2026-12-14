@@ -392,7 +392,8 @@ export function legendUp(s, uid) {
 }
 // ======================= 신화 (새 시대) =======================
 // 일반 병종·주인공은 전설이 된 뒤, 떠돌이 장수(★3)·전설 요괴(★4)는 각성한 뒤에 신화로 오를 수 있다
-export const mythReady = u => (isHero(u) || UNITS[u.tid].rarity === 1) ? !!u.legend : canAwakenKind(u) && !!u.awakened;
+// 신화는 일반 병종(전설까지 전직한)과 주인공만. 떠돌이 장수·견문 장수·전설 요괴는 각성까지
+export const mythReady = u => (isHero(u) || UNITS[u.tid].rarity === 1) && !!u.legend;
 export const mythTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.mythic);
 export function canMythTrial(s, u) {
   if (!u || !mythReady(u) || u.mythic) return '신화 시련을 볼 수 없습니다';

@@ -501,7 +501,7 @@ export const PROMOTE = { level: 40, cost: 1500, mult: 1.35 };
 export const ASCEND = { level: 80, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
 // 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
 export const LEGEND = { level: 120, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
-// 5단계 신화 (새 시대): 전설(일반 병종·주인공) 또는 각성한 떠돌이 장수·전설 요괴가 Lv160에 「신화 시련」(자기 그림자)을 이기면
+// 5단계 신화 (새 시대): 전설까지 전직한 일반 병종·주인공만 (떠돌이·견문 장수·전설 요괴는 각성까지). Lv160에 「신화 시련」(자기 그림자)을 이기면
 // 용린·돈으로 신화가 된다. 능력치 ×1.2, 필살기 위력 ×1.25. 병종마다 한 명
 export const MYTH = { level: 160, cost: 80000, mats: { dragon: 5 }, mult: 1.2, skill: 1.25, wage: 5 };
 export const LEGEND_FORM = {

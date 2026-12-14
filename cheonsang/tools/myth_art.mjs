@@ -34,7 +34,7 @@ const ref = tid => {
 };
 const rows = [];
 for (const [tid, U] of Object.entries(D.UNITS)) {
-  if (tid.startsWith('hero_')) continue;
+  if (tid.startsWith('hero_') || U.rarity !== 1) continue;   // 신화는 일반 병종과 주인공만
   const LF = D.LEGEND_FORM[tid];
   const kind = U.rarity === 4 ? '요괴' : U.rarity === 3 ? '고수' : '병종';
   const who = U.rarity === 4 ? `the yokai ${tid.replace(/_/g, ' ')} awakened as a great divine spirit` : LF ? `${LF.name} (legendary form of the ${tid.replace(/_/g, ' ')})` : `${U.name} master (${tid.replace(/_/g, ' ')})`;
@@ -52,7 +52,7 @@ const need = rows.filter(r => !have.has(r.key)), done = rows.filter(r => have.ha
 const md = `# 천상 — 신화 그림 요청서 (새 시대)
 
 \`node tools/myth_art.mjs\`가 assets/portraits를 보고 만든 목록이다. **여기 '그려야 할 그림'에 있는 것만 그린다.** 손으로 고치지 말고, 그림을 넣은 뒤 다시 돌린다.
-**남은 그림 ${need.length}장 / 전체 ${rows.length}장** (병종·고수·요괴 ${rows.length - 6}장 + 주인공 6장)
+**남은 그림 ${need.length}장 / 전체 ${rows.length}장** (일반 병종 ${rows.length - 6}장 + 주인공 6장)
 
 그림이 오기 전에는 게임이 **전설 그림 + 금빛 테두리·빛 효과**로 대신 보여 준다. 그림 파일이 들어오면 곧바로 신화 용병에게 쓰인다 (\`art.js\`의 \`_myth\`).
 
