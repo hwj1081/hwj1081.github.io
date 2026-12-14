@@ -1,6 +1,6 @@
 // 견문(見聞) v0.29 규칙: 명소 둘러보기 · 도시 사건 · 숨은 장소 탐사 · 나라별 견문 완성
 // 화면은 exploreview.js. 데이터는 explore-data.js
-import { CITIES, GOODS, MATS, FACTIONS, UNITS, DIFF } from './data.js';
+import { CITIES, GOODS, MATS, FACTIONS, UNITS, DIFF, v1Lv } from './data.js';
 import * as E from './engine.js';
 import { INTRO, SIGHTS, EVENTS, HIDDEN, NATION_BONUS } from './explore-data.js';
 import { GRADES } from './grade.js';
@@ -15,7 +15,7 @@ export function ex(s) {
 const josa = (w, a, b) => { const c = (w || '').charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };
 // 보상·비용 눈금: 일행 레벨에 맞춰 불어난다 (Lv8까지 1배, Lv50 약 6배, Lv100 약 12배)
 export const scale = s => Math.max(1, (E.avgLevel(s) || 1) / 8);
-const matScale = s => 1 + (E.avgLevel(s) || 1) / 30;
+const matScale = s => 1 + v1Lv(E.avgLevel(s) || 1) / 30;
 const jo2 = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return (c >= 0 && c % 28) ? '을' : '를'; };
 export const costOf = (s, cost) => cost?.gold ? Math.round(cost.gold * scale(s) / 10) * 10 : 0;
 export const nationCities = f => Object.keys(CITIES).filter(c => CITIES[c].owner === f);

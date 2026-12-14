@@ -4,7 +4,7 @@ import {
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
-  toNewLv, toOldLv, shiftLv, perkValue, costScale, PERKS, PERK_CHANGE,
+  toNewLv, toOldLv, shiftLv, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
 export const gLv = s => s.player.gradeGot || 0;
@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08 };
+export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -175,6 +175,7 @@ export function migrate(s) {
   s.player.bag = (s.player.bag || []).map(it => (it.slot === 'w' || it.slot === 'a') && it.g == null ? migrateItem(it, it.slot, null, '_') : it);
   s.player.autoSalv ??= -1;
   s.player.autoGear ??= false;
+  s.player.rest ??= { pool: 0, last: kstDay() };
   delete s.season;   // v0.19: 시즌은 따로 기록을 두지 않는다
   for (const it of s.player.bag) it.id ??= Math.random().toString(36).slice(2, 10);
   return s;
@@ -202,6 +203,30 @@ export function addUnit(s, tid, lv = 1) {
 export const unitById = (s, uid) => s.units.find(u => u.uid === uid);
 export const isHero = u => u.tid.startsWith('hero_');
 
+// 단련 (새 시대): 10레벨마다 1점. 한 능력에 10점까지. 체력·공격·방어 점당 +3%, 속도 +2%, 치명 +1.5%p
+// 다시 찍기: 용병마다 첫 번째는 공짜, 그 뒤로 레벨 × 100냥에서 한 번마다 두 배
+export const DRILL = { per: 10, max: 10, k: { hp: 0.03, atk: 0.03, def: 0.03, spd: 0.02, crit: 0.015 },
+  name: { hp: '체력', atk: '공격', def: '방어', spd: '속도', crit: '치명' } };
+export const drillPts = u => Math.floor(u.lv / DRILL.per);
+export const drillUsed = u => Object.values(u.drill || {}).reduce((a, b) => a + b, 0);
+export const drillLeft = u => drillPts(u) - drillUsed(u);
+export function drill(s, uid, k) {
+  const u = unitById(s, uid);
+  if (!u || !DRILL.k[k]) return '고를 수 없습니다';
+  if (drillLeft(u) <= 0) return `단련 점수가 없다 (${DRILL.per}레벨마다 1점)`;
+  if ((u.drill?.[k] || 0) >= DRILL.max) return `${DRILL.name[k]}은(는) ${DRILL.max}점이 끝이다`;
+  (u.drill ??= {})[k] = (u.drill[k] || 0) + 1;
+  return null;
+}
+export const drillResetCost = u => (u.drillResets || 0) === 0 ? 0 : u.lv * 100 * 2 ** (u.drillResets - 1);
+export function drillReset(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !drillUsed(u)) return '찍은 단련 점수가 없다';
+  const c = drillResetCost(u);
+  if (s.player.gold < c) return '돈이 모자랍니다';
+  s.player.gold -= c; u.drill = {}; u.drillResets = (u.drillResets || 0) + 1;
+  return null;
+}
 export function unitStats(s, u, bare = false) {
   const T = UNITS[u.tid];
   let m = growth(u.lv, 0.08);
@@ -231,9 +256,11 @@ export function unitStats(s, u, bare = false) {
   o.crit += c.crit + (ax.crit || 0) + (sb.crit || 0) + (uq.crit || 0);
   o.eva = Math.min(0.35, o.eva + (ax.eva || 0) + (sb.eva || 0) + (uq.eva || 0));
   o.cdmg += sb.cdmg || 0;
-  const xh = 1 + exB(s, 'hp') / 100, xa = 1 + exB(s, 'atk') / 100, xd = 1 + exB(s, 'def') / 100;
+  const dr = u.drill || {}, dk = DRILL.k;
+  o.crit += (dr.crit || 0) * dk.crit;
+  const xh = (1 + exB(s, 'hp') / 100) * (1 + (dr.hp || 0) * dk.hp), xa = (1 + exB(s, 'atk') / 100) * (1 + (dr.atk || 0) * dk.atk), xd = (1 + exB(s, 'def') / 100) * (1 + (dr.def || 0) * dk.def);
   return { ...o, hp: Math.round(T.hp * m * (1 + hpB) * xh), atk: Math.round(T.atk * m * (1 + atkB) * sm * xa), def: Math.round(T.def * m * (1 + defB) * sm * xd),
-    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0) + (uq.spd || 0)) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0) + (uq.sp || 0), set,
+    spd: Math.round(T.spd * (1 + c.spd + (ax.spd || 0) + (sb.spd || 0) + (uq.spd || 0) + (dr.spd || 0) * dk.spd) * 10) / 10, sp: c.sp + setSp + (sb.sp || 0) + (uq.sp || 0), set,
     drain: c.drain + (uq.drain || 0), ward: Math.min(0.6, c.ward + (sb.ward || 0) + (uq.ward || 0)), exp: c.exp + (uq.exp || 0), rk };
 }
 // 장신구 효과 합계. it = { kind, plus }
@@ -325,7 +352,7 @@ export function heroTitle(u) {
   if (u.ascended) return ASCEND_FORM[u.tid].name;
   return u.promoted ? PROMOTE_NAME[u.tid] : HERO_BASE_NAME[u.tid];
 }
-// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv90에 한 번
+// 각성: 떠돌이 장수(★3)와 전설 요괴(★4)가 Lv120에 한 번
 export const canAwakenKind = u => !!AWAKEN.mult[UNITS[u.tid].rarity] && !isHero(u);
 export function awaken(s, uid) {
   const u = unitById(s, uid);
@@ -372,20 +399,53 @@ export function ascend(s, uid) {
   unlock(s, 'ascend');
   return null;
 }
-export const BENCH_EXP = 0.3;
+export const BENCH_EXP = 0.1;
 // 주점에서 고용하는 용병 레벨: 주인공 레벨의 10% (최소 1, 최대 10)
 export function hireLevel(s) { const h = s.units.find(isHero); return toNewLv(clamp(Math.round(toOldLv(h?.lv || 1) / 10), 1, 10)); }
-// 레벨 하나에 필요한 경험치: 옛 곡선을 새 눈금으로 옮기고(눈금 간격만큼 보정) 2배로 — 레벨 오르는 속도는 예전의 절반
-const oldNeed = l => l * 40 * (l > 30 ? 1 + (l - 30) * 0.04 : 1);
-export const expNeed = lv => Math.round(2 * (toOldLv(lv + 1) - toOldLv(lv)) * oldNeed(toOldLv(lv)));
+// 새 시대 성장 곡선: 하루 20판(20~30분)쯤 싸우는 사람이 [레벨, 누적 일수]에 닿도록 레벨마다 필요한 경험치를 거꾸로 정한다.
+// 마디 안에서는 뒤로 갈수록 한 레벨이 1.3배까지 무거워지고, 전직(40·80·120)·신화(160)를 넘으면 한 번 더 무거워진다
+export const LV_PLAN = [[1, 0], [10, 1.5], [40, 14], [80, 60], [120, 120], [160, 210], [200, 365]];
+export const DAY_BATTLES = 20;
+export const battleExp = lv => 16 * toOldLv(lv);   // 제 레벨 사냥터 한 판의 경험치 (적 3~5, 두목 섞임) — resolveBattle과 같은 눈금
+function lvDays(lv) {
+  const P = LV_PLAN;
+  for (let i = 1; i < P.length; i++) if (lv < P[i][0]) {
+    const [a, da] = P[i - 1], [b, db] = P[i], n = b - a, p = n > 1 ? (lv - a) / (n - 1) : 0;
+    return (db - da) / n / 1.15 * (1 + 0.3 * p);
+  }
+  return 1;
+}
+// 경험치 덤 (새 시대). 덤끼리는 더한다: 쉬어 온 기운 +100%, 따라잡기 +50%, 함께 싸움 +30%
+// 쉬어 온 기운: 실제 날짜(한국)로 하루도 안 들어온 날마다 20판어치가 쌓이고 사흘치(60판)까지 모인다. 한 판에 하나씩 쓴다
+export const REST = { perDay: DAY_BATTLES, maxDays: 3 };
+export const kstDay = (t = Date.now()) => Math.floor((t + 9 * 3600e3) / 86400e3);
+export function restTick(s, now = Date.now()) {
+  const d = kstDay(now), r = (s.player.rest ??= { pool: 0, last: d });
+  if (d > r.last + 1) r.pool = Math.min(REST.perDay * REST.maxDays, r.pool + (d - r.last - 1) * REST.perDay);
+  if (d > r.last) r.last = d;
+  return r.pool;
+}
+export const guestOn = s => { const G = s.guest; return !!(G && G.snap && (G.until ?? 0) >= s.day && !G.off); };
+export function expBonus(s, coop) {
+  const L = [];
+  if (restTick(s) > 0) L.push({ k: 'rest', name: '쉬어 온 기운', add: 1 });
+  if (HOOK.behind(s)) L.push({ k: 'behind', name: '따라잡기', add: 0.5 });
+  if (coop) L.push({ k: 'coop', name: '함께 싸움', add: 0.3 });
+  return L;
+}
+export const expNeed = lv => Math.max(20, Math.round(lvDays(lv) * DAY_BATTLES * battleExp(lv) / 10) * 10);
 
+// 용병은 주인공 레벨 +5까지만 오른다 (넘치는 경험치는 다음 레벨 직전까지만 쌓인다)
+export const UNIT_OVER_HERO = 5;
+export function lvCap(s, u) { if (isHero(u)) return MAX_LEVEL; const h = s.units.find(isHero); return Math.min(MAX_LEVEL, (h?.lv || 1) + UNIT_OVER_HERO); }
 export function gainExp(s, u, n) {
-  const ups = [];
+  const ups = [], cap = lvCap(s, u);
   u.exp += n;
-  while (u.lv < MAX_LEVEL && u.exp >= expNeed(u.lv)) {
+  while (u.lv < cap && u.exp >= expNeed(u.lv)) {
     u.exp -= expNeed(u.lv); u.lv++; ups.push(u.lv);
   }
   if (u.lv >= MAX_LEVEL) u.exp = 0;
+  else if (u.lv >= cap) u.exp = Math.min(u.exp, expNeed(u.lv) - 1);
   return ups;
 }
 
@@ -436,13 +496,14 @@ export function togglePartyMember(s, uid) {
   const u = unitById(s, uid);
   if (!u || isHero(u)) return null;
   if (s.party.includes(uid)) { s.party = s.party.filter(x => x !== uid); return null; }
+  if (u.away) return '훈련소에 가 있습니다';
   if (s.party.length >= partyCap(s)) return 'full';   // 화면에서 누구와 바꿀지 묻는다
   s.party.push(uid); fixRows(s); return null;
 }
 // 파티가 가득 찼을 때: out 자리에 uid를 넣는다 (같은 줄에 선다)
 export function swapPartyMember(s, uid, out) {
   const u = unitById(s, uid), o = unitById(s, out);
-  if (!u || !o || isHero(o) || !s.party.includes(out) || s.party.includes(uid)) return '바꿀 수 없습니다';
+  if (!u || !o || isHero(o) || !s.party.includes(out) || s.party.includes(uid) || u.away) return '바꿀 수 없습니다';
   s.party[s.party.indexOf(out)] = uid; u.row = rowOf(o);
   fixRows(s); return null;
 }
@@ -477,7 +538,7 @@ export function moveRow(s, uid, other) {
 export const AUTO_MODES = { bal: '균형', power: '최강', grow: '키우기', weak: '약점' };
 export function autoParty(s, mode, fam) {
   mode = AUTO_MODES[mode] ? mode : (s.autoMode || 'bal');
-  const busy = new Set();
+  const busy = awayIds(s);
   const power = u => { const st = unitStats(s, u); return st.atk * Math.sqrt(st.hp) * (1 + st.def / 40); };
   const pool = s.units.filter(u => !isHero(u) && !busy.has(u.uid)).sort((a, b) => power(b) - power(a));
   const hero = s.units.find(isHero), cap = partyCap(s), pick = hero ? [hero.uid] : [], n = {};
@@ -520,12 +581,12 @@ export function savePreset(s, k) {
 export function loadPreset(s, k) {
   const L = s.presets?.[k];
   if (!L) return '저장된 편성이 없습니다';
-  const busy = new Set(), hero = s.units.find(isHero);
+  const busy = awayIds(s), hero = s.units.find(isHero);
   const pick = hero ? [hero.uid] : [];
   for (const uid of L) if (!pick.includes(uid) && !busy.has(uid) && unitById(s, uid) && pick.length < partyCap(s)) pick.push(uid);
   const lost = L.filter(uid => !pick.includes(uid)).length;
   s.party = pick; fixRows(s);
-  return lost ? `${lost}명은 떠났거나 호위 중이라 빠졌습니다` : null;
+  return lost ? `${lost}명은 떠났거나 훈련소에 가 있어 빠졌습니다` : null;
 }
 
 export function monthlyWage(s) {
@@ -773,6 +834,8 @@ export function travelDay(s) {
   return { encounter: enc?.foes, encTitle: enc?.title, storm, late, weather: SEA.weatherOf(s.day, t.to), news };
 }
 
+// 훈련소에 맡긴 용병 (새 시대)
+export const awayIds = s => new Set(s.units.filter(u => u.away).map(u => u.uid));
 export function partyUnits(s) { return s.party.map(id => unitById(s, id)).filter(Boolean); }
 export function avgLevel(s) { const p = partyUnits(s); return Math.round(p.reduce((t, u) => t + u.lv, 0) / p.length); }
 
@@ -834,7 +897,7 @@ export function refreshTavern(s, c) {
   }
   C.tavernDay = s.day;
 }
-export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + o.lv * 60) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
+export function hirePrice(o, s) { return Math.round((UNITS[o.tid].price || 400 + Math.round(v1Lv(o.lv)) * 60) * (1 - (s ? perkVal(s, 'charm') : 0) / 100)); }
 export function hire(s, idx) {
   const C = s.cities[s.player.city], o = C.tavern[idx];
   if (!o) return '이미 떠났습니다';
@@ -1171,11 +1234,17 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   if (seen >= BEAST_N) unlock(s, 'beast_all');
   const seasonal = enemies.some(e => e.season);
   out.exp = Math.round(lvSum * 4 * evMul('exp'));
+  const bon = out.exp ? expBonus(s, ctx.coop || guestOn(s)) : [];
+  if (bon.length) {
+    out.exp = Math.round(out.exp * (1 + bon.reduce((a, b) => a + b.add, 0)));
+    out.bonus = bon.map(b => b.name);
+    if (bon.some(b => b.k === 'rest')) s.player.rest.pool--;
+  }
   out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * (seasonal ? 1.25 : 1) * evMul('gold'));
   if (seasonal && won) (out.notes ??= []).push(`제철 사냥감을 잡았다! 돈 +25%`);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
-  // 대기 중인 용병도 출전 용병의 30%만큼 경험치를 얻는다
+  // 대기 중인 용병도 출전 용병의 10%만큼 경험치를 얻는다 (뒤처진 용병은 훈련소에 맡긴다)
   if (out.exp) for (const u of s.units) if (!s.party.includes(u.uid)) {
     const ups = gainExp(s, u, Math.round(out.exp * BENCH_EXP * (1 + unitStats(s, u).exp)));
     if (ups.length) out.ups.push({ name: unitName(s, u), lv: u.lv, bench: true });

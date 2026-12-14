@@ -3,7 +3,7 @@
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
 // - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
 // - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
-import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, shiftLv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT } from './data.js';
+import { CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT } from './data.js';
 import * as E from './engine.js';
 import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
@@ -102,7 +102,7 @@ export function weeklyCanFight(s) {
   return null;
 }
 export function weeklyReward(W, tier) {
-  const g = W.lv * 120;
+  const g = Math.round(v1Lv(W.lv)) * 120;
   return [{ gold: g }, { gold: g, spirit: 3 }, { gold: g * 1.5, spirit: 2, star: 1 }, { gold: g * 3, spirit: 3, star: 2 }][tier];
 }
 function weeklyAfter(s, win, ctx, out) {
@@ -166,7 +166,7 @@ function checkLegendSet(s) {
 export const BASE = {
   build: 30000, move: 20000, cost: [null, 10000, 30000, 80000],
   b: {
-    train: { name: '훈련장', desc: lv => `대기 중인 용병이 날마다 스스로 훈련 (하루에 다음 레벨의 ${[0, 3, 6, 10][lv]}%)` },
+    train: { name: '훈련장', desc: lv => `훈련소 자리 ${trainSlots({ base: { b: { train: lv } } })}칸 · 맡기는 값 −${lv * 10}%` },
     inn:   { name: '객사',   desc: lv => `거느릴 수 있는 용병 +${lv * 2}, 본거지에서는 여관이 공짜` },
     hall:  { name: '상회',   desc: lv => `매달 ${won([0, 1500, 4000, 9000][lv])} 수입, 본거지 세금 −${lv}%p` },
     store: { name: '짐꾼 숙소', desc: lv => `수레 +${[0, 20, 40, 70][lv]}칸` },
@@ -244,8 +244,39 @@ export function divest(s, c) {
 export const investTax = (s, c) => { const v = s.invest?.[c] || 0; return (INVEST.tax.find(([n]) => v >= n)?.[1] || 0) / 100; };
 export const dividend = (s, c) => Math.round((s.invest[c] || 0) * INVEST.div * (E.warOf(s, s.cities[c].owner)?.city === c ? 0 : 1));
 
+// ======================= 훈련소 (새 시대) =======================
+// 대기 용병을 맡겨 두면 실제 시간 8시간 뒤 반나절 사냥(10판)만큼 경험치를 얻는다. 자리는 1칸, 본거지 훈련장 2·3단계에서 2·3칸
+export const TRAIN_AWAY = { hours: 8, battles: 10 };
+export const trainSlots = s => Math.max(1, bLv(s, 'train'));
+export const trainAwayCost = (s, u) => Math.round(100 * toOldLv(u.lv) * (1 - 0.1 * bLv(s, 'train')) / 10) * 10;
+export const trainAwayExp = u => Math.round(TRAIN_AWAY.battles * E.battleExp(u.lv));
+export const awayList = s => s.units.filter(u => u.away);
+export function trainAway(s, uid, now = Date.now()) {
+  const u = E.unitById(s, uid);
+  if (!u || E.isHero(u)) return '주인공은 맡길 수 없습니다';
+  if (u.away) return '이미 훈련소에 있습니다';
+  if (awayList(s).length >= trainSlots(s)) return `훈련소 자리가 다 찼다 (${trainSlots(s)}칸)`;
+  if (u.lv >= E.lvCap(s, u)) return '주인공 레벨 +5에 닿아 더 오를 수 없다';
+  const c = trainAwayCost(s, u);
+  if (s.player.gold < c) return '돈이 모자랍니다';
+  s.player.gold -= c;
+  s.party = s.party.filter(x => x !== uid);
+  u.away = { until: now + TRAIN_AWAY.hours * 3600e3, exp: trainAwayExp(u) };
+  return null;
+}
+export const awayDone = (u, now = Date.now()) => !!u.away && now >= u.away.until;
+// 데려오기: 다 되었으면 경험치를 주고, 덜 되었으면 아무것도 못 받고 돌아온다 (값은 돌려주지 않는다)
+export function trainBack(s, uid, now = Date.now()) {
+  const u = E.unitById(s, uid);
+  if (!u?.away) return { err: '훈련소에 없습니다' };
+  const done = awayDone(u, now), exp = done ? u.away.exp : 0;
+  delete u.away;
+  const ups = exp ? E.gainExp(s, u, exp) : [];
+  return { done, exp, ups };
+}
+
 // ======================= 용병 특훈 =======================
-// 뒤처진 용병을 돈으로 한 레벨씩 끌어올린다 (상단에서 가장 높은 레벨보다 3 낮은 데까지)
+// 뒤처진 용병을 돈으로 한 레벨씩 끌어올린다 (상단에서 가장 높은 레벨보다 6 낮은 데까지)
 export function trainCost(s, u) { return Math.round(E.expNeed(u.lv) * 3 * (atBase(s) ? 1 - 0.1 * bLv(s, 'train') : 1)); }
 export function trainCap(s) { return topLevel(s) - 6; }
 export function train(s, uid) {
@@ -353,6 +384,7 @@ export function todos(s) {
   if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
   if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '신화', t: `신화 보스: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
+  { const dn = awayList(s).filter(u => awayDone(u)); if (dn.length) L.push({ k: '훈련', t: `훈련소: ${dn.map(u => E.unitName(s, u)).join(', ')} 훈련이 끝났다`, go: 'units' }); }
   if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'units' });
   return L;
 }
@@ -360,12 +392,6 @@ export function todos(s) {
 // ======================= 날마다 =======================
 E.DAILY.push(s => {
   ensure(s);
-  // 훈련장: 대기 용병이 스스로 훈련 (가장 높은 용병 레벨까지)
-  const tl = bLv(s, 'train');
-  if (tl) {
-    const cap = topLevel(s), pct = [0, 0.03, 0.06, 0.10][tl];
-    for (const u of s.units) if (!s.party.includes(u.uid) && u.lv < cap) E.gainExp(s, u, Math.round(E.expNeed(u.lv) * pct));
-  }
   // 투자: 특산품이 더 많이 난다
   for (const [c, v] of Object.entries(s.invest)) for (const g in GOODS) if (PRICE_MULT[c][g] < 0.9) s.cities[c].stock[g] += v / INVEST.step * 0.3;
   // 매달: 상회 수입, 투자 배당

@@ -4,7 +4,7 @@ import { TEST, ERA, uf, eraId, RT } from './env.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
-import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, BAG_MAX } from './data.js';
+import { UNITS, GOODS, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, v1Lv, fromV1, MAX_LEVEL, BAG_MAX } from './data.js';
 import { snapTeam, fromSnap, createBattle, bigUp, PARTY_SCALE, WEAK_OF } from './battle.js';
 import { setSaveHook, wipeSeason, localLoadSeason, replaceSave } from './storage.js';
 import { BOX, itemName } from './items.js';
@@ -298,7 +298,7 @@ function profileOf(s) {
 }
 
 // ---------- 2단계: 지원군·대전·레이드 ----------
-export const EVEN_LV = 60;          // 레벨 맞춤 대전: 모두 이 레벨, 장비 없이
+export const EVEN_LV = fromV1(60);          // 레벨 맞춤 대전: 모두 이 레벨, 장비 없이
 export const GUEST_DAYS = 10;       // 빌린 지원군은 게임 날짜로 10일
 export const RAID_TRIES = 3;        // 레이드 도전: 하루(실제 날짜) 3번
 const RAID_BOSSES = ['heukryong', 'daidara', 'den_nanhai', 'garuda', 'den_macau', 'eungryong'];
@@ -347,7 +347,7 @@ export function guestLine(S) {
   return `${G.snap.name} Lv${Math.round(G.snap.lv)} (${G.fromName}) · ${G.until - S.day + 1}일 남음${G.off ? ' · 쉬는 중' : ''}`;
 }
 
-// 대전: 동료 파티(찍어 둔 능력치)와 자동 전투. even이면 양쪽 모두 Lv60·장비 없이
+// 대전: 동료 파티(찍어 둔 능력치)와 자동 전투. even이면 양쪽 모두 EVEN_LV(지난 판 Lv60)·장비 없이
 // 대전 결과 기록 (자동 대전·실시간 대전 공통)
 function pvpRecord(S, uid, name, win, even, live) {
   const o = (S.online ??= {}); o.pvp ??= { w: 0, l: 0 }; o.vs ??= {};
@@ -525,6 +525,7 @@ const RAID_DMG = { heukryong: [0.05, 0.38, 1.34, 2, 0.77], daidara: [0.83, 2.71,
   garuda: [0.72, 2.95, 4.03, 4.02, 2.06], den_macau: [2.93, 6.95, 8.62, 9.35, 4.94], eungryong: [0.43, 2.08, 2.73, 2.56, 1.26] };
 const RAID_TRIES_PER = 6;   // 한 사람이 평균 6번쯤 도전하면 잡히게
 function raidDmg(eid, lv) {
+  lv = v1Lv(lv);
   const L = [10, 30, 60, 90, 120], v = RAID_DMG[eid];
   for (let i = 1; i < L.length; i++) if (lv <= L[i]) { const t = Math.max(0, (lv - L[i - 1]) / (L[i] - L[i - 1])); return v[i - 1] + (v[i] - v[i - 1]) * t; }
   return v[v.length - 1];
@@ -544,7 +545,7 @@ async function loadRaid() {
 function makeRaid(eid) {
   const act = members.filter(m => Date.now() - (m.at || 0) < 14 * 86400000);
   const n = Math.max(1, act.length), tops = act.map(m => m.top || 1);
-  const lv = Math.max(10, Math.min(120, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length)) || 10));
+  const lv = Math.max(fromV1(10), Math.min(MAX_LEVEL, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length)) || 10));
   const maxHp = Math.max(100, Math.round(raidBase(eid, lv) * raidDmg(eid, lv) * RAID_TRIES_PER * n));
   return { eid, lv, maxHp, hp: maxHp, dmg: {}, names: {}, tries: {}, claimed: {}, killedAt: null, at: Date.now() };
 }
@@ -636,7 +637,7 @@ let siege = null;
 const siegeRef = () => raidRef('s' + weekKey());
 function activeLv() {
   const act = members.filter(m => Date.now() - (m.at || 0) < 14 * 86400000), tops = act.map(m => m.top || 1);
-  return { n: Math.max(1, act.length), lv: Math.max(10, Math.min(120, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length)) || 10)) };
+  return { n: Math.max(1, act.length), lv: Math.max(fromV1(10), Math.min(MAX_LEVEL, Math.round(tops.reduce((a, b) => a + b, 0) / Math.max(1, tops.length)) || 10)) };
 }
 async function loadSiege() {
   if (!guild) { siege = null; return; }
@@ -1575,6 +1576,14 @@ function startFlowTimer() {
   }, 120000);
 }
 // 시세에 더할 동료들의 흐름 (나는 빼고) — 시즌 동안 모두에게
+// 따라잡기 (새 시대): 최근 7일 안에 들어온 동료들의 최고 레벨 중간값보다 내가 낮으면 경험치 +50%
+export function behindMedian() {
+  const now = Date.now(), L = members.filter(m => m.uid !== user?.uid && now - (m.at || 0) < 7 * DAY && m.top).map(m => m.top).sort((a, b) => a - b);
+  if (L.length < 2) return 0;
+  const k = L.length >> 1;
+  return L.length % 2 ? L[k] : (L[k - 1] + L[k]) / 2;
+}
+E.HOOK.behind = s => { const m = behindMedian(); return m > 0 && myTop(s) < m; };
 E.HOOK.flow = (s, c, g) => {
   if (!seasonActive()) return 0;
   let v = 0; const k = c + '|' + g;
@@ -1695,7 +1704,7 @@ const HUNT_DIFF = { 1: { more: 0, mult: 1 }, 2: { more: 1, mult: 1.3 }, 3: { mor
 const HUNT_EXP = 1.5;
 function coopHuntFoes(hid, nAllies, lv, diff) {
   const H = HUNTS[hid], D = HUNT_DIFF[diff] || HUNT_DIFF[1];
-  const mult = D.mult * Math.max(0.55, Math.min(1.05, 1 - 0.006 * (lv - 30)));
+  const mult = D.mult * Math.max(0.55, Math.min(1.05, 1 - 0.006 * (v1Lv(lv) - 30)));
   const list = Array.from({ length: Math.min(6, Math.max(3, nAllies + D.more)) }, (_, k) => ({ eid: H.foes[k % H.foes.length], lv, mult }));
   if (H.chief) list[0] = { eid: H.chief, lv, mult };
   return list;
@@ -1933,7 +1942,9 @@ function huntReward(S, { hunt, foes, lv, diff, people, bonus, full, cd, mine, is
   const lvSum = foes.reduce((t, e) => t + toOldLv(e.lv) * (ENEMIES[e.eid]?.chief ? 2 : 1), 0);
   const exp = Math.round(lvSum * 4 * HUNT_EXP * k * bonus * cut), gold = Math.round(lvSum * 12 * k * bonus * cut / 10) * 10;
   const out = { ups: [], mats: {} };
-  for (const u of myCoopUnits(S, Math.max(1, mine))) { const up = E.expUp(S, u, exp); if (up) out.ups.push(up); }
+  const bon = E.expBonus(S, people >= 2), xm = 1 + bon.reduce((a, b) => a + b.add, 0);
+  if (bon.some(b => b.k === 'rest')) S.player.rest.pool--;
+  for (const u of myCoopUnits(S, Math.max(1, mine))) { const up = E.expUp(S, u, Math.round(exp * xm)); if (up) out.ups.push(up); }
   S.player.gold += gold;
   for (const e of foes) { const m = ENEMIES[e.eid]?.drop; if (m && Math.random() < (full ? 0.6 : 0.25)) { S.player.mats[m] = (S.player.mats[m] || 0) + 1; out.mats[m] = (out.mats[m] || 0) + 1; } }
   for (const e of foes) if (ENEMIES[e.eid]) S.bestiary[e.eid] = (S.bestiary[e.eid] || 0) + 1;

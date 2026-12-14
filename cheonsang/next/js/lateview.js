@@ -150,13 +150,21 @@ function investSection(s, here) {
 // v0.28: 일행 화면에는 한꺼번에 특훈 한 줄만. 한 명씩은 용병 창(trainButton)에서
 export function trainButton(u) {
   const s = S(), cap = L.trainCap(s);
-  return u.lv < cap ? `<button style="width:100%;margin-top:8px" data-act="train" data-u="${u.uid}">특훈 Lv${u.lv} → ${u.lv + 1}<small>${won(L.trainCost(s, u))} · Lv${cap}까지</small></button>` : '';
+  if (u.away) return `<button style="width:100%;margin-top:8px" data-act="train-back" data-u="${u.uid}">훈련소에서 데려오기<small>${L.awayDone(u) ? `다 되었다 · 경험치 +${u.away.exp}` : `${awayLeft(u)} 남음 · 지금 데려오면 경험치 없음`}</small></button>`;
+  const away = E.isHero(u) || u.lv >= E.lvCap(s, u) ? '' : `<button style="width:100%;margin-top:8px" data-act="train-away" data-u="${u.uid}">훈련소에 맡기기<small>${won(L.trainAwayCost(s, u))} · ${L.TRAIN_AWAY.hours}시간 뒤 경험치 +${L.trainAwayExp(u)} · 자리 ${L.awayList(s).length}/${L.trainSlots(s)}</small></button>`;
+  return away + (u.lv < cap ? `<button style="width:100%;margin-top:8px" data-act="train" data-u="${u.uid}">특훈 Lv${u.lv} → ${u.lv + 1}<small>${won(L.trainCost(s, u))} · Lv${cap}까지</small></button>` : '');
 }
+const awayLeft = u => { const m = Math.max(0, Math.ceil((u.away.until - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 function trainSection(s) {
+  const A = L.awayList(s);
+  const camp = `<div class="card" style="margin-top:10px"><div class="row"><b class="sp">훈련소</b><span class="dim2">자리 ${A.length}/${L.trainSlots(s)}</span></div>
+    ${A.length ? A.map(u => `<div class="row" style="margin-top:6px"><span class="sp">${esc(E.unitName(s, u))} <span class="dim2">Lv${u.lv} · ${L.awayDone(u) ? '<b class="gold">다 되었다</b>' : `${awayLeft(u)} 남음`}</span></span>
+      <button class="sm ${L.awayDone(u) ? 'pri' : ''}" data-act="train-back" data-u="${u.uid}">데려오기</button></div>`).join('')
+      : `<div class="dim2 hint">대기 용병을 맡기면 ${L.TRAIN_AWAY.hours}시간 뒤 반나절 사냥만큼 경험치를 얻는다. 용병 창에서 맡긴다. 본거지 훈련장 2·3단계에서 자리가 늘어난다.</div>`}</div>`;
   const cap = L.trainCap(s), lag = s.units.filter(u => u.lv < cap);
-  if (!lag.length) return '';
+  if (!lag.length) return camp;
   const sum = lag.reduce((t, u) => t + L.trainCost(s, u), 0), tl = L.bLv(s, 'train');
-  return `<div class="card row" style="margin-top:10px"><span class="sp"><b>특훈</b> <span class="dim2">뒤처진 용병 ${lag.length}명 · Lv${cap}까지${tl ? ` · 훈련장 ${tl * 10}% 할인` : ''}</span></span>
+  return camp + `<div class="card row" style="margin-top:10px"><span class="sp"><b>특훈</b> <span class="dim2">뒤처진 용병 ${lag.length}명 · Lv${cap}까지${tl ? ` · 훈련장 ${tl * 10}% 할인` : ''}</span></span>
     <button class="sm" data-act="train-all" ${s.player.gold < sum ? 'disabled' : ''}>모두 +1 ${won(sum)}</button></div>`;
 }
 
@@ -262,6 +270,12 @@ export async function handle(a, el) {
     case 'ship': { if (fail(L.buyShip(s))) return true; sfx.bigcoin(); coinShower(16); bigText('진수', L.SHIPS[s.player.ship].name); H.render(); return true; }
     case 'invest': { if (fail(L.invest(s, s.player.city, +el.dataset.n))) return true; sfx.coin(); H.render(); return true; }
     case 'divest': { if (fail(L.divest(s, s.player.city))) return true; sfx.coin(); H.render(); return true; }
+    case 'train-away': { const u = E.unitById(s, +el.dataset.u); if (fail(L.trainAway(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)}을(를) 훈련소에 맡겼다.`); H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
+    case 'train-back': { const u = E.unitById(s, +el.dataset.u);
+      if (!L.awayDone(u) && !await modal('<h3>훈련소에서 데려오기</h3><p>아직 훈련이 끝나지 않았다. 지금 데려오면 경험치를 받지 못하고 맡긴 값도 돌려받지 못한다.</p>', [{ label: '그대로 두기', value: false }, { label: '데려오기', cls: 'warn', value: true }])) return true;
+      const r = L.trainBack(s, u.uid); if (r.err) { toast(r.err); return true; }
+      if (r.exp) { sfx.coin(); toast(`${E.unitName(s, u)} 경험치 +${r.exp}${r.ups.length ? ` · Lv${u.lv}` : ''}`); }
+      H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
     case 'train': { const u = E.unitById(s, +el.dataset.u); if (fail(L.train(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)} Lv${u.lv}`); H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
     case 'train-all': { let n = 0; for (const u of [...s.units].sort((a, b) => a.lv - b.lv)) if (!L.train(s, u.uid)) n++; if (!n) { toast('돈이 모자라거나 특훈할 용병이 없다'); return true; } sfx.coin(); toast(`${n}명이 한 레벨씩 올랐다`); H.render(); return true; }
     case 'heal':

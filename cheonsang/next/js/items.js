@@ -1,7 +1,7 @@
 // 장비 2판 (v0.18): 얻는 장비 + 만드는 장비. DOM 없음.
 // 장비 = { id, slot: w|h|a, g: 등급 0~4, ilv: 장비 레벨, pw: 힘(옛 '제작 등급'과 같은 눈금), plus, set, ax: 부가 옵션, nm: 이름, role·wk(무기), nat(나라 모양), uq(명품), lock }
 // 장신구(r)는 예전대로 { kind, plus } (종류마다 효과가 정해진 노리개·부적).
-import { UNITS, CHARMS, MATS, CITIES, roleOf, toOldLv, toNewLv, MAX_LEVEL } from './data.js';
+import { UNITS, CHARMS, MATS, CITIES, roleOf, toOldLv, toNewLv, v1Lv, MAX_LEVEL } from './data.js';
 import { ROLE_STAT, AFFIX, weaponName, SET_ORDER } from './gear.js';
 
 export const SLOTS = { w: '무기', h: '투구', a: '갑옷', r: '장신구' };
@@ -146,7 +146,7 @@ export function salvageOf(it) {
 }
 export function sellOf(it) {
   if (it.slot === 'r' || it.kind) return CHARMS[it.kind]?.legend ? 6000 : 400 + (it.plus || 0) * 100;
-  return Math.round(((20 + (it.ilv || 1) * 4) * [1, 2, 4, 8, 16][gradeOf(it)] + (it.plus || 0) * 60) / 10) * 10;
+  return Math.round(((20 + Math.round(v1Lv(it.ilv || 1)) * 4) * [1, 2, 4, 8, 16][gradeOf(it)] + (it.plus || 0) * 60) / 10) * 10;
 }
 export const enhMat = it => ENH_MAT[gradeOf(it)] || 'iron';
 

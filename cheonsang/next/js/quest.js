@@ -1,6 +1,6 @@
 // 의뢰(배달·서찰·토벌·납품)와 역사 연표 소식, 영웅 사연.
 // 역사는 배경으로만 쓴다: 연표 소식은 시세와 나라 사이 관계에만 영향을 주고, 전쟁을 강제로 일으키지 않는다.
-import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT, DIFF } from './data.js';
+import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT, DIFF, v1Lv } from './data.js';
 import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox } from './engine.js';
 import { itemName } from './items.js';
 import { path } from './economy.js';
@@ -47,7 +47,7 @@ function makeOffer(s, from) {
   if (Object.values(HUNTS).length) kinds.push('hunt', 'hunt');
   const kind = pick(kinds);
   // v0.32.1: 주인공 레벨에 맞춘 의뢰 — 낮을수록 가까운 곳, 토벌은 감당할 만한 사냥터
-  const lv = heroLv(s), far = lv < 10 ? 6 : lv < 20 ? 10 : lv < 35 ? 16 : 99;
+  const lv = v1Lv(heroLv(s)), far = lv < 10 ? 6 : lv < 20 ? 10 : lv < 35 ? 16 : 99;
   const reach = Object.keys(CITIES).filter(c => c !== from && path(from, c));
   let others = reach.filter(c => path(from, c).days <= far);
   if (others.length < 2) others = [...reach].sort((a, b) => path(from, a).days - path(from, b).days).slice(0, 3);

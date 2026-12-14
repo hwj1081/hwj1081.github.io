@@ -30,7 +30,7 @@ import { TEST } from './env.js';
 import * as GF from './gainfx.js';
 import * as ST from './story.js';
 import { sceneArt, ROAD_SCENE } from './scenes.js';
-import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
+import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, v1Lv, MAX_LEVEL, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
 const ro = w => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00, f = c >= 0 ? c % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
 
@@ -527,6 +527,11 @@ function scrollMap() {
   const fx = (C.x - MAP_BOX.x) / MAP_BOX.w, fy = (C.y - MAP_BOX.y) / MAP_BOX.h;
   el.scrollLeft = fx * sv.clientWidth - el.clientWidth / 2; el.scrollTop = fy * sv.clientHeight - el.clientHeight / 2;
 }
+// 경험치 덤 알림 (새 시대): 쉬어 온 기운 남은 판수, 따라잡기, 지원군
+function expBonusLine(s) {
+  const L = E.expBonus(s, E.guestOn(s)).map(b => b.k === 'rest' ? `💤 쉬어 온 기운 ×2 (${s.player.rest.pool}판 남음)` : b.k === 'behind' ? '🏃 따라잡기 +50%' : '🤝 함께 싸움 +30%');
+  return L.length ? `<div class="card dim2" style="padding:6px 10px">경험치 덤: <b class="gold">${L.join(' · ')}</b></div>` : '';
+}
 function renderMap() {
   const here = S.player.city;
   const adj = E.neighbors(here).map(n => n.to);
@@ -583,7 +588,7 @@ function renderMap() {
     <div class="row" style="margin:6px 12px"><span class="dim2 sp">점선 테두리 도시는 바로 갈 수 있는 곳. 파란 점선은 뱃길(뱃삯 ${won(E.ferryFee(S))}).</span><button class="sm" data-act="price-table">시세 비교표</button></div>
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
-    <div class="sec">근처 사냥터·산채</div>${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
+    <div class="sec">근처 사냥터·산채</div>${expBonusLine(S)}${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
     <div class="dim2 hint" style="margin:8px 12px">시련의 탑·주간 강적·신화 보스는 위의 「도전」에 있다.</div>`;
 }
 
@@ -629,7 +634,7 @@ function unitGrid(list, clickable = true) {
   return `<div class="units">${list.map(u => {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
-      ${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}<span class="lv">Lv${u.lv}</span>
+      ${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}<span class="lv">Lv${u.lv}</span>${u.away ? `<span class="nstep">훈련 중</span>` : ""}
       ${(() => { const n = clickable && E.nextStep(S, u); return n ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv} ${n.to}`}</span>` : ''; })()}
       <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(roleOf(T))) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
@@ -839,7 +844,7 @@ function openUnit(uid) {
   const tr = traitOf(u.tid, u.lv, r), tk = ROLE_TRAIT[role];
   const myForms = FORMATIONS.filter(F => F.need[role]);
   const pane = {
-    stat: () => statBars(u, st, bare),
+    stat: () => statBars(u, st, bare) + drillBox(u),
     skill: () => `<div class="upbox"><div class="uplab">역할 ${roleTag(T)}</div>${ROLES[role].desc}</div>
       <div class="upbox"><div class="uplab">필살기 고르기 <span class="dim2">싸움에 쓸 것 하나</span></div><div class="skpick">${E.skillChoices(u).map((c, i) => `<button class="${c.k === sk ? 'on' : ''}" data-act="pick-skill" data-u="${uid}" data-k="${c.k}" ${c.open ? '' : 'disabled'}>
         <i>${SKILL_ICON[SKILLS[c.k].kind]}</i><span class="sp"><b>${esc(SKILLS[c.k].name)}${i === 0 ? ' <small class="dim2">본래</small>' : ''}</b><small>${c.open ? `${esc(skillText(c.k))} · ${SKILL_USE[SKILLS[c.k].kind]}` : `Lv${c.lv}에 열림`}</small></span>${c.k === sk ? '<em>✓</em>' : ''}</button>`).join('')}</div></div>
@@ -855,7 +860,7 @@ function openUnit(uid) {
       <div class="ucard r${r}" style="width:96px;flex:none">${portrait(unitArtKey(S, u.tid, tierN), T)}</div>
       <div class="sp"><h3>${esc(E.unitName(S, u))}${hero ? ` <small class="dim2">${esc(E.heroTitle(u))}</small>` : ''}</h3>
         <div>${roleTag(T)} ${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span></div>
-        <div class="stat">Lv${u.lv} <span class="dim2">경험 ${u.exp}/${E.expNeed(u.lv)}</span></div><div class="xpb"><i style="width:${100 * u.exp / E.expNeed(u.lv)}%"></i></div>
+        <div class="stat">Lv${u.lv} <span class="dim2">경험 ${u.exp}/${E.expNeed(u.lv)}${!hero && u.lv >= E.lvCap(S, u) && u.lv < MAX_LEVEL ? ' · 주인공 레벨 +5까지' : ''}</span></div><div class="xpb"><i style="width:${100 * u.exp / E.expNeed(u.lv)}%"></i></div>
         <div class="stat">${inParty || hero ? `<b class="${row === 'f' ? 'gold' : ''}">${row === 'f' ? '앞줄' : '뒷줄'}</b> 출전` : '<span class="dim2">대기 중</span>'}${hero ? '' : ` · 월급 ${won(E.wageOf(u))}`}</div></div></div>
     <div class="utabs">${Object.entries(U_TABS).map(([k, n]) => `<button class="${uTab === k ? 'on' : ''}" data-act="utab" data-t="${k}" data-u="${uid}">${n}</button>`).join('')}</div>
     <div class="upane">${pane[uTab]()}</div>
@@ -869,6 +874,15 @@ function openUnit(uid) {
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
     ${canLeg ? legendBlock(u) : ''}
     ${E.canAwakenKind(u) && !u.awakened ? `<button class="${u.lv >= AWAKEN.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="awaken" data-u="${uid}" ${u.lv < AWAKEN.level ? 'disabled' : ''}>각성<small style="display:block;margin-top:2px">${won(AWAKEN.cost)} · ${Object.entries(AWAKEN.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')} · ${u.lv < AWAKEN.level ? `Lv${AWAKEN.level} 필요` : `능력치 ${Math.round((AWAKEN.mult[T.rarity] - 1) * 100)}% 상승 (한 번뿐)`}</small></button>` : ''}`);
+}
+// 단련 점수 (새 시대): 10레벨마다 1점, 능력마다 10점까지
+function drillBox(u) {
+  const left = E.drillLeft(u), D = E.DRILL, c = E.drillResetCost(u);
+  const eff = k => k === 'crit' ? `+${(D.k[k] * 100).toFixed(1)}%p` : `+${Math.round(D.k[k] * 100)}%`;
+  return `<div class="upbox"><div class="uplab">단련 <span class="dim2">남은 점수 <b class="${left ? 'gold' : ''}">${left}</b> · ${D.per}레벨마다 1점</span></div>
+    <div class="drill">${Object.keys(D.k).map(k => { const n = u.drill?.[k] || 0;
+      return `<button data-act="drill" data-u="${u.uid}" data-k="${k}" ${left > 0 && n < D.max ? '' : 'disabled'}>${D.name[k]} <b>${n}</b>/${D.max}<small>점당 ${eff(k)}</small></button>`; }).join('')}</div>
+    ${E.drillUsed(u) ? `<button style="width:100%;margin-top:6px" data-act="drill-reset" data-u="${u.uid}">다시 찍기<small>${c ? won(c) : '첫 번째는 공짜'}</small></button>` : ''}</div>`;
 }
 // 자리 고르기: 파티가 가득 찼거나 가려는 줄이 가득 찼을 때 누구와 바꿀지
 async function pickSwap(title, note, list) {
@@ -1039,7 +1053,7 @@ document.addEventListener('click', async ev => {
       if (f.id === 'ssireum') {
         if (S.player.gold < 300) { toast('돈이 모자랍니다'); break; }
         S.player.gold -= 300; S.player.fest[f.key] = 1;
-        const lv = QU.heroLv(S), win = Math.random() < Math.min(0.85, 0.35 + lv / 150);
+        const lv = v1Lv(QU.heroLv(S)), win = Math.random() < Math.min(0.85, 0.35 + lv / 150);
         if (win) { const prize = Math.round((1500 + lv * 60) * DIFF.gold / 10) * 10; S.player.gold += prize; E.unlock(S, 'ssireum'); sfx.bigcoin(); coinShower(24); bigText('천하장사!', `상금 ${won(prize)}`); }
         else { sfx.lose?.(); toast('모래판에 등이 닿았다. 내년을 기약하자.', 3600); }
       } else if (f.id === 'chilseok') {
@@ -1184,6 +1198,10 @@ document.addEventListener('click', async ev => {
     case 'tut-end': S.player.tutorial = E.TUTORIAL.length; sfx.tap(); commit(); render(); toast('허 행수: "그럼 이제 혼자 해 보게."'); break;
     case 'pick-skill': { const uid = +el.dataset.u; if (fail(E.pickSkill(S, uid, el.dataset.k))) break; sfx.tap(); commit(); openUnit(uid); toast(`필살기 「${SKILLS[el.dataset.k].name}」를 쓴다.`); break; }
     case 'utab': uTab = el.dataset.t; sfx.tap(); openUnit(+el.dataset.u); break;
+    case 'drill': { const e = E.drill(S, +el.dataset.u, el.dataset.k); if (e) { toast(e); break; } sfx.coin(); commit(); openUnit(+el.dataset.u); break; }
+    case 'drill-reset': { const u = E.unitById(S, +el.dataset.u), c = E.drillResetCost(u);
+      if (!await modal(`<h3>단련 다시 찍기</h3><p>찍은 점수를 모두 돌려받는다. ${c ? `값 ${won(c)} (다음엔 두 배)` : '이번은 공짜, 다음부터는 돈이 든다.'}</p>`, [{ label: '그만두기', value: false }, { label: '다시 찍기', cls: 'pri', value: true }])) break;
+      const e = E.drillReset(S, u.uid); if (e) { toast(e); break; } commit(); render(); openUnit(u.uid); break; }
     case 'row': {
       const uid = +el.dataset.u, u = E.unitById(S, uid);
       let err = E.moveRow(S, uid);

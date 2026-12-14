@@ -1,7 +1,7 @@
 // 상단 연합전 (v0.22, 3차): 한 주에 요새 하나를 모두 함께 친다. 성문 → 성벽 → 본진 세 단계.
 // 한 번 싸울 때마다 깎은 적 체력 비율(이기면 +25%)만큼 그 단계의 「공성 게이지」가 줄고,
 // 요새가 있는 도시에 화약을 대면 모두의 공성 피해가 오른다. 깬 단계마다 보탠 사람이 보상을 받는다.
-import { ENEMIES, CITIES } from './data.js';
+import { ENEMIES, CITIES, v1Lv } from './data.js';
 
 export const FORTS = {
   waegu: { name: '왜구 본성', city: 'nagasaki', mark: '寇', stages: [
@@ -41,7 +41,7 @@ export function makeSiege(week, act, lv) {
     by: [{}, {}, {}], names: {}, tries: {}, claimed: {}, at: Date.now() };
 }
 export function stageFoes(sg, stage = sg.stage) {
-  const F = fortOf(sg.fort), st = F.stages[Math.min(2, stage)], lvAdj = Math.max(0.6, Math.min(1.05, 1 - 0.005 * (sg.lv - 30)));
+  const F = fortOf(sg.fort), st = F.stages[Math.min(2, stage)], lvAdj = Math.max(0.6, Math.min(1.05, 1 - 0.005 * (v1Lv(sg.lv) - 30)));
   return st.foes.filter(e => ENEMIES[e]).map((eid, i) => {
     const boss = !!ENEMIES[eid].boss;
     return { eid, lv: sg.lv, boss, mult: STAGE_MULT[stage] * (FORT_FIT[sg.fort] || 1.8) * lvAdj * (boss ? (BOSS_FIT[eid] || 0.5) : 1) };

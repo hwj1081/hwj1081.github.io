@@ -181,9 +181,9 @@ export const ROLES = {
   med: { name: '의원', icon: '醫', front: false, desc: '차례마다 가장 다친 아군을 치료한다 (공격력 × 치유력). 다친 이가 없으면 공격' },
 };
 export const ROLE_ORDER = ['grd', 'asl', 'sht', 'tac', 'med'];
-// 고를 수 있는 필살기 (v0.24): [Lv10에 열림, Lv30에 열림]. 본래 필살기는 늘 고를 수 있다
+// 고를 수 있는 필살기 (v0.24): [Lv15에 열림, Lv40에 열림]. 본래 필살기는 늘 고를 수 있다
 export const ROLE_SKILLS = { grd: ['shieldbash', 'fortress'], asl: ['whirlcut', 'breach'], sht: ['aimshot', 'arrowrain'], tac: ['rallycry', 'focusfire'], med: ['mend', 'bless'] };
-export const SKILL_SLOT_LV = [10, 30];
+export const SKILL_SLOT_LV = [15, 40];
 // 필살기의 쓰임새 (고를 때 보여 줌)
 export const SKILL_USE = { single: '센 적 하나', multi: '여럿을 고루', all: '무리 전체', heal: '버티기', guard: '버티기' };
 // 병종에 role이 없으면: 회복 필살기 → 의원, 방어 필살기 → 방패, 그 밖엔 무기 갈래로 (보병·기병 돌격, 원거리 사격, 술법 책사)
@@ -285,7 +285,7 @@ export const SKILLS = {
   l_xavier:   { name: '동방의 순례', kind: 'heal', power: 0.6, rally: 0.2 },
   l_yusuf:    { name: '파자자란 원정', kind: 'multi', n: 6, power: 1.45 },
   l_tirtayasa:{ name: '술탄의 저주', kind: 'all', power: 1.6, rally: 0.2 },
-  // 역할마다 고를 수 있는 필살기 (v0.24): 본래 필살기 + 둘. Lv10·Lv30에 하나씩 열린다
+  // 역할마다 고를 수 있는 필살기 (v0.24): 본래 필살기 + 둘. Lv15·Lv40에 하나씩 열린다
   shieldbash: { name: '방패 치기',   kind: 'single', power: 1.8, guard: 0.3 },
   fortress:   { name: '철옹성',     kind: 'guard', power: 0.6, heal: 0.1 },
   whirlcut:   { name: '회오리 베기', kind: 'all', power: 1.0 },
@@ -496,11 +496,11 @@ export const UNITS = {
 };
 
 export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
-export const PROMOTE = { level: 30, cost: 1500, mult: 1.35 };
+export const PROMOTE = { level: 40, cost: 1500, mult: 1.35 };
 // 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
-export const ASCEND = { level: 60, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
+export const ASCEND = { level: 80, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
 // 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
-export const LEGEND = { level: 90, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
+export const LEGEND = { level: 120, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
 export const LEGEND_FORM = {
   joseon_archer: { name: '이순신',         skill: 'crane',      art: 'yi_sunsin', tale: '"바다를 지키는 일에 장사꾼의 배도 다르지 않소." 활 한 자루로 시작한 그대의 궁수가 마침내 바다의 장수가 되었다. 학이 날개를 펴듯 적을 감싸 친다.' },
   joseon_infantry:{ name: '권율',          skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 장창을 든 보병이 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
@@ -547,7 +547,7 @@ export const LEGEND_FORM = {
   banten_dukun:  { name: '술탄 아궁 티르타야사', skill: 'l_tirtayasa', tale: '바다 건너 온 상관(商館)에 끝까지 맞선 반텐의 술탄. 운하를 파고 들판을 일구어 나라를 살찌웠다.' },
   jurchen_rider: { name: '누르하치',       skill: 'l_banner',   tale: '흩어진 여진 부족을 모아 팔기를 세운 칸. 그가 깃발을 들면 기병이 바람처럼 내달린다.' },
 };
-// 전설 시험 전투: 영웅 Lv60이 되면 열림. foes: [적 id, 레벨 더하기]. 이기면 전설 전직(돈·영석)이 가능해진다
+// 전설 시험 전투: 영웅 Lv80이 되면 열림. foes: [적 id, 레벨 더하기]. 이기면 전설 전직(돈·영석)이 가능해진다
 // 적 id가 용병(UNITS)이면 그 병종 병사로, 아니면 ENEMIES의 적으로 나온다. 시험에 나서는 용병은 출전 중이어야 한다
 export const TRIALS = {
   joseon_archer:  { title: '바다의 시험',     desc: '왜구 선단이 남해 뱃길을 막았다. 적선을 물리쳐라.', foes: [['japan_samurai', 3], ['japan_gunner', 2], ['japan_gunner', 2], ['ronin', 3], ['ronin', 3]], mult: 1.35 },
@@ -640,10 +640,10 @@ export const ASCEND_FORM = {
 };
 export const HIRE_PRICE = { 1: 400 };
 export const UNSEAL_COST = 1500;
-export const MAX_LEVEL = 120;
-// 레벨 눈금(v0.15): 전직 기준이 15·35·60 → 30·60·90으로 올랐다. 힘의 크기는 예전 눈금(옛 레벨)으로 재서
-// 능력치·적 세기·돈·경험치 공식은 그대로 두고, 화면에 보이는 레벨만 새 눈금이다. [옛, 새]
-export const LV_KNOTS = [[1, 1], [15, 30], [35, 60], [60, 90], [100, 120]];
+export const MAX_LEVEL = 200;
+// 레벨 눈금: 힘의 크기는 옛 눈금(옛 레벨)으로 재서 능력치·적 세기·돈 공식은 그대로 두고, 화면에 보이는 레벨만 새 눈금이다. [옛, 새]
+// 새 시대: 전직 40·80·120, 신화 160, 최고 200. 옛 눈금 100 위(100~140)는 극지 사냥터 몫이다
+export const LV_KNOTS = [[1, 1], [15, 40], [35, 80], [60, 120], [100, 160], [140, 200]];
 export function toNewLv(o, raw = false) {
   const K = LV_KNOTS;
   for (let i = 1; i < K.length; i++) if (o <= K[i][0]) { const v = K[i - 1][1] + (o - K[i - 1][0]) * (K[i][1] - K[i - 1][1]) / (K[i][0] - K[i - 1][0]); return raw ? v : Math.round(v); }
@@ -655,13 +655,18 @@ export function toOldLv(n) {
   for (let i = 1; i < K.length; i++) if (n <= K[i][1]) return K[i - 1][0] + (n - K[i - 1][1]) * (K[i][0] - K[i - 1][0]) / (K[i][1] - K[i - 1][1]);
   return K[K.length - 1][0];
 }
+// 지난 판(최고 120)의 화면 레벨 ↔ 새 화면 레벨. 지난 판 레벨로 맞춰 둔 수치(보상·난이도 보정)를 그대로 쓰려고 둔다
+const V1_KNOTS = [[1, 1], [15, 30], [35, 60], [60, 90], [100, 120], [140, 150]];
+const knot = (K, x, a, b) => { if (x <= K[0][a]) return K[0][b]; for (let i = 1; i < K.length; i++) if (x <= K[i][a]) return K[i - 1][b] + (x - K[i - 1][a]) * (K[i][b] - K[i - 1][b]) / (K[i][a] - K[i - 1][a]); return K[K.length - 1][b]; };
+export const v1Lv = n => knot(V1_KNOTS, toOldLv(n), 0, 1);           // 새 레벨 → 지난 판 레벨
+export const fromV1 = v => Math.round(toNewLv(knot(V1_KNOTS, v, 1, 0), true));   // 지난 판 레벨 → 새 레벨
 // 레벨 lv에서 옛 눈금으로 d만큼 위·아래 (적 레벨 가감용. 위쪽 눈금이 촘촘해도 세기 차이가 일정하다)
 export const shiftLv = (lv, d) => Math.max(1, Math.round(toNewLv(Math.max(1, toOldLv(lv) + d), true) * 10) / 10);   // 적 레벨은 소수 첫째 자리까지 (세기를 정확히 맞춤)
 // 레벨에 따른 능력치 배율: 옛 눈금 30까지는 k씩, 그 뒤로는 3/4씩 (후반 완만)
 export const growth = (lv, k) => { const o = toOldLv(lv); return 1 + k * (Math.min(o, 30) - 1) + k * 0.75 * Math.max(0, o - 30); };
 // 적의 전직 따라잡기: 아군이 전직(15·35·60)할 때마다 세지는 만큼, 적도 레벨에 따라 서서히 세진다.
 // 전직 직후엔 아군이 크게 앞서고(약 1.4배), 다음 전직 직전엔 거의 따라잡힌다(약 1.1배). 최고 레벨(옛 눈금 100)에서 약 1.1배
-export const FOE_TIER = [[14, 1], [34, 1.3], [59, 1.75], [100, 2.2]];
+export const FOE_TIER = [[14, 1], [34, 1.3], [59, 1.75], [99, 2.2], [140, 2.75]];
 export function foeTier(lv) {
   const T = FOE_TIER; lv = toOldLv(lv);
   if (lv <= T[0][0]) return T[0][1];
@@ -671,8 +676,8 @@ export function foeTier(lv) {
 // 주인공 전직 (전설 시험 없음). 정예 이름은 PROMOTE_NAME, 영웅·전설은 ASCEND_FORM·LEGEND_FORM에 함께 둔다
 export const PROMOTE_NAME = { hero_sword: '검사', hero_bow: '명궁', hero_taoist: '도인' };
 export const HERO_BASE_NAME = { hero_sword: '검객', hero_bow: '궁사', hero_taoist: '도사' };
-// 떠돌이 장수(★3)·전설 요괴(★4) 각성: Lv90에 한 번
-export const AWAKEN = { level: 90, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.3, 4: 1.2 } };
+// 떠돌이 장수(★3)·전설 요괴(★4) 각성: Lv120에 한 번
+export const AWAKEN = { level: 120, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.3, 4: 1.2 } };
 // 옛 저장(레벨 상한 30)의 레벨을 새 기준으로: 정예 10→15, 영웅 20→35, 전설 25→60, 30→70
 export const LEVEL_REMAP = [[1, 1], [10, 15], [20, 35], [25, 60], [30, 70]];
 
@@ -1058,7 +1063,7 @@ export const SHOP = {
 };
 export const MONOPOLY = { rank: 3, cost: 12000, discount: 0.9 };
 
-// 전투 특성: 일반 용병은 Lv30에 깨우치고, 영웅·전설은 처음부터 가진다
+// 전투 특성: 일반 용병은 Lv40에 깨우치고, 영웅·전설은 처음부터 가진다
 export const TRAITS = {
   counter: { name: '반격', desc: '맞으면 25% 확률로 되받아친다' },
   charge:  { name: '선봉', desc: '전투가 시작되면 먼저 움직이고 첫 공격이 1.5배' },
@@ -1067,7 +1072,7 @@ export const TRAITS = {
 };
 export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 'focus' };
 export const ROLE_TRAIT = { grd: 'counter', asl: 'charge', sht: 'double', tac: 'focus', med: 'focus' };
-export const TRAIT_LEVEL = 30;
+export const TRAIT_LEVEL = 40;
 // 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
 export const ROW = { backMelee: 0.6, frontBias: 0.85 };
 

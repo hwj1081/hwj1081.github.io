@@ -339,7 +339,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.hidden = true; root.innerHTML = ''; root.className = '';
       let html;
       if (win) {
-        html = `<h3>승리</h3><p>경험치 +${out.exp} · ${won(out.gold)} 획득</p>`;
+        html = `<h3>승리</h3><p>경험치 +${out.exp}${out.bonus ? ` <small class="gold">(${out.bonus.join(' · ')})</small>` : ''} · ${won(out.gold)} 획득</p>`;
         { const bf = b.enemies.find(f => f.boss && f.hp <= 0); if (bf) html = `<div class="vboss"><div class="vpt">${portrait(bf.art || bf.tid, { nation: 'enemy', cls: bf.cls })}</div><i class="vstamp">討</i><b>${esc(bf.name)} 토벌</b></div>` + html; }
         if (out.merit) html += `<p class="gold">전공 +${out.merit}</p>`;
         if (out.ups.length) html += upsHtml(out.ups);

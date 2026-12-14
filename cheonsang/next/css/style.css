@@ -1565,3 +1565,6 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .loot .ok-w { color: #9fd3a8; }
 
 .aglist{max-height:52vh;overflow:auto;margin:8px 0;text-align:left}.agrow{padding:7px 2px;border-bottom:1px solid rgba(0,0,0,.08)}.agrow .up{color:#2f7d3a}.agrow .down{color:#b3402a}
+.drill { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 4px; }
+.drill button { padding: 6px 4px; font-size: 13px; }
+.drill button small { display: block; font-size: 11px; opacity: .75; }
