@@ -1462,6 +1462,7 @@ export const giftText = g => g.kind === 'gold' ? won(g.n) : g.kind === 'mat' ? `
 const giftItemOf = g => { try { const it = JSON.parse(g.item || 'null'); return it && typeof it === 'object' && ['w', 'h', 'a', 'r'].includes(it.slot) ? it : null; } catch (e) { return null; } };
 // 가방의 장비를 동료에게 (v0.18)
 export async function giftItem(id) {
+  { const it0 = ctx.getS()?.player.bag.find(x => x.id === id); if (it0?.bound || it0?.g === 5) { toast('신화 장비는 주인에게 묶여 있어 보낼 수 없다.'); return; } }
   if (TEST) { toast('시험판에서는 선물을 보낼 수 없다.'); return; }
   const S = ctx.getS();
   if (!S || !user || !guild) { toast('로그인하면 동료에게 장비를 보낼 수 있다.'); return; }
@@ -1485,7 +1486,7 @@ export async function claimGift(id) {
   const S = ctx.getS(), g = gifts.find(x => x.id === id);
   if (!S || !g) return;
   if (g.kind === 'item') {
-    if (!giftItemOf(g)) { toast('알 수 없는 장비다.'); return; }
+    if (!giftItemOf(g) || giftItemOf(g).g === 5) { toast('받을 수 없는 장비다.'); return; }
     if (S.player.bag.length >= BAG_MAX) { toast('장비 가방이 가득 찼다. 정리하고 다시 받자.'); return; }
   }
   if (g.kind === 'good') {
@@ -1576,6 +1577,25 @@ function startFlowTimer() {
   }, 120000);
 }
 // 시세에 더할 동료들의 흐름 (나는 빼고) — 시즌 동안 모두에게
+// 신화 (새 시대): 소식판에 알리고, 천하에서 처음이면 「천하 최초」 업적(칭호). 먼저 쓴 사람이 이긴다 (거래)
+const FIRST_ACH = { unit: 'first_myth_unit', gear: 'first_myth_gear' };
+E.HOOK.myth = (s, kind, name) => {
+  news(kind === 'unit' ? `${name}을(를) 신화로 올렸다!` : `신화 장비 「${name}」을(를) 얻었다!`);
+  if (!user || !guild || !db) return;
+  const ref = raidRef('first_' + kind);
+  fb.runTransaction(db, async tx => {
+    const r = await tx.get(ref);
+    if (r.exists()) return false;
+    tx.set(ref, { uid: user.uid, name: s.player.name, what: name, at: Date.now() });
+    return true;
+  }).then(won => {
+    if (!won) return;
+    const S = ctx.getS(); if (!S) return;
+    E.unlock(S, FIRST_ACH[kind]); E.save(S);
+    news(`천하 최초! ${kind === 'unit' ? '처음으로 신화 용병을 거느렸다' : '처음으로 신화 장비를 손에 넣었다'}.`);
+    toast(`천하 최초! 칭호 「${kind === 'unit' ? '천하 최초 신화' : '천하 최초 신물'}」`, 5000);
+  }).catch(() => {});
+};
 // 따라잡기 (새 시대): 최근 7일 안에 들어온 동료들의 최고 레벨 중간값보다 내가 낮으면 경험치 +50%
 export function behindMedian() {
   const now = Date.now(), L = members.filter(m => m.uid !== user?.uid && now - (m.at || 0) < 7 * DAY && m.top).map(m => m.top).sort((a, b) => a - b);
@@ -1611,7 +1631,7 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
   if (!win || !SO) return;
   const uq = (out?.items || []).find(it => it.uq);
   if (uq) return news(`명품 「${itemName(uq)}」을(를) 얻었다!`);
-  if (ctx?.kind === 'mythic') return news(`신화 보스 ${ENEMIES[ctx.mythic]?.name || ''}를 쓰러뜨렸다!`);
+  if (ctx?.kind === 'mythic') return news(`대요괴 ${ENEMIES[ctx.mythic]?.name || ''}를 쓰러뜨렸다!`);
   if (ctx?.kind === 'boss' && HUNTS[ctx.hunt]) return news(`${HUNTS[ctx.hunt].name}의 ${ENEMIES[HUNTS[ctx.hunt].boss]?.name || '보스'}를 쓰러뜨렸다.`);
   if (ctx?.kind === 'tower' && s.tower?.cur && s.tower.cur % 10 === 0 && s.tower.cur >= s.tower.best) news(`시련의 탑 ${s.tower.cur}층에 올랐다.`);
 });

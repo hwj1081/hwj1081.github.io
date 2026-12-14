@@ -90,7 +90,7 @@ async function delve() {
 function challengeSection(s) {
   const T = s.tower, open = L.towerOpen(s), next = Math.floor(T.claimed / 10) * 10 + 10;
   const R = next <= L.TOWER.max ? L.towerReward(next) : null;
-  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·강적·신화</div>
+  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·강적·대요괴</div>
     <div class="card"><div class="row"><div class="sp"><h4>시련의 탑</h4>
       <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
       <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
@@ -105,10 +105,10 @@ function challengeSection(s) {
       ${why && W.city !== s.player.city ? '' : `<button class="warn" style="width:100%;margin-top:8px" data-act="weekly" ${why ? 'disabled' : ''}>${why ? esc(why) : '도전 (하루)'}</button>`}</div>`;
   } else html += `<div class="card dim2">주간 강적은 주인공 Lv${L.WEEKLY.unlock}부터 나타난다.</div>`;
   const beaten = L.bossesBeaten(s);
-  html += `<div class="card"><h4>신화 보스</h4>
-    <div class="dim2">${L.mythicOpen(s) ? '사방에 신수가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다.' : `전설 요괴 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
+  html += `<div class="card"><h4>대요괴</h4>
+    <div class="dim2">${L.mythicOpen(s) ? '사방에 대요괴가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다. 대요괴마다 한 주(월요일 시작)에 한 번 보상을 준다.' : `요괴 깊은 골의 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
     ${Object.entries(L.MYTHIC).map(([k, M]) => `<div class="row" style="margin-top:6px"><span class="sp">${L.mythicOpen(s) ? `<b>${esc(ENEMIES[k].name)}</b> · ${esc(HUNTS[M.hunt].name)}(${esc(CITIES[HUNTS[M.hunt].city].name)})` : '???'}</span><span class="dim2">${s.mythic[k] ? `${s.mythic[k]}번 이김` : ''}</span></div>`).join('')}
-    <div class="dim2 hint" style="margin-top:6px">처음 이기면 신화 장신구와 천외운철. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
+    <div class="dim2 hint" style="margin-top:6px">처음 이기면 대요괴의 장신구·천외운철·용린 2. 그 뒤로는 50%로 용린 1, 아주 드물게(${L.MYTH_GEAR_CHANCE * 100}%) 신화 장비. 용린은 신화 전직에 쓴다. 천외운철로 대장간에서 전설 장비를 만든다. 전설 무기·갑옷을 함께 끼면 공격·방어 +8%, 전설 장신구까지면 필살 게이지 +15%.</div></div>`;
   return html;
 }
 
@@ -174,7 +174,7 @@ function logSection(s) {
   return `<div class="sec">지난 전투</div>${lg.slice(0, 3).map(r => `<div class="card"><div class="row"><b class="sp">${esc(r.title)}</b><span class="${r.win ? 'gold' : 'up'}">${r.win ? '승리' : '패배'}</span></div><div class="dim2">${E.dateText(r.day)}</div>${rankHtml(r)}</div>`).join('')}`;
 }
 
-// ---------------- 지도 탭: 강적·신화 카드 ----------------
+// ---------------- 지도 탭: 강적·대요괴 카드 ----------------
 export function mapCards() {
   const s = L.ensure(S()), here = s.player.city;
   let html = '';
@@ -183,7 +183,7 @@ export function mapCards() {
     if (W.city === here) html += `<div class="card war"><div class="row"><div class="sp"><h4>주간 강적 · ${esc(UNITS[W.boss].name)} Lv${W.lv}</h4><div class="dim2">남은 도전 ${W.tries}번 · 이번 주 최고 ${W.best}%</div></div>
       <button class="warn sm" data-act="weekly" ${W.tries > 0 ? '' : 'disabled'}>도전</button></div></div>`;
   }
-  for (const k of L.mythicHere(s)) html += `<div class="card war"><div class="row"><div class="sp"><h4>신화 · ${esc(ENEMIES[k].name)} Lv${L.MYTHIC[k].lv}</h4><div class="dim2">${esc(HUNTS[L.MYTHIC[k].hunt].name)} · ${s.mythic[k] ? `${s.mythic[k]}번 이김` : '아직 아무도 이기지 못했다'}</div></div>
+  for (const k of L.mythicHere(s)) html += `<div class="card war"><div class="row"><div class="sp"><h4>대요괴 · ${esc(ENEMIES[k].name)} Lv${L.MYTHIC[k].lv}${L.mythicDoneWeek(s, k) ? ' <span class="tag">이번 주 끝</span>' : ''}</h4><div class="dim2">${esc(HUNTS[L.MYTHIC[k].hunt].name)} · ${s.mythic[k] ? `${s.mythic[k]}번 이김` : '아직 아무도 이기지 못했다'}</div></div>
     <button class="warn sm" data-act="mythic" data-k="${k}">도전</button></div></div>`;
   return html ? `<div class="sec">강적</div>${html}` : '';
 }
@@ -253,9 +253,10 @@ export async function handle(a, el) {
       const k = el.dataset.k, M = L.MYTHIC[k];
       const go = await modal(`<h3>${esc(ENEMIES[k].name)}</h3><p class="serif">${esc(M.tale)}</p><p class="dim2">Lv${M.lv} · 필살기 「${esc(SKILLS[ENEMIES[k].skill].name)}」</p>`, [{ label: '맞선다', cls: 'warn', value: true }, { label: '물러서기', value: false }]);
       if (!go) return true;
+      if (L.mythicDoneWeek(s, k)) { toast('이번 주에는 이미 물리쳤다. 다음 주 월요일에 다시 나타난다.'); return true; }
       sfx.gong();
-      const out = await fight({ title: `신화 · ${ENEMIES[k].name}`, enemies: L.mythicFoes(k), ctx: { kind: 'mythic', mythic: k, hunt: M.hunt } });
-      H.render(); if (out.won) { coinShower(30); bigText('신화를 베다', ENEMIES[k].name); }
+      const out = await fight({ title: `대요괴 · ${ENEMIES[k].name}`, enemies: L.mythicFoes(k), ctx: { kind: 'mythic', mythic: k, hunt: M.hunt } });
+      H.render(); if (out.won) { coinShower(30); bigText('대요괴를 베다', ENEMIES[k].name); }
       return true;
     }
     case 'base-build': {

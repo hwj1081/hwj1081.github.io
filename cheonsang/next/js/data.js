@@ -412,7 +412,7 @@ export const SKILLS = {
   nagafire:   { name: '나가의 불',   kind: 'all', power: 1.8, heal: 0.08 },
   eightheads: { name: '여덟 머리',   kind: 'multi', n: 8, power: 1.0 },
   inferno:    { name: '업화',       kind: 'all', power: 2.1 },
-  // 신화 보스
+  // 대요괴
   dragonstorm:{ name: '천지 뇌우',   kind: 'all', power: 2.0, heal: 0.05 },
   cloudwing:  { name: '운우의 날개', kind: 'multi', n: 4, power: 1.9 },
   giantstep:  { name: '산 밟기',     kind: 'all', power: 2.3 },
@@ -495,12 +495,15 @@ export const UNITS = {
   hero_taoist:  { name: '주인공', nation: 'hero', cls: 'mag', rarity: 0, hp: 95,  atk: 15, def: 4, spd: 11, skill: 'thunder', mark: '主', wage: 0 },
 };
 
-export const RARITY = ['주인공', '일반', '정예', '영웅', '전설'];
+export const RARITY = ['주인공', '일반', '정예', '영웅', '전설', '신화'];
 export const PROMOTE = { level: 40, cost: 1500, mult: 1.35 };
 // 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
 export const ASCEND = { level: 80, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
 // 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
 export const LEGEND = { level: 120, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
+// 5단계 신화 (새 시대): 전설(일반 병종·주인공) 또는 각성한 떠돌이 장수·전설 요괴가 Lv160에 「신화 시련」(자기 그림자)을 이기면
+// 용린·돈으로 신화가 된다. 능력치 ×1.2, 필살기 위력 ×1.25. 병종마다 한 명
+export const MYTH = { level: 160, cost: 80000, mats: { dragon: 5 }, mult: 1.2, skill: 1.25, wage: 5 };
 export const LEGEND_FORM = {
   joseon_archer: { name: '이순신',         skill: 'crane',      art: 'yi_sunsin', tale: '"바다를 지키는 일에 장사꾼의 배도 다르지 않소." 활 한 자루로 시작한 그대의 궁수가 마침내 바다의 장수가 되었다. 학이 날개를 펴듯 적을 감싸 친다.' },
   joseon_infantry:{ name: '권율',          skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 장창을 든 보병이 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
@@ -763,7 +766,7 @@ export const ENEMIES = {
   // 산채 두령 (지어낸 인물, 쓰러뜨리면 현상금)
   den_yalu:      { name: '압록 철기 두령', fam: 'thief', cls: 'cav', hp: 680, atk: 27, def: 12, spd: 13, mark: '鴨', skill: 'raid', drop: 'iron', boss: true, bounty: 8000, ab: ['summon'], summon: 'mazeok_archer' },
   den_nanhai:    { name: '남해 해적왕', fam: 'pirate', cls: 'inf', hp: 720, atk: 28, def: 12, spd: 11, mark: '帆', skill: 'whirl', drop: 'iron', boss: true, bounty: 12000, ab: ['summon'], summon: 'wako' },
-  // 신화 보스: 전설 요괴 보스를 여럿 쓰러뜨리면 나타난다 (late.js의 MYTHIC)
+  // 대요괴(옛 신화 보스): 요괴 깊은 골 보스를 여럿 쓰러뜨리면 나타난다 (late.js의 MYTHIC)
   heukryong:     { name: '천지 흑룡',   fam: 'yokai', cls: 'mag', hp: 760, atk: 29, def: 15, spd: 11, mark: '龍', skill: 'dragonstorm', drop: 'spirit', boss: true, mythic: true, ab: ['regen', 'summon'], summon: 'wisp' },
   eungryong:     { name: '응룡',       fam: 'yokai', cls: 'cav', hp: 1000, atk: 39, def: 15, spd: 13, mark: '應', skill: 'cloudwing', drop: 'spirit', boss: true, mythic: true, ab: ['evade'] },
   daidara:       { name: '다이다라봇치', fam: 'yokai', cls: 'inf', hp: 1050, atk: 30, def: 18, spd: 7, mark: '巨', skill: 'giantstep', drop: 'spirit', boss: true, mythic: true, ab: ['regen'] },
@@ -1004,8 +1007,12 @@ export const ACHIEVEMENTS = [
   { id: 'tower200',     name: '하늘 꼭대기',   desc: '시련의 탑 200층 오르기', title: '천정 상인' },
   { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },
   { id: 'weekly',       name: '강적 사냥',     desc: '주간 강적을 끝까지 쓰러뜨리기', title: '강적 사냥꾼' },
-  { id: 'mythic',       name: '신화를 베다',   desc: '신화 보스 하나 쓰러뜨리기', title: '신화의 적수' },
-  { id: 'mythic_all',   name: '사방 신수',     desc: '신화 보스 넷 모두 쓰러뜨리기', title: '천하무쌍' },
+  { id: 'mythic',       name: '대요괴를 베다', desc: '대요괴 하나 쓰러뜨리기', title: '요괴 사냥꾼' },
+  { id: 'mythic_all',   name: '사방 신수',     desc: '대요괴 넷 모두 쓰러뜨리기', title: '천하무쌍' },
+  { id: 'myth_unit',    name: '신화가 되다',   desc: '용병 하나를 신화로 올리기', title: '신화의 주인' },
+  { id: 'myth_gear',    name: '신의 물건',     desc: '신화 장비 얻기', title: '신물 지기' },
+  { id: 'first_myth_unit', name: '천하 최초 · 신화', desc: '천하에서 가장 먼저 용병을 신화로 올리기', title: '천하 최초 신화' },
+  { id: 'first_myth_gear', name: '천하 최초 · 신물', desc: '천하에서 가장 먼저 신화 장비 얻기', title: '천하 최초 신물' },
   { id: 'legend_set',   name: '전설의 무장',   desc: '전설 무기·갑옷·장신구를 한 용병에게', title: '신병 주인' },
   { id: 'base',         name: '본거지',       desc: '상단 본거지 짓기', title: '대방' },
   { id: 'fleet',        name: '보물선',       desc: '가장 큰 무역선 띄우기', title: '해상왕' },
@@ -1019,7 +1026,8 @@ export const ACHIEVEMENTS = [
 export const MATS = {
   iron:   { name: '쇠가죽', icon: '鐵', price: 50 },   // v0.19: 철·가죽을 하나로
   spirit: { name: '영석', icon: '靈', price: 0 },   // 사서 구할 수 없음: 요괴에게서만
-  star:   { name: '천외운철', icon: '隕', price: 0, note: '시련의 탑·주간 강적·신화 보스' },   // 전설 장비 재료
+  star:   { name: '천외운철', icon: '隕', price: 0, note: '시련의 탑·주간 강적·대요괴' },   // 전설 장비 재료
+  dragon: { name: '용린', icon: '鱗', price: 0, note: '대요괴·시련의 탑 150층 위·이번 주 원정' },   // 새 시대: 신화 전직·신화 장비 강화
 };
 // 등급별 제작: 돈 + 재료. 무기는 공격, 방어구는 방어와 체력을 % 올린다.
 export const EQUIP = {
@@ -1073,7 +1081,7 @@ export const CHARMS = {
   orochi_fang:{ name: '오로치 독니', icon: '牙', legend: 'orochi',   base: { crit: 0.20, drain: 0.06 }, plus: { crit: 0.015, drain: 0.008 } },
   hell_core: { name: '업화의 핵',   icon: '炎', legend: 'banaspati', base: { crit: 0.15, sp: 0.20 },  plus: { crit: 0.015, sp: 0.03 } },
   aswang_claw:{ name: '아스왕 손톱', icon: '爪', legend: 'aswang',   base: { drain: 0.15, crit: 0.08 }, plus: { drain: 0.015, crit: 0.01 } },
-  // 신화 (신화 보스를 처음 이기면 반드시)
+  // 대요괴의 장신구 (대요괴를 처음 이기면 반드시)
   dragon_pearl:{ name: '흑룡 여의주', icon: '龍', legend: 'heukryong', base: { sp: 0.35, ward: 0.10 }, plus: { sp: 0.04, ward: 0.012 } },
   cloud_plume: { name: '응룡 깃',     icon: '雲', legend: 'eungryong', base: { spd: 0.22, crit: 0.12 }, plus: { spd: 0.02, crit: 0.012 } },
   giant_stone: { name: '거인의 조약돌', icon: '岩', legend: 'daidara', base: { ward: 0.16, drain: 0.06 }, plus: { ward: 0.012, drain: 0.008 } },

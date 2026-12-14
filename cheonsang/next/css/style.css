@@ -1569,3 +1569,10 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .drill button { padding: 6px 4px; font-size: 13px; }
 .drill button small { display: block; font-size: 11px; opacity: .75; }
 .htier.t5 { color: #e8c6ff; border-color: #7a4aa6; }
+/* 신화 (새 시대): 전설 그림 + 붉은 금빛 테두리 */
+.ucard.r5, .ft.r5 { border-color: #ff8a5c; box-shadow: 0 0 14px rgba(255,120,80,.55), inset 0 0 0 1px rgba(255,214,140,.6); }
+.ucard.r5::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,190,140,.35) 50%, transparent 70%); background-size: 250% 100%; animation: mythsheen 3.2s linear infinite; }
+@keyframes mythsheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.legbtn.myth { border-color: #ff8a5c; }
+.gainfx.r5 { --gfc: #ff6b6b; }
+@media (prefers-reduced-motion: reduce) { .ucard.r5::before { animation: none; } }

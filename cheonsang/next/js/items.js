@@ -12,7 +12,19 @@ export const GRADES = [
   { name: '희귀', adj: '정교한', color: '#5fa2e0', pw: 2.3, ax: 2 },
   { name: '영웅', adj: '이름난', color: '#b47de0', pw: 3.1, ax: 2 },
   { name: '전설', adj: '전설의', color: '#f0bd45', pw: 4.0, ax: 3 },
+  { name: '신화', adj: '신화의', color: '#ff6b6b', pw: 5.0, ax: 3 },   // 새 시대: 전설보다 힘 +25%와 신화 효과 하나. 대요괴·탑 꼭대기·원정에서만, 선물 불가
 ];
+// 신화 장비의 고유 효과 (칸마다 둘 중 하나)
+export const MYTH_FX = {
+  payong:  { name: '파천',   slot: 'w', eff: { atk: 0.15 }, desc: '공격 +15%' },
+  noejeong:{ name: '뇌정',   slot: 'w', eff: { crit: 0.1, spd: 0.05 }, desc: '치명 +10% · 속도 +5%' },
+  hyeolyong:{ name: '혈룡',  slot: 'w', eff: { drain: 0.1, atk: 0.05 }, desc: '흡혈 +10% · 공격 +5%' },
+  cheonmyeong:{ name: '청명', slot: 'h', eff: { sp: 0.25 }, desc: '필살 게이지 +25%' },
+  cheollian:{ name: '천리안', slot: 'h', eff: { eva: 0.08, crit: 0.05 }, desc: '회피 +8% · 치명 +5%' },
+  geumgang:{ name: '금강',   slot: 'a', eff: { def: 0.15, ward: 0.08 }, desc: '방어 +15% · 받는 피해 −8%' },
+  yongrin: { name: '용린',   slot: 'a', eff: { hp: 0.2 }, desc: '체력 +20%' },
+};
+export const isMyth = it => gradeOf(it) === 5;
 // 장비 레벨이 높을수록 같은 등급도 세다 (옛 레벨 1 → ×0.5, 옛 60 → ×1.04, 옛 100 → ×1.4)
 export const lvF = ilv => 0.5 + 0.9 * toOldLv(Math.max(1, ilv)) / 100;
 export const itemPw = (g, ilv, roll = 1) => Math.round(GRADES[g].pw * lvF(ilv) * roll * 100) / 100;
@@ -93,7 +105,8 @@ export function makeItem({ slot, g = 0, ilv = 1, role, wk, nat = '_', uq, set, r
   const it = { id: newId(), slot, g, ilv, pw, plus: 0, set: set || SET_ORDER[Math.floor(R() * 3)], ax: rollAx(g, pw, slot, role), nat };
   if (slot === 'w') { it.wk = wk; it.role = role; }
   if (uq) it.uq = uq;
-  it.nm = uq ? UNIQUE[uq].name : `${GRADES[g].adj} ${baseName(it)}`;
+  if (g === 5) { const L = Object.keys(MYTH_FX).filter(k => MYTH_FX[k].slot === slot); it.mf = L[Math.floor(R() * L.length)]; it.bound = true; }
+  it.nm = uq ? UNIQUE[uq].name : g === 5 ? `${MYTH_FX[it.mf].name} ${baseName(it)}` : `${GRADES[g].adj} ${baseName(it)}`;
   return it;
 }
 export const itemName = it => !it ? '' : it.kind ? (CHARMS[it.kind]?.name || '장신구') : it.box ? (BOX[it.box]?.name || '상자') : it.nm || `${GRADES[gradeOf(it)]?.adj || ''} ${baseName({ wk: 'sword', nat: '_', ...it })}`;
@@ -135,18 +148,18 @@ export function rollItem({ w, ilv, roles = [], nat = '_', uqFrom, uqChance = 0 }
 }
 
 // ---------- 분해·팔기 ----------
-const ENH_MAT = { 0: 'iron', 1: 'iron', 2: 'iron', 3: 'spirit', 4: 'spirit' };
+const ENH_MAT = { 0: 'iron', 1: 'iron', 2: 'iron', 3: 'spirit', 4: 'spirit', 5: 'star' };
 export function salvageOf(it) {
   if (it.slot === 'r' || it.kind) return CHARMS[it.kind]?.legend ? { spirit: 5 } : { iron: 1 + Math.floor((it.plus || 0) / 2), spirit: (it.plus || 0) >= 3 ? 1 : 0 };
   const g = gradeOf(it);
-  const out = [{ iron: 1 }, { iron: 3 }, { iron: 4 }, { iron: 2, spirit: 1 }, { spirit: 3, star: 1 }][g];
+  const out = [{ iron: 1 }, { iron: 3 }, { iron: 4 }, { iron: 2, spirit: 1 }, { spirit: 3, star: 1 }, { star: 3, dragon: 1 }][g];
   const o = { ...out }, m = ENH_MAT[g];
   if (it.plus) o[m] = (o[m] || 0) + Math.floor(it.plus / 2);
   return o;
 }
 export function sellOf(it) {
   if (it.slot === 'r' || it.kind) return CHARMS[it.kind]?.legend ? 6000 : 400 + (it.plus || 0) * 100;
-  return Math.round(((20 + Math.round(v1Lv(it.ilv || 1)) * 4) * [1, 2, 4, 8, 16][gradeOf(it)] + (it.plus || 0) * 60) / 10) * 10;
+  return Math.round(((20 + Math.round(v1Lv(it.ilv || 1)) * 4) * [1, 2, 4, 8, 16, 32][gradeOf(it)] + (it.plus || 0) * 60) / 10) * 10;
 }
 export const enhMat = it => ENH_MAT[gradeOf(it)] || 'iron';
 

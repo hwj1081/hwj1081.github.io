@@ -589,7 +589,7 @@ function renderMap() {
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${expBonusLine(S)}${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
-    <div class="dim2 hint" style="margin:8px 12px">시련의 탑·주간 강적·신화 보스는 위의 「도전」에 있다.</div>`;
+    <div class="dim2 hint" style="margin:8px 12px">시련의 탑·주간 강적·대요괴는 위의 「도전」에 있다.</div>`;
 }
 
 function openCity(id) {
@@ -788,6 +788,15 @@ function skillText(k) {
   return `${t}${S2.power && S2.kind !== 'heal' && S2.kind !== 'guard' ? ` (${S2.power}배)` : ''}${S2.rally ? ', 아군 공격 상승' : ''}${S2.guard ? ', 아군 방어 상승' : ''}${S2.heal ? ', 소량 회복' : ''}`;
 }
 // 전설 단계: 시험 전투 → 통과하면 전직 버튼
+// 신화 (새 시대): 시련(자기 그림자) → 용린·돈으로 전직
+function mythBlock(u) {
+  const M = E.MYTH, dr = S.player.mats.dragon || 0;
+  if (E.mythTaken(S, u)) return `<div class="dim2" style="margin-top:8px">이 병종의 신화가 이미 상단에 있다 (병종마다 한 명).</div>`;
+  if (!u.mtrial) { const why = E.canMythTrial(S, u);
+    return `<button class="legbtn myth" style="width:100%;margin-top:8px" data-act="mtrial" data-u="${u.uid}" ${why ? 'disabled' : ''}>신화 시련 · 자기 그림자<small style="display:block;margin-top:2px">${why ? esc(why) : '같은 병종의 그림자와 대요괴의 부하 둘. 지면 잃는 것 없음'}</small></button>`; }
+  const ok = u.lv >= M.level && S.player.gold >= M.cost && dr >= M.mats.dragon;
+  return `<button class="pri legbtn myth" style="width:100%;margin-top:8px" data-act="mythup" data-u="${u.uid}" ${ok ? '' : 'disabled'}>신화로 오르기<small style="display:block;margin-top:2px">${won(M.cost)} · 용린 ${dr}/${M.mats.dragon} · 능력치 ×${M.mult}, 필살기 위력 ×${M.skill}</small></button>`;
+}
 function legendBlock(u) {
   const L = LEGEND_FORM[u.tid], Tr = TRIALS[u.tid], uid = u.uid;
   const legNeed = Object.entries(LEGEND.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ');
@@ -873,6 +882,7 @@ function openUnit(uid) {
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>${hero ? `「${esc(PROMOTE_NAME[u.tid])}」(으)로` : '정예로'} 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
     ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
     ${canLeg ? legendBlock(u) : ''}
+    ${E.mythReady(u) && !u.mythic ? mythBlock(u) : ''}
     ${E.canAwakenKind(u) && !u.awakened ? `<button class="${u.lv >= AWAKEN.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="awaken" data-u="${uid}" ${u.lv < AWAKEN.level ? 'disabled' : ''}>각성<small style="display:block;margin-top:2px">${won(AWAKEN.cost)} · ${Object.entries(AWAKEN.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')} · ${u.lv < AWAKEN.level ? `Lv${AWAKEN.level} 필요` : `능력치 ${Math.round((AWAKEN.mult[T.rarity] - 1) * 100)}% 상승 (한 번뿐)`}</small></button>` : ''}`);
 }
 // 단련 점수 (새 시대): 10레벨마다 1점, 능력마다 10점까지
@@ -1244,6 +1254,19 @@ document.addEventListener('click', async ev => {
       for (const x of E.partyUnits(S)) x.hp = E.unitStats(S, x).hp;   // 시험은 몸을 추스른 채로 치른다
       await runBattle(S, { title: `전설 시험 · ${TRIALS[u.tid].title}`, enemies: E.trialEnemies(S, u), ctx: { kind: 'trial', uid: u.uid } });
       commit(); render(); openUnit(u.uid); break;
+    }
+    case 'mtrial': {
+      const u = E.unitById(S, +el.dataset.u);
+      if (fail(E.canMythTrial(S, u))) break;
+      closeSheet(); sfx.gong();
+      for (const x of E.partyUnits(S)) x.hp = E.unitStats(S, x).hp;
+      await runBattle(S, { title: `신화 시련 · ${UNITS[u.tid].name}의 그림자`, enemies: E.mythTrialEnemies(S, u), ctx: { kind: 'mtrial', uid: u.uid } });
+      commit(); render(); openUnit(u.uid); break;
+    }
+    case 'mythup': {
+      const u = E.unitById(S, +el.dataset.u);
+      if (fail(E.mythUp(S, u.uid))) break;
+      commit(); closeSheet(); render(); sfx.bigcoin(); coinShower(30); bigText('신화!', E.unitName(S, u)); break;
     }
     case 'awaken': {
       const u = E.unitById(S, +el.dataset.u);

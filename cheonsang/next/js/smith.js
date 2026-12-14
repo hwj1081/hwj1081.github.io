@@ -3,7 +3,7 @@ import { EQUIP, MATS, UNITS, WEAPON_NAME, CHARMS, CHARM_STATS, CHARM_CRAFT, CHAR
 import { unitById, unitStats, unlock, charmStats, toBag, partyUnits, isHero, HOOK } from './engine.js';
 import { weaponName, roleGearBonus, ROLE_STAT, STAT_FMT, rollAffixes, affixText, SETS, itemSet, defaultSet, setBonus } from './gear.js';
 import { roleOf } from './data.js';
-import { SLOTS, GRADES, UNIQUE, gradeOf, pwOf, makeItem, canWear, salvageOf, sellOf, enhMat, rollAx, wkOf, natOf, effText, itemName as baseItemName } from './items.js';
+import { SLOTS, GRADES, UNIQUE, MYTH_FX, gradeOf, pwOf, makeItem, canWear, salvageOf, sellOf, enhMat, rollAx, wkOf, natOf, effText, itemName as baseItemName } from './items.js';
 
 export function buyMat(s, m, n) {
   const M = MATS[m];
@@ -43,7 +43,8 @@ export function itemBonus(it) {
   if (isCharm(it)) { const c = charmStats(it); return Object.keys(CHARM_STATS).filter(k => c[k]).map(k => CHARM_STATS[k].fmt(c[k])).join(' · '); }
   const ax = it.ax?.length ? ` · ${axText(it)}` : '';
   const uq = it.uq ? ` · ${effText(UNIQUE[it.uq].eff, it.role)}` : '';
-  return mainText(it) + uq + ax;
+  const mf = it.mf ? ` · 신화 「${MYTH_FX[it.mf].name}」 ${MYTH_FX[it.mf].desc}` : '';
+  return mainText(it) + mf + uq + ax;
 }
 export function eqName(u, slot) {
   const it = u.eq?.[slot];
@@ -113,6 +114,7 @@ export function bonusText(u, slot) {
   let t = mainText({ slot, ...it });
   if (slot === 'w') t = `공격 +${pct(EQUIP.weapon.tier * pwOf(it) + EQUIP.weapon.plus * it.plus)}% · ${R.name} +${STAT_FMT[R.k](roleGearBonus(T, pwOf(it))).replace('×', '')}`;
   if (it.uq) t += ` · ${effText(UNIQUE[it.uq].eff, roleOf(T))}`;
+  if (it.mf) t += ` · 신화 「${MYTH_FX[it.mf].name}」 ${MYTH_FX[it.mf].desc}`;
   return t;
 }
 export const affixLine = (u, slot) => { const it = u.eq?.[slot]; return it?.ax?.length ? axText(it, UNITS[u.tid]) : ''; };

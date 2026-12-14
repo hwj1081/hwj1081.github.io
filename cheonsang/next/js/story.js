@@ -97,7 +97,7 @@ export const CHAPTERS = [
       G('龍', '전설 요괴 용병 1명', 1, legends, ['party', 'heal', '[data-act=unseal]']),
       assetsG(200000),
     ],
-    reward: { gold: 40000, box: 3 }, opens: '신화 보스, 천상의 길',
+    reward: { gold: 40000, box: 3 }, opens: '대요괴, 천상의 길',
     outro: ['자네 깃발이 남만까지 휘날리는군.', '이제 마지막이야. 천하가 자네를 「천상」이라 부르게 하게.'] },
   { no: '八', title: '천상(天商)', who: '허 행수',
     intro: ['돈, 관직, 전설, 그리고 천하 제일.', '네 가지를 모두 쥐면 사람들은 자네를 천상이라 부를 걸세.'],

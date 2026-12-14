@@ -3,7 +3,7 @@ import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_MERIT_V1, RANK_REQ, OLD_RANK_MERIT, DIFF, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
-  REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME,
+  REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
   toNewLv, toOldLv, shiftLv, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
@@ -25,7 +25,7 @@ import { NATION_BONUS, EVENTS } from './explore-data.js';
 import { traded, broke } from './egg.js';
 import * as SEA from './season.js';
 import { baseSub, ROLE_STAT, roleGearBonus, setBonus, migrateGear } from './gear.js';
-import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
+import { migrateItem, natOf, pwOf, gradeOf, UNIQUE, MYTH_FX, DROP, rollItem, salvageOf, makeItem, BOX } from './items.js';
 
 // 다른 모듈(점포)이 하루마다 실행할 일을 등록한다
 export const DAILY = [];
@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false };
+export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {} };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -234,13 +234,14 @@ export function unitStats(s, u, bare = false) {
   if (u.ascended) m *= ASCEND.mult;
   if (u.legend) m *= LEGEND.mult;
   if (u.awakened) m *= AWAKEN.mult[UNITS[u.tid].rarity] || 1;
+  if (u.mythic) m *= MYTH.mult;
   const mv = perkVal(s, 'martial'); if (mv) m *= 1 + mv / 100 * (isHero(u) ? 2 : 1);
   const sub = baseSub(T, unitRarity(u)), rk = ROLE_STAT[roleOf(T)].k;
   if (bare) return { hp: Math.round(T.hp * m), atk: Math.round(T.atk * m), def: Math.round(T.def * m), spd: T.spd, ...sub, sp: 0, drain: 0, ward: 0, exp: 0, set: false, rk };
   const w = u.eq?.w, a = u.eq?.a, h = u.eq?.h;
   // 부가 옵션과 명품 효과 합계
   const ax = {}; for (const it of [w, h, a]) for (const [k, v] of it?.ax || []) ax[k] = (ax[k] || 0) + v;
-  const uq = {}; for (const it of [w, h, a]) for (const [k, v] of Object.entries(UNIQUE[it?.uq]?.eff || {})) uq[k] = (uq[k] || 0) + v;
+  const uq = {}; for (const it of [w, h, a]) for (const [k, v] of Object.entries({ ...UNIQUE[it?.uq]?.eff, ...MYTH_FX[it?.mf]?.eff })) uq[k] = (uq[k] || 0) + v;
   const sb = setBonus(u.eq).o;
   // 힘(pw): 옛 제작 등급과 같은 눈금. 투구는 방어·체력을 갑옷의 절반쯤
   const atkB = (w ? EQUIP.weapon.tier * pwOf(w) + EQUIP.weapon.plus * w.plus : 0) + (ax.atk || 0) + (sb.atk || 0) + (uq.atk || 0);
@@ -278,11 +279,12 @@ export function toBag(s, item) {
 }
 export function unitName(s, u) {
   if (isHero(u)) return s.player.name;
+  if (u.mythic) return '신화 ' + unitName(s, { ...u, mythic: false });
   if (u.legend && LEGEND_FORM[u.tid]) return LEGEND_FORM[u.tid].name;
   if (u.ascended && ASCEND_FORM[u.tid]) return ASCEND_FORM[u.tid].name;
   return (u.awakened ? '각성 ' : '') + (u.promoted ? '정예 ' : '') + UNITS[u.tid].name;
 }
-export const unitRarity = u => u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
+export const unitRarity = u => u.mythic ? 5 : u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
 // 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
 export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
 // 도감: 병종마다 다다른 가장 높은 전직 단계
@@ -296,6 +298,7 @@ export function recordCodex(s, u) {
 }
 // 다음 전직 단계 안내 (목록 표시용). 없으면 null
 export function nextStep(s, u) {
+  if (mythReady(u)) return u.mythic || mythTaken(s, u) ? null : { to: u.mtrial ? '신화' : '신화 시련', lv: MYTH.level, ready: u.lv >= MYTH.level };
   if (canAwakenKind(u)) return u.awakened ? null : { to: '각성', lv: AWAKEN.level, ready: u.lv >= AWAKEN.level };
   if (UNITS[u.tid].rarity !== 1 && !isHero(u)) return null;
   if (!u.promoted) return { to: '정예', lv: PROMOTE.level, ready: u.lv >= PROMOTE.level };
@@ -330,7 +333,7 @@ export function pickSkill(s, uid, k) {
   u.sk = c.k === baseSkill(u) ? undefined : k;
   return null;
 }
-export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
+export const wageOf = u => Math.round(UNITS[u.tid].wage * (u.mythic ? MYTH.wage : u.legend ? LEGEND.wage : u.ascended ? ASCEND.wage : u.promoted ? 2 : 1));
 // 역사 인물은 한 명씩만: 같은 병종의 다른 용병이 이미 그 인물이면 전설 전직 불가
 export const legendTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.legend);
 // 전설 시험 적 목록 (시험에 나서는 용병 레벨 기준)
@@ -348,6 +351,7 @@ export function canTrial(s, u) {
 }
 // 주인공 직업 이름 (전직 단계별)
 export function heroTitle(u) {
+  if (u.mythic) return '신화 ' + heroTitle({ ...u, mythic: false });
   if (u.legend) return LEGEND_FORM[u.tid].name;
   if (u.ascended) return ASCEND_FORM[u.tid].name;
   return u.promoted ? PROMOTE_NAME[u.tid] : HERO_BASE_NAME[u.tid];
@@ -382,6 +386,44 @@ export function legendUp(s, uid) {
   u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
   recordCodex(s, u);
   unlock(s, 'legendary');
+  return null;
+}
+// ======================= 신화 (새 시대) =======================
+// 일반 병종·주인공은 전설이 된 뒤, 떠돌이 장수(★3)·전설 요괴(★4)는 각성한 뒤에 신화로 오를 수 있다
+export const mythReady = u => (isHero(u) || UNITS[u.tid].rarity === 1) ? !!u.legend : canAwakenKind(u) && !!u.awakened;
+export const mythTaken = (s, u) => s.units.some(x => x !== u && x.tid === u.tid && x.mythic);
+export function canMythTrial(s, u) {
+  if (!u || !mythReady(u) || u.mythic) return '신화 시련을 볼 수 없습니다';
+  if (u.mtrial) return '이미 신화 시련을 통과했습니다';
+  if (u.lv < MYTH.level) return `레벨 ${MYTH.level} 이상이어야 합니다`;
+  if (mythTaken(s, u)) return '이 병종의 신화가 이미 상단에 있습니다';
+  if (!s.party.includes(u.uid) && !isHero(u)) return '시련에 나서려면 출전시켜야 합니다';
+  return null;
+}
+// 신화 시련: 자기 그림자(같은 병종을 크게 키운 것) + 대요괴의 부하 둘
+export let MYTH_TRIAL_MULT = 5.5;   // 전설 장비 5인 파티가 반쯤 이기는 세기 (모의전)
+export const setMythTrialMult = v => { MYTH_TRIAL_MULT = v; };
+export function mythTrialEnemies(s, u) {
+  const minion = ['oni', 'jiangshi', 'crow_tengu', 'kuntilanak', 'fox_spirit'].filter(k => ENEMIES[k]);
+  const a = minion[u.uid % minion.length], b = minion[(u.uid + 2) % minion.length];
+  return [{ tid: u.tid, boss: true, shadow: true, lv: shiftLv(u.lv, 2), mult: MYTH_TRIAL_MULT },
+    { eid: a, lv: shiftLv(u.lv, -2), mult: 1.3 }, { eid: b, lv: shiftLv(u.lv, -2), mult: 1.3 }];
+}
+export function mythUp(s, uid) {
+  const u = unitById(s, uid);
+  if (!u || !mythReady(u) || u.mythic) return '신화로 오를 수 없는 용병입니다';
+  if (u.lv < MYTH.level) return `레벨 ${MYTH.level} 이상이어야 합니다`;
+  if (mythTaken(s, u)) return '이 병종의 신화가 이미 상단에 있습니다';
+  if (!u.mtrial) return '먼저 신화 시련을 이겨야 합니다';
+  if (s.player.gold < MYTH.cost) return '돈이 모자랍니다';
+  for (const [m, n] of Object.entries(MYTH.mats)) if ((s.player.mats[m] || 0) < n) return '용린이 모자랍니다 (대요괴·시련의 탑 150층 위에서 얻음)';
+  const before = unitStats(s, u).hp;
+  s.player.gold -= MYTH.cost;
+  for (const [m, n] of Object.entries(MYTH.mats)) s.player.mats[m] -= n;
+  u.mythic = true;
+  u.hp = Math.round(u.hp * unitStats(s, u).hp / before);
+  unlock(s, 'myth_unit');
+  HOOK.myth(s, 'unit', unitName(s, u));
   return null;
 }
 export function ascend(s, uid) {
@@ -1156,7 +1198,7 @@ export function bossAvailable(s, h) {
 }
 
 // 전투 결과 처리. ctx: {kind:'road'|'hunt'|'boss'|'war'|'siege', hunt, war}
-const NO_LOSS = { trial: 1, tower: 1, weekly: 1, big: 1, dungeon: 1 };   // 져도 돈을 잃지 않는 싸움
+const NO_LOSS = { trial: 1, mtrial: 1, tower: 1, weekly: 1, big: 1, dungeon: 1 };   // 져도 돈을 잃지 않는 싸움
 const NO_TICK = { tower: 1, auto: 1, big: 1, dungeon: 1 };               // 한 번에 하루가 지나지 않는 싸움 (따로 하루를 센다)
 // ---------- 장비 얻기 (v0.18) ----------
 // 자동 분해 등급 이하(명품 제외)는 바로 재료로. 가방이 차도 재료로 바꾼다.
@@ -1290,6 +1332,10 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     s.sightings = s.sightings.filter(x => x.hunt !== ctx.hunt);
   }
   if (ctx.kind === 'war') { warContribute(s, ctx.war, 9, 12); out.merit = 12; }
+  if (ctx.kind === 'mtrial') {
+    const u = unitById(s, ctx.uid);
+    if (u) { u.mtrial = true; (out.notes ??= []).push(`자기 그림자를 이겨 냈다! 이제 ${unitName(s, u)}은(는) 신화로 오를 수 있다. (용린 ${MYTH.mats.dragon}개·${MYTH.cost.toLocaleString()}냥)`); }
+  }
   if (ctx.kind === 'trial') {
     const u = unitById(s, ctx.uid);
     if (u) { u.trial = true; (out.notes ??= []).push(`「${TRIALS[u.tid].title}」${josa(TRIALS[u.tid].title, "을", "를")} 이겨 냈다! 이제 ${LEGEND_FORM[u.tid].name}(으)로 전직할 수 있다.`); }
@@ -1318,6 +1364,7 @@ export function unseal(s, bossId) {
 // ---------- 전투 준비 ----------
 export function enemyDef(e) {
   if (e.general) return { name: `${fname(e.general)} 장수`, cls: 'cav', hp: 330, atk: 24, def: 12, spd: 11, mark: '將', skill: 'crane', nation: e.general, boss: true };
+  if (e.shadow) return { ...UNITS[e.tid], name: `${UNITS[e.tid].name}의 그림자`, mark: '影', nation: 'yokai', boss: true, skill: LEGEND_FORM[e.tid]?.skill || UNITS[e.tid].skill };
   if (e.tid) return { ...UNITS[e.tid], nation: UNITS[e.tid].nation };
   if (UNITS[e.eid]) { const T = UNITS[e.eid]; return { ...T, hp: T.hp * 2.6, atk: T.atk * 0.8, boss: true, tid: e.eid }; }
   return ENEMIES[e.eid];
