@@ -363,7 +363,7 @@ function renderMarket() {
   return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><span class="dim2">세금 ${Math.round(E.taxRate(S, c) * 100)}%</span>
       ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
     ${XT.shopCard()}${XT.sellAllButton()}
-    ${XT.destCard()}${ON.goalCard(S, true)}${ON.siegeHtml(S, true)}
+    ${XT.destCard()}${ON.siegeHtml(S, true)}
     <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>${EG.coinHere(S) ? '<button class="dropcoin" data-act="egg-coin" aria-label="엽전"></button>' : ''}`;
 }
 
@@ -542,7 +542,7 @@ function renderMap() {
   // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
-  const sgCity = ON.siegeCity();   // 연합전 요새(城)
+  const sgCity = ON.siegeCity();   // 이번 주 원정 요새(城)
   const qCities = new Set(QU.ensureQuests(S).active.map(q => QU.questTarget(q)));   // 맡은 의뢰 목적지(依)
   const cities = Object.entries(CITIES).map(([id, C]) => {
     const own = S.cities[id].owner, w = S.wars.find(x => x.city === id);
@@ -589,7 +589,7 @@ function renderMap() {
     ${sight.length ? `<div class="sec">출몰 소문</div>${sight.map(x => `<div class="card war">${esc(HUNTS[x.hunt].name)}(${esc(CITIES[HUNTS[x.hunt].city].name)})에 ${esc(E.foeName(x.boss))} 출현 · ${x.until - S.day}일 남음</div>`).join('')}` : ''}
     ${LV.mapCards()}
     <div class="sec">근처 사냥터·산채</div>${expBonusLine(S)}${huntCards || `<div class="empty">이 도시 근처엔 사냥터가 없다.</div>`}
-    <div class="dim2 hint" style="margin:8px 12px">시련의 탑·주간 강적·대요괴는 위의 「도전」에 있다.</div>`;
+    <div class="dim2 hint" style="margin:8px 12px">시련의 탑·대요괴는 위의 「도전」, 이번 주 원정은 동료 › 함께에 있다.</div>`;
 }
 
 function openCity(id) {

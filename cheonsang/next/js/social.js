@@ -11,7 +11,7 @@ let dms = [];            // 나에게 온 귓속말 [{ id, u, n, t, x }]
 let unread = 0, dmUnread = 0, lastPost = 0, lastNews = 0, draft = '', viewing = false;
 const CHAT_MAX = 60, DM_KEEP = 3 * 86400000, ON_FRESH = 6 * 60000;
 export const SIGNALS = [
-  ['集', '모여라! 협동방 연다'], ['討', '레이드 같이 치자'], ['救', '도와줘!'],
+  ['集', '모여라! 협동방 연다'], ['討', '원정 같이 치자'], ['救', '도와줘!'],
   ['謝', '고마워!'], ['讚', '잘했다!'], ['別', '먼저 간다, 또 보자'],
 ];
 const P = (...p) => K.fb.dbRef(K.rtdb, ['coop', RT, '_live', ...p].join('/'));

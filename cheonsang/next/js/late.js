@@ -1,5 +1,5 @@
 // v0.11 후반 콘텐츠 (화면 없음)
-// - 후반 도전: 시련의 탑, 주간 강적, 대요괴 (전설 장비 재료 '천외운철', 신화 재료 '용린')
+// - 후반 도전: 시련의 탑, 대요괴 (전설 장비 재료 '천외운철', 신화 재료 '용린')
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
 // - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
 // - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
@@ -19,7 +19,7 @@ const won = n => `${Math.round(n).toLocaleString()}냥`;
 // 저장에 새 칸 채우기 (옛 저장도 처음 쓸 때 채워진다)
 export function ensure(s) {
   s.tower ??= { best: 0, claimed: 0, cur: 0 };
-  s.weekly ??= null;
+  delete s.weekly;   // 주간 강적은 원정으로 합침
   s.mythic ??= {}; s.mythicWk ??= {};
   s.base ??= null;
   s.player.ship ??= 0;
@@ -84,51 +84,7 @@ function towerAfter(s, win, out) {
 export function towerEnd(s) { s.tower.cur = 0; E.tick(s); }
 
 
-// ======================= 주간 강적 =======================
-// 7일마다 바뀌는 아주 단단한 보스. 한 주에 세 번. 깎은 체력만큼 보상(25·50·75·100%)
-export const WEEKLY = { unlock: toNewLv(30), tries: 3, tiers: [25, 50, 75, 100] };
-export function weeklyOf(s) {
-  ensure(s);
-  const wk = Math.floor(s.day / 7);
-  if (!s.weekly || s.weekly.week !== wk) {
-    const cities = Object.keys(s.player.visited || {}).filter(c => CITIES[c]);
-    const boss = pick(yokaiBosses());
-    s.weekly = { week: wk, boss, city: pick(cities.length ? cities : Object.keys(CITIES)), lv: Math.max(toNewLv(30), Math.min(MAX_LEVEL + 5, Math.round(shiftLv(Math.round(E.avgLevel(s)), 5)))), tries: WEEKLY.tries, best: 0, got: 0 };
-  }
-  return s.weekly;
-}
-export const weeklyOpen = s => heroLv(s) >= WEEKLY.unlock;
-export function weeklyFoes(s) {
-  const W = weeklyOf(s), adds = UNITS[W.boss].summon && ENEMIES[UNITS[W.boss].summon] ? UNITS[W.boss].summon : pick(TOWER_POOL);
-  return [{ eid: W.boss, boss: true, lv: W.lv, mult: 1.15, hpm: 5 }, { eid: adds, lv: shiftLv(W.lv, -2) }, { eid: adds, lv: shiftLv(W.lv, -2) }];
-}
-export function weeklyCanFight(s) {
-  const W = weeklyOf(s);
-  if (!weeklyOpen(s)) return `주인공이 Lv${WEEKLY.unlock} 이상이어야 합니다`;
-  if (s.player.city !== W.city) return `${CITIES[W.city].name}에 가야 만난다`;
-  if (W.tries <= 0) return '이번 주에는 더 도전할 수 없다';
-  return null;
-}
-export function weeklyReward(W, tier) {
-  const g = Math.round(v1Lv(W.lv)) * 120;
-  return [{ gold: g }, { gold: g, spirit: 3 }, { gold: g * 1.5, spirit: 2, star: 1 }, { gold: g * 3, spirit: 3, star: 2 }][tier];
-}
-function weeklyAfter(s, win, ctx, out) {
-  const W = weeklyOf(s);
-  W.tries--;
-  const b = (ctx.foeHp || []).find(f => f.boss);
-  const pct = win ? 100 : b ? Math.floor(100 * (1 - b.hp / b.max)) : 0;
-  W.best = Math.max(W.best, pct);
-  const notes = (out.notes ??= []);
-  notes.push(`주간 강적의 체력을 ${pct}% 깎았다. (이번 주 최고 ${W.best}%, 남은 도전 ${W.tries}번)`);
-  while (W.got < WEEKLY.tiers.length && W.best >= WEEKLY.tiers[W.got]) {
-    const R = weeklyReward(W, W.got); W.got++;
-    s.player.gold += R.gold; if (R.spirit) addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star);
-    notes.push(`${WEEKLY.tiers[W.got - 1]}% 보상: ${won(R.gold)}${R.spirit ? `, 영석 ${R.spirit}` : ''}${R.star ? `, 천외운철 ${R.star}` : ''}`);
-    if (W.got >= 3) E.openBox(s, W.got === 4 ? 3 : 2, out, { ilv: W.lv, src: `강적 ${WEEKLY.tiers[W.got - 1]}% 상자` });
-  }
-  if (win) E.unlock(s, 'weekly');
-}
+// 주간 강적은 새 시대에 「이번 주 원정」(online.js·siege.js)으로 합쳤다
 
 // ======================= 대요괴 (옛 신화 보스) =======================
 // 요괴 깊은 골의 보스를 여덟 이상 쓰러뜨리면 사방에 하나씩 나타난다. m: 세기
@@ -407,7 +363,6 @@ export function todos(s) {
   for (const e of E.jackpots(s)) { const g = Object.keys(e.goods)[0];
     L.push({ k: e.jp === 'boom' ? '대박' : '헐값', t: `${e.text} — ${e.start > s.day ? `${e.start - s.day}일 뒤부터` : `지금! ${e.end - s.day}일 남음`}${e.jp === 'boom' && s.player.cargo[g] ? ` (수레에 ${s.player.cargo[g].q}개)` : ''}`, go: 'map' }); }
   for (const x of s.sightings.filter(x => x.known)) L.push({ k: '출몰', t: `${HUNTS[x.hunt].name}(${CITIES[HUNTS[x.hunt].city].name})에 ${E.foeName(x.boss)} · ${x.until - s.day}일 남음`, go: 'map' });
-  if (weeklyOpen(s)) { const W = weeklyOf(s); if (W.tries > 0 && W.best < 100) L.push({ k: '강적', t: `이번 주 강적 ${UNITS[W.boss].name} Lv${W.lv} · ${CITIES[W.city].name} · 남은 도전 ${W.tries}번`, go: 'map' }); }
   if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '대요괴', t: `대요괴: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
   { const dn = awayList(s).filter(u => awayDone(u)); if (dn.length) L.push({ k: '훈련', t: `훈련소: ${dn.map(u => E.unitName(s, u)).join(', ')} 훈련이 끝났다`, go: 'units' }); }
@@ -446,11 +401,10 @@ E.DAILY.push(s => {
   checkLegendSet(s);
 });
 
-// 전투가 끝나면: 탑·강적·대요괴·용병 계약금
+// 전투가 끝나면: 탑·대요괴·용병 계약금
 E.BATTLE_HOOKS.push((s, ctx, win, out) => {
   ensure(s);
   if (ctx.kind === 'tower') towerAfter(s, win, out);
-  if (ctx.kind === 'weekly') weeklyAfter(s, win, ctx, out);
   if (ctx.kind === 'mythic' && win) mythicAfter(s, ctx.mythic, out);
   if ((ctx.kind === 'war' || ctx.kind === 'siege' || ctx.kind === 'big') && win && ctx.war?.merc) {
     s.player.gold += MERC.perWin; out.gold += MERC.perWin;

@@ -324,7 +324,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.classList.remove('danger'); XV.stamp(root, win);
       win ? sfx.win() : sfx.lose();
       await new Promise(r => setTimeout(r, 1100));
-      if (custom) {   // 온라인 대전·레이드: 보통 보상·부상 정산 없이 결과만
+      if (custom) {   // 온라인 대전·원정: 보통 보상·부상 정산 없이 결과만
         const rec = recordBattle(s, title, win, b);
         root.hidden = true; root.innerHTML = ''; root.className = '';
         const out = await custom(win, b);

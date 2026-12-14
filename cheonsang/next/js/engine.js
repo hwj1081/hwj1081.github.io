@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {} };
+export const HOOK = { flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1 };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -650,7 +650,7 @@ export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
   stock += HOOK.flow(s, c, g);   // 시즌: 동료들이 이 도시에서 팔고 산 만큼(팔면 +, 사면 −)
   const T = targetStock(c, g) * (s.cities[c].scarUntil > s.day && PRICE_MULT[c][g] < 1 ? 0.45 : 1);
   const f = clamp(Math.pow(T / Math.max(stock, 1), 0.5), 0.35, 3.5);
-  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g)));
+  return Math.max(1, Math.round(GOODS[g].base * PRICE_MULT[c][g] * f * eventMult(s, c, g) * SEA.seasonPrice(s.day, c, g) * HOOK.priceK(s, c, g)));
 }
 
 export function cargoCount(s) { return Object.values(s.player.cargo).reduce((t, x) => t + x.q, 0); }
@@ -712,6 +712,7 @@ export function rankRewards(s) {
 export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
 export function taxRate(s, c) {
+  if (HOOK.taxFree(s, c)) return 0;   // 원정 함락 혜택: 요새 도시 세금 0
   const f = s.cities[c].owner;
   if (hostile(s, f)) return Math.max(0, DIFF.taxHostile - HOOK.tax(s, c) - exTax(s, f));
   return Math.max(0, DIFF.tax - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - (s.player.egg?.gate?.[c] ? 0.005 : 0));

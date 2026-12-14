@@ -1006,7 +1006,7 @@ export const ACHIEVEMENTS = [
   { id: 'tower150',     name: '별에 닿은 손',   desc: '시련의 탑 150층 오르기', title: '적성객' },
   { id: 'tower200',     name: '하늘 꼭대기',   desc: '시련의 탑 200층 오르기', title: '천정 상인' },
   { id: 'daily7',       name: '한 주 개근',     desc: '출석 도장 7일 이어 찍기', title: '개근 상인' },
-  { id: 'weekly',       name: '강적 사냥',     desc: '주간 강적을 끝까지 쓰러뜨리기', title: '강적 사냥꾼' },
+  { id: 'weekly',       name: '원정대',       desc: '이번 주 원정에서 한 단계를 함께 깨기', title: '원정대' },
   { id: 'mythic',       name: '대요괴를 베다', desc: '대요괴 하나 쓰러뜨리기', title: '요괴 사냥꾼' },
   { id: 'mythic_all',   name: '사방 신수',     desc: '대요괴 넷 모두 쓰러뜨리기', title: '천하무쌍' },
   { id: 'myth_unit',    name: '신화가 되다',   desc: '용병 하나를 신화로 올리기', title: '신화의 주인' },
@@ -1026,7 +1026,7 @@ export const ACHIEVEMENTS = [
 export const MATS = {
   iron:   { name: '쇠가죽', icon: '鐵', price: 50 },   // v0.19: 철·가죽을 하나로
   spirit: { name: '영석', icon: '靈', price: 0 },   // 사서 구할 수 없음: 요괴에게서만
-  star:   { name: '천외운철', icon: '隕', price: 0, note: '시련의 탑·주간 강적·대요괴' },   // 전설 장비 재료
+  star:   { name: '천외운철', icon: '隕', price: 0, note: '시련의 탑·원정 본진·대요괴' },   // 전설 장비 재료
   dragon: { name: '용린', icon: '鱗', price: 0, note: '대요괴·시련의 탑 150층 위·이번 주 원정' },   // 새 시대: 신화 전직·신화 장비 강화
 };
 // 등급별 제작: 돈 + 재료. 무기는 공격, 방어구는 방어와 체력을 % 올린다.

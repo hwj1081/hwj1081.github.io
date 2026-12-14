@@ -1,4 +1,4 @@
-// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·강적·신화), 기록, 관청의 전쟁 작전
+// v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·대요괴), 기록, 관청의 전쟁 작전
 import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS } from './data.js';
 import * as E from './engine.js';
 import * as L from './late.js';
@@ -90,20 +90,12 @@ async function delve() {
 function challengeSection(s) {
   const T = s.tower, open = L.towerOpen(s), next = Math.floor(T.claimed / 10) * 10 + 10;
   const R = next <= L.TOWER.max ? L.towerReward(next) : null;
-  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·강적·대요괴</div>
+  let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·대요괴</div>
     <div class="card"><div class="row"><div class="sp"><h4>시련의 탑</h4>
       <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
       <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
       <div class="floor">${T.best}</div></div>
       <button class="pri" style="width:100%;margin-top:8px" data-act="tower" ${open ? '' : 'disabled'}>${open ? '탑 오르기' : `주인공 Lv${L.TOWER.unlock}부터`}</button></div>`;
-  if (L.weeklyOpen(s)) {
-    const W = L.weeklyOf(s), why = L.weeklyCanFight(s);
-    html += `<div class="card"><div class="row" style="gap:10px"><div style="width:56px;flex:none" class="ucard r4">${portrait(W.boss, UNITS[W.boss])}</div>
-      <div class="sp"><h4>주간 강적 · ${esc(UNITS[W.boss].name)} Lv${W.lv}</h4>
-      <div class="stat">${esc(CITIES[W.city].name)}에 나타남 · 남은 도전 ${W.tries}/${L.WEEKLY.tries} · 이번 주 최고 ${W.best}%</div>
-      <div class="dim2">아주 단단하다. 깎은 체력 ${L.WEEKLY.tiers.join('·')}%마다 보상 (받은 것 ${W.got}개). 이레마다 바뀐다 (${7 - (s.day % 7)}일 남음).</div></div></div>
-      ${why && W.city !== s.player.city ? '' : `<button class="warn" style="width:100%;margin-top:8px" data-act="weekly" ${why ? 'disabled' : ''}>${why ? esc(why) : '도전 (하루)'}</button>`}</div>`;
-  } else html += `<div class="card dim2">주간 강적은 주인공 Lv${L.WEEKLY.unlock}부터 나타난다.</div>`;
   const beaten = L.bossesBeaten(s);
   html += `<div class="card"><h4>대요괴</h4>
     <div class="dim2">${L.mythicOpen(s) ? '사방에 대요괴가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다. 대요괴마다 한 주(월요일 시작)에 한 번 보상을 준다.' : `요괴 깊은 골의 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
@@ -174,15 +166,10 @@ function logSection(s) {
   return `<div class="sec">지난 전투</div>${lg.slice(0, 3).map(r => `<div class="card"><div class="row"><b class="sp">${esc(r.title)}</b><span class="${r.win ? 'gold' : 'up'}">${r.win ? '승리' : '패배'}</span></div><div class="dim2">${E.dateText(r.day)}</div>${rankHtml(r)}</div>`).join('')}`;
 }
 
-// ---------------- 지도 탭: 강적·대요괴 카드 ----------------
+// ---------------- 지도 탭: 대요괴 카드 ----------------
 export function mapCards() {
   const s = L.ensure(S()), here = s.player.city;
   let html = '';
-  if (L.weeklyOpen(s)) {
-    const W = L.weeklyOf(s);
-    if (W.city === here) html += `<div class="card war"><div class="row"><div class="sp"><h4>주간 강적 · ${esc(UNITS[W.boss].name)} Lv${W.lv}</h4><div class="dim2">남은 도전 ${W.tries}번 · 이번 주 최고 ${W.best}%</div></div>
-      <button class="warn sm" data-act="weekly" ${W.tries > 0 ? '' : 'disabled'}>도전</button></div></div>`;
-  }
   for (const k of L.mythicHere(s)) html += `<div class="card war"><div class="row"><div class="sp"><h4>대요괴 · ${esc(ENEMIES[k].name)} Lv${L.MYTHIC[k].lv}${L.mythicDoneWeek(s, k) ? ' <span class="tag">이번 주 끝</span>' : ''}</h4><div class="dim2">${esc(HUNTS[L.MYTHIC[k].hunt].name)} · ${s.mythic[k] ? `${s.mythic[k]}번 이김` : '아직 아무도 이기지 못했다'}</div></div>
     <button class="warn sm" data-act="mythic" data-k="${k}">도전</button></div></div>`;
   return html ? `<div class="sec">강적</div>${html}` : '';
@@ -243,12 +230,6 @@ export async function handle(a, el) {
     case 'todo-go': closeSheet(); H.setTab(el.dataset.t); return true;
     case 'tower': await climb(); return true;
     case 'delve': await delve(); return true;
-    case 'weekly': {
-      if (fail(L.weeklyCanFight(s))) return true;
-      const W = L.weeklyOf(s); sfx.gong();
-      await fight({ title: `주간 강적 · ${UNITS[W.boss].name}`, enemies: L.weeklyFoes(s), ctx: { kind: 'weekly' } });
-      H.render(); return true;
-    }
     case 'mythic': {
       const k = el.dataset.k, M = L.MYTHIC[k];
       const go = await modal(`<h3>${esc(ENEMIES[k].name)}</h3><p class="serif">${esc(M.tale)}</p><p class="dim2">Lv${M.lv} · 필살기 「${esc(SKILLS[ENEMIES[k].skill].name)}」</p>`, [{ label: '맞선다', cls: 'warn', value: true }, { label: '물러서기', value: false }]);
