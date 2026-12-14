@@ -39,9 +39,10 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
 export function unitArtKey(s, tid, tier = 0) {
   if (tid.startsWith('hero_')) {   // 주인공: 성별×직업. 단계 그림(_elite/_hero/_legend)이 있으면 전직할 때 모습이 바뀐다
     const b = `hero_${s.player.gender}_${tid.slice(5)}`;
-    for (let t = Math.min(tier, 3); t >= 1; t--) { const k = b + ['', '_elite', '_hero', '_legend'][t]; if (HAS_PT.has(k)) return k; }
+    for (let t = Math.min(tier, 4); t >= 1; t--) { const k = b + ['', '_elite', '_hero', '_legend', '_myth'][t]; if (HAS_PT.has(k)) return k; }
     return b;
   }
+  if (tier >= 4 && HAS_PT.has(tid + '_myth')) return tid + '_myth';   // 새 시대 신화 그림 (요청서 MYTH_ART.md)
   if (tier >= 3 && HAS_PT.has(tid + '_legend')) return tid + '_legend';
   if (tier >= 3 && HAS_PT.has(LEGEND_FORM[tid]?.art)) return LEGEND_FORM[tid].art;   // 이순신 등 이미 있는 인물 그림
   if (tier >= 2 && HAS_PT.has(tid + '_hero')) return tid + '_hero';

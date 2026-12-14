@@ -53,9 +53,10 @@ def scan():
     its = sorted(p.stem for p in ITEM_DIR.glob('*.webp'))
     scs = sorted(p.stem for p in SCENE_DIR.glob('*.webp'))
     fmt = lambda xs: '[' + ', '.join(f"'{x}'" for x in xs) + ']'
-    (ROOT / 'js' / 'art-list.js').write_text(
-        '// 들어 있는 그림 목록. tools/add_art.py가 assets/ 폴더를 보고 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
-        f'export const PORTRAITS = {fmt(pts)};\nexport const CITY_ARTS = {fmt(cts)};\nexport const ITEM_ARTS = {fmt(its)};\nexport const SCENE_ARTS = {fmt(scs)};\n', encoding='utf-8')
+    for js in [ROOT / 'js'] + ([ROOT / 'next' / 'js'] if (ROOT / 'next' / 'js').exists() else []):   # 시험판(next/)도 같은 그림을 쓴다
+      (js / 'art-list.js').write_text(
+          '// 들어 있는 그림 목록. tools/add_art.py가 assets/ 폴더를 보고 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
+          f'export const PORTRAITS = {fmt(pts)};\nexport const CITY_ARTS = {fmt(cts)};\nexport const ITEM_ARTS = {fmt(its)};\nexport const SCENE_ARTS = {fmt(scs)};\n', encoding='utf-8')
     bgm = sorted(p.stem for p in (ROOT / 'assets' / 'bgm').glob('*.mp3'))
     (ROOT / 'js' / 'bgm-list.js').write_text(
         '// 들어 있는 배경음 목록 (assets/bgm/*.mp3). tools/add_art.py --scan 이 자동으로 다시 쓴다. 손으로 고쳐도 된다.\n'
@@ -66,6 +67,11 @@ def scan():
         art_status.main()
     except Exception as e:   # 정리에 실패해도 그림 넣기는 끝낸다
         print('ART.md 정리 실패:', e)
+    try:   # 신화 그림 요청서(MYTH_ART.md)도 다시 센다
+        import subprocess
+        subprocess.run(['node', str(ROOT / 'tools' / 'myth_art.mjs')], check=False)
+    except Exception as e:
+        print('MYTH_ART.md 정리 실패:', e)
     return pts, cts
 
 
@@ -128,6 +134,8 @@ def add(path, name):
         scan()
         print(f'장면 {name} → {dest.relative_to(ROOT)} ({dest.stat().st_size // 1024}KB)')
         return
+    if re.fullmatch(r'[a-z0-9_]+_myth', name):   # 새 시대 신화 그림 (MYTH_ART.md): 초상화로 넣는다
+        portraits = set(portraits) | {name}
     if name not in cities and name not in portraits:
         sys.exit(f'모르는 이름: {name}\n--list로 넣을 수 있는 이름을 확인하세요.')
     is_city = name in cities

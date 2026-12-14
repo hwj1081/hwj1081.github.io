@@ -44,7 +44,7 @@ function show(S, u, onDone) {
     w.innerHTML = `<div class="gf-rays"></div>
       <div class="gf-card"><div class="gf-in">
         <div class="gf-back"><b>得</b></div>
-        <div class="gf-front">${portrait(unitArtKey(S, u.tid, E.unitTier(u)), T)}
+        <div class="gf-front">${portrait(unitArtKey(S, u.tid, E.artTier(u)), T)}
           <div class="gf-tag">${esc(RARITY[r] || '')}${'★'.repeat(r)}</div></div>
       </div></div>
       <div class="gf-info">

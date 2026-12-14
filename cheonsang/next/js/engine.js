@@ -288,6 +288,7 @@ export function unitName(s, u) {
 export const unitRarity = u => u.mythic ? 5 : u.legend ? 4 : u.ascended ? 3 : u.promoted ? 2 : UNITS[u.tid].rarity;
 // 전직 단계: 0 일반, 1 정예, 2 영웅, 3 전설
 export const unitTier = u => u.legend ? 3 : u.ascended ? 2 : u.promoted ? 1 : 0;
+export const artTier = u => u.mythic ? 4 : unitTier(u);   // 그림 단계: 신화는 4 (<병종>_myth 그림, 없으면 전설 그림)
 // 도감: 병종마다 다다른 가장 높은 전직 단계
 export function recordCodex(s, u) {
   s.codex ??= {}; const t = unitTier(u);

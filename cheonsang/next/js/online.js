@@ -295,7 +295,7 @@ function baseView(b) {
 }
 function profileOf(s) {
   const P = s.player;
-  const party = E.partyUnits(s).map(u => ({ tid: u.tid, tier: E.unitTier(u), lv: Math.round(u.lv), name: E.unitName(s, u) }));
+  const party = E.partyUnits(s).map(u => ({ tid: u.tid, tier: E.artTier(u), lv: Math.round(u.lv), name: E.unitName(s, u) }));
   const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0), deco: { ...(s.base.deco || {}) } } : null;
   return {
     uid: user.uid, name: P.name, acct: user.displayName || '', crest: crestOf(s), nation: P.nation, gender: P.gender, job: P.job,
@@ -471,7 +471,7 @@ async function runLivePvp(isHost, id, o) {
   if (isHost) {
     b = createBattle({ ...S, guest: null }, pvUnits(S, o.even), []);
     b.enemies = fromSnap(o.theirs, 'e');
-    for (const f of b.allies) { f.art ||= unitArtKey(S, f.tid, f.tier || 0); f.owner = 'auto'; f.auto = true; }
+    for (const f of b.allies) { f.art ||= unitArtKey(S, f.tid, f.atier ?? f.tier ?? 0); f.owner = 'auto'; f.auto = true; }
     try { await fb.dbUpdate(C(id), { state: 'battle', setup: clean({ allies: b.allies, enemies: b.enemies, forms: b.forms || [] }) }); }
     catch (e) { pvLive = null; toast('대전을 시작하지 못했다.'); return; }
   } else {

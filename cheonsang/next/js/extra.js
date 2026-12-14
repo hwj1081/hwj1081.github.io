@@ -73,7 +73,7 @@ export function renderSmith() {
     ${x.price ? `<button class="sm" data-act="mat" data-m="${m}" data-n="5">5개 ${won(x.price * 5)}</button>` : ''}</div>`).join('');
   const list = [...E.partyUnits(s), ...s.units.filter(u => !s.party.includes(u.uid))];
   const rows = list.map(u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">
-      ${portrait(unitArtKey(s, u.tid, E.unitTier(u)), UNITS[u.tid])}
+      ${portrait(unitArtKey(s, u.tid, E.artTier(u)), UNITS[u.tid])}
       <div class="sp"><b>${esc(E.unitName(s, u))}</b> <span class="dim2">Lv${u.lv}${s.party.includes(u.uid) ? ' · 출전' : ''}</span>
       <div class="eqicons">${slotIcons(u)}</div></div><span class="gold">›</span></button>`).join('');
   const L = bagList(s);
@@ -182,7 +182,7 @@ export function openEquip(uid) {
       ${sw ? `<div class="dim2" style="margin-top:8px">가방에서 바꾸기 (좋은 순)</div>${sw}` : ''}</div>`;
   };
   const st = E.unitStats(s, u);
-  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid, E.unitTier(u)), T)}</div>
+  openSheet(`<div class="row"><div class="ucard" style="width:72px;flex:none">${portrait(unitArtKey(s, u.tid, E.artTier(u)), T)}</div>
       <div class="sp"><h3>${esc(E.unitName(s, u))}</h3><div class="stat">Lv${u.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def} · 속도 ${st.spd}</div>
       <div class="dim2">가진 재료: ${Object.entries(MATS).map(([m, x]) => `${x.name} ${s.player.mats[m] || 0}`).join(' · ')} · ${won(s.player.gold)}</div></div></div>
     <div class="eqicons" style="margin:6px 0">${slotIcons(u)}</div>

@@ -235,7 +235,7 @@ def request(text, sections, files):
             t.append(f'- **{title} {len(names)}장:** ' + ', '.join(f'`{x}`' for x in names))
     t.append('')
     if not n:   # 다 그렸으면 짧게
-        t = ['# 천상 그림 요청서', '', '**지금 그릴 그림이 없다 — 모두 완료.** 새 그림이 필요해지면 이 파일이 다시 채워진다. 이 파일만 받았다면 아무것도 그리지 말 것.', '']
+        t = ['# 천상 그림 요청서', '', '**지금 그릴 그림: 새 시대 신화 그림 → `MYTH_ART.md`** (그 파일의 \'그려야 할 그림\' 표만 그린다). 그 밖의 그림은 모두 완료.' if (ROOT / 'MYTH_ART.md').exists() and '남은 그림 0장' not in (ROOT / 'MYTH_ART.md').read_text(encoding='utf-8') else '**지금 그릴 그림이 없다 — 모두 완료.** 새 그림이 필요해지면 이 파일이 다시 채워진다. 이 파일만 받았다면 아무것도 그리지 말 것.', '']
     REQ.write_text('\n'.join(t), encoding='utf-8')
 
 
