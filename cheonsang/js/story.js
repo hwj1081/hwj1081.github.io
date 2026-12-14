@@ -16,7 +16,8 @@ const snap = s => Object.fromEntries(EVS.map(k => [k, evNow(s, k)]));
 const visited = s => Object.keys(s.player.visited || {}).length;
 const bosses = s => Object.keys(HUNTS).filter(h => s.hunts?.[h]?.beaten).length;
 const topRank = s => Math.max(0, ...Object.keys(RANKS).map(f => E.rankOf(s, f)));
-const legends = s => s.units.filter(u => UNITS[u.tid]?.rarity === 4).length;
+// 전설 이상 용병: 전설까지 전직한 병종·신화·전설 요괴 (주인공 제외). 요괴가 매우 드물어져 요괴만 세면 이야기가 운에 막힌다
+const legends = s => s.units.filter(u => !E.isHero(u) && (u.legend || u.mythic || UNITS[u.tid]?.rarity >= 4)).length;
 
 // 목표: t 할 일, ic 그림 글자, n 채울 수, v(s) 지금 수, cnt 「장이 열린 뒤 센 수」인지, go [탭, 작은 탭, 빛낼 곳]
 const G = (ic, t, n, v, go, cnt) => ({ ic, t, n, v, go, cnt: !!cnt });
@@ -89,12 +90,12 @@ export const CHAPTERS = [
     reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의',
     outro: ['그대 덕에 성을 지켰소. 이 은혜 잊지 않으리다.', '(허 행수) 이제 바다 건너까지 이름을 떨칠 때로군.'] },
   { no: '七', title: '바다 너머', who: '허 행수',
-    intro: ['남쪽 바다엔 처음 보는 요괴와 보물이 가득하다네.', '전설 요괴를 거느리고, 시련의 탑을 오르게. 천하가 자네를 볼 걸세.'],
+    intro: ['남쪽 바다엔 처음 보는 요괴와 보물이 가득하다네.', '용병을 전설로 키우고, 시련의 탑을 오르게. 천하가 자네를 볼 걸세.'],
     goals: [
       heroLvG(120),
       bossG(8),
       G('塔', '시련의 탑 100층', 100, s => s.tower?.best || 0, ['map', 'challenge', '[data-act=tower]']),
-      G('龍', '전설 요괴 용병 1명', 1, legends, ['party', 'heal', '[data-act=unseal]']),
+      G('龍', '전설 이상 용병 1명', 1, legends, ['party', 'units']),
       assetsG(200000),
     ],
     reward: { gold: 40000, box: 3 }, opens: '대요괴, 천상의 길',
@@ -105,7 +106,7 @@ export const CHAPTERS = [
       heroLvG(160),
       assetsG(GOAL.assets),
       G('官', '어느 나라든 최고 관직', 4, topRank, ['office', 'office', '[data-act=mission]']),
-      G('龍', `전설 요괴 용병 ${GOAL.legends}명`, GOAL.legends, legends, ['party', 'heal', '[data-act=unseal]']),
+      G('龍', `전설 이상 용병 ${GOAL.legends}명`, GOAL.legends, legends, ['party', 'units']),
       G('冠', '천하 상단 순위 1위', 1, s => E.ranking(s)[0].me ? 1 : 0, ['office', 'fame', '.goal']),
     ],
     reward: { gold: 100000, box: 3 }, opens: '',

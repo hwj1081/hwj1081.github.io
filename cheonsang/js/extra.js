@@ -336,12 +336,12 @@ export const GOAL = { assets: 300000, legends: 2 };
 export function goalProgress(s) {
   const val = E.assets(s);
   const topRank = Math.max(...Object.keys(RANKS).map(f => E.rankOf(s, f)));
-  const legends = s.units.filter(u => UNITS[u.tid].rarity === 4).length;
+  const legends = s.units.filter(u => !E.isHero(u) && (u.legend || u.mythic || UNITS[u.tid].rarity >= 4)).length;   // 전설 이상 용병 (story.js와 같음)
   const first = E.ranking(s)[0].me;
   return [
     { label: `자산 ${won(GOAL.assets)}`, done: val >= GOAL.assets, now: `${Math.min(100, Math.floor(val / GOAL.assets * 100))}%` },
     { label: '어느 나라에서든 최고 관직', done: topRank >= 4, now: `${topRank}/4단계` },
-    { label: `전설 요괴 용병 ${GOAL.legends}명`, done: legends >= GOAL.legends, now: `${legends}명` },
+    { label: `전설 이상 용병 ${GOAL.legends}명`, done: legends >= GOAL.legends, now: `${legends}명` },
     { label: '천하 상단 순위 1위', done: first, now: first ? '1위' : `${E.ranking(s).findIndex(x => x.me) + 1}위` },
   ];
 }
