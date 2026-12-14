@@ -885,8 +885,15 @@ async function loadWorld() {
   const n = guild.notice;
   if (n?.text && n.at > +(ls.get(K_NOTICE) || 0)) {
     ls.set(K_NOTICE, String(n.at));
-    setTimeout(() => modal(`<h3>공지</h3><p style="white-space:pre-wrap">${esc(n.text)}</p><p class="dim2">${esc(guild.adminName || '관리자')} · ${new Date(n.at).toLocaleString()}</p>`), 300);
+    setTimeout(openNotice, 300);
   }
+  ctx.full?.();   // 맨 위 띠(공지·이벤트)를 바로 보이게
+}
+// 공지 (v2): 모든 화면 맨 위 띠에서 이벤트와 번갈아 보이고, 누르면 전체
+export const noticeText = () => guild?.notice?.text || '';
+export function openNotice() {
+  const n = guild?.notice; if (!n?.text) return;
+  modal(`<h3>공지</h3><p style="white-space:pre-wrap">${esc(n.text)}</p><p class="dim2">${esc(guild.adminName || '관리자')} · ${new Date(n.at).toLocaleString()}</p>`);
 }
 export const isAdmin = () => !!(user && guild?.admin && guild.admin === user.uid);
 const isBanned = () => !!(user && guild?.banned?.includes(user.uid));
@@ -1329,7 +1336,7 @@ export function adminHtml(sec) {
     </div>`;
   return `    <div class="card" style="display:grid;gap:6px">
       <b>공지</b>
-      <textarea data-f="notice" rows="3" maxlength="300" placeholder="모두에게 보일 공지 (접속하면 한 번 뜨고, 동료 탭 위에 계속 보인다)" style="width:100%;box-sizing:border-box">${esc(form.notice ?? guild.notice?.text ?? '')}</textarea>
+      <textarea data-f="notice" rows="3" maxlength="300" placeholder="모두에게 보일 공지 (새 공지는 접속하면 한 번 뜨고, 화면 맨 위 띠에서 이벤트와 번갈아 계속 보인다)" style="width:100%;box-sizing:border-box">${esc(form.notice ?? guild.notice?.text ?? '')}</textarea>
       <div class="row" style="gap:6px"><button class="sm pri" data-act="on-adm-notice">공지 올리기</button>${guild.notice ? '<button class="sm" data-act="on-adm-notice" data-clear="1">공지 내리기</button>' : ''}</div>
     </div>
     <div class="card" style="display:grid;gap:6px">
@@ -2146,7 +2153,7 @@ export function render() {
       <div class="row" style="gap:6px;flex-wrap:wrap"><button class="sm" data-act="on-crest">문장 바꾸기</button><button class="sm" data-act="on-refresh" ${busy ? 'disabled' : ''}>새로고침</button><button class="sm" data-act="on-logout">로그아웃</button><button class="sm" data-act="ad-inq-new">문의·신고</button>${isAdmin() ? '<button class="sm pri" data-act="on-admin">관리 탭</button>' : ''}</div>
     </div>
     ${lastErr ? `<div class="card dim2">${esc(lastErr)}</div>` : ''}
-    ${guild?.notice?.text ? `<div class="card" style="border-left:3px solid var(--gold)"><b>공지</b> <span style="white-space:pre-wrap">${esc(guild.notice.text)}</span></div>` : ''}`;
+`;
   if (!loaded) return head + '<div class="empty">불러오는 중…</div>';
   if (isBanned()) return head + '<div class="card">관리자가 이 계정을 동료 활동에서 내보냈다. 혼자 하기와 클라우드 저장은 그대로 쓸 수 있다.</div>';
   const list = [...members].sort((a, b) => b.worth - a.worth);

@@ -172,13 +172,25 @@ function renderCreate() {
 
 // 머리줄의 내 상단 표시: 문장 + 이름 + 클라우드 상태. 누르면 동료 탭으로
 // 계절·날씨 칩 (v0.33): 누르면 계절 시세와 내일 날씨
-// 관리자 기간 이벤트 띠 (v0.33)
+// 맨 위 띠: 관리자 기간 이벤트(v0.33)와 공지가 5초마다 번갈아 보인다. 공지는 한 줄로 줄이고 누르면 전체
+const BAND_MS = 5000;
+const bandIdx = n => Math.floor(Date.now() / BAND_MS) % n;
 function evBanner() {
-  const e = ON.liveEvent?.(); if (!e) return '';
-  const K = ON.EVENT_KINDS, on = Object.keys(K).filter(k => e[k] > 1).map(k => `${K[k][0]} ×${e[k]}`).join(' · ');
-  const h = Math.max(1, Math.round((e.until - Date.now()) / 3600000));
-  return `<div class="evbanner">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${h >= 48 ? Math.round(h / 24) + '일' : h + '시간'} 남음 (${ON.endLabel(e.until)} 끝)</span></div>`;
+  const items = [], e = ON.liveEvent?.(), nt = ON.noticeText?.();
+  if (e) {
+    const K = ON.EVENT_KINDS, on = Object.keys(K).filter(k => e[k] > 1).map(k => `${K[k][0]} ×${e[k]}`).join(' · ');
+    items.push(`<div class="evbanner band-i">宴 <b>${esc(e.name)}</b> · ${on} <span class="dim2">· ${ON.endLabel(e.until).replace(/\s*\d+:\d+$/, '')}까지</span></div>`);   // 날짜만 (끝나는 시각은 그날 자정 직전이라 적지 않는다)
+  }
+  if (nt) items.push(`<div class="evbanner band-i notice" data-act="notice" role="button">告 <b>공지</b> · ${esc(nt.replace(/\s+/g, ' '))}</div>`);
+  if (!items.length) return '';
+  const k = bandIdx(items.length);
+  return `<div class="band" data-n="${items.length}">${items.map((x, i) => i === k ? x : x.replace('band-i', 'band-i off')).join('')}</div>`;
 }
+setInterval(() => {
+  const b = document.querySelector('.band'); if (!b) return;
+  const its = b.querySelectorAll('.band-i'); if (its.length < 2) return;
+  const k = bandIdx(its.length); its.forEach((x, i) => x.classList.toggle('off', i !== k));
+}, 500);
 function weatherChip(c) {
   const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
   return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨">${w.icon} ${w.name}</span>`;
@@ -1113,6 +1125,7 @@ document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const a = el.dataset.act;
+  if (a === 'notice') { sfx.tap(); ON.openNotice?.(); return; }
   if (a === 'qhelp') { ev.preventDefault(); sfx.tap(); modal(`<div class="qhtxt">${el.dataset.h}</div>`); return; }   // 「?」 설명 (접힌 제목 안에서도 접히지 않게)
   const fail = msg => { if (msg) { toast(msg); return true; } return false; };
   if (S && await XT.handle(a, el)) return;
