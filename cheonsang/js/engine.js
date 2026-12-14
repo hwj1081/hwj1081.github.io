@@ -1285,8 +1285,10 @@ export function expUp(s, u, n) {
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
+  const lvSum = enemies.reduce((t, e) => t + toOldLv(e.lv) * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
   if (!won) {
-    out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(s.player.gold * 0.1);
+    // 지면 가진 돈의 10%를 잃되, 이 싸움을 이겼을 때 받을 돈까지만 (부자가 한 번 져서 사냥 수백 판 벌이를 날리지 않게. 반 넘게 이기면 남는다)
+    out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(Math.min(Math.max(0, s.player.gold) * 0.1, lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold));
     // 사냥터에서 지면 단계가 하나 내려간다 (너무 높아진 단계에 갇혀 계속 지지 않게)
     if (ctx.kind === 'hunt' && s.hunts[ctx.hunt]?.stage > 0) { s.hunts[ctx.hunt].stage--; out.stageDown = true; }
     s.player.gold -= out.lost;
@@ -1294,7 +1296,6 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (!NO_TICK[ctx.kind]) tick(s);
     return out;
   }
-  const lvSum = enemies.reduce((t, e) => t + toOldLv(e.lv) * (e.boss || e.general ? 4 : ENEMIES[e.eid]?.chief ? 2 : e.spawn ? 0.5 : 1), 0);
   // 적 도감
   const bk = () => Object.keys(s.bestiary).filter(k => ENEMIES[k] && !ENEMIES[k].fb).length, BEAST_N = Object.keys(ENEMIES).filter(k => !ENEMIES[k].fb).length;   // 들판 우두머리(fb)는 도감 수에 안 센다
   const known = bk();

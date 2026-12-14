@@ -1055,7 +1055,7 @@ export const EQUIP = {
     { name: '철제', cost: 300,  mats: { iron: 3 } },
     { name: '강철', cost: 1200, mats: { iron: 9 } },
     { name: '명품', cost: 4000, mats: { iron: 10, spirit: 3 } },
-    { name: '전설', cost: 30000, mats: { iron: 10, spirit: 6, star: 3 } },
+    { name: '전설', cost: 16000, mats: { iron: 10, spirit: 6, star: 3 } },   // 2026-12-14 30000→16000: Lv120 돈 벽(6명 한 벌 사냥 1,400판) 완화, 아래 등급의 약 4배
   ],
   set: { atk: 0.08, sp: 0.15 },   // 전설 무기+갑옷: 공격·방어 +8%, 전설 장신구까지: 필살 게이지 +15%
   weapon: { tier: 0.12, plus: 0.04 },          // 공격 +%
