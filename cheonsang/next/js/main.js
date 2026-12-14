@@ -189,7 +189,7 @@ function evBanner() {
 setInterval(() => {
   const b = document.querySelector('.band'); if (!b) return;
   const its = b.querySelectorAll('.band-i'); if (its.length < 2) return;
-  const k = bandIdx(its.length); its.forEach((x, i) => x.classList.toggle('off', i !== k));
+  const k = bandIdx(its.length); its.forEach((x, i) => { const on = i === k; if (on && x.classList.contains('off')) { x.classList.remove('off'); x.classList.add('swap'); setTimeout(() => x.classList.remove('swap'), 400); } else if (!on) x.classList.add('off'); });   // 나타나는 효과는 번갈아 바뀔 때만
 }, 500);
 function weatherChip(c) {
   const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
@@ -266,7 +266,7 @@ function render() {
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
         <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
-    <div class="main" data-tab="${tab}${sub}">${evBanner()}${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
+    ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
   foldSections($('.main')); foldHints($('.main'));
   $('.main').scrollTop = prevScroll;

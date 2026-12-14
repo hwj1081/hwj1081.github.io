@@ -1381,8 +1381,9 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 .map .wmk { fill: #dfeef7; stroke: #0b0806; stroke-width: 2.5; paint-order: stroke; }
 .wmem { grid-template-columns: auto auto 1fr; }
 .card.egg.fest { border-color: var(--gold2); background: linear-gradient(160deg, rgba(120,40,30,.25), transparent 60%), var(--bg2); }
-.band { margin: 8px 12px 0; }
-.band .evbanner { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: bandIn .35s ease; }
+.band { flex: none; margin: 6px 12px 2px; }
+.band .evbanner { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.band .evbanner.swap { animation: bandIn .35s ease; }
 .band .evbanner.off { display: none; }
 .band .evbanner.notice { cursor: pointer; }
 @keyframes bandIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
