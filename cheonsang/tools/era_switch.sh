@@ -4,11 +4,11 @@
 #   대상 폴더를 주지 않으면 cheonsang/ 에 바로 덮어쓴다 (초기화 날).
 #   예행: tools/era_switch.sh /tmp/x  → /tmp/x 에 cheonsang 전체를 복사한 뒤 바꿔 본다.
 # 바꾸는 것: js/ (next/js로 통째로), css/style.css, index.html (제목·검색 허용·manifest 되돌림), sw.js (캐시 번호·목록)
-# 건드리지 않는 것: assets/, manifest.json, icon.svg, next/ (시험판은 그대로 남긴다), 맨 위 index.html
+# 건드리지 않는 것: assets/, manifest.json, 아이콘, next/ (시험판은 그대로 남긴다), 맨 위 index.html
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"          # cheonsang/
 DST="${1:-$SRC}"
-VER="${CACHE_VER:-v138}"
+VER="${CACHE_VER:-v139}"
 if [ "$DST" != "$SRC" ]; then
 
   rm -rf "$DST" && mkdir -p "$DST" && cp -a "$SRC/." "$DST/"
@@ -48,7 +48,7 @@ js = sorted(f for f in os.listdir(os.path.join(d, 'js')) if f.endswith('.js'))
 lead = ['main.js', 'env.js']
 js = lead + [f for f in js if f not in lead]
 ui = [f"'assets/ui/{f}'" for f in sorted(os.listdir(os.path.join(d, 'assets/ui'))) if f.startswith('ink')]
-shell = "const SHELL = [\n  './', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'css/style.css',\n  " + ', '.join(f"'js/{f}'" for f in js) + ', ' + ', '.join(ui) + ',\n];'
+shell = "const SHELL = [\n  './', 'index.html', 'manifest.json', 'icon-192.png', 'css/style.css',\n  " + ', '.join(f"'js/{f}'" for f in js) + ', ' + ', '.join(ui) + ',\n];'
 s, n = re.subn(r"const SHELL = \[.*?\];", shell, s, flags=re.S)
 assert n == 1
 open(p, 'w', encoding='utf-8').write(s)
