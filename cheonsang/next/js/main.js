@@ -575,7 +575,7 @@ function renderOffice() {
       <div class="stat">공적 ${merit}${next ? ` / 다음 관직까지 ${next}` : ' (최고 관직)'} · 이곳 세금 ${Math.round(E.taxRate(S, c) * 100)}%</div>
       ${next ? `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, 100 * merit / next)}%"></i></div>` : ''}
       ${E.rankBlock(S, owner) ? `<div class="gold" style="margin-top:6px">다음 관직 조건: ${esc(E.rankBlock(S, owner))}${merit >= next ? ' (공적은 채움)' : ''}</div>${RANK_REQ[r + 1]?.key === 'event' ? '<button class="sm" style="margin-top:6px" data-act="go-explore">견문 보러 가기</button>' : ''}` : ''}
-      <div class="dim2 hint" style="margin-top:6px">관직이 오르려면 공적과 함께 조건이 필요하다 (2단계: 이 나라 도시의 견문 사건 해결, 3단계: 참전, 4단계: 공성·수성 승리). 관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)가 늘며, 높은 관직이면 특산품 독점과 장수 지휘가 열린다.</div>
+      <div class="dim2 hint" style="margin-top:6px">관직이 오르려면 공적과 함께 조건이 필요하다 (2단계: 이 나라 도시의 견문 사건 해결, 3단계: 참전, 4단계: 공성·수성 승리. 전쟁을 하지 않는 중립국은 어느 전쟁이든 참전·승리하면 된다). 공적은 그 나라 사냥터에서 이길 때마다 1씩, 보스·의뢰·전쟁에서 더 많이 쌓인다. 관직이 오르면 세금이 줄고, 거느릴 용병(단계마다 +3)과 출전 파티(2·3·4단계에서 6·7·8명)가 늘며, 높은 관직이면 특산품 독점과 장수 지휘가 열린다.</div>
       ${E.hostile(S, owner) ? `<div class="up" style="margin-top:6px">이 나라는 당신을 적으로 여긴다. 세금 ${Math.round(E.taxRate(S, c) * 100)}%.</div>` : ''}</div>`;
   const wars = S.wars.filter(w => w.att === owner || w.def === owner || w.side);
   for (const w of wars) {

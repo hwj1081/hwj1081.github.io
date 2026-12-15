@@ -530,7 +530,7 @@ export function partyNext(s) {
   for (let lv = best.r + 1; lv <= need; lv++) {
     if (best.m < RANK_MERIT[lv]) { steps.push(`공적 ${best.m}/${RANK_MERIT[need]}`); break; }
   }
-  for (let lv = 2; lv <= need; lv++) if (RANK_REQ[lv] && !s.player.rankMarks?.[f]?.[RANK_REQ[lv].key]) steps.push(RANK_REQ[lv].text);
+  for (let lv = 2; lv <= need; lv++) if (RANK_REQ[lv] && !hasMark(s, f, RANK_REQ[lv].key)) steps.push((FACTIONS[f]?.neutral && NEUTRAL_REQ[RANK_REQ[lv].key]) || RANK_REQ[lv].text);
   return { cap, next: cap + 1, need, f, fname: FACTIONS[f].name, rank: RANKS[f][need], steps };
 }
 
@@ -707,14 +707,21 @@ export function monopolyOptions(s, c) {
 export function rankOf(s, f) {
   let r = 0;
   RANK_MERIT.forEach((m, i) => { if ((s.player.merit[f] || 0) >= m) r = i; });
-  const mk = s.player.rankMarks?.[f] || {};
-  for (const lv of [2, 3, 4]) if (r >= lv && !mk[RANK_REQ[lv].key]) { r = lv - 1; break; }
+  for (const lv of [2, 3, 4]) if (r >= lv && !hasMark(s, f, RANK_REQ[lv].key)) { r = lv - 1; break; }
   return Math.max(r, s.player.rankFloor?.[f] || 0);
 }
 // 다음 관직을 막는 조건 (없으면 null)
+// 중립국(류큐·루손·대월·시암·포르투갈·반텐)은 전쟁을 하지 않는다: 참전·공성은 어느 전쟁에서든 한 것으로 친다
+// (남쪽에서 공적을 쌓으면 관직 2단계에서 영영 멈추던 것, 2026-12-15 봇)
+export const NEUTRAL_REQ = { war: '어느 전쟁이든 한 번 참전 (중립국은 전쟁을 하지 않는다)', siege: '어느 전쟁이든 공성전·수성전 승리 (중립국은 전쟁을 하지 않는다)' };
+export function hasMark(s, f, key) {
+  const M = s.player.rankMarks || {};
+  if (M[f]?.[key]) return true;
+  return !!FACTIONS[f]?.neutral && key !== 'event' && Object.values(M).some(m => m?.[key]);
+}
 export function rankBlock(s, f) {
   const r = rankOf(s, f), q = RANK_REQ[r + 1];
-  return q && !s.player.rankMarks?.[f]?.[q.key] ? q.text : null;
+  return q && !hasMark(s, f, q.key) ? (FACTIONS[f]?.neutral && NEUTRAL_REQ[q.key]) || q.text : null;
 }
 export function markRank(s, f, key) { ((s.player.rankMarks ??= {})[f] ??= {})[key] = true; }
 export const rankName = (s, f) => RANKS[f][rankOf(s, f)];
@@ -1342,6 +1349,7 @@ export function expUp(s, u, n) {
     gain: { hp: af.hp - b4.hp, atk: af.atk - b4.atk, def: af.def - b4.def, spd: Math.round((af.spd - b4.spd) * 10) / 10 },
     next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null };
 }
+export const HUNT_MERIT = 1;
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
@@ -1390,7 +1398,9 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     else if (m && Math.random() < (m === 'spirit' ? 0.2 : 0.5)) n = 1;
     if (m && n) { s.player.mats[m] = (s.player.mats[m] || 0) + n; out.mats[m] = (out.mats[m] || 0) + n; }
   }
-  if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1); }
+  if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1);
+    // 2026-12-15 진행 막힘: 평소 사냥도 그 나라 관아에 공적 +1 (보스·의뢰·전쟁만으로는 관직 목표에서 수십 일 멈추던 것)
+    const f = CITIES[HUNTS[ctx.hunt]?.city]?.owner; if (f) { s.player.merit[f] = (s.player.merit[f] || 0) + HUNT_MERIT; out.merit = (out.merit || 0) + HUNT_MERIT; } }
   if (ctx.kind === 'boss') {
     const st = s.hunts[ctx.hunt], bossId = HUNTS[ctx.hunt].boss;
     if (!UNITS[bossId]) {   // 산채 두령: 현상금과 공적

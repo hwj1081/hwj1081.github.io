@@ -1,6 +1,6 @@
 // 의뢰(배달·서찰·토벌·납품)와 역사 연표 소식, 영웅 사연.
 // 역사는 배경으로만 쓴다: 연표 소식은 시세와 나라 사이 관계에만 영향을 주고, 전쟁을 강제로 일으키지 않는다.
-import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT, DIFF, v1Lv } from './data.js';
+import { CITIES, GOODS, HUNTS, MATS, PRICE_MULT, DIFF, v1Lv, RANK_MERIT } from './data.js';
 import { DAILY, BATTLE_HOOKS, log, dateOf, unitById, openBox, cartCap, tradePK } from './engine.js';
 import { itemName } from './items.js';
 import { path } from './economy.js';
@@ -172,7 +172,7 @@ DAILY.push(s => {
   const Q = ensureQuests(s);
   for (const q of Q.active.filter(x => s.day > x.deadline)) {
     log(s, `의뢰 실패: ${q.title}. 기한을 넘겼다.`);
-    s.player.merit[q.faction] = Math.max(0, (s.player.merit[q.faction] || 0) - 2);
+    { const m = s.player.merit[q.faction] || 0, keep = RANK_MERIT.filter(x => x <= m).pop() || 0; s.player.merit[q.faction] = Math.max(keep, m - 2); }   // 기한을 넘겨도 오른 관직은 내려가지 않게
   }
   Q.active = Q.active.filter(x => s.day <= x.deadline);
 });

@@ -3,7 +3,8 @@
 // 저장: s.story = { ch: 지금 장(0부터), at: 이 장이 열릴 때 센 수, done: 마친 장 수, seen: 여는 대화를 본 장 }
 // 「몇 번 하기」 목표는 장이 열린 뒤부터 센다. 옛 저장은 처음 불러올 때 지금 상태로 이룬 장까지 조용히 넘긴다.
 import * as E from './engine.js';
-import { UNITS, HUNTS, RANKS, PRICE_MULT } from './data.js';
+import { UNITS, HUNTS, RANKS, PRICE_MULT, CITIES, RANK_MERIT, RANK_REQ, FACTIONS } from './data.js';
+import * as X from './explore.js';
 import * as GR from './grade.js';
 import * as Q from './quest.js';
 import { route } from './economy.js';
@@ -53,11 +54,18 @@ const G = (ic, t, n, v, go, cnt) => ({ ic, t, n, v, go, cnt: !!cnt });
 const assetsG = n => G('財', `자산 ${won(n)} 모으기`, n, s => E.assets(s), ['market', 'market', tradeSel]);
 const visitG = n => G('路', `도시 ${n}곳 다녀오기`, n, visited, ['map', 'map', newAdj]);
 // 사냥 목표: 일행 레벨에 맞는 사냥터를 짚는다 (도시의 첫 사냥터가 산채처럼 버거우면 계속 지던 것). 맞는 곳이 다른 도시면 그 도시를
+// 갈 수 있는 길의 날수 (전쟁으로 봉쇄된 뱃길 등 막힌 길은 돌아가고, 못 가면 99). 막힌 항구 건너 사냥터를 계속 짚던 것 (2026-12-15 봇)
+export function reach(s, x) {
+  const c = s.player.city; if (x === c) return 0;
+  const blocked = (a, b) => { const n = E.neighbors(a).find(y => y.to === b); return !!n && !!E.HOOK.route?.(s, { ...n, from: a, fee: 0 })?.blocked; };
+  return route(c, x, blocked)?.days ?? 99;
+}
 export function fitHunt(s) {
   const lv = Math.max(1, ...E.partyUnits(s).map(u => u.lv)), ok = Object.entries(HUNTS).filter(([, H]) => !H.yokai && !H.polar && H.lv <= lv + 2);
   if (!ok.length) return null;
   const top = Math.max(...ok.map(([, H]) => H.lv)), band = ok.filter(([, H]) => H.lv >= Math.min(top, lv) - 6);   // 너무 쉬운 곳은 빼고
-  const c = s.player.city, days = x => x === c ? 0 : (route(c, x)?.days ?? 99);
+  const M = new Map(), days = x => M.has(x) ? M.get(x) : (M.set(x, reach(s, x)), M.get(x)), band2 = band.filter(([, H]) => days(H.city) < 99);
+  if (band2.length) band.splice(0, band.length, ...band2);
   const pick = band.map(e => [e, e[1].lv - days(e[1].city) * 1.5]).sort((a, b) => b[1] - a[1])[0][0];   // 가까운 곳을 더 친다 (먼 도시로 보내지 않게)
   return { h: pick[0], city: pick[1].city };
 }
@@ -65,9 +73,40 @@ export function huntSel(s) {
   const f = fitHunt(s); if (!f) return '[data-act=hunt]';
   return f.city === s.player.city ? `[data-act=hunt][data-h="${f.h}"]` : `g.city[data-c="${f.city}"]`;
 }
+// 보스 목표: 아직 못 잡은 보스 가운데 가장 약한 곳 (가까울수록 더 친다).
+// 일행 레벨에 맞는 사냥터의 보스는 30레벨쯤 위라, 그곳만 짚으면 3장 「보스 1마리」에서 Lv50 넘게 멈추던 것 (2026-12-15 봇)
+export function bossHunt(s) {
+  const M = new Map(), days = x => M.has(x) ? M.get(x) : (M.set(x, reach(s, x)), M.get(x));
+  const L = Object.entries(HUNTS).filter(([h, H]) => !H.yokai && !H.polar && !s.hunts?.[h]?.beaten && days(H.city) < 99)
+    .map(([h, H]) => ({ h, city: H.city, sc: H.bossLv + days(H.city) * 1.5 })).sort((a, b) => a.sc - b.sc);
+  return L[0] || null;
+}
 function bossSel(s) {
-  const f = fitHunt(s); if (!f) return '[data-act=hunt]';
+  const f = bossHunt(s) || fitHunt(s); if (!f) return '[data-act=hunt]';
   return f.city === s.player.city ? `[data-act=boss][data-h="${f.h}"]:not([disabled]), [data-act=hunt][data-h="${f.h}"]` : `g.city[data-c="${f.city}"]`;
+}
+// 관직 목표의 「가기」: 관직·공적이 가장 높은 나라를 기준으로 지금 모자란 것을 짚는다 (늘 관아 「전투 임무」만 짚어 전쟁이 없으면 할 일이 없던 것)
+// 공적이 모자라면 사냥, 견문 사건이 필요하면 그 나라 도시의 견문, 참전·공성이 필요하면 관아
+export function rankGo(s) {
+  const f = Object.keys(RANKS).map(f => ({ f, r: E.rankOf(s, f), m: s.player.merit[f] || 0 })).sort((a, b) => b.r - a.r || b.m - a.m)[0]?.f;
+  if (!f) return ['office', 'office', '[data-act=mission]'];
+  const r = E.rankOf(s, f), q = RANK_REQ[r + 1];
+  if ((s.player.merit[f] || 0) < (RANK_MERIT[r + 1] ?? Infinity) || !q || E.hasMark(s, f, q.key)) return ['map', 'map', huntSel(s)];
+  if (q.key === 'event') {
+    const cs = Object.keys(CITIES).filter(c => CITIES[c].owner === f && X.EVENTS[c] && !X.eventState(s, c)?.done);
+    const here = s.player.city;
+    if (cs.includes(here)) return ['market', 'explore', '[data-act=ex-step]:not([disabled]), [data-act=ex-sight]:not([disabled])'];
+    const to = cs.map(c => [c, reach(s, c)]).sort((a, b) => a[1] - b[1])[0]?.[0];
+    if (to) return ['map', 'map', `g.city[data-c="${to}"]`];
+  }
+  // 참전·공성: 지금 도시 나라가 전쟁 중이면 관아로, 아니면 전쟁 중인 나라의 가까운 도시로 (중립국은 어느 전쟁이든 된다)
+  const ok = w => w && !w.over && (FACTIONS[f]?.neutral || w.att === f || w.def === f);
+  if (!ok(E.warOf(s, CITIES[s.player.city].owner) && s.wars.find(w => ok(w) && (w.att === CITIES[s.player.city].owner || w.def === CITIES[s.player.city].owner)))) {
+    const sides = new Set(s.wars.filter(ok).flatMap(w => FACTIONS[f]?.neutral ? [w.att, w.def] : [f]));
+    const to = Object.keys(CITIES).filter(c => sides.has(s.cities[c].owner)).map(c => [c, reach(s, c)]).filter(x => x[1] < 99).sort((a, b) => a[1] - b[1])[0]?.[0];
+    if (to) return ['map', 'map', `g.city[data-c="${to}"]`];
+  }
+  return ['office', 'office', q.key === 'siege' ? '[data-act=siege]:not([disabled]), [data-act=mission], [data-act=join]' : '[data-act=join], [data-act=mission]'];
 }
 const heroLvG = n => G('級', `주인공 Lv${n}`, n, s => s.units.find(E.isHero)?.lv || 1, ['map', 'map', huntSel]);   // 새 시대: 장마다 레벨 문턱 (마지막 장은 신화 무렵)
 const bossG = n => G('鬼', `사냥터 보스 ${n}마리 잡기`, n, bosses, ['map', 'map', bossSel]);
@@ -108,7 +147,7 @@ export const CHAPTERS = [
     intro: ['관청이 자네 이름을 알기 시작했어.', '나라 일을 도우면 관직을 주고, 관직이 있으면 세금이 깎이지.', '용병도 더 모으게. 상단은 사람이 재산이야.'],
     goals: [
       heroLvG(30),
-      G('官', '어느 나라든 관직 1단계', 1, topRank, ['office', 'office', '[data-act=mission]']),
+      G('官', '어느 나라든 관직 1단계', 1, topRank, rankGo),
       G('人', '용병 6명 거느리기', 6, s => s.units.length, ['market', 'tavern', '[data-act=hire]']),
       visitG(8), assetsG(30000),
     ],
@@ -130,7 +169,7 @@ export const CHAPTERS = [
     goals: [
       heroLvG(80),
       G('戈', '전쟁에 참전하기', 1, s => s.player.ach?.war ? 1 : 0, ['office', 'office', '[data-act=join]']),
-      G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, ['office', 'office', '[data-act=mission]']),
+      G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, rankGo),
       visitG(12), assetsG(100000),
     ],
     reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의',
@@ -151,7 +190,7 @@ export const CHAPTERS = [
     goals: [
       heroLvG(160),
       assetsG(GOAL.assets),
-      G('官', '어느 나라든 최고 관직', 4, topRank, ['office', 'office', '[data-act=mission]']),
+      G('官', '어느 나라든 최고 관직', 4, topRank, rankGo),
       G('龍', `전설 이상 용병 ${GOAL.legends}명`, GOAL.legends, legends, ['party', 'units']),
     ],
     reward: { gold: 100000, box: 3 }, opens: '',
@@ -187,7 +226,7 @@ export function chapter(s) {
   const st = ensure(s);
   if (st.ch >= CHAPTERS.length) return null;
   const C = CHAPTERS[st.ch];
-  const goals = C.goals.map(g => { const v = Math.max(0, g.v(s)); return { ...g, now: Math.min(v, g.n), done: v >= g.n }; });
+  const goals = C.goals.map(g => { const v = Math.max(0, g.v(s)), done = v >= g.n; return { ...g, go: typeof g.go === 'function' ? (done ? ['office', 'office', ''] : g.go(s)) : g.go, now: Math.min(v, g.n), done }; });
   return { i: st.ch, C, goals, ready: goals.every(g => g.done), left: goals.filter(g => !g.done).length };
 }
 
