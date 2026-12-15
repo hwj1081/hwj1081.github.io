@@ -64,7 +64,7 @@ function bagList(s) {
   if (key) L = [...L].sort((a, b) => key(a) - key(b)); else L = [...L].reverse();
   return L;
 }
-const slotIcons = u => ['w', 'h', 'a', 'r'].map(k => itemIcon(u.eq?.[k] ? { slot: k, ...u.eq[k] } : null, 'sm')).join('');
+const slotIcons = u => ['w', 'h', 'a', 'r'].map(k => `<span class="eqi">${itemIcon(u.eq?.[k] ? { slot: k, ...u.eq[k] } : null, 'sm')}${M.isOld(u, k) ? '<i class="oldmk" title="낡은 장비 — 재련하면 강해진다">↑</i>' : ''}</span>`).join('');
 export function renderSmith() {
   const s = S(), P = s.player;
   M.ensureIds(s);
@@ -84,7 +84,7 @@ export function renderSmith() {
   const bulk = [0, 1, 2].map(g => { const n = M.bulkTargets(s, g).length; return `<button class="sm" data-act="bulk-salv" data-g="${g}" ${n ? '' : 'disabled'}>${GRADES[g].name}${g ? '까지' : ''} 분해 ${n}</button>`; }).join('');
   // 2026-12-15 자주 쓰는 차례로: 용병 장비 → 가방 → 재료(접힘)
   return `<div class="sec">용병 장비 · 실패 없는 강화</div>
-    <div class="card"><div class="chips"><button class="pri" data-act="auto-gear">알아서 입히기</button><span class="sp"></span>
+    <div class="card"><div class="chips"><button class="pri" data-act="auto-gear">알아서 입히기</button>${(() => { const n = M.oldGear(s).length; return n ? `<button data-act="reforge-all">낡은 장비 재련 ${n}</button>` : ''; })()}<span class="sp"></span>
       <button class="sm ${P.autoGear ? 'pri' : ''}" data-act="auto-gear-tog">새 장비 자동 끼우기 ${P.autoGear ? '켬' : '끔'}</button></div>
       <div class="hint">주인공 → 출전 파티 → 대기 장수 순으로, 가방과 장수들이 낀 장비를 모아 가장 세지는 조합으로 다시 나눈다. 세트·장신구도 따진다. 잠긴 장비는 움직이지 않는다.</div></div>${rows}
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
@@ -177,7 +177,7 @@ export function openEquip(uid) {
       + (en ? `<div class="pv">강화하면 ${previewText(s, u, k, { ...it, plus: en.next })}</div>` : '');
     const ax = M.affixLine(u, k), sw = swaps(k);
     return `<div class="card" style="margin:8px 0">
-      <div class="row">${itemIcon(it ? { slot: k, ...it } : null)}<div class="sp"><b>${it ? gradeName({ slot: k, ...it }) : esc(M.eqName(u, k))}</b>
+      <div class="row">${itemIcon(it ? { slot: k, ...it } : null)}<div class="sp"><b>${it ? gradeName({ slot: k, ...it }) : esc(M.eqName(u, k))}</b>${it && k !== 'r' ? ` <span class="ilv ${M.isOld(u, k) ? 'old' : ''}">Lv${it.ilv || 1}${M.isOld(u, k) ? ' 낡음' : ''}</span>` : ''}
         <div class="stat">${M.bonusText(u, k) || '보너스 없음'}</div></div>${it ? `<button class="sm" data-act="unequip" data-u="${uid}" data-k="${k}">빼기</button>` : ''}</div>
       ${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}
       ${it?.uq ? `<div class="dim2">${esc(UNIQUE[it.uq].tale)}</div>` : ''}
@@ -268,6 +268,17 @@ export async function handle(a, el) {
     case 'bag-s': bagSort = { g: 'lv', lv: 'new', new: 'g' }[bagSort]; sfx.tap(); H.render(); break;
     case 'auto-salv': M.setAutoSalv(s, +el.dataset.g); sfx.tap(); H.render(); toast(+el.dataset.g < 0 ? '자동 분해를 껐다.' : `${GRADES[+el.dataset.g].name}${+el.dataset.g ? ' 이하' : ''} 장비는 얻자마자 분해한다. (명품 제외)`); break;
     case 'auto-gear-tog': { s.player.autoGear = !s.player.autoGear; const n = s.player.autoGear ? M.wearBag(s) : 0; sfx.tap(); H.render(); toast(s.player.autoGear ? `새 장비를 얻으면 가장 세지는 장수에게 바로 끼운다. (출전 파티 먼저)${n ? ` 가방에 있던 장비 ${n}개도 끼웠다.` : ''}` : '새 장비 자동 끼우기를 껐다.'); break; }
+    case 'reforge-all': {
+      const P = M.reforgePlan(s);
+      if (!P.list.length) { toast(P.all ? '돈이나 재료가 모자라 재련할 수 있는 것이 없다.' : '낡은 장비가 없다.'); break; }
+      const ok = await modal(`<h3>낡은 장비 재련</h3><div>출전 일행의 낡은 장비(용병보다 ${M.OLD_GAP}레벨 이상 낮음) ${P.all}개 중 <b>${P.list.length}개</b>를 재련한다. 강화와 옵션은 그대로, 장비 레벨만 용병 레벨로 오른다.</div>
+        <div class="stat" style="margin-top:6px">${P.list.map(x => `${esc(E.unitName(s, x.u))} ${esc(M.eqName(x.u, x.k))} Lv${x.from}→${x.to}`).join('<br>')}</div>
+        <div style="margin-top:6px">모두 <b>${won(P.cost)}</b>${P.list.length < P.all ? ` <span class="dim2">(나머지 ${P.all - P.list.length}개는 돈·재료가 모자람)</span>` : ''}</div>`,
+        [{ label: '그만두기', value: false }, { label: `재련 ${won(P.cost)}`, cls: 'pri', value: true }]);
+      if (!ok) break;
+      { const n = M.reforgeAll(s); sfx.skill(); H.render(); toast(`${n}개를 재련했다.`); }
+      break;
+    }
     case 'auto-gear': {
       const plan = M.planGear(s);
       if (!plan.changed.length) { toast('지금이 가장 좋은 조합이다. 바꿀 것이 없다.'); break; }

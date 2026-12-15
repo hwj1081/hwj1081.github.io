@@ -8,6 +8,7 @@ import * as E from './engine.js';
 import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
 import { ensureQuests } from './quest.js';
+import { reforgePlan } from './smith.js';
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -445,6 +446,7 @@ export function todos(s) {
   if (mythicOpen(s)) { const left = Object.keys(MYTHIC).filter(k => !s.mythic[k]); if (left.length) L.push({ k: '대요괴', t: `대요괴: ${left.map(k => `${ENEMIES[k].name}(${CITIES[HUNTS[MYTHIC[k].hunt].city].name})`).join(', ')}`, go: 'map' }); }
   const pay = 30 - (s.day % 30), wage = E.monthlyWage(s);
   { const dn = awayList(s).filter(u => awayDone(u)); if (dn.length) L.push({ k: '훈련', t: `훈련소: ${dn.map(u => E.unitName(s, u)).join(', ')} 훈련이 끝났다`, go: 'units' }); }
+  if ((s.story?.done || 0) >= 1) { const P = reforgePlan(s); if (P.list.length) L.push({ k: '재련', t: `낡은 장비 ${P.all}개 — 재련하면 강화는 그대로 두고 레벨만 올라 강해진다 (${P.list.length}개 ${won(P.cost)})`, go: 'smith' }); }
   if (pay <= 5 && wage > s.player.gold) L.push({ k: '급료', t: `${pay}일 뒤 급료 ${won(wage)} — 돈이 모자라다`, go: 'units' });
   return L;
 }

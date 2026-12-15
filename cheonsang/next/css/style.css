@@ -1792,3 +1792,8 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 /* 신화 시련 그림자 미리 보기 (2026-12-15) */
 .shadowinfo { margin-top: 8px; padding: 6px 8px; border: 1px solid rgba(150,120,200,.35); border-radius: 8px; background: rgba(90,60,140,.12); font-size: 12px; line-height: 1.5; }
 .shadowinfo b { color: #cdb8f0; }
+/* 장비 레벨 표시·낡은 장비 (2026-12-15) */
+.eqi { position: relative; display: inline-block; }
+.eqi .oldmk { position: absolute; top: -4px; right: -4px; width: 15px; height: 15px; border-radius: 50%; background: #d9822b; color: #1a1208; font: bold 11px/15px sans-serif; text-align: center; font-style: normal; box-shadow: 0 0 0 1.5px rgba(0,0,0,.5); }
+.ilv { font-size: 11px; font-weight: normal; color: var(--ink2); border: 1px solid rgba(239,228,204,.2); border-radius: 8px; padding: 0 5px; white-space: nowrap; }
+.ilv.old { color: #f0a25a; border-color: rgba(217,130,43,.7); background: rgba(217,130,43,.12); }

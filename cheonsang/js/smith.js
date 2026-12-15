@@ -132,6 +132,30 @@ export function reforge(s, uid, slot) {
   return null;
 }
 
+// 낡은 장비: 용병보다 장비 레벨이 OLD_GAP 이상 낮다 (장비 창 배지·아이콘 표시·알림판·일괄 재련)
+export const OLD_GAP = 20;
+export const isOld = (u, slot) => { const it = u.eq?.[slot]; return !!it && slot !== 'r' && (it.ilv || 1) <= u.lv - OLD_GAP; };
+// 출전 일행의 낡은 장비 (강화 높은 것부터)
+export function oldGear(s) {
+  const L = [];
+  for (const u of partyUnits(s)) for (const k of CRAFT_SLOTS) if (isOld(u, k)) { const r = reforgeInfo(u, k); if (r) L.push({ u, k, plus: u.eq[k].plus || 0, ...r }); }
+  return L.sort((a, b) => b.plus - a.plus || a.from - b.from);
+}
+// 돈·재료가 되는 만큼 차례로 재련할 목록 (미리 보기·실행 같은 계산)
+export function reforgePlan(s) {
+  let g = s.player.gold; const m = { ...s.player.mats }, out = [];
+  for (const x of oldGear(s)) {
+    if (x.cost > g || Object.entries(x.mats).some(([k, n]) => (m[k] || 0) < n)) continue;
+    g -= x.cost; for (const [k, n] of Object.entries(x.mats)) m[k] -= n; out.push(x);
+  }
+  return { list: out, cost: out.reduce((t, x) => t + x.cost, 0), all: oldGear(s).length };
+}
+export function reforgeAll(s) {
+  const P = reforgePlan(s); let n = 0;
+  for (const x of P.list) if (!reforge(s, x.u.uid, x.k)) n++;
+  return n;
+}
+
 // 끼운 사람 기준 글 (역할 능력치를 숫자로)
 export function bonusText(u, slot) {
   const it = u.eq?.[slot];
