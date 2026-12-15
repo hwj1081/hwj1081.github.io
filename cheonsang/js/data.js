@@ -265,7 +265,7 @@ export const SKILLS = {
   namduoc:    { name: '남약 처방',   kind: 'heal', power: 0.32 },
   krabi:      { name: '쌍검 연무',   kind: 'multi', n: 2, power: 1.45 },
   horoscope:  { name: '길일 점지',   kind: 'all', power: 0.85, rally: 0.1 },
-  volley:     { name: '일제 사격',   kind: 'all', power: 1.0 },
+  musket_volley: { name: '일제 사격',   kind: 'all', power: 1.0 },   // 포르투갈 머스킷총병 (2026-12-15 조선 궁수 「연사」와 이름이 겹쳐 덮어쓰던 것)
   vigil:      { name: '철야 기도',   kind: 'heal', power: 0.3, rally: 0.1 },
   sumpit:     { name: '독침 연사',   kind: 'multi', n: 4, power: 0.95 },
   guna:       { name: '구나 주술',   kind: 'all', power: 0.9 },
@@ -273,7 +273,7 @@ export const SKILLS = {
   a_namduoc:  { name: '백초 비방',   kind: 'heal', power: 0.44, rally: 0.1 },
   a_krabi:    { name: '크라비 난무', kind: 'multi', n: 3, power: 1.6 },
   a_horoscope:{ name: '천궁 도해',   kind: 'all', power: 1.15, rally: 0.15 },
-  a_volley:   { name: '삼열 사격',   kind: 'all', power: 1.35 },
+  a_musket_volley: { name: '삼열 사격',   kind: 'all', power: 1.35 },
   a_vigil:    { name: '성당의 종',   kind: 'heal', power: 0.42, rally: 0.15 },
   a_sumpit:   { name: '밀림 독무',   kind: 'multi', n: 5, power: 1.2 },
   a_guna:     { name: '흑주 강신',   kind: 'all', power: 1.2 },
@@ -420,8 +420,9 @@ export const SKILLS = {
 };
 
 // rarity: 1 일반, 2 정예(전직), 3 영웅, 4 전설
+// 2026-12-15 조선 궁수·화포수 체력·방어 보강: 조선 주점만 원거리 병종이 둘이라 초반(Lv12~30) 승률이 명·일본보다 10~30%p 낮던 것
 export const UNITS = {
-  joseon_archer: { name: '조선 궁수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 80,  atk: 14, def: 4,  spd: 10, skill: 'volley', mark: '弓', wage: 30 },
+  joseon_archer: { name: '조선 궁수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 110, atk: 15, def: 7,  spd: 10, skill: 'volley', mark: '弓', wage: 30 },
   joseon_monk:   { name: '조선 승병', nation: 'joseon', cls: 'inf', role: 'med', rarity: 1, hp: 125, atk: 11, def: 8,  spd: 9,  skill: 'vajra',  mark: '僧', wage: 30 },
   ming_spearman: { name: '명 창병',   nation: 'ming',   cls: 'inf', rarity: 1, hp: 115, atk: 13, def: 7,  spd: 9,  skill: 'charge', mark: '槍', wage: 30 },
   ming_shield:   { name: '명 등패수', nation: 'ming',   cls: 'inf', rarity: 1, hp: 145, atk: 9,  def: 11, spd: 8,  skill: 'wall',   mark: '盾', wage: 30 },
@@ -435,7 +436,7 @@ export const UNITS = {
   joseon_militia:{ name: '조선 의병', nation: 'joseon', cls: 'cav', rarity: 1, hp: 105, atk: 14, def: 5, spd: 12, skill: 'ambush', mark: '義', wage: 30 },
   ming_marine:   { name: '명 수군 창병', nation: 'ming', cls: 'inf', role: 'grd', rarity: 1, hp: 125, atk: 12, def: 8, spd: 9, skill: 'boarding', mark: '水', wage: 30 },
   joseon_cavalry:{ name: '조선 기병', nation: 'joseon', cls: 'cav', rarity: 1, hp: 110, atk: 14, def: 6, spd: 12, skill: 'lancer', mark: '馬', wage: 35 },
-  joseon_cannon: { name: '조선 화포수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 80, atk: 15, def: 4, spd: 7, skill: 'hwacha', mark: '火', wage: 35 },
+  joseon_cannon: { name: '조선 화포수', nation: 'joseon', cls: 'rng', rarity: 1, hp: 110, atk: 15, def: 7, spd: 9, skill: 'hwacha', mark: '火', wage: 35 },
   ming_cavalry:  { name: '명 철기',   nation: 'ming',   cls: 'cav', rarity: 1, hp: 120, atk: 14, def: 7, spd: 11, skill: 'ironhorse', mark: '鐵', wage: 35 },
   ming_navy:     { name: '명 수군 포수', nation: 'ming', cls: 'rng', rarity: 1, hp: 85, atk: 15, def: 5, spd: 8, skill: 'cannon', mark: '船', wage: 35 },
   japan_spear:   { name: '일본 창병', nation: 'japan',  cls: 'inf', rarity: 1, hp: 115, atk: 14, def: 7, spd: 10, skill: 'yari', mark: '鑓', wage: 30 },
@@ -460,7 +461,7 @@ export const UNITS = {
   daiviet_herbal:{ name: '대월 약사', nation: 'daiviet', cls: 'mag', role: 'med', rarity: 1, hp: 90, atk: 11, def: 4, spd: 11, skill: 'namduoc', mark: '藥', wage: 35 },
   siam_krabi:    { name: '시암 쌍검사', nation: 'siam', cls: 'inf', role: 'asl', rarity: 1, hp: 105, atk: 16, def: 5, spd: 12, skill: 'krabi', mark: '劍', wage: 35 },
   siam_hora:     { name: '시암 점성가', nation: 'siam', cls: 'mag', role: 'tac', rarity: 1, hp: 80, atk: 14, def: 4, spd: 11, skill: 'horoscope', mark: '星', wage: 35 },
-  portugal_musket:{ name: '포르투갈 머스킷총병', nation: 'portugal', cls: 'rng', role: 'sht', rarity: 1, hp: 85, atk: 19, def: 5, spd: 7, skill: 'volley', mark: '銃', wage: 45 },
+  portugal_musket:{ name: '포르투갈 머스킷총병', nation: 'portugal', cls: 'rng', role: 'sht', rarity: 1, hp: 85, atk: 19, def: 5, spd: 7, skill: 'musket_volley', mark: '銃', wage: 45 },
   portugal_friar:{ name: '포르투갈 수도사', nation: 'portugal', cls: 'mag', role: 'med', rarity: 1, hp: 95, atk: 10, def: 5, spd: 10, skill: 'vigil', mark: '祈', wage: 35 },
   banten_sumpit: { name: '반텐 취관수', nation: 'banten', cls: 'rng', role: 'sht', rarity: 1, hp: 80, atk: 16, def: 4, spd: 12, skill: 'sumpit', mark: '吹', wage: 33 },
   banten_dukun:  { name: '반텐 두쿤', nation: 'banten', cls: 'mag', role: 'tac', rarity: 1, hp: 85, atk: 14, def: 4, spd: 10, skill: 'guna', mark: '呪', wage: 35 },
@@ -629,7 +630,7 @@ export const ASCEND_FORM = {
   daiviet_herbal: { name: '어의',          skill: 'a_namduoc' },
   siam_krabi:     { name: '쌍검 사범',     skill: 'a_krabi' },
   siam_hora:      { name: '궁정 점성관',   skill: 'a_horoscope' },
-  portugal_musket:{ name: '총병 대장',     skill: 'a_volley' },
+  portugal_musket:{ name: '총병 대장',     skill: 'a_musket_volley' },
   portugal_friar: { name: '수도원장',      skill: 'a_vigil' },
   banten_sumpit:  { name: '밀림의 사냥꾼', skill: 'a_sumpit' },
   banten_dukun:   { name: '큰 두쿤',       skill: 'a_guna' },
