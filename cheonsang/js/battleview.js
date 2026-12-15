@@ -3,7 +3,7 @@ import { FACTIONS } from './data.js';
 import { SKILLS, UNITS, MATS, ROLES } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd, WEAK_OF, CHAIN_WIN } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
-import { portrait, unitArtKey, cityArtUrl } from './art.js';
+import { portrait, unitArtKey, cityArtUrl, faceY } from './art.js';
 import * as XV from './visual.js';
 import { skillTheme } from './visual.js';
 import { HUNTS, ENEMIES } from './data.js';
@@ -52,6 +52,10 @@ function brushCut(root, ptHtml, skName, who, enemy, theme) {   // B: 붓 띠가 
   const t = bandTop(root); if (t != null) c.style.top = t + 'px';
   c.innerHTML = `<div class="bc-band"></div><div class="bc-pt">${ptHtml}</div><div class="bc-tx"><small>${who}</small><b>${skName}</b></div>`;
   root.appendChild(c); setTimeout(() => c.remove(), 620);
+  // 그림마다 얼굴 높이에 맞춰 자른다 (그림은 2:3, 띠 칸 너비에 맞춰 늘어남)
+  const pt = c.querySelector('.bc-pt .pt'), m = pt?.style.backgroundImage.match(/portraits\/([\w-]+)\.webp/);
+  if (m) { const w = pt.clientWidth, h = pt.clientHeight, H = w * 1.5;
+    if (w && H > h) { const off = Math.max(0, Math.min(H - h, faceY(m[1]) * H - h / 2)); pt.style.backgroundSize = `${w}px ${H}px`; pt.style.backgroundPosition = `center ${-off}px`; } }
 }
 function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
   const [x, y, w] = ctr(root, el); const d = tfx(root, 'inkout', x, y, '', 1000); const s = w * 1.5; d.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;
@@ -59,7 +63,7 @@ function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
 }
 function chainBig(root, n, pct) {   // E: 연계 숫자를 붓글씨로 크게
   const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(5, n);
-  d.innerHTML = `<b>${n}</b><span>연계!</span><small>필살기 +${pct}%</small>`;
+  d.innerHTML = `<b>${n}</b><span>연계!</span>`;   // 2026-12-15 「필살기 +N%」는 뺌
   const t = bandTop(root); if (t != null) d.style.top = (t + BAND_H + 20) + 'px'; d.classList.add('under');
   root.appendChild(d); setTimeout(() => d.remove(), 1200);
 }

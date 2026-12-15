@@ -83,3 +83,19 @@ export function cityArt(id) {
 }
 
 export const factionColor = f => FACTIONS[f]?.color || '#888';
+
+// 2026-12-15 필살기 띠에 얼굴이 오도록: 그림마다 얼굴 가운데 높이(위에서 비율). 없으면 사람 기본 0.18, 주인공 0.11
+const FACE_Y = {
+  banaspati: .42, banaspati_awake: .38, boar: .40, bulgasari: .30, bulgasari_awake: .30, croc: .42, dokkaebi_awake: .30,
+  fb_galsup: .32, fb_geumjeong: .35, fb_mangrove: .32, fb_leifeng: .30, fb_swamp: .30, fb_sumida: .27, fox_spirit: .55,
+  japan_spear: .27, japan_spear_elite: .27, japan_spear_hero: .28, leopard: .25, luzon_babaylan_legend: .27, luzon_babaylan_myth: .26,
+  manananggal: .28, mazimun: .30, sangun: .25, sangun_awake: .25, siam_elephant: .32, siam_elephant_elite: .32, siam_elephant_hero: .33,
+  siam_hora: .26, siam_hora_elite: .26, siam_hora_hero: .26, siam_hora_legend: .30, siam_hora_myth: .28, siam_krabi_legend: .30, siam_krabi_myth: .30,
+  tsuchigumo: .30, tsuchigumo_awake: .30, wisp: .45, wolf: .25, tiger: .35, spiderling: .45, monkey: .30, python: .30,
+  japan_yamabushi_legend: .30, japan_yamabushi_myth: .28, ming_strategist_legend: .30, ming_strategist_myth: .27,
+};
+export function faceY(key) {
+  if (FACE_Y[key] != null) return FACE_Y[key];
+  if (key.startsWith('hero_')) return .11;
+  return .18;
+}
