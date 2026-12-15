@@ -469,7 +469,7 @@ export function openPriceTable() {
   const stale = cs.filter(c => E.priceStale(s, c));
   openSheet(`<h3>시세 비교표</h3><div class="dim2">내가 아는 ${cs.length}개 도시 시세. 많이 사면 값이 오르고, 많이 팔면 내려가고, 팔 때 그 도시 세금을 낸다 — 아래 「남는 돈」은 그것까지 넣은 어림이다.</div>
     ${stale.length ? `<div class="dn" style="margin-top:4px">${stale.map(c => esc(CITIES[c].name)).join('·')} — 본 뒤에 시장 사건·전쟁·주인 바뀜이 있어 시세가 크게 달라졌을 수 있다.</div>` : ''}
-    <div class="row" style="margin-top:6px"><span class="dim2 sp">시세는 며칠 지나도 거의 그대로다. 내 점포 도시와 동료가 이틀 안에 사고판 도시는 날마다 새로 들어온다.</span><button class="sm" data-act="price-rumor">모든 도시 시세 듣기 ${won(E.priceRumorCost(s))}</button></div>${destHtml}${cargoHtml}${hereHtml}
+    <div class="row" style="margin-top:6px"><span class="dim2 sp">시세는 며칠 지나도 거의 그대로다. 내 점포가 있는 도시는 날마다 새로 들어온다.</span><button class="sm" data-act="price-rumor">모든 도시 시세 듣기 ${won(E.priceRumorCost(s))}</button></div>${destHtml}${cargoHtml}${hereHtml}
     <div class="sec" style="margin:12px 0 2px;padding:0">모든 물건 · 도시 사이 한 개 값 차이가 큰 순 <small class="dim2">세금·값 내림 전</small></div>
     <div class="ptab">${rows.map(r => `<div class="prow"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[r.g].icon}</b>
       <div class="sp"><b>${GOODS[r.g].name}</b>${r.lo.c === here ? ' <span class="buyhere">여기가 가장 쌈</span>' : ''}<div class="stat">${esc(CITIES[r.lo.c].name)} ${won(r.lo.p)} → ${esc(CITIES[r.hi.c].name)} ${won(r.hi.p)} · ${taxTag(s, r.hi.c)}${staleTag(s, r.hi.c)}</div></div>

@@ -1776,13 +1776,6 @@ E.HOOK.flow = (s, c, g) => {
   for (const m of members) v += flowOf(m, k);
   return Math.round(v);
 };
-// 2026-12-15 동료가 다녀간 도시: 최근 이틀 안에 동료가 사고판 도시는 시세 소식이 들어온다 (engine refreshKnown)
-E.HOOK.peerCities = () => {
-  if (!user || !guild) return [];
-  const now = Date.now(), out = new Set();
-  for (const m of members) if (m.uid !== user.uid) for (const [k, x] of Object.entries(m.mk?.f || {})) if (x && now - (x.t || 0) < 2 * DAY) out.add(k.split('|')[0]);
-  return [...out];
-};
 // 2026-12-15 이번 주 탑 순위: 같은 주(week) 기록만. 나는 지금 기록으로
 export function wtRank(s, week) {
   const me = { name: s.player.name, f: s.wt?.k === week ? s.wt.best : 0, me: true };

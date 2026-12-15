@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { taxParts: (s, c) => [], loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false, peerCities: s => [] };
+export const HOOK = { taxParts: (s, c) => [], loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -856,11 +856,9 @@ export function priceSig(s, c) {
   return `${C.owner}|${C.scarUntil > s.day ? 1 : 0}|${ev}`;
 }
 export const priceStale = (s, c) => { const m = s.memory[c]; if (!m || c === s.player.city) return false; return m.sig != null ? m.sig !== priceSig(s, c) : s.day - m.day >= 15; };
-// 직접 가지 않아도 시세가 들어오는 길: 내 점포 도시(매일), 동료가 최근 사고판 도시(매일), 주점에서 산 「시세 소문」(모든 도시)
+// 직접 가지 않아도 시세가 들어오는 길: 내 점포 도시(매일), 주점에서 산 「시세 소문」(모든 도시)
 export function refreshKnown(s) {
   for (const c of Object.keys(s.shops || {})) if (CITIES[c]) remember(s, c, '점포');
-  let pc = []; try { pc = HOOK.peerCities(s) || []; } catch (e) { /* */ }
-  for (const c of pc) if (CITIES[c] && !s.shops?.[c]) remember(s, c, '동료');
 }
 export const priceRumorCost = s => rumorCost(s) * 3;
 export function buyPriceRumor(s) {
