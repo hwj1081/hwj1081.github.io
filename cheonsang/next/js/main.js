@@ -567,9 +567,10 @@ function renderTavern() {
 // ---------------- 관청 ----------------
 // 관청: 내 깃발과 남의 깃발
 function flagCard() {
-  const rows = Object.keys(CITIES).map(c => ({ c, f: ON.flagOf(c) })).filter(x => x.f);
-  if (!rows.length) return '';
+  const rows = Object.keys(CITIES).map(c => ({ c, f: ON.flagOf(c) })).filter(x => x.f), lost = ON.flagLost(S);
+  if (!rows.length && !lost.length) return '';
   return `<div class="sec">도시 깃발</div><div class="card"><div class="mem">${rows.map(({ c, f }) => `<span>${f.mine ? '<b class="gold">⚑</b>' : '⚑'} ${esc(CITIES[c].name)}</span><span>${esc(f.name)}</span><span class="num dim2">${won(f.v)}</span>`).join('')}</div>
+    ${lost.length ? `<div class="mem" style="margin-top:8px">${lost.map(x => `<span class="dim2">내 투자 ${esc(CITIES[x.c].name)}</span><span style="color:#e07a5f">${esc(x.why || '깃발 없음')}</span><span class="num dim2">${won(x.v)}</span>`).join('')}</div>` : ''}
     <div class="dim2" style="margin-top:6px">도시마다 투자 1위(같으면 먼저 채운 사람)가 깃발 주인이다. 깃발 주인은 그 도시 특산품을 ${Math.round((1 - MONOPOLY.discount) * 100)}% 싸게 산다. 투자는 장터 › 상관에서.</div></div>`;
 }
 function renderOffice() {

@@ -283,6 +283,7 @@ async function orderClose(uid) {
   await K.run(async () => { await K.fb.updateDoc(K.ordRef(), { [`o.${uid}.closed`]: true }); await K.loadOrders(); await log('구매 의뢰 강제 취소', uid); toast('닫았다.'); });
 }
 async function flagX(c, uid, clear) {
+  if (!clear && !await modal(`<h3>깃발 자격 빼기</h3><p>${esc(CITIES[c]?.name || c)} 깃발 계산에서 <b>${esc(K.nameOf(uid))}</b>을(를) 뺀다. 투자금은 그대로지만 깃발이 다음 사람에게 넘어간다.</p>`, [{ label: '그만두기', value: false }, { label: '자격 빼기', cls: 'warn', value: true }])) return;
   await K.run(async () => {
     const fx = { ...(W('flagX') || {}) };
     if (clear) delete fx[c]; else fx[c] = [...new Set([...(fx[c] || []), uid])];

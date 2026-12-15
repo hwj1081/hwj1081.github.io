@@ -1873,6 +1873,14 @@ export function flagOf(c, S = ctx.getS()) {
   for (const x of cand) if (x.v > 0 && !AD.flagBanned(c, x.uid) && (!top || x.v > top.v || (x.v === top.v && x.t < top.t))) top = x;
   return top;
 }
+// 내가 투자했는데 깃발이 없는 도시: 왜 없는지 (관청 깃발 목록에 보인다)
+export function flagLost(S) {
+  if (!user || !guild || !S) return [];
+  return Object.entries(S.invest || {}).filter(([c, v]) => v > 0 && !flagOf(c, S)?.mine).map(([c, v]) => {
+    const top = flagOf(c, S);
+    return { c, v, why: AD.flagBanned(c, user.uid) ? '관리에서 깃발 자격이 빠짐' : top ? `${top.name} 상단 투자(${won(top.v)})에 밀림` : '' };
+  });
+}
 const lateFlag = E.HOOK.flag;
 E.HOOK.flag = (s, c) => (user && guild ? !!flagOf(c, s)?.mine : lateFlag(s, c));
 // 내 흐름 (동료 요약에 실어 보낸다): 다 사라진 것은 뺀다
