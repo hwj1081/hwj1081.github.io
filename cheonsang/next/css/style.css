@@ -1693,9 +1693,9 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 #battle .bt-top .dim2 { font-size: 12px; }
 #battle .hint { font-size: 12.5px; color: var(--ink2); }
 #battle .bt-log { font-size: 13px; color: var(--ink); }
-/* 2026-12-15: 6px 막대에 11px 숫자가 들어가 위아래가 잘리던 것 → 숫자가 다 들어가는 높이로 */
-#battle .ft .hp { height: 12px; } #battle .ft .spb { height: 5px; }
-#battle .ft .hpn { font-size: 10.5px; line-height: 12px; }
+/* 2026-12-15: 막대에 숫자가 잘리던 것 → 숫자는 없애고 막대는 원래 높이(카드 그림을 줄이지 않게) */
+#battle .ft .hp { height: 6px; } #battle .ft .spb { height: 5px; }
+#battle .ft .hpn { display: none; }
 #battle .dmg { font-size: calc(21px * var(--k, 1)); }
 #battle .dmg.crit { font-size: calc(27px * var(--k, 1)); color: #ffe08a; }
 #battle .ft.a.ready { box-shadow: 0 0 0 2px #f1cf7a, 0 0 18px 2px rgba(241,207,122,.85); }
