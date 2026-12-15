@@ -35,7 +35,7 @@ export const BATTLE_HOOKS = [];
 // 관리자 기간 이벤트 (online.js가 채운다): { exp, gold, drop, trade, until, name }
 export const LIVE = { ev: null };
 export const evMul = k => { const e = LIVE.ev; return e && e.until > Date.now() && e[k] > 1 ? e[k] : 1; };
-export const HOOK = { taxParts: (s, c) => [], loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false };
+export const HOOK = { taxParts: (s, c) => [], loot: (s, it) => {}, flow: (s, c, g) => 0, trade: (s, c, g, q) => {}, profit: (s, p) => {}, cart: s => 0, tax: (s, c) => 0, roster: s => 0, route: (s, r) => r, storm: s => 0.08, behind: s => false, myth: (s, kind, name) => {}, taxFree: (s, c) => false, priceK: (s, c, g) => 1, flag: (s, c) => false, peerCities: s => [] };
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -841,12 +841,34 @@ export function arrivePrices(s, c) {
     ring = nx;
   }
 }
-export function remember(s, c) {
+export function remember(s, c, src) {
   const prices = {};
   for (const g in GOODS) prices[g] = priceAt(s, c, g);
   const st = {};
   for (const g in GOODS) st[g] = Math.round(s.cities[c].stock[g] * 10) / 10;
-  s.memory[c] = { day: s.day, prices, st };   // st: 그때 재고 (많이 팔면 값이 얼마나 내려갈지 어림하는 데 쓴다)
+  s.memory[c] = { day: s.day, prices, st, sig: priceSig(s, c), ...(src ? { src } : {}) };   // st: 그때 재고 (많이 팔면 값이 얼마나 내려갈지 어림하는 데 쓴다)
+}
+// 2026-12-15 「오래된 시세」는 날짜가 아니라 큰 변화로: 시세는 며칠로는 거의 안 움직이고(5일 1%·20일 2% 안팎),
+// 크게 바뀌는 건 大·廉 품목·흉년·풍문 같은 시장 사건, 전쟁, 도시 주인 바뀜이다. 본 뒤 그것이 달라졌으면 「달라졌을 수 있다」
+export function priceSig(s, c) {
+  const C = s.cities[c];
+  const ev = s.events.filter(e => e.city === c && e.goods && e.start <= s.day && e.end > s.day).map(e => e.start + ':' + Object.keys(e.goods).join('.')).sort().join(',');
+  return `${C.owner}|${C.scarUntil > s.day ? 1 : 0}|${ev}`;
+}
+export const priceStale = (s, c) => { const m = s.memory[c]; if (!m || c === s.player.city) return false; return m.sig != null ? m.sig !== priceSig(s, c) : s.day - m.day >= 15; };
+// 직접 가지 않아도 시세가 들어오는 길: 내 점포 도시(매일), 동료가 최근 사고판 도시(매일), 주점에서 산 「시세 소문」(모든 도시)
+export function refreshKnown(s) {
+  for (const c of Object.keys(s.shops || {})) if (CITIES[c]) remember(s, c, '점포');
+  let pc = []; try { pc = HOOK.peerCities(s) || []; } catch (e) { /* */ }
+  for (const c of pc) if (CITIES[c] && !s.shops?.[c]) remember(s, c, '동료');
+}
+export const priceRumorCost = s => rumorCost(s) * 3;
+export function buyPriceRumor(s) {
+  const cost = priceRumorCost(s);
+  if (s.player.gold < cost) return { err: '돈이 모자랍니다' };
+  s.player.gold -= cost;
+  for (const c in CITIES) if (c !== s.player.city) remember(s, c, '소문');
+  return { cost };
 }
 
 // ---------- 세금 내역 (2026-12-14): 기본 세율과 감면을 하나씩 ----------
@@ -1098,6 +1120,7 @@ export function tick(s) {
   // 시장 사건
   for (const e of s.events) if (e.start === s.day) log(s, `[소식] ${e.text}.`);
   s.events = s.events.filter(e => e.end > s.day);
+  refreshKnown(s);
   if (s.events.length < 4 && Math.random() < 0.08) scheduleEvent(s);
   // 대박 기회 (v0.21): 보름~스무날마다 한 번, 미리 알려 주는 짧고 큰 시세 사건
   s.jpNext ??= s.day + ri(6, 12);

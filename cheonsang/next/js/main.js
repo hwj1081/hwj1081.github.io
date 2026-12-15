@@ -501,7 +501,7 @@ function openGood(g, keepQ = false) {
   const room = Math.max(0, E.cartCap(S) - E.cargoCount(S)), bd = XT.bestDest(S, g, Math.max(gq, 1));
   const dst = bd ? E.tradeEst(S, bd.c, g, gq) : null, bdFull = bd ? E.tradeEst(S, bd.c, g, Math.min(room, maxB)) : null;
   const preview = gq > 0 && maxB > 0 ? (bd && dst ? `<div class="card" style="margin-top:8px;padding:8px 10px"><div class="stat">${gq}개를 사서 <b>${esc(CITIES[bd.c].name)}</b>에 팔면 약 <b class="${dst.profit >= 0 ? 'up' : 'dn'}">${dst.profit >= 0 ? '+' : ''}${won(dst.profit)}</b> <span class="dim2">(${S.day === S.memory[bd.c].day ? '오늘' : `${S.day - S.memory[bd.c].day}일 전`} 시세 · 그곳 세금 ${E.pct(dst.tax)})</span></div>
-      <div class="stat dim2">${bdFull.best < Math.min(room, maxB) ? `${bdFull.best}개까지만 사면 가장 많이 남는다` : `살 수 있는 ${bdFull.best}개를 다 사도 남는다`} (약 +${won(bdFull.bestProfit)})${gq > bdFull.best ? ' — <span class="dn">지금 수량은 너무 많다</span>' : ''}${S.day - S.memory[bd.c].day >= XT.STALE ? ' · <span class="dn">오래된 시세라 달라졌을 수 있다</span>' : ''}</div>
+      <div class="stat dim2">${bdFull.best < Math.min(room, maxB) ? `${bdFull.best}개까지만 사면 가장 많이 남는다` : `살 수 있는 ${bdFull.best}개를 다 사도 남는다`} (약 +${won(bdFull.bestProfit)})${gq > bdFull.best ? ' — <span class="dn">지금 수량은 너무 많다</span>' : ''}${E.priceStale(S, bd.c) ? ' · <span class="dn">본 뒤 큰 변화가 있어 달라졌을 수 있다</span>' : ''}</div>
       ${gq !== bdFull.best && bdFull.best > 0 ? `<button class="sm" style="margin-top:4px" data-act="q" data-set="${bdFull.best}">남는 만큼(${bdFull.best}개)으로</button>` : ''}</div>`
       : !Object.keys(S.memory || {}).some(x => x !== c) ? `<div class="dim2" style="margin-top:8px">아직 다른 도시 시세를 모른다. 특산품은 보통 이웃 도시에서 더 비싸게 팔린다 — 가 보면 어디가 남는지 여기에 나온다.</div>`   // 처음엔 아는 도시가 없어 「남길 곳이 없다」로 겁주지 않는다
       : `<div class="dim2" style="margin-top:8px">아는 시세로는 이 물건을 사서 남길 곳이 없다 (세금·값 내림까지 따지면).</div>`) : '';
@@ -551,7 +551,8 @@ function renderTavern() {
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
       <div class="row" style="margin-top:10px">
         ${free ? '<button class="pri sp" data-act="rumor" data-free="1">공짜 소문 듣기</button>' : ''}
-        <button class="sm" data-act="rumor">소문 사기 ${won(E.rumorCost(S))}</button></div>
+        <button class="sm" data-act="rumor">소문 사기 ${won(E.rumorCost(S))}</button>
+        <button class="sm" data-act="price-rumor">모든 도시 시세 듣기 ${won(E.priceRumorCost(S))}</button></div>
       <div class="dim2 hint" style="margin-top:6px">소문은 앞으로 터질 시세 변동, 요괴 출현, 전쟁 소식을 먼저 알려 준다.</div></div>
     ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
@@ -1291,6 +1292,13 @@ document.addEventListener('click', async ev => {
       if (free) S.player.freeRumor[S.player.city] = S.day;
       if (!free && r.text === lastRumor) { S.player.gold += E.rumorCost(S); commit(); toast('주모: "아까 한 얘기잖소. 돈은 도로 가져가시오."', 4000); }
       lastRumor = r.text; sfx.tap(); render(); break;
+    }
+    case 'price-rumor': {   // 2026-12-15 주점 「모든 도시 시세 듣기」
+      const r = E.buyPriceRumor(S);
+      if (fail(r.err)) break;
+      commit(); sfx.coin(); toast(`주모: "요즘 각 도시 시세는 이렇다오." — 모든 도시 시세를 오늘 것으로 알게 됐다 (${won(r.cost)})`, 3500);
+      if (el.closest('#sheet')) XT.openPriceTable(); else render();
+      break;
     }
     case 'cchip': { const d = document.getElementById('cchip-' + el.dataset.i); if (d) { const open = d.hidden; document.querySelectorAll('.cchip-d').forEach(x => x.hidden = true); d.hidden = !open; } break; }
     case 'hire': {

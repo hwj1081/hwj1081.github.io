@@ -1776,6 +1776,13 @@ E.HOOK.flow = (s, c, g) => {
   for (const m of members) v += flowOf(m, k);
   return Math.round(v);
 };
+// 2026-12-15 동료가 다녀간 도시: 최근 이틀 안에 동료가 사고판 도시는 시세 소식이 들어온다 (engine refreshKnown)
+E.HOOK.peerCities = () => {
+  if (!user || !guild) return [];
+  const now = Date.now(), out = new Set();
+  for (const m of members) if (m.uid !== user.uid) for (const [k, x] of Object.entries(m.mk?.f || {})) if (x && now - (x.t || 0) < 2 * DAY) out.add(k.split('|')[0]);
+  return [...out];
+};
 // 시세가 움직인 까닭: 가장 크게 움직인 동료 (+: 팔아서 쌓임 → 값 내림, −: 사 가서 값 올림)
 export function flowWho(c, g) {
   if (!user || !guild) return null;
