@@ -123,7 +123,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const bgCity = ctx?.hunt ? HUNTS[ctx.hunt]?.city : (s.player.travel ? s.player.travel.to : s.player.city);
     const bgUrl = cityArtUrl(bgCity);
     root.innerHTML = `<div class="bt-shk">${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}</div>
-      <div class="bt-top"><span class="ttl">${BV_HOOK.crest ? BV_HOOK.crest(s) + ' ' : ''}${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : '방패 · 돌격 · 사격 · 책사 · 의원'}</span></div>
+      <div class="bt-top"><span class="ttl">${BV_HOOK.crest ? BV_HOOK.crest(s) + ' ' : ''}${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : ''}</span></div>
       <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
       ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
@@ -287,11 +287,17 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         } else if (e.type === 'end') finish(e.result);
       }
     };
+    let coach = host || mirror || s.player.tutSkill ? 2 : 0;   // 0 기다림, 1 짚는 중, 2 끝
     const paint = () => {
       for (const id in els) {
         const o = els[id], { f, hp, sp, el } = o;
         if (o.shown !== f.hp) { o.shown = f.hp; hp.style.width = (100 * f.hp / f.maxHp) + '%'; if (o.hpg) o.hpg.style.width = (100 * Math.max(0, f.hp) / f.maxHp) + '%'; o.hpn.textContent = Math.max(0, Math.round(f.hp)); el.classList.toggle('low', f.hp > 0 && f.hp < f.maxHp * 0.3); }
         if (sp) { sp.style.width = f.sp + '%'; el.classList.toggle('ready', f.side === 'a' && mine(f) && canSkill(f) && !b.over); }
+        if (coach === 0 && el.classList.contains('ready') && !b.autoSkill) {   // 첫 전투: 처음 금빛이 된 카드를 짚어 준다 (한 번만)
+          coach = 1; el.classList.add('coach');
+          const d = document.createElement('div'); d.className = 'bt-coach'; d.textContent = '▼ 금빛으로 빛나는 내 카드를 눌러 필살기!';
+          root.querySelector('.bt-mid')?.append(d);
+        }
       }
       const cw = !b.over && b.t - chainAt <= CHAIN_WIN;   // 연계 창: 지금 쓰면 이어진다
       root.classList.toggle('chainwin', cw);
@@ -328,6 +334,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       if (!f || !mine(f)) return;
       if (!canSkill(f)) { blink(el, 'nope', 320); return; }
       blink(el, 'tapd', 260); navigator.vibrate?.(18);
+      if (coach === 1) { coach = 2; s.player.tutSkill = 1; root.querySelectorAll('.coach').forEach(x => x.classList.remove('coach')); root.querySelector('.bt-coach')?.remove(); }
       if (mirror) { if (canSkill(f)) mirror.skill(f.id); return; }
       const ev = useSkill(b, el.dataset.id); handle(ev); host?.push(ev);
     });

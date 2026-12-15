@@ -3,8 +3,10 @@
 // 저장: s.story = { ch: 지금 장(0부터), at: 이 장이 열릴 때 센 수, done: 마친 장 수, seen: 여는 대화를 본 장 }
 // 「몇 번 하기」 목표는 장이 열린 뒤부터 센다. 옛 저장은 처음 불러올 때 지금 상태로 이룬 장까지 조용히 넘긴다.
 import * as E from './engine.js';
-import { UNITS, HUNTS, RANKS } from './data.js';
+import { UNITS, HUNTS, RANKS, PRICE_MULT } from './data.js';
 import * as GR from './grade.js';
+import * as Q from './quest.js';
+import { route } from './economy.js';
 
 const won = n => `${Math.round(n).toLocaleString()}냥`;
 const GOAL = { assets: 300000, legends: 2 };   // extra.js의 천상의 길과 같은 값
@@ -19,19 +21,63 @@ const topRank = s => Math.max(0, ...Object.keys(RANKS).map(f => E.rankOf(s, f)))
 // 전설 이상 용병: 전설까지 전직한 병종·신화·전설 요괴 (주인공 제외). 요괴가 매우 드물어져 요괴만 세면 이야기가 운에 막힌다
 const legends = s => s.units.filter(u => !E.isHero(u) && (u.legend || u.mythic || UNITS[u.tid]?.rarity >= 4)).length;
 
+// 첫 장사 길잡이: 지금 도시 특산품 중 이웃 도시에서 값 차이가 가장 큰 것과 그 도시 (첫 장사에서 손해 보지 않게)
+export function firstTrade(s) {
+  const c = s.player.city, M = PRICE_MULT[c] || {}; let best = null;
+  const nb = E.neighbors(c), dmin = Math.min(...nb.map(n => n.days)), near = nb.filter(n => n.days <= dmin + 1);   // 첫 길은 가까운 이웃만
+  for (const g in M) if (M[g] < 0.9) for (const n of near) { const r = (PRICE_MULT[n.to]?.[g] || 0) / M[g] - n.days * 0.01; if (!best || r > best.r) best = { g, to: n.to, r }; }
+  return best;
+}
+// 의뢰 목표: 맡은 의뢰가 있으면 그 카드의 할 일(건네기·물건 사기·길 안내·사냥터)을, 없으면 「맡기」를 짚는다 (맡은 뒤 짚을 곳이 없어 막히던 것)
+// 처음 맡을 의뢰는 돈이 들지 않는 서찰·토벌을 먼저 짚는다 (배달은 물건 값이 모자라 막히기 쉽다)
+const questSel = s => {
+  if (s.quests?.active?.length) return ['[data-act=q-hand]', '.needbox button', '[data-act=q-guide]', '[data-act=q-hunt]'].map(x => `.quest ${x}:not([disabled])`).join(', ');
+  let offers = []; try { offers = Q.board(s, s.player.city); } catch (e) {}
+  const here = s.player.city, far = o => { const t = Q.questTarget(o); return !t || t === here ? 0 : (route(here, t)?.days ?? 99); };
+  const easy = offers.filter(o => o.kind === 'letter' || o.kind === 'hunt').map(o => ({ o, d: far(o) })).sort((a, b) => a.d - b.d);
+  const near = easy.filter(x => x.d <= Math.max(6, easy[0]?.d ?? 0));   // 가까운 것만 (멀리 바다 건너 보내지 않게)
+  return near.length ? near.map(x => `[data-act=q-take][data-id="${x.o.id}"]`).join(', ') : '[data-act=q-take]';
+};
+// 아직 안 가 본 이웃 도시를 짚는다 (가 본 곳만 오가며 「도시 N곳」이 멈추던 것). 이웃을 다 가 봤으면 이웃 모두
+const newAdj = s => { const v = s.player.visited || {}, nb = E.neighbors(s.player.city).map(n => n.to).filter(c => !v[c]); return nb.length ? nb.map(c => `g.city.adj[data-c="${c}"]`).join(', ') : 'g.city.adj'; };
+// 돈 모으기 목표: 실은 짐이 있으면 「모두 팔기」, 없으면 아는 시세로 가장 남는 물건을 짚는다 (짐이 없으면 짚을 곳이 없어 막히던 것)
+function tradeSel(s) {
+  if (E.cargoCount(s) > 0) return '[data-act=sell-all]';
+  const c = s.player.city; let best = null;
+  for (const g in PRICE_MULT[c] || {}) { const p = E.priceAt(s, c, g); if (!p) continue;
+    for (const x in s.memory || {}) { if (x === c) continue; const q = s.memory[x]?.prices?.[g]; if (q && (!best || q / p > best.r)) best = { g, r: q / p }; } }
+  return best && best.r > 1.15 ? `.good[data-g="${best.g}"]` : `.good:has(.tag.sp)`;
+}
 // 목표: t 할 일, ic 그림 글자, n 채울 수, v(s) 지금 수, cnt 「장이 열린 뒤 센 수」인지, go [탭, 작은 탭, 빛낼 곳]
 const G = (ic, t, n, v, go, cnt) => ({ ic, t, n, v, go, cnt: !!cnt });
-const assetsG = n => G('財', `자산 ${won(n)} 모으기`, n, s => E.assets(s), ['market', 'market', '[data-act=sell-all]']);
-const visitG = n => G('路', `도시 ${n}곳 다녀오기`, n, visited, ['map', 'map', 'g.city.adj']);
-const heroLvG = n => G('級', `주인공 Lv${n}`, n, s => s.units.find(E.isHero)?.lv || 1, ['map', 'map', '[data-act=hunt]']);   // 새 시대: 장마다 레벨 문턱 (마지막 장은 신화 무렵)
-const bossG = n => G('鬼', `사냥터 보스 ${n}마리 잡기`, n, bosses, ['map', 'map', '[data-act=hunt]']);
+const assetsG = n => G('財', `자산 ${won(n)} 모으기`, n, s => E.assets(s), ['market', 'market', tradeSel]);
+const visitG = n => G('路', `도시 ${n}곳 다녀오기`, n, visited, ['map', 'map', newAdj]);
+// 사냥 목표: 일행 레벨에 맞는 사냥터를 짚는다 (도시의 첫 사냥터가 산채처럼 버거우면 계속 지던 것). 맞는 곳이 다른 도시면 그 도시를
+export function fitHunt(s) {
+  const lv = Math.max(1, ...E.partyUnits(s).map(u => u.lv)), ok = Object.entries(HUNTS).filter(([, H]) => !H.yokai && !H.polar && H.lv <= lv + 2);
+  if (!ok.length) return null;
+  const top = Math.max(...ok.map(([, H]) => H.lv)), band = ok.filter(([, H]) => H.lv >= Math.min(top, lv) - 6);   // 너무 쉬운 곳은 빼고
+  const c = s.player.city, days = x => x === c ? 0 : (route(c, x)?.days ?? 99);
+  const pick = band.map(e => [e, e[1].lv - days(e[1].city) * 1.5]).sort((a, b) => b[1] - a[1])[0][0];   // 가까운 곳을 더 친다 (먼 도시로 보내지 않게)
+  return { h: pick[0], city: pick[1].city };
+}
+export function huntSel(s) {
+  const f = fitHunt(s); if (!f) return '[data-act=hunt]';
+  return f.city === s.player.city ? `[data-act=hunt][data-h="${f.h}"]` : `g.city[data-c="${f.city}"]`;
+}
+function bossSel(s) {
+  const f = fitHunt(s); if (!f) return '[data-act=hunt]';
+  return f.city === s.player.city ? `[data-act=boss][data-h="${f.h}"]:not([disabled]), [data-act=hunt][data-h="${f.h}"]` : `g.city[data-c="${f.city}"]`;
+}
+const heroLvG = n => G('級', `주인공 Lv${n}`, n, s => s.units.find(E.isHero)?.lv || 1, ['map', 'map', huntSel]);   // 새 시대: 장마다 레벨 문턱 (마지막 장은 신화 무렵)
+const bossG = n => G('鬼', `사냥터 보스 ${n}마리 잡기`, n, bosses, ['map', 'map', bossSel]);
 
 export const CHAPTERS = [
   { no: '一', title: '봇짐 하나', who: '허 행수',
     intro: ['봇짐 하나에 3천 냥이라. 나도 그렇게 시작했다네.', '싼 데서 사서 비싼 데서 파는 것, 장사는 그게 다야.', '내가 하나씩 짚어 주지. 「지금 할 일」의 「가기」를 누르게.'],
     goals: [
-      G('買', '이 고장 특산품 사기', 1, s => ev(s, 'buy'), ['market', 'market', '.good:has(.tag.sp)'], 1),
-      G('路', '이웃 도시로 떠나기', 2, visited, ['map', 'map', 'g.city.adj']),
+      G('買', '이 고장 특산품 사기', 1, s => ev(s, 'buy'), ['market', 'market', s => { const t = firstTrade(s); return t ? `.good[data-g="${t.g}"]` : '.good:has(.tag.sp)'; }], 1),
+      G('路', '이웃 도시로 떠나기', 1, s => Math.max(0, visited(s) - 1), ['map', 'map', s => { const t = firstTrade(s); return t && (s.player.cargo?.[t.g]?.q || 0) > 0 ? `g.city.adj[data-c="${t.to}"]` : newAdj(s); }]),   // 출발 도시는 세지 않는다. 산 특산품을 가장 비싸게 받는 이웃을 짚는다
       G('賣', '이문 남기고 팔기', 1, s => ev(s, 'profit'), ['market', 'market', '[data-act=sell-all]'], 1),
       G('人', '주점에서 용병 고용하기', 1, s => ev(s, 'hire'), ['market', 'tavern', '[data-act=hire]'], 1),
     ],
@@ -41,8 +87,8 @@ export const CHAPTERS = [
     intro: ['장삿길은 곧 싸움길이지.', '사냥터에서 일행을 단련하고, 주점 의뢰로 이름을 알리게.'],
     goals: [
       heroLvG(8),
-      G('戰', '사냥터에서 3번 이기기', 3, s => ev(s, 'win'), ['map', 'map', '[data-act=hunt]'], 1),
-      G('文', '주점 의뢰 1건 마치기', 1, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
+      G('戰', '사냥터에서 3번 이기기', 3, s => ev(s, 'win'), ['map', 'map', huntSel], 1),
+      G('文', '주점 의뢰 1건 마치기', 1, s => ev(s, 'quest'), ['market', 'tavern', questSel], 1),
       visitG(4), assetsG(8000),
     ],
     reward: { gold: 2000, box: 1 }, opens: '',
@@ -53,7 +99,7 @@ export const CHAPTERS = [
       heroLvG(20),
       bossG(1),
       G('團', '일행 3명 꾸리기', 3, s => s.party.length, ['party', 'units', '[data-act=autoparty]']),
-      G('文', '의뢰 3건 마치기', 3, s => ev(s, 'quest'), ['market', 'tavern', '[data-act=q-take]'], 1),
+      G('文', '의뢰 3건 마치기', 3, s => ev(s, 'quest'), ['market', 'tavern', questSel], 1),
       assetsG(15000),
     ],
     reward: { gold: 3000, box: 2 }, opens: '',

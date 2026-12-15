@@ -218,13 +218,17 @@ function idChip() {
   return `<span class="idchip ${st}" data-act="go-friends" title="${esc(tip)}">${ON.crestHtml(ON.crestOf(S))}<b>${esc(S.player.name)}</b>${ic ? `<i>${ic}</i>` : ''}</span>`;
 }
 
+// 일행이 모두 크게 다쳤나 (사냥 전 경고·「가기」 길 안내)
+const partyTired = () => { const P = E.partyUnits(S); return P.reduce((t, u) => t + Math.max(0, u.hp), 0) < P.reduce((t, u) => t + E.unitStats(S, u).hp, 0) * 0.5; };   // 일행 체력 합이 절반 아래 (모두 30% 아래일 때만 막던 것: 반쯤 다친 채 싸워 자주 졌다)
+function goHeal(msg) { setTab('party', 'heal'); render(); guideHl('[data-act=heal][data-i="0"]:not([disabled])', true) || guideHl('[data-act=heal]:not([disabled])', true); if (msg) toast(msg); }   // 여관(값 1/4)을 먼저 짚는다: 초반에 의원비로 돈이 바닥나지 않게
 // 따라 하기: 할 곳을 반짝이고(접혀 있으면 펼치고), scroll이면 그 자리로 굴려 준다
-function guideHl(sel, scroll) {
-  let el = null; try { el = document.querySelector('.main ' + sel); } catch (e) { return; }
-  if (!el) { if (scroll) toast('허 행수: "지금 이 화면엔 할 곳이 없네. 조건을 먼저 채워 보게."'); return; }
-  const fold = el.closest('details.fold'); if (fold && !fold.open) fold.open = true;
-  el.classList.add('guide-hl');
-  if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+function guideHl(sel, scroll, quiet) {
+  let all = []; try { all = [...document.querySelectorAll('.main ' + sel)].slice(0, 6); } catch (e) { return; }   // 이웃 도시처럼 여러 곳이면 모두 반짝인다
+  const el = all[0];
+  if (!el) { if (scroll && !quiet) toast('허 행수: "지금 이 화면엔 할 곳이 없네. 조건을 먼저 채워 보게."'); return false; }
+  for (const x of all) { const fold = x.closest('details.fold'); if (fold && !fold.open) fold.open = true; x.classList.add('guide-hl'); }
+  if (scroll) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('반짝이는 곳을 눌러 보게.'); }
+  return true;
 }
 // 알림 종: 할 일 + 받을 선물 + 최근 소식을 한곳에
 function bellButton() {
@@ -273,7 +277,7 @@ function render() {
   $('.main').scrollTop = prevScroll;
   // 1~2장은 지금 목표의 자리를 늘 살짝 빛낸다 (따라 하기)
   const sg = ST.chapter(S); const g0 = sg && sg.i < 2 && !sg.ready && sg.goals.find(g => !g.done);
-  if (g0 && tab === g0.go[0] && sub === g0.go[1] && !(tab === 'market' && sub === 'market' && g0.go[2] === '[data-act=sell-all]' && !$('.main [data-act=sell-all]'))) guideHl(g0.go[2], false);
+  if (g0 && tab === g0.go[0] && sub === g0.go[1] && !(tab === 'market' && sub === 'market' && g0.go[2] === '[data-act=sell-all]' && !$('.main [data-act=sell-all]'))) guideHl(typeof g0.go[2] === 'function' ? g0.go[2](S) : g0.go[2], false);
   if (lastTab !== tab + sub) {   // 탭을 옮기면 옮긴 쪽에서 미끄러져 들어온다 (v0.32)
     const ord = (t, sb) => Object.keys(TABS).indexOf(t) * 10 + Object.keys(TABS[t].subs).indexOf(sb);
     const dir = lastTabK ? (ord(tab, sub) > ord(...lastTabK) ? 'from-r' : 'from-l') : '';
@@ -499,6 +503,7 @@ function openGood(g, keepQ = false) {
   const preview = gq > 0 && maxB > 0 ? (bd && dst ? `<div class="card" style="margin-top:8px;padding:8px 10px"><div class="stat">${gq}개를 사서 <b>${esc(CITIES[bd.c].name)}</b>에 팔면 약 <b class="${dst.profit >= 0 ? 'up' : 'dn'}">${dst.profit >= 0 ? '+' : ''}${won(dst.profit)}</b> <span class="dim2">(${S.day === S.memory[bd.c].day ? '오늘' : `${S.day - S.memory[bd.c].day}일 전`} 시세 · 그곳 세금 ${E.pct(dst.tax)})</span></div>
       <div class="stat dim2">${bdFull.best < Math.min(room, maxB) ? `${bdFull.best}개까지만 사면 가장 많이 남는다` : `살 수 있는 ${bdFull.best}개를 다 사도 남는다`} (약 +${won(bdFull.bestProfit)})${gq > bdFull.best ? ' — <span class="dn">지금 수량은 너무 많다</span>' : ''}${S.day - S.memory[bd.c].day >= XT.STALE ? ' · <span class="dn">오래된 시세라 달라졌을 수 있다</span>' : ''}</div>
       ${gq !== bdFull.best && bdFull.best > 0 ? `<button class="sm" style="margin-top:4px" data-act="q" data-set="${bdFull.best}">남는 만큼(${bdFull.best}개)으로</button>` : ''}</div>`
+      : !Object.keys(S.memory || {}).some(x => x !== c) ? `<div class="dim2" style="margin-top:8px">아직 다른 도시 시세를 모른다. 특산품은 보통 이웃 도시에서 더 비싸게 팔린다 — 가 보면 어디가 남는지 여기에 나온다.</div>`   // 처음엔 아는 도시가 없어 「남길 곳이 없다」로 겁주지 않는다
       : `<div class="dim2" style="margin-top:8px">아는 시세로는 이 물건을 사서 남길 곳이 없다 (세금·값 내림까지 따지면).</div>`) : '';
   const mems = Object.keys(CITIES).filter(x => x !== c).map(x => ({ x, m: S.memory[x] })).filter(o => o.m);
   const best = mems.reduce((a, o) => !a || o.m.prices[g] > a.m.prices[g] ? o : a, null);
@@ -1296,11 +1301,12 @@ document.addEventListener('click', async ev => {
     case 'go': { if (fail(E.startTravel(S, el.dataset.c))) break; closeSheet(); commit(); render(); break; }
     case 'hunt': case 'boss': {
       const h = el.dataset.h, boss = a === 'boss';
-      if (E.partyUnits(S).every(u => u.hp < E.unitStats(S, u).hp * 0.3)) { const ok = await modal('<h3>지친 일행</h3><p>일행 모두 크게 다친 상태다. 그래도 싸우겠는가?</p>', [{ label: '싸운다', cls: 'warn', value: true }, { label: '그만두기', value: false }]); if (!ok) break; }
+      if (partyTired()) { const ok = await modal('<h3>지친 일행</h3><p>일행이 많이 다쳤다. 여관에서 하루 쉬고 싸우는 편이 낫다.</p>', [{ label: '치료하러 가기', cls: 'pri', value: 'heal' }, { label: '그래도 싸운다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
+        if (ok === 'heal') { goHeal(); break; } if (!ok) break; }
       if (boss) sfx.gong();
       const news = S.news.length;
       // 이어 싸우기 (v0.24): 사냥에서 이기면 「다음 판」. 일행이 지쳤거나 보스가 나오면 멈춘다
-      const tired = () => { const P = E.partyUnits(S); const hp = P.reduce((t, u) => t + u.hp, 0) / P.reduce((t, u) => t + E.unitStats(S, u).hp, 0); return hp < 0.4 ? `일행 체력 ${Math.round(hp * 100)}%` : null; };
+      const tired = () => { const P = E.partyUnits(S); const hp = P.reduce((t, u) => t + u.hp, 0) / P.reduce((t, u) => t + E.unitStats(S, u).hp, 0); return hp < 0.6 ? `일행 체력 ${Math.round(hp * 100)}% — 쉬고 싸우자` : null; };   // 40%에선 다음 판에서 자주 져 60%로
       for (let k = 0; k < 30; k++) {
         const had = E.bossAvailable(S, h);   // 보스는 새로 나타났을 때만 멈춘다
         const out = await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + E.foeName(HUNTS[h].boss) : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h },
@@ -1316,7 +1322,10 @@ document.addEventListener('click', async ev => {
     case 'payinfo': { const w = E.monthlyWage(S); toast(`${E.paydayIn(S)}일 뒤 용병 급료 ${jo(won(w), "이", "가")} 나간다.${S.player.gold < w ? ` ${won(w - S.player.gold)} 모자란다. 모자라면 용병들이 투덜댄다.` : ''}`); break; }
     case 'story-go': { const ch = ST.chapter(S), g = ch?.goals[+el.dataset.i]; if (!g) break; sfx.tap();
       if (g.done) { toast('이미 이룬 목표다.'); break; }
-      setTab(g.go[0], g.go[1]); render(); guideHl(g.go[2], true); break; }
+      if (g.go[0] === 'map' && g.go[2] !== 'g.city.adj' && typeof g.go[2] === 'function' && g.go[2](S).includes('hunt') && partyTired()) { goHeal('허 행수: "그 몸으로는 못 싸우네. 먼저 일행을 치료하게."'); break; }   // 지친 채로 사냥만 짚어 막히지 않게
+      { const sel = typeof g.go[2] === 'function' ? g.go[2](S) : g.go[2]; setTab(g.go[0], g.go[1]); render();
+        if (!guideHl(sel, true, sel === '[data-act=sell-all]') && sel === '[data-act=sell-all]') { setTab('map', 'map'); render(); guideHl('g.city.adj', true); toast('허 행수: "여기선 남지 않네. 실은 짐을 비싸게 받는 이웃 도시로 가 보게."'); } }   // 팔아서 남는 게 없으면 이웃 도시로
+      break; }
     case 'story-talk': { const ch = ST.chapter(S); if (!ch) break; sfx.tap(); modal(sceneHtml(ch.C, ch.C.intro, true)); break; }
     case 'story-done': {
       const r = ST.finish(S); if (!r) break;

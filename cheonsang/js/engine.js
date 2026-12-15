@@ -1270,8 +1270,11 @@ export function huntParty(s, h, boss) {
   const mult = (H.mult || 1) * hardAt('hunt', H.lv);
   const bm = (H.bmult || H.mult || 1) * hardAt('boss', H.lv);
   if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }];
-  const lv = shiftLv(H.lv, st.stage * 2);
-  const list = Array.from({ length: Math.min(5, 3 + st.stage) }, () => ({ eid: pick(H.foes), lv: shiftLv(lv, ri(-1, 1)), mult }));
+  // 초반(주인공 Lv10 아래): 단계가 오를 때 레벨과 마릿수가 한꺼번에 뛰어 1단계 53%·2단계 0%로 꺾이던 것을 누그러뜨린다.
+  // 적 레벨은 주인공 레벨+단계를 넘지 않고(명·일본 시작 사냥터가 Lv7이라 Lv1이 지던 것), 마릿수는 두 단계마다 하나씩
+  const hl = s.units.find(isHero)?.lv || 1, early = hl < 10;
+  const lv = early ? Math.min(shiftLv(H.lv, st.stage * 2), Math.max(1, hl - 1 + st.stage)) : shiftLv(H.lv, st.stage * 2);
+  const list = Array.from({ length: Math.min(5, 3 + (early ? st.stage >> 1 : st.stage)) }, () => ({ eid: pick(H.foes), lv: shiftLv(lv, ri(-1, 1)), mult }));
   if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: shiftLv(lv, 1), mult };
   // 제철 사냥감: 네 번에 한 번 무리 끝에 섞인다 (돈 +25%)
   if (Math.random() < 0.25) { const sf = SEA.SEASON_FOES[SEA.seasonOf(s.day)].eids, e = pick(sf); if (ENEMIES[e] && !ENEMIES[e].boss) list[list.length - 1] = { eid: e, lv: shiftLv(lv, 1), mult, season: true }; }

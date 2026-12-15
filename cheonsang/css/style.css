@@ -1019,7 +1019,7 @@ button.shopmini { display: block; width: calc(100% - 28px); text-align: left; ba
 .guide-hl { position: relative; z-index: 2; animation: guidehl 1.3s ease-in-out infinite; border-radius: 10px; }
 g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 @keyframes guidehl { 0%, 100% { box-shadow: 0 0 0 2px rgba(241,207,122,.9), 0 0 0 0 rgba(241,207,122,.5); } 50% { box-shadow: 0 0 0 2px rgba(241,207,122,1), 0 0 0 9px rgba(241,207,122,0); } }
-@keyframes guidehlsvg { 0%, 100% { filter: drop-shadow(0 0 0 #f1cf7a); } 50% { filter: drop-shadow(0 0 6px #f1cf7a) drop-shadow(0 0 3px #fff3c4); } }
+@keyframes guidehlsvg { 0%, 100% { filter: drop-shadow(0 0 2px #f1cf7a); } 50% { filter: drop-shadow(0 0 12px #f1cf7a) drop-shadow(0 0 5px #fff3c4) drop-shadow(0 0 2px #fff); } }   /* 지도 도시: 작은 화면에서도 보이게 더 크게 */
 /* v0.21 대박 기회 */
 .tag.jp { background: linear-gradient(#f1d27a, #c9972f); color: #2a1a06; font-weight: 800; animation: todo 2s ease-in-out infinite; }
 .jpm { fill: #f1cf7a; font-family: var(--serif); font-weight: 800; paint-order: stroke; stroke: #2a1a06; stroke-width: 3px; animation: jpm 1.4s ease-in-out infinite; }
@@ -1724,3 +1724,9 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 #battle.fit.short .side.foes .ft .ftp { aspect-ratio: 20 / 19; }
 #battle.fit.short .side.allies .ft .ftp, #battle.fit.short .side.allies.rows .ft .ftp, #battle.fit.short .side.allies.two .ft .ftp { aspect-ratio: 25 / 23; }
 #battle.fit.short .ft .pt { background-position: center 12%; }
+
+/* v136 첫 전투 안내: 처음 금빛이 된 카드를 짚는다 */
+#battle .bt-coach { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 8; white-space: nowrap; font-size: 13px; font-weight: 800; color: #1a120a; background: var(--gold, #f1cf7a); padding: 4px 12px; border-radius: 14px; box-shadow: 0 0 12px rgba(241,207,122,.8); animation: coachb 1s ease-in-out infinite; pointer-events: none; }
+#battle .ft.coach { z-index: 4; animation: coachc .8s ease-in-out infinite; }
+@keyframes coachb { 50% { transform: translateX(-50%) translateY(-3px); } }
+@keyframes coachc { 0%, 100% { box-shadow: 0 0 10px rgba(241,207,122,.8); } 50% { box-shadow: 0 0 0 4px rgba(241,207,122,.9), 0 0 22px rgba(241,207,122,1); } }
