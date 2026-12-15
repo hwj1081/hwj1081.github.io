@@ -1768,3 +1768,5 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .nowc .nowg { margin-top: 7px; min-height: 54px; padding: 7px 9px; }
 .nowc .nowg .nowic { width: 38px; height: 38px; font-size: 19px; }
 .nowc .nowg b { margin-bottom: 4px; }
+/* 2026-12-15 연계 숫자를 필살기 띠 바로 아래에: 작은 글씨는 옆으로 붙여 높이를 줄인다 */
+#battle .bt-chainbig.under small { position: static; margin-left: 4px; align-self: center; white-space: nowrap; }

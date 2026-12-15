@@ -40,8 +40,16 @@ function lunge(el, up, big) {   // A: 때리는 쪽이 상대 쪽으로 움찔
   if (!el.animate) return; const d = (up ? -1 : 1) * (big ? 16 : 9);
   el.animate([{ transform: 'none' }, { transform: `translateY(${d}px) scale(${big ? 1.06 : 1.03})`, offset: .35 }, { transform: 'none' }], { duration: big ? 260 : 190, easing: 'ease-out' });
 }
+// 2026-12-15 필살기 띠는 적 줄과 아군 줄 사이 빈 칸 가운데(조금 위), 연계 숫자는 그 바로 아래에 동시에
+const BAND_H = 56;
+function bandTop(root) {
+  const m = root.querySelector('.bt-mid'); if (!m) return null;
+  const r = m.getBoundingClientRect(), R = root.getBoundingClientRect();
+  return Math.round(Math.max(r.top - R.top - 8, r.top - R.top + r.height / 2 - BAND_H / 2 - 14));
+}
 function brushCut(root, ptHtml, skName, who, enemy, theme) {   // B: 붓 띠가 화면을 가로지르며 장수 그림이 크게
   const c = document.createElement('div'); c.className = 'bcut' + (enemy ? ' e' : '') + (theme ? ' t-' + theme : '');
+  const t = bandTop(root); if (t != null) c.style.top = t + 'px';
   c.innerHTML = `<div class="bc-band"></div><div class="bc-pt">${ptHtml}</div><div class="bc-tx"><small>${who}</small><b>${skName}</b></div>`;
   root.appendChild(c); setTimeout(() => c.remove(), 620);
 }
@@ -52,7 +60,7 @@ function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
 function chainBig(root, n, pct) {   // E: 연계 숫자를 붓글씨로 크게
   const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(5, n);
   d.innerHTML = `<b>${n}</b><span>연계!</span><small>필살기 +${pct}%</small>`;
-  const m = root.querySelector('.bt-mid'); if (m) { const r = m.getBoundingClientRect(), R = root.getBoundingClientRect(); d.style.top = (r.top - R.top + r.height / 2) + 'px'; }
+  const t = bandTop(root); if (t != null) d.style.top = (t + BAND_H + 20) + 'px'; d.classList.add('under');
   root.appendChild(d); setTimeout(() => d.remove(), 1200);
 }
 function claw(root, el) { const [x, y, w] = ctr(root, el); for (let i = 0; i < 3; i++) { const d = tfx(root, 'claw', x + (i - 1) * w * .16, y, '', 520); d.style.width = w * .95 + 'px'; d.style.marginLeft = -w * .47 + 'px'; d.style.animationDelay = i * 40 + 'ms'; } }
