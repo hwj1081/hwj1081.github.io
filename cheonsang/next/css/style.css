@@ -1732,3 +1732,7 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 @keyframes coachc { 0%, 100% { box-shadow: 0 0 10px rgba(241,207,122,.8); } 50% { box-shadow: 0 0 0 4px rgba(241,207,122,.9), 0 0 22px rgba(241,207,122,1); } }
 /* v137 작은 폰: 도시 이름 줄이 「…」로 잘리지 않게 관직 배지는 숨기고 간격을 줄인다 */
 @media (max-width: 400px) { .hero .cname .rk { display: none; } .hero .cname { letter-spacing: 1px; text-overflow: clip; } .hero .cname small { margin-left: 4px; } }
+/* 줄 확인 (2026-12-15): 역할과 다른 줄에 선 용병 */
+.rolebar .fm.rowwarn { border-color: rgba(214,92,72,.8); color: #f2a08f; background: rgba(214,92,72,.12); }
+.ucard .cap i.rowwarn { color: #f2a08f; font-style: normal; font-weight: 700; }
+.ucard .cap i { font-style: normal; }

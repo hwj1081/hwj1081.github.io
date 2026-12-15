@@ -181,9 +181,9 @@ function chooseTarget(b, f, skill = false) {
   if (!foes.length) return null;
   // 큰 공격을 준비하는 보스가 있으면 아군 필살기는 그쪽을 노린다
   if (skill && f.side === 'a') { const c = foes.find(e => e.charging); if (c) return c; }
-  // 방패의 도발: 살아 있는 방패가 있으면 반쯤은 그쪽으로 끌려간다 (필살기는 예외)
-  if (!skill) { const g = foes.filter(e => e.role === 'grd'); if (g.length && Math.random() < TAUNT) return g[Math.floor(Math.random() * g.length)]; }
-  // 근접 공격은 앞줄을 먼저 노린다
+  // 방패의 도발: 앞줄에 선 방패가 있으면 반쯤은 그쪽으로 끌려간다 (필살기는 예외, 뒷줄 방패는 끌지 못함)
+  if (!skill) { const g = foes.filter(e => e.role === 'grd' && e.row === 'f'); if (g.length && Math.random() < TAUNT) return g[Math.floor(Math.random() * g.length)]; }
+  // 근접 공격은 앞줄이 살아 있으면 거의 앞줄만 노린다 (2026-12-15: 뒷줄이 지켜지지 않아 줄이 의미 없던 것)
   if (MELEE[f.role]) { const front = foes.filter(e => e.row === 'f'); if (front.length && Math.random() < ROW.frontBias) foes = front; }
   if (Math.random() < 0.4) return foes.reduce((a, e) => e.hp < a.hp ? e : a);
   return foes[Math.floor(Math.random() * foes.length)];

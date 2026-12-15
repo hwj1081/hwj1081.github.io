@@ -1149,7 +1149,7 @@ export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 
 export const ROLE_TRAIT = { grd: 'counter', asl: 'charge', sht: 'double', tac: 'focus', med: 'focus' };
 export const TRAIT_LEVEL = 40;
 // 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
-export const ROW = { backMelee: 0.6, frontBias: 0.85 };
+export const ROW = { backMelee: 0.6, frontBias: 0.95 };   // 2026-12-15 0.85→0.95, 도발도 앞줄 방패만
 
 // ---------- 인연 ----------
 // 같은 나라 용병이 출전 파티에 n명 이상이면 공격·방어 보너스 (주인공은 고른 나라로 셈)

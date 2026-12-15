@@ -740,12 +740,17 @@ function openCity(id) {
 
 // 역할 표시: 색 띠에 한글 이름 (방패·돌격·사격·책사·의원)
 const roleTag = D => { const r = roleOf(D); return `<b class="rl rl-${r}">${ROLES[r].name}</b>`; };
+// 역할과 다른 줄에 선 용병 (방패·돌격이 뒷줄, 사격·책사·의원이 앞줄)
+const rowBad = u => { const f = ['grd', 'asl'].includes(roleOf(UNITS[u.tid])); return f !== (E.rowOf(u) === 'f') && E.rowCount(S, f ? 'f' : 'b') < E.ROW_MAX; };   // 옮길 자리가 없으면(그 줄이 꽉 참) 표시하지 않는다
 // 출전 파티 역할 수와 켜진 편성 효과
 function roleBar(units) {
   const roles = units.map(u => roleOf(UNITS[u.tid])), n = {};
   for (const r of roles) n[r] = (n[r] || 0) + 1;
   const on = formationsOf(roles).map(F => F.id);
-  return `<div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
+  const bad = units.filter(rowBad);
+  return `<div class="hint">줄 배치: 방패·돌격은 앞줄, 사격·책사·의원은 뒷줄이 좋다. 앞줄이 살아 있는 동안 근접 적은 뒷줄을 거의 치지 못하고, 적의 도발도 앞줄 방패만 한다. 근접 병종이 뒷줄에 서면 힘이 60%로 줄고, 뒷줄 병종이 앞줄에 서면 먼저 얻어맞는다. 한 줄에 ${E.ROW_MAX}명까지.</div>
+    ${bad.length ? `<div class="rolebar"><span class="fm rowwarn">줄 확인: ${bad.map(u => esc(E.unitName(S, u)) + (E.rowOf(u) === 'f' ? ' (앞줄)' : ' (뒷줄)')).join(', ')} — 용병을 눌러 줄을 옮기자</span></div>` : ''}
+    <div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
     ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}</span>`).join('')}</div>` : ''}
     <details class="fmall"><summary>${on.length ? '다른 부대 편성 보기' : '부대 편성: 역할을 맞추면 켜지는 효과 보기'}</summary><div class="rolebar">${FORMATIONS.filter(F => !on.includes(F.id)).map(F => `<span class="fm off">${F.name} (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')}) — ${esc(F.desc)}</span>`).join('')}</div></details>`;
 }
@@ -757,7 +762,7 @@ function unitGrid(list, clickable = true) {
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid, E.artTier(u)), T)}<span class="lv">Lv${u.lv}</span>${u.away ? `<span class="nstep">훈련 중</span>` : ""}
       ${(() => { const n = clickable && E.nextStep(S, u); return n && (n.ready || n.lv - u.lv <= 10) ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv}에 ${n.to}`}</span>` : ''; })()}
-      <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · ${(u.row || defaultRow(roleOf(T))) === 'f' ? '앞줄' : '뒷줄'}` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
+      <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · <i class="${rowBad(u) ? 'rowwarn' : ''}">${E.rowOf(u) === 'f' ? '앞줄' : '뒷줄'}${rowBad(u) ? '!' : ''}</i>` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
   }).join('')}</div>`;
 }
 // 용병 목록 정렬·걸러 보기 (화면 상태만, 저장하지 않음)
