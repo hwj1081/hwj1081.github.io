@@ -92,7 +92,7 @@ const FACE_Y = {
   manananggal: .28, mazimun: .30, sangun: .25, sangun_awake: .25, siam_elephant: .32, siam_elephant_elite: .32, siam_elephant_hero: .33,
   siam_hora: .26, siam_hora_elite: .26, siam_hora_hero: .26, siam_hora_legend: .30, siam_hora_myth: .28, siam_krabi_legend: .30, siam_krabi_myth: .30,
   tsuchigumo: .30, tsuchigumo_awake: .30, wisp: .45, wolf: .25, tiger: .35, spiderling: .45, monkey: .30, python: .30,
-  japan_yamabushi_legend: .30, japan_yamabushi_myth: .28, ming_strategist_legend: .30, ming_strategist_myth: .27,
+  japan_yamabushi_legend: .30, japan_yamabushi_myth: .28, ming_strategist_legend: .30, ming_strategist_myth: .30,
 };
 export function faceY(key) {
   if (FACE_Y[key] != null) return FACE_Y[key];

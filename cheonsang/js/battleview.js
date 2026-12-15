@@ -41,21 +41,21 @@ function lunge(el, up, big) {   // A: 때리는 쪽이 상대 쪽으로 움찔
   el.animate([{ transform: 'none' }, { transform: `translateY(${d}px) scale(${big ? 1.06 : 1.03})`, offset: .35 }, { transform: 'none' }], { duration: big ? 260 : 190, easing: 'ease-out' });
 }
 // 2026-12-15 필살기 띠는 적 줄과 아군 줄 사이 빈 칸 가운데(조금 위), 연계 숫자는 그 바로 아래에 동시에
-const BAND_H = 56;
+const BAND_H = 76;   // 2026-12-15 56→76: 얼굴이 잘리지 않게 위아래를 넓힘
 function bandTop(root) {
   const m = root.querySelector('.bt-mid'); if (!m) return null;
   const r = m.getBoundingClientRect(), R = root.getBoundingClientRect();
-  return Math.round(Math.max(r.top - R.top - 8, r.top - R.top + r.height / 2 - BAND_H / 2 - 14));
+  return Math.round(Math.max(r.top - R.top - 8, r.top - R.top + r.height / 2 - BAND_H / 2 - 8));
 }
 function brushCut(root, ptHtml, skName, who, enemy, theme) {   // B: 붓 띠가 화면을 가로지르며 장수 그림이 크게
   const c = document.createElement('div'); c.className = 'bcut' + (enemy ? ' e' : '') + (theme ? ' t-' + theme : '');
   const t = bandTop(root); if (t != null) c.style.top = t + 'px';
   c.innerHTML = `<div class="bc-band"></div><div class="bc-pt">${ptHtml}</div><div class="bc-tx"><small>${who}</small><b>${skName}</b></div>`;
   root.appendChild(c); setTimeout(() => c.remove(), 620);
-  // 그림마다 얼굴 높이에 맞춰 자른다 (그림은 2:3, 띠 칸 너비에 맞춰 늘어남)
+  // 그림마다 얼굴 높이에 맞춰 자른다: 얼굴은 띠 위쪽 1/3에, 아래로 가슴까지 보이게 (그림은 2:3, 띠 칸 너비에 맞춰 늘어남)
   const pt = c.querySelector('.bc-pt .pt'), m = pt?.style.backgroundImage.match(/portraits\/([\w-]+)\.webp/);
   if (m) { const w = pt.clientWidth, h = pt.clientHeight, H = w * 1.5;
-    if (w && H > h) { const off = Math.max(0, Math.min(H - h, faceY(m[1]) * H - h / 2)); pt.style.backgroundSize = `${w}px ${H}px`; pt.style.backgroundPosition = `center ${-off}px`; } }
+    if (w && H > h) { const off = Math.max(0, Math.min(H - h, faceY(m[1]) * H - h * 0.32)); pt.style.backgroundSize = `${w}px ${H}px`; pt.style.backgroundPosition = `center ${-off}px`; } }
 }
 function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
   const [x, y, w] = ctr(root, el); const d = tfx(root, 'inkout', x, y, '', 1000); const s = w * 1.5; d.style.cssText += `;width:${s}px;height:${s}px;margin:${-s / 2}px`;

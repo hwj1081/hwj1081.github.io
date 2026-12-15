@@ -1769,3 +1769,5 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .nowc .nowg .nowic { width: 38px; height: 38px; font-size: 19px; }
 .nowc .nowg b { margin-bottom: 4px; }
 /* 2026-12-15 연계 숫자를 필살기 띠 바로 아래에: 작은 글씨는 옆으로 붙여 높이를 줄인다 */
+/* 2026-12-15 필살기 띠 위아래 넓힘 (56→76px): 얼굴이 잘리지 않게 */
+#battle .bcut { height: 76px; }
