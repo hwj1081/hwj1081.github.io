@@ -549,7 +549,7 @@ export function questSection() {
       <div class="stat">${esc(Q_.progressText(s, q))} · 보상 ${won(q.reward)}, ${esc(FACTIONS_NAME(q.faction))} 공적 +${q.merit}</div>${q.kind === 'deliver' && c !== q.to ? needHtml(q.g, q.q) : ''}${questGuide(s, q)}</div>`).join('');
   const list = offers.map(o => `<div class="card quest"><div class="row"><span class="tag ev">${o.bulk ? "대량 주문" : kindTag[o.kind]}</span><b class="sp">${esc(o.title)}</b>
       <button class="sm ${Q.active.length < Q_.QUEST_MAX ? 'pri' : ''}" data-act="q-take" data-id="${o.id}" data-k="${o.kind}" ${Q.active.length < Q_.QUEST_MAX ? '' : 'disabled'}>맡기</button></div>
-      <div class="stat">${esc(o.desc)}</div><div class="dim2">기한 ${o.days}일 · 보상 ${won(o.reward)}, 공적 +${o.merit}${o.mats ? ` · ${Object.entries(o.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}` : ''}</div></div>`).join('');
+      <div class="stat">${esc(o.desc)}</div><div class="dim2">기한 ${o.days}일 · 보상 ${won(o.reward)}, ${esc(FACTIONS_NAME(s.cities[c].owner))} 공적 +${o.merit}${o.mats ? ` · ${Object.entries(o.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')}` : ''}</div></div>`).join('');
   return `${active ? `<div class="sec">맡은 의뢰 ${Q.active.length}/${Q_.QUEST_MAX}</div>${active}` : ''}
     <div class="sec">의뢰판 · 열흘마다 바뀜</div>${list || '<div class="empty">오늘은 의뢰가 없다.</div>'}`;
 }
