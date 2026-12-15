@@ -2,7 +2,7 @@
 // 캐시 이름은 모두 'cheonsang-'로 시작하고, 정리할 때도 이 접두어가 붙은 캐시만 지운다.
 // (같은 사이트의 다른 게임 캐시는 건드리지 않는다)
 const PREFIX = 'cheonsang-';
-const CACHE = PREFIX + 'v153';
+const CACHE = PREFIX + 'v154';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'icon-192.png', 'css/style.css',
   'js/main.js', 'js/env.js', 'js/admin.js', 'js/art-list.js', 'js/art.js', 'js/battle.js', 'js/battleview.js', 'js/bgm-list.js', 'js/daily.js', 'js/data.js', 'js/dungeon.js', 'js/economy.js', 'js/egg.js', 'js/engine.js', 'js/explore-data.js', 'js/explore.js', 'js/exploreview.js', 'js/extra.js', 'js/fx.js', 'js/gainfx.js', 'js/gear.js', 'js/grade.js', 'js/itemart.js', 'js/items.js', 'js/kit.js', 'js/late.js', 'js/lateview.js', 'js/music.js', 'js/online.js', 'js/quest.js', 'js/retro.js', 'js/road.js', 'js/scenes.js', 'js/season.js', 'js/siege.js', 'js/smith.js', 'js/social.js', 'js/storage.js', 'js/story.js', 'js/visual.js', 'assets/ui/inksplat.svg', 'assets/ui/inksplat2.svg', 'assets/ui/inkstroke.svg',

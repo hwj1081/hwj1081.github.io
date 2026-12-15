@@ -733,9 +733,9 @@ export const MIGRATE_HEROES = { yi_sunsin: 'joseon_archer', gwak_jaeu: 'joseon_m
 for (const [k, v] of Object.entries(EX_UNITS)) UNITS[k] = v;
 export const EX_TIDS = Object.keys(EX_UNITS);
 export const WANDERERS = ['baekun', 'lan_xu', 'mumyo', 'haedong', 'nodo', 'forte'];
-// 새 시대: 아주 드물게 (주점이 바뀔 때 1%), 일행 최고 레벨 80 이상부터, 몸값은 열 배
-export const WANDER_CHANCE = 0.01;
-export const WANDER_MIN_LV = 80;
+// 새 시대: 아주 드물게 (주점이 바뀔 때 1.5%), 일행 최고 레벨 40 이상부터, 몸값은 열 배
+export const WANDER_CHANCE = 0.015;   // 2026-12-15 요청: 1% → 1.5%
+export const WANDER_MIN_LV = 40;   // 2026-12-15 요청: 80 → 40
 export const WANDER_PRICE_X = 10;
 // 새 시대: 떠돌이 장수·견문 장수는 얻기 어려운 만큼 기본 체력·공격·방어 +10%
 export const RARE_BOOST = 1.1;

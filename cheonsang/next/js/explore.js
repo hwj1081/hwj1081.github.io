@@ -99,7 +99,7 @@ function afterSee(s, c) {
 // 상태: ex.ev[c] = 다음에 할 단계 번호. EV.steps.length면 끝
 // 새 시대: 견문 장수는 아주 드물게 합류한다. 사건을 마쳐도 EX_JOIN_CHANCE 확률로만 (일행 최고 Lv EX_JOIN_LV부터).
 // 합류하지 않으면 EX_RETRY_DAYS일 뒤 그 사건이 다시 열려 또 도전할 수 있다
-export const EX_JOIN_CHANCE = 0.1, EX_JOIN_LV = 80, EX_RETRY_DAYS = 30;
+export const EX_JOIN_CHANCE = 0.15, EX_JOIN_LV = 40, EX_RETRY_DAYS = 30;   // 2026-12-15 요청: 10%·Lv80 → 15%·Lv40
 export const exAgainDay = (s, c) => ex(s).exAgain[c] || 0;
 export function eventState(s, c) {
   const x = ex(s), EV = EVENTS[c]; if (!EV) return null;

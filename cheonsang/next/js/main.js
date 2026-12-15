@@ -557,7 +557,7 @@ function renderTavern() {
     ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}
     <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
     ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
-    <div class="dim2 hint" style="margin:4px 12px">떠돌이 장수는 아주 드물게(일행 최고 Lv80부터) 들르고 몸값이 비싸다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
+    <div class="dim2 hint" style="margin:4px 12px">떠돌이 장수는 아주 드물게(일행 최고 Lv40부터) 들르고 몸값이 비싸다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
     ${XT.questSection()}`;
 }
 
