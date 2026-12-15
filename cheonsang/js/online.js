@@ -1873,6 +1873,13 @@ export function flagOf(c, S = ctx.getS()) {
   for (const x of cand) if (x.v > 0 && !AD.flagBanned(c, x.uid) && (!top || x.v > top.v || (x.v === top.v && x.t < top.t))) top = x;
   return top;
 }
+// 이 도시 투자 순위 (깃발 계산과 같은 규칙: 많은 순, 같으면 먼저 채운 사람). 혼자면 나만
+export function flagRank(c, S = ctx.getS()) {
+  const cand = (user && guild ? members.filter(m => m.uid !== user.uid) : []).map(m => ({ uid: m.uid, name: m.name, v: m.inv?.[c] || 0, t: m.invAt?.[c] || 0 }));
+  if (S) cand.push({ uid: user?.uid || 'me', name: S.player.name, v: S.invest?.[c] || 0, t: S.investAt?.[c] || 0, mine: true });
+  return cand.filter(x => x.v > 0 && !(user && AD.flagBanned(c, x.uid))).sort((a, b) => b.v - a.v || a.t - b.t);
+}
+export const flagBannedMe = c => !!user && AD.flagBanned(c, user.uid);
 // 내가 투자했는데 깃발이 없는 도시: 왜 없는지 (관청 깃발 목록에 보인다)
 export function flagLost(S) {
   if (!user || !guild || !S) return [];

@@ -1,5 +1,5 @@
 // v0.11 화면: 장터 › 상관(본거지·수레와 배·투자), 일행 › 용병의 특훈, 지도의 도전(탑·대요괴), 기록, 관청의 전쟁 작전
-import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS } from './data.js';
+import { CITIES, UNITS, ENEMIES, HUNTS, FACTIONS, MATS, SKILLS, RANKS, MONOPOLY } from './data.js';
 import * as E from './engine.js';
 import * as L from './late.js';
 import { portrait } from './art.js';
@@ -156,10 +156,34 @@ function shipSection(s) {
     ${next ? `<button style="width:100%;margin-top:8px" class="${L.atBase(s) && L.bLv(s, 'dock') > (s.player.ship || 0) ? 'pri' : ''}" data-act="ship">「${esc(next.name)}」 짓기 ${won(next.cost)}<small style="display:block">짐칸 +${next.hold} · 본거지 조선소 ${(s.player.ship || 0) + 1}단계 필요</small></button>` : '<div class="gold" style="margin-top:6px">가장 큰 배를 가졌다.</div>'}</div>`;
 }
 
+// 도시 깃발: 순위 한 줄 (상관 투자 카드)과 자세히 보기 창 (도시 이름 칸 칩)
+function flagStat(s, c) {
+  const rank = ON.flagRank(c, s), top = rank[0], my = s.invest?.[c] || 0, me = rank.find(x => x.mine);
+  const step = L.INVEST.step, max = L.INVEST.max;
+  if (ON.flagBannedMe(c) && my) return { rank, top, my, text: '관리에서 깃발 자격이 빠져 있다', bad: true };
+  if (top?.mine) { const nx = rank[1]; return { rank, top, my, mine: true, text: nx ? `2위 ${esc(nx.name)}와 ${won(top.v - nx.v)} 차이` : '경쟁자 없음' }; }
+  if (!top) return { rank, top, my, text: `${won(step)}만 넣어도 깃발을 꽂는다` };
+  const need = Math.ceil((top.v - my + 1) / step) * step;
+  return { rank, top, my, me, text: my + need > max ? `1위가 상한(${won(max)})에 가까워 넘을 수 없다` : `1위까지 ${won(need)} 더` };
+}
+export function flagRankLine(s, c) {
+  const F = flagStat(s, c), off = Math.round((1 - MONOPOLY.discount) * 100);
+  return `<div class="flagrank${F.mine ? ' mine' : ''}"><b>⚑ ${F.top ? (F.mine ? '내 깃발' : `깃발 주인 ${esc(F.top.name)} ${won(F.top.v)}`) : '깃발 주인 없음'}</b> · <span class="${F.bad ? 'dn' : ''}">${F.text}</span>${F.rank.length > 1 ? ` <button class="sm lnk" data-act="flag-info" data-c="${c}">순위 ${F.rank.length}</button>` : ''}<div class="dim2">깃발 주인은 이 도시 특산품을 ${off}% 싸게 산다</div></div>`;
+}
+export function flagSheet(s, c) {
+  const F = flagStat(s, c), off = Math.round((1 - MONOPOLY.discount) * 100), here = s.player.city === c;
+  openSheet(`<h3>⚑ ${esc(CITIES[c].name)} 깃발</h3>
+    ${F.rank.length ? `<div class="mem">${F.rank.slice(0, 5).map((x, i) => `<span>${i + 1}위 ${i ? '' : '⚑ '}${x.mine ? '<b class="gold">' + esc(x.name) + ' (나)</b>' : esc(x.name)}</span><span class="num">${won(x.v)}</span>`).join('')}</div>` : '<p class="dim2">아직 아무도 투자하지 않았다.</p>'}
+    ${F.rank.length > 5 && F.me && F.rank.indexOf(F.me) >= 5 ? `<div class="dim2">내 순위 ${F.rank.indexOf(F.me) + 1}위 · ${won(F.my)}</div>` : ''}
+    <p style="margin-top:8px">내 투자 <b>${won(F.my)}</b> · <span class="${F.bad ? 'dn' : ''}">${F.text}</span></p>
+    <p class="dim2">도시마다 투자 1위(같으면 먼저 채운 사람)가 깃발 주인이다. 깃발 주인은 이 도시 특산품을 ${off}% 싸게 산다.${here ? '' : ' 투자는 그 도시에 가서 장터 › 상관에서 한다.'}</p>
+    <div class="row" style="gap:6px;margin-top:8px">${here ? '<button class="pri" data-act="flag-go">투자하러 가기</button>' : ''}<button data-act="close-sheet">닫기</button></div>`);
+}
 function investSection(s, here) {
   const v = s.invest[here] || 0, list = Object.entries(s.invest);
   return `<div class="card"><b>도시 투자</b>
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
+    ${flagRankLine(s, here)}
     <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 배당은 ${won(L.INVEST.divMax)}까지. <b>이 도시 투자 1위가 도시 깃발</b>을 꽂고 특산품을 10% 싸게 산다(같은 금액이면 먼저 채운 사람). 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
     <div class="row" style="margin-top:8px;gap:6px">${[1, 5, 50].map((n, i) => `<button class="sm ${i ? '' : 'pri'} sp" data-act="invest" data-n="${n}" ${s.player.gold >= n * L.INVEST.step && v + n * L.INVEST.step <= L.INVEST.max ? '' : 'disabled'}>+${n}만</button>`).join('')}<button class="sm sp" data-act="divest" ${v ? '' : 'disabled'} style="white-space:nowrap">되찾기</button></div>
     ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}

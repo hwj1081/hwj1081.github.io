@@ -192,6 +192,12 @@ setInterval(() => {
   const its = b.querySelectorAll('.band-i'); if (its.length < 2) return;
   const k = bandIdx(its.length); its.forEach((x, i) => { const on = i === k; if (on && x.classList.contains('off')) { x.classList.remove('off'); x.classList.add('swap'); setTimeout(() => x.classList.remove('swap'), 400); } else if (!on) x.classList.add('off'); });   // 나타나는 효과는 번갈아 바뀔 때만
 }, 500);
+// 도시 이름 칸: 이 도시 깃발 주인 (누르면 순위)
+function flagChip(c) {
+  if (!ST.isOpen(S, 'house') && !Object.keys(S.invest || {}).length) return '';
+  const f = ON.flagOf(c), nm = f?.name || '';
+  return `<span class="fchip${f?.mine ? ' mine' : f ? '' : ' none'}" data-act="flag-info" data-c="${c}" title="도시 깃발">⚑ ${f ? (f.mine ? '내 깃발' : esc(nm.length > 6 ? nm.slice(0, 6) + '…' : nm)) : '주인 없음'}</span>`;
+}
 function weatherChip(c) {
   const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
   return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨">${w.icon} ${w.name}</span>`;
@@ -269,7 +275,7 @@ function render() {
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}${tab === 'market' && sub === 'market' ? '' : `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>`}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}${flagChip(c)}${tab === 'market' && sub === 'market' ? '' : `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>`}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -1233,6 +1239,8 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'weather': openWeather(); break;
+    case 'flag-info': LV.flagSheet(S, el.dataset.c || S.player.city); sfx.tap(); break;
+    case 'flag-go': closeSheet(); goTab('house'); setTimeout(() => document.querySelector('.flagrank')?.scrollIntoView({ block: 'center' }), 60); break;
     case 'sfest': {
       const f = SEA.seasonFest(S.day); S.player.fest ??= {};
       if (!f || S.player.fest[f.key]) break;
