@@ -1736,3 +1736,5 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .rolebar .fm.rowwarn { border-color: rgba(214,92,72,.8); color: #f2a08f; background: rgba(214,92,72,.12); }
 .ucard .cap i.rowwarn { color: #f2a08f; font-style: normal; font-weight: 700; }
 .ucard .cap i { font-style: normal; }
+/* 주점: 출전 일행에 없는 방패·의원 추천 */
+.offer .rectag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: rgba(120, 200, 140, .18); color: #9fe0ae; border: 1px solid rgba(120, 200, 140, .45); vertical-align: 1px; }

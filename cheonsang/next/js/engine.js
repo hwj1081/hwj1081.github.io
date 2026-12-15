@@ -1012,12 +1012,20 @@ export function heal(s, instant) {
 }
 
 // ---------- 주점 ----------
+// 출전 일행에 없는 중요한 역할 (방패·의원) — 주점이 한 자리를 그 역할로 채우고, 화면에 추천 표시
+export const missingRoles = s => ['grd', 'med'].filter(r => !partyUnits(s).some(u => roleOf(UNITS[u.tid]) === r));
 export function refreshTavern(s, c) {
   const C = s.cities[c];
   // v0.35.5: 그 도시를 다스리는 나라의 용병만. 가능하면 서로 다른 병종으로 셋
   const all = TAVERN_POOL[C.owner] || [], own = [...new Set(all.filter(t => UNITS[t]?.nation === C.owner))], pool = own.length ? own : all;
   const lv = hireLevel(s), bag = [...pool].sort(() => Math.random() - .5);
   C.tavern = Array.from({ length: 3 }, (_, i) => ({ tid: i < bag.length ? bag[i] : pick(pool), lv }));
+  // 2026-12-15: 출전 일행에 방패·의원이 없으면 세 자리 중 하나는 그 역할로 (그 나라에 있을 때)
+  const miss = missingRoles(s).filter(r => pool.some(t => roleOf(UNITS[t]) === r));
+  if (miss.length && !C.tavern.some(o => miss.includes(roleOf(UNITS[o.tid])))) {
+    const r = pick(miss), t = pick(pool.filter(t => roleOf(UNITS[t]) === r));
+    if (t) C.tavern[Math.floor(Math.random() * C.tavern.length)] = { tid: t, lv };
+  }
   for (const [h, hc] of Object.entries(HERO_SPAWN)) {
     const nat = UNITS[h].nation;
     if (hc === c && C.owner === nat && rankOf(s, nat) >= 1 && !s.units.some(u => u.tid === h) && Math.random() < 0.5)

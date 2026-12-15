@@ -531,10 +531,12 @@ function renderTavern() {
   const c = S.player.city, C = S.cities[c];
   const rivalsHere = S.rivals.filter(r => r.city === c && !r.travel).map(r => RIVALS.find(x => x.id === r.id));
   const free = E.freeRumorHere(S);
+  const lack = E.missingRoles(S);
   const offers = C.tavern.map((o, i) => {
     const T = UNITS[o.tid], st = E.unitStats(S, { tid: o.tid, lv: o.lv, promoted: false });
+    const rec = lack.includes(roleOf(T)) ? `<span class="rectag">일행에 없는 ${ROLES[roleOf(T)].name}</span>` : '';
     return `<div class="offer ${T.rarity === 3 ? 'r3' : ''} ${o.wander ? 'wander' : ''}">${portrait(o.tid, T)}
-      <div class="sp">${o.wander ? '<div class="wtag">떠돌이 장수 · 열흘 안에 떠남</div>' : ''}<b>${esc(T.name)}</b> ${stars(T.rarity)} <span class="dim2">${RARITY[T.rarity]}</span>
+      <div class="sp">${o.wander ? '<div class="wtag">떠돌이 장수 · 열흘 안에 떠남</div>' : ''}<b>${esc(T.name)}</b> ${stars(T.rarity)} <span class="dim2">${RARITY[T.rarity]}</span>${rec}
         <div class="stat">${roleTag(T)} · Lv${o.lv} · 체력 ${st.hp} · 공격 ${st.atk} · 방어 ${st.def}</div>
         <div class="stat">필살기 「${SKILLS[T.skill].name}」 · 월급 ${won(T.wage)}</div></div>
       <button class="pri sm" data-act="hire" data-i="${i}">${won(E.hirePrice(o, S))}</button></div>`;
