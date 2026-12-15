@@ -33,8 +33,16 @@ def known():
     ex = (ROOT / 'js' / 'explore-data.js').read_text(encoding='utf-8')   # 견문 장수 (v0.29)
     units += block_keys(ex, 'EX_UNITS')
     enemies = block_keys(src, 'ENEMIES')
-    m = re.search(r'const FIELD_HUNTS = \[(.*?)\n\];', src, re.S)   # 사냥터 우두머리: fb_<사냥터 id> (v0.34)
-    enemies += ['fb_' + i for i in re.findall(r"^  \['([a-z0-9_]+)'", m.group(1), re.M)] if m else []
+    for nm in ('FIELD_HUNTS', 'POLAR_HUNTS'):   # 사냥터 우두머리: fb_<사냥터 id> (v0.34), 극지 사냥터도
+        m = re.search(r'const ' + nm + r' = \[(.*?)\n\];', src, re.S)
+        enemies += ['fb_' + i for i in re.findall(r"^  \['([a-z0-9_]+)'", m.group(1), re.M)] if m else []
+    try:   # 들판 우두머리는 data.js가 실행될 때 만들어지므로 node로 직접 묻는다 (깊은 골로 옮긴 전설 요괴 사냥터 등)
+        import subprocess
+        out = subprocess.run(['node', '--input-type=module', '-e', "const D = await import(process.argv[1]); console.log(Object.keys(D.ENEMIES).filter(k => k.startsWith('fb_')).join(' '))", (ROOT / 'js' / 'data.js').as_uri()],
+                             capture_output=True, text=True, timeout=30).stdout.split()
+        enemies += [k for k in out if k not in enemies]
+    except Exception:
+        pass
     heroes = [f'hero_{g}_{j}{t}' for g in 'mf' for j in jobs for t in ('', '_elite', '_hero', '_legend')]   # 주인공: 성별×직업×전직 단계
     elites = [f'{u}_elite' for u in units if re.search(r'^  ' + u + r':.*rarity: 1,', src, re.M)]
     tiers = elites + [e[:-6] + '_hero' for e in elites] + [e[:-6] + '_legend' for e in elites]
