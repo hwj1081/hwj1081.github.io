@@ -1513,8 +1513,10 @@ export function unseal(s, bossId) {
 }
 
 // ---------- 전투 준비 ----------
+// 전쟁 적장 그림: 그 나라 기병 영웅, 기병이 없는 나라는 대표 병종 (2026-12-15 그림 없이 나오던 것 고침)
+const GEN_ART = { joseon: 'joseon_cavalry_hero', ming: 'ming_cavalry_hero', japan: 'japan_cavalry_hero', jurchen: 'jurchen_ironclad', ryukyu: 'ryukyu_staff', luzon: 'luzon_kris', daiviet: 'daiviet_marine', siam: 'siam_elephant', portugal: 'portugal_halberd', banten: 'banten_pikeman' };
 export function enemyDef(e) {
-  if (e.general) return { name: `${fname(e.general)} 장수`, cls: 'cav', hp: 330, atk: 24, def: 12, spd: 11, mark: '將', skill: 'crane', nation: e.general, boss: true };
+  if (e.general) return { name: `${fname(e.general)} 장수`, cls: 'cav', hp: 330, atk: 24, def: 12, spd: 11, mark: '將', skill: 'crane', nation: e.general, boss: true, art: GEN_ART[e.general] };
   if (e.shadow) return { ...UNITS[e.tid], name: `${UNITS[e.tid].name}의 그림자`, mark: '影', nation: 'yokai', boss: true, skill: LEGEND_FORM[e.tid]?.skill || UNITS[e.tid].skill };
   if (e.tid) return { ...UNITS[e.tid], nation: UNITS[e.tid].nation };
   if (UNITS[e.eid]) { const T = UNITS[e.eid]; return { ...T, hp: T.hp * 2.6, atk: T.atk * 0.8, boss: true, tid: e.eid }; }

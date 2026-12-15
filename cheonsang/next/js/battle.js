@@ -88,7 +88,7 @@ function mkEnemy(e, id) {
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, role: roleOf(D), maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
     atk: Math.round(D.atk * m), def: Math.round(D.def * m), spd: D.spd, skill: D.skill, boss: !!D.boss, chief: !!D.chief, nation: D.nation || D.fam, fam: D.fam, mark: D.mark, lv: e.lv, isUnit: !!UNITS[e.tid || e.eid],
-    row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult, ...foeSub(D, !!UNITS[e.tid || e.eid]) });
+    row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult, art: D.art, ...foeSub(D, !!UNITS[e.tid || e.eid]) });
 }
 // 적 장수(병종)는 아군과 같은 능력치, 도적·요괴는 역할 고유 능력치만
 function foeSub(D, unit) { const o = baseSub(D); return unit ? o : { block: o.block, pierce: o.pierce, weak: o.weak, heal: o.heal, cdmg: o.cdmg }; }
