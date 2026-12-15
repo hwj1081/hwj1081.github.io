@@ -741,6 +741,13 @@ function openCity(id) {
   openSheet(`<h3>${esc(C.name)} <small class="muted">${esc(C.hanja)}</small> ${fTag(S.cities[id].owner)}</h3>${cityChips(id)}${body}${cityHunts(id)}${mem}`);
 }
 // 도시 창 맨 위: 지도 아이콘(⚑ ⚔ 大·廉 城 依 날씨)의 내용을 짧은 칩으로, 누르면 자세히 (2026-12-15)
+// 2026-12-15 가는 데 걸리는 날 vs 사건이 남은 날
+function reachTxt(id, e) {
+  if (id === S.player.city) return '';
+  const d = XT.routeTo(id)?.days; if (d == null) return '';
+  const left = e.end - S.day - d;
+  return left > 0 ? ` · 여기서 약 ${d}일, 닿으면 ${left}일 남음` : ` · 여기서 약 ${d}일 — <b class="dn">도착 전에 끝남</b>`;
+}
 function cityChips(id) {
   const fN = f => FACTIONS[f]?.name || f, out = [];
   const f = ON.flagOf(id);
@@ -749,7 +756,9 @@ function cityChips(id) {
   if (w) { const sea = ROUTES.some(r => (r[0] === id || r[1] === id) && r[3]);
     out.push(['⚔', `${fN(w.att)} 공격 중`, `${QU.josa(fN(w.att), '이', '가')} ${fN(w.def)}의 ${esc(QU.josa(CITIES[id].name, '을', '를'))} 치고 있다 · ${S.day - w.start + 1}일째 · 공격 쪽 기세 ${Math.round((w.progress + 100) / 2)}%${sea ? ' · 뱃길 봉쇄(대형 정크 이상이면 뚫고 감)' : ''}. ${w.side ? `나는 ${fN(E.mySide(w))} 편으로 참전 중.` : '두 나라 관청에서 참전하거나 용병 계약을 맺을 수 있다. 무기·화약·쌀값이 오른다.'}`, 'war']); }
   for (const e of E.jackpots(S).filter(e => e.city === id)) { const g = Object.keys(e.goods)[0];
-    out.push([e.jp === 'boom' ? '大' : '廉', `${GOODS[g]?.name || ''} ${e.jp === 'boom' ? '대박' : '헐값'}`, `${esc(e.text)} — ${e.start > S.day ? `${e.start - S.day}일 뒤부터` : `${e.end - S.day}일 남음`}${e.jp === 'boom' && S.player.cargo[g] ? ` (수레에 ${S.player.cargo[g].q}개)` : ''}`, e.jp === 'boom' ? 'boom' : '']); }
+    out.push([e.jp === 'boom' ? '大' : '廉', `${GOODS[g]?.name || ''} ${e.jp === 'boom' ? '대박' : '헐값'}`, `${esc(e.text)} — ${e.start > S.day ? `${e.start - S.day}일 뒤부터 ${e.end - e.start}일 동안` : `${e.end - S.day}일 남음`}${reachTxt(id, e)}${e.jp === 'boom' && S.player.cargo[g] ? ` (수레에 ${S.player.cargo[g].q}개)` : ''}`, e.jp === 'boom' ? 'boom' : '']); }
+  for (const e of E.eventsSeen(S, id).filter(e => !e.jp)) { const gs = Object.keys(e.goods), up = e.goods[gs[0]] > 1;
+    out.push([up ? '貴' : '賤', `${gs.map(g => GOODS[g]?.name || '').join('·')} ${up ? '귀해짐' : '흔해짐'}`, `${esc(e.text)} — ${e.end - S.day}일 남음${e.fade ? ` (끝나기 ${E.EVENT_FADE}일 전부터 천천히 원래 값으로)` : ''}${reachTxt(id, e)}`, '']); }
   if (ON.siegeCity() === id) out.push(['城', '원정 요새', '이번 주 원정 요새가 이 근처에 있다. 동료 › 함께에서 함께 칠 수 있다.', '']);
   const qs = QU.ensureQuests(S).active.filter(q => QU.questTarget(q) === id);
   if (qs.length) out.push(['依', `의뢰 ${qs.length}`, qs.map(q => esc(q.title)).join('<br>'), '']);

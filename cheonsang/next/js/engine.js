@@ -659,9 +659,17 @@ export function monthlyWage(s) {
 }
 
 // ---------- 시장 ----------
+// 2026-12-15 시장 사건은 끝날 무렵 EVENT_FADE일에 걸쳐 원래 값으로 (한번에 뚝 떨어지지 않게)
+export const EVENT_FADE = 8;
+export function eventK(s, e, g) {
+  const m = e.goods[g], left = e.end - s.day;
+  return e.fade && left <= EVENT_FADE ? 1 + (m - 1) * left / (EVENT_FADE + 1) : m;
+}
+// 내가 아는 사건: 알려진 것(대박·소문), 지금 있는 도시, 그 도시를 사건 중에 본 적이 있으면
+export const eventsSeen = (s, c) => s.events.filter(e => e.city === c && e.start <= s.day && s.day < e.end && (e.known || e.jp || c === s.player.city || (s.memory[c]?.day ?? -1) >= e.start));
 export function eventMult(s, c, g) {
   let m = 1;
-  for (const e of s.events) if (e.city === c && e.start <= s.day && s.day < e.end && e.goods[g]) m *= e.goods[g];
+  for (const e of s.events) if (e.city === c && e.start <= s.day && s.day < e.end && e.goods[g]) m *= eventK(s, e, g);
   const owner = s.cities[c].owner;
   if (WAR_BOOM[g] && s.wars.some(w => w.att === owner || w.def === owner)) m *= WAR_BOOM[g];
   return m;
@@ -1119,7 +1127,7 @@ export function tick(s) {
   for (const e of s.events) if (e.start === s.day) log(s, `[소식] ${e.text}.`);
   s.events = s.events.filter(e => e.end > s.day);
   refreshKnown(s);
-  if (s.events.length < 4 && Math.random() < 0.08) scheduleEvent(s);
+  if (s.events.length < 6 && Math.random() < 0.055) scheduleEvent(s);   // 2026-12-15 사건이 두 배 길어져 생기는 빈도 0.08→0.055 (동시에 열린 사건 수가 크게 늘지 않게)
   // 대박 기회 (v0.21): 보름~스무날마다 한 번, 미리 알려 주는 짧고 큰 시세 사건
   s.jpNext ??= s.day + ri(6, 12);
   if (s.day >= s.jpNext) { scheduleJackpot(s); s.jpNext = s.day + ri(14, 22); }
@@ -1152,7 +1160,7 @@ export function scheduleJackpot(s) {
   // 대박: 그 도시에서 원래 귀한 물건이 품귀 → 값이 세 배 넘게 / 헐값: 흔한 물건이 넘쳐 1/3 값
   const pool = Object.keys(GOODS).filter(g => sale ? PRICE_MULT[c][g] < 1.1 : PRICE_MULT[c][g] >= 1);
   const g = pick(pool); if (!g) return;
-  const start = s.day + ri(4, 7), end = start + ri(4, 6), C = CITIES[c].name, G = GOODS[g].name;
+  const start = s.day + ri(7, 12), end = start + ri(8, 12), C = CITIES[c].name, G = GOODS[g].name;   // 2026-12-15: 예고 4~7→7~12일, 기간 4~6→8~12일 (이동 중앙 13일)
   const text = sale ? `${C}에 ${G} 헐값 매물이 쏟아진다` : `${C}에 ${G} 품귀, 값이 세 배로 뛴다`;
   s.events = s.events.filter(e => !(e.city === c && e.goods[g]));
   s.events.push({ city: c, goods: { [g]: sale ? JACKPOT.sale : JACKPOT.boom }, start, end, text, known: true, jp: sale ? 'sale' : 'boom' });
@@ -1162,16 +1170,16 @@ export const jackpots = s => s.events.filter(e => e.jp && e.end > s.day);
 
 function scheduleEvent(s) {
   const c = pick(Object.keys(CITIES));
-  const start = s.day + ri(5, 12), end = start + ri(12, 25);
+  const start = s.day + ri(5, 12), end = start + ri(25, 45);   // 2026-12-15: 12~25일 → 25~45일 (도시 사이 이동 중앙 13일, 갔다 오면 26일)
   if (Math.random() < 0.18) {
-    s.events.push({ city: c, goods: DISASTER.goods, start, end, text: DISASTER.text(CITIES[c].name), known: false });
+    s.events.push({ city: c, goods: DISASTER.goods, start, end, text: DISASTER.text(CITIES[c].name), known: false, fade: true });
     return;
   }
   const E = pick(MARKET_EVENTS);
   const goods = Object.keys(GOODS).filter(g => E.kind === 'glut' ? PRICE_MULT[c][g] >= 1 : PRICE_MULT[c][g] >= 0.9);
   const g = pick(goods);
   if (s.events.some(e => e.city === c && e.goods[g])) return;
-  s.events.push({ city: c, goods: { [g]: E.mult }, start, end, text: E.text(CITIES[c].name, GOODS[g].name), known: false });
+  s.events.push({ city: c, goods: { [g]: E.mult }, start, end, text: E.text(CITIES[c].name, GOODS[g].name), known: false, fade: true });
 }
 
 function rivalsTick(s) {

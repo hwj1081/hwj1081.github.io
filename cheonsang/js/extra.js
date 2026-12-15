@@ -420,6 +420,13 @@ export function destCard() {
 // 2026-12-15: 「오래된 시세」는 날짜가 아니라 본 뒤 큰 변화(시장 사건·전쟁·주인 바뀜)가 있을 때만 (E.priceStale)
 const ageTxt = (s, c, K) => c === s.player.city ? '지금' : (s.day === K[c].day ? '오늘' : `${s.day - K[c].day}일 전`) + (K[c].src ? `(${K[c].src})` : '');
 const staleTag = (s, c) => E.priceStale(s, c) ? ' <span class="tag war">본 뒤 큰 변화</span>' : '';
+// 2026-12-15 그 도시 값이 사건 덕인데, 가는 동안 사건이 끝나면 경고
+const evTag = (s, c, g) => {
+  if (c === s.player.city) return '';
+  const e = E.eventsSeen(s, c).find(e => e.goods[g]); if (!e) return '';
+  const d = routeTo(c)?.days; if (d == null) return '';
+  return e.end - s.day <= d ? ' <span class="tag war">도착 전에 사건 끝남</span>' : ` <span class="tag">사건 ${e.end - s.day}일 남음</span>`;
+};
 const taxTag = (s, c) => { const t = E.taxRate(s, c); return `<span class="${t >= 0.1 ? 'dn' : 'dim2'}">세금 ${E.pct(t)}</span>`; };
 // 지금 도시에서 g를 살 때 가장 남는 목적지 (아는 시세 중). room: 실을 수 있는 개수
 export function bestDest(s, g, room) {
@@ -449,7 +456,7 @@ export function openPriceTable() {
   const hereHtml = buyHere.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">지금 ${esc(CITIES[here].name)}에서 사면 남는 것 <small class="dim2">수레 빈칸 ${room}개 기준 · 값 오르내림·세금 넣음</small></div>
     <div class="ptab here">${buyHere.map(x => { const st = E.priceStale(s, x.c);
       return `<div class="prow${st ? ' stale' : ''}"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
-      <div class="sp"><b>${GOODS[x.g].name}</b> → ${esc(CITIES[x.c].name)}${staleTag(s, x.c)}
+      <div class="sp"><b>${GOODS[x.g].name}</b> → ${esc(CITIES[x.c].name)}${staleTag(s, x.c)}${evTag(s, x.c, x.g)}
       <div class="stat">${x.e.best < room ? `<b>${x.e.best}개</b>까지만 사면 가장 많이 남는다` : `수레 빈칸 ${room}개를 다 채워도 남는다`} · 약 <b class="up">+${won(x.e.bestProfit)}</b>${x.e.best < room ? ' <span class="dim2">(더 사면 이익이 줄어든다)</span>' : ''}</div>
       <div class="stat dim2">여기 ${won(E.priceAt(s, here, x.g))} (재고 ${Math.round(stock[x.g] * dk)}) → ${esc(CITIES[x.c].name)} ${won(K[x.c].prices[x.g])} · ${taxTag(s, x.c)} · ${ageTxt(s, x.c, K)} 시세</div></div></div>
       <div class="pgo"><button class="sm" data-act="good-q" data-g="${x.g}" data-q="${x.e.best}">${x.e.best}개 사기</button><button class="sm" data-act="dest" data-c="${x.c}">${esc(CITIES[x.c].name)}(팔기) 길 안내</button></div>`; }).join('')}</div>`
@@ -462,7 +469,7 @@ export function openPriceTable() {
   const dest = s.player.dest;
   const cargoHtml = cargo.length ? `<div class="sec" style="margin:10px 0 2px;padding:0">수레 짐 · 팔 곳 <small class="dim2">다 팔 때 받는 돈(세금 뒤) 기준</small></div>
     <div class="ptab here">${cargo.map(x => `<div class="prow${x.best && E.priceStale(s, x.best.c) ? ' stale' : ''}"><b class="gico" style="width:30px;height:30px;font-size:15px">${GOODS[x.g].icon}</b>
-      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="dim2">${x.q}개 · 산 값 ${won(Math.round(x.avg))}</span>${x.best ? staleTag(s, x.best.c) : ''}
+      <div class="sp"><b>${GOODS[x.g].name}</b> <span class="dim2">${x.q}개 · 산 값 ${won(Math.round(x.avg))}</span>${x.best ? staleTag(s, x.best.c) + evTag(s, x.best.c, x.g) : ''}
       <div class="stat">${x.best ? `${esc(CITIES[x.best.c].name)}에서 다 팔면 ${won(x.best.net)} · ${x.gain >= 0 ? '<b class="up">+' : '<b class="dn">'}${won(x.gain)}</b> · ${taxTag(s, x.best.c)}` : '비교할 도시 시세가 없다'}</div></div></div>
       ${x.best && x.best.c !== here ? `<div class="pgo"><button class="sm ${dest === x.best.c ? 'pri' : ''}" data-act="dest" data-c="${x.best.c}">${dest === x.best.c ? '안내 중 · ' : ''}${esc(CITIES[x.best.c].name)}(팔기) 길 안내</button></div>` : ''}`).join('')}</div>` : '';
   const destHtml = dest && CITIES[dest] ? `<div class="card dest" style="margin:8px 0"><b>길 안내 중:</b> ${esc(CITIES[dest].name)} <button class="sm" data-act="dest-off">안내 끄기</button></div>` : '';
