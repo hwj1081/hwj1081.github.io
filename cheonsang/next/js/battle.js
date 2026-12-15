@@ -57,10 +57,14 @@ export function createBattle(s, partyUnits, enemyList) {
   const forms = formationsOf(allies.map(f => f.role)), on = id => forms.some(F => F.id === id);
   for (const f of allies) {
     let a = 0, d = 0;
-    if (on('wall')) d += 0.15;
+    let sp = 1;
+    if (on('wall')) { d += 0.15; sp -= 0.05; }
     if (on('five')) { a += 0.1; d += 0.1; }
-    if (on('charge') && f.role === 'asl') { a += 0.15; f.spd = Math.round(f.spd * 1.1 * 10) / 10; }
-    if (on('fire') && f.role === 'sht') a += 0.15;
+    if (on('charge') && f.role === 'asl') { a += 0.15; sp += 0.1; d -= 0.1; }
+    if (on('fire')) { if (f.role === 'sht') a += 0.15; d -= 0.05; }
+    if (on('plot')) a -= 0.05;
+    if (on('cure')) a -= 0.05;
+    if (sp !== 1) f.spd = Math.round(f.spd * sp * 10) / 10;
     f.atk = Math.round(f.atk * (1 + a)); f.def = Math.round(f.def * (1 + d));
     if (on('plot')) f.plot = true;
     if (on('cure')) f.cure = 1.3;

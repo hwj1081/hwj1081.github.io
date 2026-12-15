@@ -1777,3 +1777,6 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .stl .fchip { cursor: pointer; color: var(--ink); }
 .stl .fchip.mine { color: #f1d48a; border-color: rgba(201,163,91,.7); }
 .stl .fchip.none { color: var(--ink2); opacity: .8; }
+/* 2026-12-15 진형 단점·다음 진형 안내 */
+.rolebar .fm .fmbad { font-style: normal; color: #e0a08a; }
+.rolebar .fm.next { border-style: dashed; color: var(--ink2); }

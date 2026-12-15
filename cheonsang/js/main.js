@@ -813,8 +813,10 @@ function roleBar(units) {
     ${(() => { const L = ['grd', 'med'].filter(r => !roles.includes(r)); return L.length && units.length >= 3 ? `<div class="rolebar"><span class="fm rowwarn">일행에 ${L.map(r => ROLES[r].name).join('·')}${QU.josa(ROLES[L[L.length - 1]].name, '이', '가').slice(-1)} 없다 — ${L.length > 1 ? '앞에서 막아 줄 사람도, 다친 아군을 고쳐 줄 사람도 없어 오래 버티지 못한다' : L.includes('med') ? '다친 아군을 고쳐 줄 사람이 없어 오래 싸우면 쓰러진다' : '앞에서 막아 줄 사람이 없어 일행이 빨리 무너진다'}. 주점에서 「일행에 없는 …」 표시가 붙은 용병을 찾자</span></div>` : ''; })()}
     ${bad.length ? `<div class="rolebar"><span class="fm rowwarn">줄 확인: ${bad.map(u => esc(E.unitName(S, u)) + (E.rowOf(u) === 'f' ? ' (앞줄)' : ' (뒷줄)')).join(', ')} — 용병을 눌러 줄을 옮기자</span></div>` : ''}
     <div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
-    ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}</span>`).join('')}</div>` : ''}
-    <details class="fmall"><summary>${on.length ? '다른 부대 편성 보기' : '부대 편성: 역할을 맞추면 켜지는 효과 보기'}</summary><div class="rolebar">${FORMATIONS.filter(F => !on.includes(F.id)).map(F => `<span class="fm off">${F.name} (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')}) — ${esc(F.desc)}</span>`).join('')}</div></details>`;
+    ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}${F.bad ? ` <i class="fmbad">· ${esc(F.bad)}</i>` : ''}</span>`).join('')}</div>` : ''}
+    ${(() => { const near = FORMATIONS.filter(F => !on.includes(F.id)).map(F => ({ F, miss: Object.entries(F.need).map(([r, k]) => [r, k - (n[r] || 0)]).filter(([, d]) => d > 0) })).filter(x => x.miss.reduce((t, [, d]) => t + d, 0) === 1);
+      return near.length ? `<div class="rolebar">${near.map(({ F, miss }) => `<span class="fm next">다음: ${ROLES[miss[0][0]].name} 1명 더 → ${F.name} (${esc(F.desc)}${F.bad ? ', ' + esc(F.bad) : ''})</span>`).join('')}</div>` : ''; })()}
+    <details class="fmall"><summary>${on.length ? '다른 부대 편성 보기' : '부대 편성: 역할을 맞추면 켜지는 효과 보기'}</summary><div class="rolebar">${FORMATIONS.filter(F => !on.includes(F.id)).map(F => `<span class="fm off">${F.name} (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')}) — ${esc(F.desc)}${F.bad ? ` · 단점 ${esc(F.bad)}` : ''}</span>`).join('')}</div></details>`;
 }
 
 // ---------------- 상단 ----------------
@@ -1046,7 +1048,7 @@ function openUnit(uid) {
       <div class="upbox"><div class="uplab">필살기 고르기 <span class="dim2">싸움에 쓸 것 하나</span></div><div class="skpick">${E.skillChoices(u).map((c, i) => `<button class="${c.k === sk ? 'on' : ''}" data-act="pick-skill" data-u="${uid}" data-k="${c.k}" ${c.open ? '' : 'disabled'}>
         <i>${SKILL_ICON[SKILLS[c.k].kind]}</i><span class="sp"><b>${esc(SKILLS[c.k].name)}${i === 0 ? ' <small class="dim2">본래</small>' : ''}</b><small>${c.open ? `${esc(skillText(c.k))} · ${SKILL_USE[SKILLS[c.k].kind]}` : `Lv${c.lv}에 열림`}</small></span>${c.k === sk ? '<em>✓</em>' : ''}</button>`).join('')}</div></div>
       <div class="upbox"><div class="uplab">특성 「${TRAITS[tk].name}」${tr ? '' : ` <span class="dim2">Lv${TRAIT_LEVEL}에 깨우침</span>`}</div>${TRAITS[tk].desc}</div>
-      <div class="upbox"><div class="uplab">이 역할이 여는 부대 편성</div>${myForms.map(F => `<div class="stat"><b>${F.name}</b> (${Object.entries(F.need).map(([k, n]) => `${ROLES[k].name} ${n}`).join('·')}) — ${F.desc}</div>`).join('')}</div>`,
+      <div class="upbox"><div class="uplab">이 역할이 여는 부대 편성</div>${myForms.map(F => `<div class="stat"><b>${F.name}</b> (${Object.entries(F.need).map(([k, n]) => `${ROLES[k].name} ${n}`).join('·')}) — ${F.desc}${F.bad ? ` <span class="dn">· 단점 ${F.bad}</span>` : ''}</div>`).join('')}</div>`,
     gear: () => `${['w', 'h', 'a', 'r'].map(k => { const it = u.eq?.[k], ax = SM.affixLine(u, k);
         return `<div class="upbox"><div class="uplab">${{ w: '무기', h: '투구', a: '갑옷', r: '장신구' }[k]}</div><div class="row">${itemIcon(it ? { slot: k, ...it } : null, 'sm')}<b>${it ? gradeName({ slot: k, ...it }) : esc(SM.eqName(u, k))}</b></div>
         ${it ? `<div class="stat">${SM.bonusText(u, k)}</div>${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}` : '<div class="dim2">비어 있음</div>'}</div>`; }).join('')}
