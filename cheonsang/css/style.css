@@ -1705,3 +1705,17 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 #battle .ft.charging::before { content: "큰 공격!"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 6; white-space: nowrap; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: #c0261e; color: #fff3cf; box-shadow: 0 0 10px rgba(255,80,40,.8); }
 #battle .ft.boss.charging::before { top: 14px; }
 #battle .bt-ctl button.on { background: linear-gradient(#4a3720, #2e2214); border-color: var(--gold); color: var(--gold); font-weight: 700; }
+/* 작은 화면(높이 700 아래): 안내 한 줄, 아래 단추 낮게 — 카드에 자리를 더 준다 */
+@media (max-height: 700px) {
+  #battle .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; margin-top: 3px; }
+  #battle .bt-ctl { margin-top: 5px; }
+  #battle.fit .bt-ctl button { min-height: 36px; font-size: 13px; white-space: nowrap; padding: 4px 6px; }
+  #battle .bt-log { font-size: 12px; }
+}
+#battle .bt-ctl button { white-space: nowrap; }
+/* 가운데 안내(편성·날씨)는 가운데 칸을 넘지 않게, 아래 안내·단추는 눌려 찌그러지지 않게 */
+#battle .bt-mid { overflow: hidden; min-height: 60px; }
+@media (max-height: 700px) { #battle .bt-mid { min-height: 48px; } }
+#battle .bt-log { max-height: 100%; overflow: hidden; }
+#battle .hint, #battle .bt-ctl, #battle .bt-top { flex: none; }
+@media (max-height: 700px) { #battle .bondline { font-size: 11px; line-height: 1.3; } }

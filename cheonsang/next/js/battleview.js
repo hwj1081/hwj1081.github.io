@@ -155,19 +155,27 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30, RF = 1.2, RA = 1.25;
       const MAXW = Math.min(W > 700 ? 230 : 999, (W - GAP * 2) / 3);
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 56;   // 여백 + 가운데 최소
-      const half = (H - fixed) / 2;
       const aEl = root.querySelector('.side.allies');
       const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
       const per = n => Math.min(MAXW, (W - GAP * (n - 1)) / Math.max(1, n));
-      const fitH = (r, R) => (half - r * INFO - GAP * (r - 1)) / (r * R);   // 반쪽 높이에 r줄이 들어가는 카드 너비
       const aRows = [...aEl.querySelectorAll('.arow')].map(r => r.children.length), aM = aRows.length ? Math.max(...aRows) : aN;
       let best = null;
       // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝 (같으면 줄이 적은 쪽)
       for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aM, Math.ceil(aM / 2)])]) {
         const fr = Math.ceil(fN / fp), ar = aRows.length ? aRows.reduce((t, n) => t + Math.ceil(n / ap), 0) : Math.ceil(aN / ap);
-        const w = Math.max(40, Math.min(per(fp), per(ap), fitH(fr, RF), fitH(ar, RA)));
-        if (!best || w > best.wF + .5) best = { wF: w, wA: w, fp, ap };
+        // v131: 높이를 반반이 아니라 줄 수만큼 나눈다 (아군 두 줄·적 한 줄이면 아군에 더)
+        const wH = (H - fixed - (fr + ar) * INFO - GAP * (fr + ar - 2)) / (fr * RF + ar * RA);
+        const w = Math.max(40, Math.min(per(fp), per(ap), wH));
+        if (!best || w > best.wF + .5) best = { wF: w, wA: w, fp, ap, fr, ar };
       }
+      // v131: 아군이 많아 폭에 묶이면 적 카드는 남는 높이만큼 따로 키운다 (적이 적을 때 가운데가 텅 비지 않게)
+      { const aH = best.ar * (best.wA * RA + INFO) + GAP * (best.ar - 1), room = H - fixed - aH - 28;   // 가운데 안내 두 줄 자리는 남긴다
+        let bw = best.wF;
+        for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) {
+          const fr = Math.ceil(fN / fp), w = Math.min(per(fp), (room - fr * INFO - GAP * (fr - 1)) / (fr * RF));
+          if (w > bw + .5) { bw = w; best.fp = fp; }
+        }
+        best.wF = bw; }
       root.style.setProperty('--fw', Math.floor(best.wF) + 'px'); root.style.setProperty('--aw', Math.floor(best.wA) + 'px');
       foesEl.style.maxWidth = (Math.floor(best.wF) * best.fp + GAP * (best.fp - 1) + 4) + 'px';
       aEl.style.maxWidth = (Math.floor(best.wA) * best.ap + GAP * (best.ap - 1) + 2) + 'px';
