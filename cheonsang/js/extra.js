@@ -97,7 +97,7 @@ export function renderSmith() {
     <div class="sec">용병 장비 · 실패 없는 강화</div>
     <div class="card"><div class="chips"><button class="pri" data-act="auto-gear">알아서 입히기</button><span class="sp"></span>
       <button class="sm ${P.autoGear ? 'pri' : ''}" data-act="auto-gear-tog">새 장비 자동 끼우기 ${P.autoGear ? '켬' : '끔'}</button></div>
-      <div class="dim2" style="margin-top:6px">주인공 → 출전 파티 → 대기 장수 순으로, 가방과 장수들이 낀 장비를 모아 가장 세지는 조합으로 다시 나눈다. 세트·장신구도 따진다. 잠긴 장비는 움직이지 않는다.</div></div>${rows}`;
+      <div class="hint">주인공 → 출전 파티 → 대기 장수 순으로, 가방과 장수들이 낀 장비를 모아 가장 세지는 조합으로 다시 나눈다. 세트·장신구도 따진다. 잠긴 장비는 움직이지 않는다.</div></div>${rows}`;
 }
 
 const diff = (a, b, label) => a === b ? '' : `<span class="${b > a ? 'up' : 'down'}">${label} ${a}→${b}</span>`;

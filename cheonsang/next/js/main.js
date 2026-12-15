@@ -269,7 +269,7 @@ function render() {
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}${tab === 'market' && sub === 'market' ? '' : `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>`}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -378,7 +378,7 @@ function subBar() {
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|업적|최근 소식|인연|도박판|지난 전투|떠돌이 장수와|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비/;
+const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|업적|최근 소식|인연|도박판|지난 전투|떠돌이|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -456,7 +456,7 @@ function renderMarket() {
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}${ST.isOpen(S, 'together') ? ON.siegeHtml(S, true) : ''}${ST.isOpen(S, 'order') ? ON.ordersHtml(S, true) : ''}
     ${(() => { const tr = ON.cityTrace?.(c); return tr ? `<div class="trace">👣 ${esc(tr)}</div>` : ''; })()}
-    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 본 값 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>${EG.coinHere(S) ? '<button class="dropcoin" data-act="egg-coin" aria-label="엽전"></button>' : ''}`;
+    <div class="sec row" style="align-items:center"><span class="sp">오늘 시세 <small class="dim2">지난번 대비</small></span><button class="sm" data-act="price-table">비교표 · 팔 곳</button></div><div class="goods">${rows}</div>${EG.coinHere(S) ? '<button class="dropcoin" data-act="egg-coin" aria-label="엽전"></button>' : ''}`;
 }
 
 // ---------------- 장(章) 이야기 · 지금 할 일 (v0.23) ----------------

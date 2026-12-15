@@ -1643,7 +1643,7 @@ path.trail { stroke: #8fe3ff; stroke-width: 4; stroke-dasharray: 1 7; stroke-lin
 /* 화면 재점검 (새 시대): 잠긴·못 누르는 주요 버튼은 금색 대신 회색 */
 button.pri:disabled, button.warn:disabled { background: #2b2621 !important; color: #8d8474 !important; border-color: #463e35 !important; box-shadow: none !important; opacity: .8; }
 .hero .cname .rk { font-family: var(--sans, inherit); font-size: 10.5px; letter-spacing: 0; font-weight: 600; vertical-align: middle; padding: 1px 7px; border-radius: 99px; color: #c7cfe8; background: rgba(23,18,14,.72); border: 1px solid rgba(124,137,180,.4); }
-.nowmore { display: block; margin: 6px 0 0; padding: 4px 2px; min-height: 0; background: none; border: 0; color: var(--ink2); font-size: 12px; text-align: left; box-shadow: none; }
+.nowmore { display: block; margin: 2px 0 0; padding: 9px 2px 7px; min-height: 0; background: none; border: 0; color: var(--ink2); font-size: 12px; text-align: left; box-shadow: none; }
 .farhunt { margin: 4px 12px 8px; }
 .farhunt > summary { padding: 8px 4px; cursor: pointer; list-style: none; }
 .farhunt > .card { margin-left: 0; margin-right: 0; }
@@ -1730,3 +1730,5 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 #battle .ft.coach { z-index: 4; animation: coachc .8s ease-in-out infinite; }
 @keyframes coachb { 50% { transform: translateX(-50%) translateY(-3px); } }
 @keyframes coachc { 0%, 100% { box-shadow: 0 0 10px rgba(241,207,122,.8); } 50% { box-shadow: 0 0 0 4px rgba(241,207,122,.9), 0 0 22px rgba(241,207,122,1); } }
+/* v137 작은 폰: 도시 이름 줄이 「…」로 잘리지 않게 관직 배지는 숨기고 간격을 줄인다 */
+@media (max-width: 400px) { .hero .cname .rk { display: none; } .hero .cname { letter-spacing: 1px; text-overflow: clip; } .hero .cname small { margin-left: 4px; } }

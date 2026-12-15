@@ -1719,10 +1719,10 @@ export function aucHtml(S, rerender) {
   const rows = aucLots(w).map(k => {
     const it = LUX_ITEMS[k], top = lots?.[k], mine = top?.uid === user.uid, own = !!S.lux?.own?.[k];
     return `<div class="luxrow"><span class="lxpv">${luxPreview(S, it)}</span><span class="sp"><b>${esc(it.name)}</b> <span class="dim2">${luxKind(it)}${own ? ' · 가지고 있음' : ''}</span>
-      <div class="stat">${!lots ? '불러오는 중…' : top ? `지금 <b class="gold">${won(top.bid)}</b> · ${mine ? '<b class="up">내가 가장 높다</b>' : esc(top.name)}` : `시작값 ${won(it.start)} · 아직 부른 사람 없음`}</div></span>
-      <button class="sm ${mine || own ? '' : 'pri'}" data-act="on-auc-bid" data-k="${k}" ${!lots || mine || own || !luxOpen(S) ? 'disabled' : ''}>${own ? '보유' : mine ? '최고가' : `${won(aucMin(k, top))}부터`}</button></div>`;
+      <div class="stat">${!lots ? '불러오는 중…' : top ? `지금 <b class="gold">${won(top.bid)}</b> · ${mine ? '<b class="up">내가 가장 높다</b>' : esc(top.name)}` : '아직 부른 사람 없음'}${lots && !mine && !own ? ` · <b>${won(aucMin(k, top))}</b>부터` : ''}</div></span>
+      <button class="sm ${mine || own ? '' : 'pri'}" data-act="on-auc-bid" data-k="${k}" ${!lots || mine || own || !luxOpen(S) ? 'disabled' : ''}>${own ? '보유' : mine ? '최고가' : '부르기'}</button></div>`;
   }).join('');
-  return `<div class="dim2">이번 주 경매 · 남은 시간 ${lt} · 월요일 0시에 가장 높게 부른 상단이 가져간다. 부른 값은 맡겨 두고, 더 높은 값이 나오면 돌려받는다.</div>${rows}`;
+  return `<div class="dim2">이번 주 경매 · 남은 시간 ${lt}</div><div class="hint">월요일 0시에 가장 높게 부른 상단이 가져간다. 부른 값은 맡겨 두고, 더 높은 값이 나오면 돌려받는다.</div>${rows}`;
 }
 async function aucBid(k) {
   const S = ctx.getS(), it = LUX_ITEMS[k], w = realWeek();
