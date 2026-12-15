@@ -481,7 +481,7 @@ function nowCard() {
     <button class="pri nowdone" data-act="story-done">장 마치기<small>보상 ${won(C.reward.gold)}${C.reward.box ? ` + ${['', '나무', '쇠', '금'][C.reward.box]} 상자` : ''}${ST.openedAt(ch.i + 1).length ? ` · 새 기능 ${ST.openedAt(ch.i + 1).length}가지 열림` : C.opens ? ` · ${esc(C.opens)}` : ''}</small></button></div>${urg}`;
   const i = goals.findIndex(g => !g.done), g = goals[i];
   return `<div class="nowc">${head}
-    <button class="nowg" data-act="story-go" data-i="${i}"><i class="nowic">${g.ic}</i><span class="sp"><b>${esc(g.t)}</b><em class="bar"><i style="width:${pctOf(g)}%"></i></em></span><big class="num">${goalNum(g)}</big><span class="nowgo">가기 ›</span></button>
+    <button class="nowg" data-act="story-go" data-i="${i}"><i class="nowic">${g.ic}</i><span class="sp"><b>${esc(g.t)}</b>${g.sub ? `<small class="nowsub">${esc(g.sub(S))}</small>` : ''}<em class="bar"><i style="width:${pctOf(g)}%"></i></em></span><big class="num">${goalNum(g)}</big><span class="nowgo">가기 ›</span></button>
     ${nowMore ? '' : `<button class="nowmore" data-act="now-more">나머지 목표 ${goals.length - 1}개 ▾</button>`}<div class="nowl" ${nowMore ? '' : 'hidden'}>${goals.map((x, k) => k === i ? '' : `<button class="${x.done ? 'on' : ''}" data-act="story-go" data-i="${k}"><i>${x.done ? '✓' : x.ic}</i>${esc(x.t)}<small>${x.done ? '' : goalNum(x)}</small></button>`).join('')}</div></div>${urg}`;
 }
 
@@ -737,7 +737,34 @@ function openCity(id) {
     const list = Object.keys(GOODS).sort((a, b) => m.prices[b] / GOODS[b].base - m.prices[a] / GOODS[a].base);
     mem = `<div class="sec" style="margin:14px 0 4px">${S.day - m.day}일 전 시세 (비싼 순)</div><div class="mem">${list.slice(0, 6).map(g => `<span>${GOODS[g].name}</span><span class="num">${won(m.prices[g])}</span><span class="dim2">${PRICE_MULT[id][g] < 0.9 ? '특산' : ''}</span>`).join('')}</div>`;
   }
-  openSheet(`<h3>${esc(C.name)} <small class="muted">${esc(C.hanja)}</small> ${fTag(S.cities[id].owner)}</h3>${body}${mem}`);
+  openSheet(`<h3>${esc(C.name)} <small class="muted">${esc(C.hanja)}</small> ${fTag(S.cities[id].owner)}</h3>${cityChips(id)}${body}${cityHunts(id)}${mem}`);
+}
+// 도시 창 맨 위: 지도 아이콘(⚑ ⚔ 大·廉 城 依 날씨)의 내용을 짧은 칩으로, 누르면 자세히 (2026-12-15)
+function cityChips(id) {
+  const fN = f => FACTIONS[f]?.name || f, out = [];
+  const f = ON.flagOf(id);
+  if (f) out.push(['⚑', f.mine ? '내 깃발' : `${f.name} 깃발`, `${f.mine ? '이 도시 투자 1위는 내 상단이다. 깃발이 꽂힌 도시는 특산품 매매에 덤이 붙는다.' : `동료 ${esc(f.name)} 상단이 이 도시 투자 1위다. 더 많이 투자하면 깃발을 가져올 수 있다.`}`, f.mine ? 'mine' : '']);
+  const w = S.wars.find(x => x.city === id);
+  if (w) { const sea = ROUTES.some(r => (r[0] === id || r[1] === id) && r[3]);
+    out.push(['⚔', `${fN(w.att)} 공격 중`, `${QU.josa(fN(w.att), '이', '가')} ${fN(w.def)}의 ${esc(QU.josa(CITIES[id].name, '을', '를'))} 치고 있다 · ${S.day - w.start + 1}일째 · 공격 쪽 기세 ${Math.round((w.progress + 100) / 2)}%${sea ? ' · 뱃길 봉쇄(대형 정크 이상이면 뚫고 감)' : ''}. ${w.side ? `나는 ${fN(E.mySide(w))} 편으로 참전 중.` : '두 나라 관청에서 참전하거나 용병 계약을 맺을 수 있다. 무기·화약·쌀값이 오른다.'}`, 'war']); }
+  for (const e of E.jackpots(S).filter(e => e.city === id)) { const g = Object.keys(e.goods)[0];
+    out.push([e.jp === 'boom' ? '大' : '廉', `${GOODS[g]?.name || ''} ${e.jp === 'boom' ? '대박' : '헐값'}`, `${esc(e.text)} — ${e.start > S.day ? `${e.start - S.day}일 뒤부터` : `${e.end - S.day}일 남음`}${e.jp === 'boom' && S.player.cargo[g] ? ` (수레에 ${S.player.cargo[g].q}개)` : ''}`, e.jp === 'boom' ? 'boom' : '']); }
+  if (ON.siegeCity() === id) out.push(['城', '원정 요새', '이번 주 원정 요새가 이 근처에 있다. 동료 › 함께에서 함께 칠 수 있다.', '']);
+  const qs = QU.ensureQuests(S).active.filter(q => QU.questTarget(q) === id);
+  if (qs.length) out.push(['依', `의뢰 ${qs.length}`, qs.map(q => esc(q.title)).join('<br>'), '']);
+  const wk = SEA.weatherOf(S.day, id);
+  if (wk !== 'clear') { const bw = SEA.battleWeather(S.day, id); out.push([SEA.WEATHER[wk].icon, SEA.WEATHER[wk].name, [bw?.text, wk === 'snow' ? '육로가 하루 늦어질 수 있다(15%)' : wk === 'rain' ? '육로가 하루 늦어질 수 있다(10%)' : wk === 'storm' ? '뱃길 풍랑 확률 +15%p' : wk === 'fog' ? '길에서 도적을 더 자주 만난다' : ''].filter(Boolean).join(' · '), '']); }
+  if (!out.length) return '';
+  return `<div class="cchips">${out.map(([ic, t, , cl], i) => `<button class="cchip ${cl}" data-act="cchip" data-i="${i}"><b>${ic}</b> ${t}</button>`).join('')}</div>`
+    + out.map(([, , d], i) => `<div class="cchip-d dim2" id="cchip-${i}" hidden>${d}</div>`).join('');
+}
+// 도시 창: 그 도시 사냥터와 일행에 맞는지
+function cityHunts(id) {
+  const L = Object.entries(HUNTS).filter(([, H]) => H.city === id).sort((a, b) => a[1].lv - b[1].lv);
+  if (!L.length) return '';
+  const myLv = Math.max(1, ...E.partyUnits(S).map(u => u.lv));
+  return `<div class="sec" style="margin:12px 0 4px">근처 사냥터</div><div class="mem chunt">${L.map(([h, H]) => { const fit = H.lv > myLv + 8 ? '<span class="tag war">버거움</span>' : H.lv < myLv - 25 ? '<span class="tag">쉬움</span>' : '<span class="tag ok">알맞음</span>';
+    return `<span>${esc(H.name)}</span><span class="num">Lv${Math.round(H.lv)}</span><span>${fit}${S.hunts[h]?.beaten ? ' ✓' : ''}</span>`; }).join('')}</div>`;
 }
 
 // 역할 표시: 색 띠에 한글 이름 (방패·돌격·사격·책사·의원)
@@ -751,6 +778,7 @@ function roleBar(units) {
   const on = formationsOf(roles).map(F => F.id);
   const bad = units.filter(rowBad);
   return `<div class="hint">줄 배치: 방패·돌격은 앞줄, 사격·책사·의원은 뒷줄이 좋다. 앞줄이 살아 있는 동안 근접 적은 뒷줄을 거의 치지 못하고, 적의 도발도 앞줄 방패만 한다. 근접 병종이 뒷줄에 서면 힘이 60%로 줄고, 뒷줄 병종이 앞줄에 서면 먼저 얻어맞는다. 한 줄에 ${E.ROW_MAX}명까지.</div>
+    ${(() => { const L = ['grd', 'med'].filter(r => !roles.includes(r)); return L.length && units.length >= 3 ? `<div class="rolebar"><span class="fm rowwarn">일행에 ${L.map(r => ROLES[r].name).join('·')}${QU.josa(ROLES[L[L.length - 1]].name, '이', '가').slice(-1)} 없다 — ${L.includes('med') ? '다친 아군을 고쳐 줄 사람이 없어 오래 싸우면 쓰러진다' : '앞에서 막아 줄 사람이 없어 일행이 빨리 무너진다'}. 주점에서 「일행에 없는 …」 표시가 붙은 용병을 찾자</span></div>` : ''; })()}
     ${bad.length ? `<div class="rolebar"><span class="fm rowwarn">줄 확인: ${bad.map(u => esc(E.unitName(S, u)) + (E.rowOf(u) === 'f' ? ' (앞줄)' : ' (뒷줄)')).join(', ')} — 용병을 눌러 줄을 옮기자</span></div>` : ''}
     <div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
     ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}</span>`).join('')}</div>` : ''}
@@ -1264,6 +1292,7 @@ document.addEventListener('click', async ev => {
       if (!free && r.text === lastRumor) { S.player.gold += E.rumorCost(S); commit(); toast('주모: "아까 한 얘기잖소. 돈은 도로 가져가시오."', 4000); }
       lastRumor = r.text; sfx.tap(); render(); break;
     }
+    case 'cchip': { const d = document.getElementById('cchip-' + el.dataset.i); if (d) { const open = d.hidden; document.querySelectorAll('.cchip-d').forEach(x => x.hidden = true); d.hidden = !open; } break; }
     case 'hire': {
       const o = S.cities[S.player.city].tavern[+el.dataset.i];
       if (fail(E.hire(S, +el.dataset.i))) break;

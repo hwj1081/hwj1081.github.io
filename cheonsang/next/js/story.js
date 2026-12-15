@@ -50,7 +50,7 @@ function tradeSel(s) {
   return best && best.r > 1.15 ? `.good[data-g="${best.g}"]` : `.good:has(.tag.sp)`;
 }
 // 목표: t 할 일, ic 그림 글자, n 채울 수, v(s) 지금 수, cnt 「장이 열린 뒤 센 수」인지, go [탭, 작은 탭, 빛낼 곳]
-const G = (ic, t, n, v, go, cnt) => ({ ic, t, n, v, go, cnt: !!cnt });
+const G = (ic, t, n, v, go, cnt, sub) => ({ ic, t, n, v, go, cnt: !!cnt, sub });
 const assetsG = n => G('財', `자산 ${won(n)} 모으기`, n, s => E.assets(s), ['market', 'market', tradeSel]);
 const visitG = n => G('路', `도시 ${n}곳 다녀오기`, n, visited, ['map', 'map', newAdj]);
 // 사냥 목표: 일행 레벨에 맞는 사냥터를 짚는다 (도시의 첫 사냥터가 산채처럼 버거우면 계속 지던 것). 맞는 곳이 다른 도시면 그 도시를
@@ -93,6 +93,16 @@ function bossSel(s) {
 // 관직 목표의 「가기」: 관직·공적이 가장 높은 나라를 기준으로 지금 모자란 것을 짚는다 (늘 관아 「전투 임무」만 짚어 전쟁이 없으면 할 일이 없던 것)
 // 공적이 모자라면 사냥, 견문 사건이 필요하면 그 나라 도시의 견문, 참전·공성이 필요하면 관아
 export const rankNation = s => Object.keys(RANKS).map(f => ({ f, r: E.rankOf(s, f), m: s.player.merit[f] || 0 })).sort((a, b) => b.r - a.r || b.m - a.m)[0]?.f;
+// 관직 목표 밑에 붙는 자세한 줄: 어느 나라 공적이 얼마 모자라고, 조건(사건·참전·공성)을 했는지, 공적을 버는 길 (2026-12-15)
+export function rankSub(s) {
+  const f = rankNation(s); if (!f) return '';
+  const r = E.rankOf(s, f), need = RANK_MERIT[r + 1], q = RANK_REQ[r + 1], m = s.player.merit[f] || 0;
+  if (need == null) return '';
+  const parts = [`${FACTIONS[f]?.name || f} 공적 ${m.toLocaleString()}/${need.toLocaleString()}`];
+  if (q) parts.push(`${q.text} ${E.hasMark(s, f, q.key) ? '✓' : '— 아직'}`);
+  if (m < need) parts.push('공적: 그 나라 사냥터 승리 +1, 산채 두령 +25, 우두머리 +10, 의뢰 +2~10');
+  return parts.join(' · ');
+}
 export function rankGo(s) {
   const f = rankNation(s);
   if (!f) return ['office', 'office', '[data-act=mission]'];
@@ -153,7 +163,7 @@ export const CHAPTERS = [
     intro: ['관청이 자네 이름을 알기 시작했어.', '나라 일을 도우면 관직을 주고, 관직이 있으면 세금이 깎이지.', '용병도 더 모으게. 상단은 사람이 재산이야.'],
     goals: [
       heroLvG(30),
-      G('官', '어느 나라든 관직 1단계', 1, topRank, rankGo),
+      G('官', '어느 나라든 관직 1단계', 1, topRank, rankGo, false, rankSub),
       G('人', '용병 6명 거느리기', 6, s => s.units.length, ['market', 'tavern', '[data-act=hire]']),
       visitG(8), assetsG(30000),
     ],
@@ -175,7 +185,7 @@ export const CHAPTERS = [
     goals: [
       heroLvG(80),
       G('戈', '전쟁에 참전하기', 1, s => s.player.ach?.war ? 1 : 0, ['office', 'office', '[data-act=join]']),
-      G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, rankGo),
+      G('官', '관직 2단계 (견문 사건 해결 필요)', 2, topRank, rankGo, false, rankSub),
       visitG(12), assetsG(100000),
     ],
     reward: { gold: 20000, box: 3 }, opens: '대회전, 작전 회의',
@@ -196,7 +206,7 @@ export const CHAPTERS = [
     goals: [
       heroLvG(160),
       assetsG(GOAL.assets),
-      G('官', '어느 나라든 최고 관직', 4, topRank, rankGo),
+      G('官', '어느 나라든 최고 관직', 4, topRank, rankGo, false, rankSub),
       G('龍', `전설 이상 용병 ${GOAL.legends}명`, GOAL.legends, legends, ['party', 'units']),
     ],
     reward: { gold: 100000, box: 3 }, opens: '',
