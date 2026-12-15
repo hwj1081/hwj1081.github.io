@@ -1719,3 +1719,7 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 #battle .bt-log { max-height: 100%; overflow: hidden; }
 #battle .hint, #battle .bt-ctl, #battle .bt-top { flex: none; }
 @media (max-height: 700px) { #battle .bondline { font-size: 11px; line-height: 1.3; } }
+/* v132 낮은 화면: 카드가 높이에 막히면 그림을 얼굴 위주로 덜 세로로 잘라 카드를 넓힌다 (battleview fit의 0.95·0.92와 같게) */
+#battle.fit.short .side.foes .ft .ftp { aspect-ratio: 20 / 19; }
+#battle.fit.short .side.allies .ft .ftp, #battle.fit.short .side.allies.rows .ft .ftp, #battle.fit.short .side.allies.two .ft .ftp { aspect-ratio: 25 / 23; }
+#battle.fit.short .ft .pt { background-position: center 12%; }
