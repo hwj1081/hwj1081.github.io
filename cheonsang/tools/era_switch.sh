@@ -8,7 +8,7 @@
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"          # cheonsang/
 DST="${1:-$SRC}"
-VER="${CACHE_VER:-v143}"
+VER="${CACHE_VER:-v144}"
 if [ "$DST" != "$SRC" ]; then
 
   rm -rf "$DST" && mkdir -p "$DST" && cp -a "$SRC/." "$DST/"
@@ -31,12 +31,15 @@ src, dst = sys.argv[1], sys.argv[2]
 s = open(src, encoding='utf-8').read()
 s = s.replace('<title>천상 새 시대 (시험판)</title>', '<title>천상 — 16세기 상단 RPG</title>')
 s = s.replace('<meta name="robots" content="noindex">\n', '')
-s = s.replace('href="../icon-180.png"', 'href="icon-180.png"')
+s = s.replace('href="../icon-180.png"', 'href="icon-180.png"').replace('href="../icon-192.png"', 'href="icon-192.png"')
 if 'rel="manifest"' not in s:
     s = s.replace('<link rel="icon"', '<link rel="manifest" href="manifest.json">\n<link rel="icon"', 1)
 assert '시험판' not in s and 'noindex' not in s and 'manifest.json' in s and '../' not in s, '머리말 바꾸기 실패'
 open(dst, 'w', encoding='utf-8').write(s)
 PY
+
+# 3-1) index.html: 시작할 때 쓰는 모듈 미리 받기 목록을 지금 js/ 에 맞춘다
+python3 "$SRC/tools/preload.py" "$DST/index.html" "$DST/js"
 
 # 4) sw.js: 캐시 번호, 파일 목록을 지금 js/ 에 맞춘다
 python3 - "$DST" "$VER" <<'PY'
