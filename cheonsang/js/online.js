@@ -1185,7 +1185,7 @@ async function adminEdit(uid) {
       <label>관직 바닥 (0~4)</label>${inp('erk', '그 나라 관직을 이 단계 아래로 안 내림')}
       <label>상단 등급 (1~10)</label>${inp('egr', '이 등급까지 올림')}
       <label>레벨 맞추기</label>${inp('elv', `1~${MAX_LEVEL}`)}
-      <label>레벨 대상</label><select data-f="elw"><option value="hero">주인공만</option><option value="party">출전 일행</option><option value="all">용병 전원</option></select>
+      <label>레벨 대상</label><select data-f="elw"><option value="hero">주인공만</option><option value="party">출전 파티</option><option value="all">용병 전원</option></select>
     </div>`, [{ label: '취소', value: false }, { label: '보내기', cls: 'pri', value: true }]);
   if (!v) return;
   const n = k => { const x = Math.round(+(form[k] || 0)); return Number.isFinite(x) ? x : 0; };
@@ -1246,7 +1246,7 @@ async function applyAdm() {
       if (o.k === 'lv') {
         const list = o.who === 'all' ? cur.units : o.who === 'party' ? E.partyUnits(cur) : cur.units.filter(E.isHero);
         for (const u of list) { u.lv = o.v; u.exp = 0; u.hp = E.unitStats(cur, u).hp; }
-        notes.push(`${o.who === 'all' ? '용병 전원' : o.who === 'party' ? '출전 일행' : '주인공'} Lv${o.v}`);
+        notes.push(`${o.who === 'all' ? '용병 전원' : o.who === 'party' ? '출전 파티' : '주인공'} Lv${o.v}`);
       }
       if (o.k === 'mythgear') { const out = {}; for (let i = 0; i < (o.v || 1); i++) giveMythGear(cur, out, '운영자', Math.max(...cur.units.map(u => u.lv))); notes.push(`신화 장비 ${o.v || 1}개`); }
       if (o.k === 'itemdel') {

@@ -1007,11 +1007,12 @@ export function regionOf(s, sea) {
   return CITIES[t ? t.to : s.player.city].owner;
 }
 // 지역의 적 무리. kind: thief / beast / yokai. 넷 이상이면 두목이 섞여 나올 수 있다
-export function regionFoes(s, kind, n, dl = 0, sea) {
+// only: 글에서 이름을 댄 적만 (견문 사건, 2026-12-15) · chief: 두목을 꼭 넣기
+export function regionFoes(s, kind, n, dl = 0, sea, only, chief) {
   const R = REGION_FOES[regionOf(s, sea)] || REGION_FOES.joseon;
-  const lv = shiftLv(avgLevel(s), dl);
-  const list = Array.from({ length: n }, () => ({ eid: pick(R[kind]), lv: shiftLv(lv, ri(-1, 0)) }));
-  if (kind === 'thief' && n >= 4 && Math.random() < CHIEF_CHANCE) list[0] = { eid: R.chief, lv: shiftLv(lv, 1) };
+  const lv = shiftLv(avgLevel(s), dl), pool = only?.length ? only : R[kind];
+  const list = Array.from({ length: n }, (_, i) => ({ eid: only?.length ? pool[i % pool.length] : pick(pool), lv: shiftLv(lv, ri(-1, 0)) }));
+  if (chief || (!only?.length && kind === 'thief' && n >= 4 && Math.random() < CHIEF_CHANCE)) list[0] = { eid: R.chief, lv: shiftLv(lv, 1) };
   return list;
 }
 function travelEncounter(s) {

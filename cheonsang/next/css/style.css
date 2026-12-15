@@ -1755,3 +1755,16 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 [data-act=pre-load]::after, [data-act=pre-save]::after { content: ''; position: absolute; inset: -7px -5px; }
 [data-act=story-talk]::after { content: ''; position: absolute; inset: -2px -5px; }
 [data-act=now-more]::after, [data-act=autoparty]::after, [data-act=on-ftab]::after { content: ''; position: absolute; inset: -5px 0; }
+/* 2026-12-15 지도 위 사냥터 바로가기 */
+.huntq { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+.huntq .sp { min-width: 0; }
+.huntq .sp b, .huntq .sp small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.huntq .sp small { font-size: 12px; margin-top: 2px; }
+.huntq button { flex: none; min-height: 36px; }
+/* 2026-12-15 장 목표 카드 낮추기: 시장 물건이 첫 화면에 더 보이게 */
+.nowc { padding: 9px 10px; }
+.nowh .nowmore { flex: none; margin: 0; padding: 6px 8px; min-height: 32px; border: 1px solid var(--line, #4a3a26); border-radius: 99px; font-size: 12px; }
+.nowh .nowmore::after { inset: -6px -2px; }
+.nowc .nowg { margin-top: 7px; min-height: 54px; padding: 7px 9px; }
+.nowc .nowg .nowic { width: 38px; height: 38px; font-size: 19px; }
+.nowc .nowg b { margin-bottom: 4px; }

@@ -130,7 +130,7 @@ export function stepLabel(s, st) {
   return '하기';
 }
 // 싸움 단계의 적. 이기면 advanceEvent를 부른다
-export const stepFoes = (s, st) => E.regionFoes(s, st.fam, st.n, 0, st.sea ? true : undefined);
+export const stepFoes = (s, st) => E.regionFoes(s, st.fam, st.n, 0, st.sea ? true : undefined, st.foes, st.chief);
 // 단계를 해낸다 (싸움은 이긴 뒤에 부른다)
 export function advanceEvent(s, c, won = true) {
   const st0 = eventState(s, c), st = st0?.step;
@@ -210,7 +210,7 @@ export function chooseStage(s, i, roll = Math.random()) {
     return { ...nextStage(s), say: g.win?.say || '무사히 지나갔다.', got, items: out.items, good: true };
   }
   const L = g.lose || {};
-  if (L.fight) return { say: L.say || '적이 나타났다!', fight: true, foes: E.regionFoes(s, L.fight, L.n || 3, 0, L.sea ? true : undefined) };
+  if (L.fight) return { say: L.say || '적이 나타났다!', fight: true, foes: E.regionFoes(s, L.fight, L.n || 3, 0, L.sea ? true : undefined, L.foes, L.chief) };
   let got = [];
   if (L.hurt) {
     for (const u of E.partyUnits(s)) { const mx = E.unitStats(s, u).hp; u.hp = Math.max(1, u.hp - Math.round(mx * L.hurt)); }

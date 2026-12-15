@@ -4,7 +4,7 @@ import * as E from './engine.js';
 import * as X from './explore.js';
 import { portrait, cityArtUrl } from './art.js';
 import { sfx } from './fx.js';
-import { esc, won, toast, modal } from './kit.js';
+import { esc, won, toast, modal, modalFree } from './kit.js';
 import { itemsHtml } from './battleview.js';
 import { sceneArt } from './scenes.js';
 import * as EG from './egg.js';
@@ -23,7 +23,7 @@ export async function introCard() {
   if (s.player.travel || x.intro[c] || !X.INTRO[c]) return;
   x.intro[c] = s.day || 1; H.commit();
   const list = X.sightsHere(c).map(sg => `<li>${esc(sg.name)}${sg.req ? ` <small class="dim2">(${esc(X.reqText(s, c, sg.req) || '열림')})</small>` : ''}</li>`).join('');
-  const go = await modal(`${art(c, CITIES[c].name, CITIES[c].hanja)}<p class="serif">${esc(X.INTRO[c])}</p>
+  const go = await modalFree(`${art(c, CITIES[c].name, CITIES[c].hanja)}<p class="serif">${esc(X.INTRO[c])}</p>
     <div class="dim2">볼거리</div><ul class="exlist">${list}</ul><p class="dim2">장터 › 견문에서 둘러볼 수 있다. 명소를 보면 이 도시의 사건과 숨은 장소 단서가 생긴다.</p>`,
     [{ label: '견문 보러 가기', cls: 'pri', value: true }, { label: '나중에', value: false }]);
   if (go) { H.setTab('market', 'explore'); H.render(); }

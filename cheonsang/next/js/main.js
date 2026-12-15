@@ -11,7 +11,7 @@ import { claimDaily, dailyHtml } from './daily.js';
 import * as RT from './retro.js';
 import * as GR from './grade.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx, rainAmb } from './fx.js';
-import { $, esc, won, toast, modal, openSheet, closeSheet, backPress } from './kit.js';
+import { $, esc, won, toast, modal, openSheet, closeSheet, backPress, whenFree } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
@@ -313,14 +313,14 @@ function render() {
     return;
   }
   // 출석 도장: 하루 첫 화면에서 한 번
-  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); if (got.items?.length || got.streak === 1 || got.i === 6) setTimeout(() => modal(dailyHtml(S, got)), 400); else toast(`출석 ${got.streak}일째 · ${got.text}`, 3500); } }   // 접속 때 창이 줄줄이 뜨지 않게: 상자·첫날·7일째만 창, 나머지는 알림 한 줄
+  if (!S.player.travel && !$('#modal-wrap:not([hidden])')) { const got = claimDaily(S); if (got) { E.save(S); if (got.items?.length || got.streak === 1 || got.i === 6) whenFree(() => modal(dailyHtml(S, got))); else toast(`출석 ${got.streak}일째 · ${got.text}`, 3500); } }   // 접속 때 창이 줄줄이 뜨지 않게: 상자·첫날·7일째만 창, 나머지는 알림 한 줄
   if (!S.player.travel && !$('#modal-wrap:not([hidden])')) {   // 관직 승진 포상 (v0.18)
     const rr = E.rankRewards(S);
     const gr = rr.length ? [] : GR.gradeRewards(S);   // 상단 등급이 오르면 큰 연출 (v0.20)
-    if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); setTimeout(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); coinShower(28); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
-      setTimeout(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${PERKS[S.player.perk] ? `<p>특기 「${esc(PERKS[S.player.perk].name)}」: ${esc(perkText(S.player.perk, S.player.gradeGot))}</p>` : ''}${gr.map(x => itemsHtml(x.items)).join('')}
-        ${G.next ? `<p class="dim2">다음 등급 「${esc(G.nextName)}」까지 명성 ${G.next - G.fame}. 재산·업적·용병 레벨·도감·보스·탑·관직이 모두 명성이 된다.</p>` : ''}`), 1400); }, 500); }
-    if (rr.length) { E.save(S); rankUpFx(rr[rr.length - 1].rank); coinShower(20); setTimeout(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`), 600); }
+    if (gr.length) { E.save(S); const top = gr[gr.length - 1], G = GR.gradeOf(S); whenFree(() => { levelUpFx('상단 등급 상승', `「${top.name}」`); coinShower(28); ON.news(`상단 등급 「${top.name}」에 올랐다.`);
+      whenFree(() => modal(`<h3>상단 등급 「${esc(top.name)}」</h3><p>${esc(S.player.name)} 상단의 이름이 한층 널리 퍼졌다. 포상으로 상자를 받았다.</p>${PERKS[S.player.perk] ? `<p>특기 「${esc(PERKS[S.player.perk].name)}」: ${esc(perkText(S.player.perk, S.player.gradeGot))}</p>` : ''}${gr.map(x => itemsHtml(x.items)).join('')}
+        ${G.next ? `<p class="dim2">다음 등급 「${esc(G.nextName)}」까지 명성 ${G.next - G.fame}. 재산·업적·용병 레벨·도감·보스·탑·관직이 모두 명성이 된다.</p>` : ''}`)); }); }
+    if (rr.length) { E.save(S); whenFree(() => { rankUpFx(rr[rr.length - 1].rank); coinShower(20); }); whenFree(() => modal(`<h3>관청 포상</h3>${rr.map(x => `<p>${esc(FACTIONS[x.f]?.name || x.f)} 관직 「${esc(x.rank)}」에 올랐다. 포상으로 상자를 받았다.</p>${itemsHtml(x.items)}`).join('')}<p class="dim2">일행 › 장비의 가방에서 볼 수 있다.</p>`)); }
   }
 }
 
@@ -378,7 +378,7 @@ function subBar() {
 const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
-const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|업적|최근 소식|인연|도박판|지난 전투|떠돌이|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비/;
+const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|업적|최근 소식|인연|도박판|지난 전투|떠돌이|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비|^재료$|^진귀각|^주간 경매/;
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem('cheonsang.folds') || '{}'); } catch (e) { /* */ }
 function foldSections(root) {
@@ -476,13 +476,15 @@ function nowCard() {
   const urg = urgent ? `<button class="nowurg" data-act="todo-go" data-t="${urgent.go}"><b>급함</b>${esc(urgent.t)}</button>` : '';
   if (!ch) return urg;
   const { C, goals } = ch, done = goals.filter(g => g.done).length;
-  const head = `<div class="nowh"><span class="nowno">第${C.no}章</span><b>${esc(C.title)}</b><small>${done}/${goals.length}</small><button class="sm nowtalk" data-act="story-talk" aria-label="이야기 다시 보기">話</button></div>`;
+  // 2026-12-15 카드 높이 줄이기: 「나머지 목표」는 제목 줄에
+  const more = !ch.ready && !nowMore && goals.length > 1 ? `<button class="nowmore" data-act="now-more" aria-label="나머지 목표 보기">나머지 ${goals.length - 1} ▾</button>` : '';
+  const head = `<div class="nowh"><span class="nowno">第${C.no}章</span><b>${esc(C.title)}</b><small>${done}/${goals.length}</small>${more}<button class="sm nowtalk" data-act="story-talk" aria-label="이야기 다시 보기">話</button></div>`;
   if (ch.ready) return `<div class="nowc ready">${head}
     <button class="pri nowdone" data-act="story-done">장 마치기<small>보상 ${won(C.reward.gold)}${C.reward.box ? ` + ${['', '나무', '쇠', '금'][C.reward.box]} 상자` : ''}${ST.openedAt(ch.i + 1).length ? ` · 새 기능 ${ST.openedAt(ch.i + 1).length}가지 열림` : C.opens ? ` · ${esc(C.opens)}` : ''}</small></button></div>${urg}`;
   const i = goals.findIndex(g => !g.done), g = goals[i];
   return `<div class="nowc">${head}
     <button class="nowg" data-act="story-go" data-i="${i}"><i class="nowic">${g.ic}</i><span class="sp"><b>${esc(g.t)}</b>${g.sub ? `<small class="nowsub">${esc(g.sub(S))}</small>` : ''}<em class="bar"><i style="width:${pctOf(g)}%"></i></em></span><big class="num">${goalNum(g)}</big><span class="nowgo">가기 ›</span></button>
-    ${nowMore ? '' : `<button class="nowmore" data-act="now-more">나머지 목표 ${goals.length - 1}개 ▾</button>`}<div class="nowl" ${nowMore ? '' : 'hidden'}>${goals.map((x, k) => k === i ? '' : `<button class="${x.done ? 'on' : ''}" data-act="story-go" data-i="${k}"><i>${x.done ? '✓' : x.ic}</i>${esc(x.t)}<small>${x.done ? '' : goalNum(x)}</small></button>`).join('')}</div></div>${urg}`;
+    <div class="nowl" ${nowMore ? '' : 'hidden'}>${goals.map((x, k) => k === i ? '' : `<button class="${x.done ? 'on' : ''}" data-act="story-go" data-i="${k}"><i>${x.done ? '✓' : x.ic}</i>${esc(x.t)}<small>${x.done ? '' : goalNum(x)}</small></button>`).join('')}</div></div>${urg}`;
 }
 
 let gq = 1;
@@ -547,18 +549,19 @@ function renderTavern() {
     + (EG.potatoHere(S) ? `<div class="card egg"><b>옷차림이 이상한 상인</b><p class="serif">"이 감자란 것을 사겠소? 아직 이 땅에는 없는 물건이오."${S.player.egg?.potato ? ` <span class="dim2">(가진 감자 ${S.player.egg.potato}개)</span>` : ''}</p><button data-act="egg-potato">감자 사기 (100냥)</button></div>` : '');
   const sfest = SEA.seasonFest(S.day), fdone = sfest && (S.player.fest ??= {})[sfest.key];
   const festCard = sfest && !fdone ? `<div class="card egg fest"><b>${esc(sfest.name)}</b><p class="serif">${esc(sfest.text)}</p><button class="pri" data-act="sfest">${sfest.id === 'ssireum' ? '씨름판에 나간다 (300냥)' : sfest.id === 'chilseok' ? '소문을 듣는다' : '함께한다'}</button></div>` : '';
-  return festCard + eggs + `<div class="sec">주모와 객주</div>
+  // 2026-12-15 자주 쓰는 차례로: 고용 → 의뢰판 → 주모와 객주
+  return festCard + eggs + `<div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
+    ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
+    <div class="dim2 hint" style="margin:4px 12px">떠돌이 장수는 아주 드물게(일행 최고 Lv40부터) 들르고 몸값이 비싸다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
+    ${XT.questSection()}
+    <div class="sec">주모와 객주</div>
     <div class="card"><div class="muted serif">"${esc(lastRumor || CHATTER[(S.day + c.length) % CHATTER.length])}"</div>
       <div class="row" style="margin-top:10px">
         ${free ? '<button class="pri sp" data-act="rumor" data-free="1">공짜 소문 듣기</button>' : ''}
         <button class="sm" data-act="rumor">소문 사기 ${won(E.rumorCost(S))}</button>
         <button class="sm" data-act="price-rumor">모든 도시 시세 듣기 ${won(E.priceRumorCost(S))}</button></div>
       <div class="dim2 hint" style="margin-top:6px">소문은 앞으로 터질 시세 변동, 요괴 출현, 전쟁 소식을 먼저 알려 준다.</div></div>
-    ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}
-    <div class="sec">고용할 수 있는 용병 · ${S.units.length}/${E.rosterCap(S)}명</div>
-    ${offers || '<div class="empty">지금은 일자리를 찾는 용병이 없다. 열흘마다 새로 온다.</div>'}
-    <div class="dim2 hint" style="margin:4px 12px">떠돌이 장수는 아주 드물게(일행 최고 Lv40부터) 들르고 몸값이 비싸다. 이순신 같은 역사 인물은 일반 병종을 전설까지 키워야 만난다.</div>
-    ${XT.questSection()}`;
+    ${rivalsHere.length ? `<div class="dim2" style="margin:8px 12px">같은 주막: ${rivalsHere.map(R => `<b>${esc(R.name)}</b>`).join(', ')} — "${esc(rivalsHere[0].lines[S.day % rivalsHere[0].lines.length])}"</div>` : ''}`;
 }
 
 // ---------------- 관청 ----------------
@@ -703,7 +706,11 @@ function renderMap() {
   const huntCards = easeCard + nearL.map(huntCard).join('') + (farL.length ? `<details class="farhunt"><summary class="dim2">더 높은 사냥터 ${farL.length}곳 (적 레벨 ${Math.round(farL[0][1].lv)}~) ▸</summary>${farL.map(huntCard).join('')}</details>` : '');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
-  return `${XT.destCard()}<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
+  // 2026-12-15 사냥터 바로가기: 지도 위에 알맞은 사냥터 하나와 「다른 사냥터」 (목록은 지도 아래라 한참 내려야 했다)
+  const pick = [...nearL].reverse().find(([, H]) => H.lv <= myLv + 8) || nearL[0];
+  const quick = pick ? `<div class="card huntq"><div class="sp"><b>${esc(pick[1].name)}</b><small class="dim2">적 Lv${Math.round(shiftLv(pick[1].lv, S.hunts[pick[0]].stage * 2))} · 점 ${S.hunts[pick[0]].stage}/${HUNT_STAGES}</small></div>
+      <button class="pri sm" data-act="hunt" data-h="${pick[0]}">${pick[1].den ? '토벌' : '사냥'}</button><button class="sm" data-act="hunt-list" aria-label="다른 사냥터 보기">다른 곳${nearHunt.length > 1 ? ' ' + (nearHunt.length - 1) : ''} ↓</button></div>` : '';
+  return `${XT.destCard()}${quick}<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
       <image href="${B.img}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>
       <defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${MAP_LABELS.map(([t, x, y, sz, v, sea]) => `<text class="natl ${sea ? 'sea' : ''}" x="${x}" y="${y}" font-size="${sz}" text-anchor="middle">${v ? [...t].map((ch, i) => `<tspan x="${x}" dy="${i ? sz * 1.05 : 0}">${ch}</tspan>`).join('') : t}</text>`).join('')}
@@ -1373,6 +1380,7 @@ document.addEventListener('click', async ev => {
     }
     case 'unit': openUnit(+el.dataset.u); break;
     case 'foe': openFoe(el.dataset.e); break;
+    case 'hunt-list': { const d = [...document.querySelectorAll('.main details.fold')].find(x => /사냥터/.test(x.querySelector('summary')?.textContent || '')); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break; }
     case 'mapzoom': mapZoom = mapZoom > 1 ? 1 : 1.8; try { localStorage.setItem('cheonsang.mapzoom', mapZoom); } catch (e) { /* */ } render(); break;
     case 'payinfo': { const w = E.monthlyWage(S); toast(`${E.paydayIn(S)}일 뒤 용병 급료 ${jo(won(w), "이", "가")} 나간다.${S.player.gold < w ? ` ${won(w - S.player.gold)} 모자란다. 모자라면 용병들이 투덜댄다.` : ''}`); break; }
     case 'story-go': { const ch = ST.chapter(S), g = ch?.goals[+el.dataset.i]; if (!g) break; sfx.tap();

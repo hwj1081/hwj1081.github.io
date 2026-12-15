@@ -44,3 +44,15 @@ export function backPress() {
   if (sheetOpen()) { closeSheet(); return true; }
   return false;
 }
+
+// 2026-12-15 저절로 뜨는 창·연출은 차례로: 창·얻음 연출·큰 연출·전투가 끝난 뒤 하나씩 띄운다
+export const uiBusy = () => !!document.querySelector('#modal-wrap:not([hidden]), .gainfx, .lvrays, .rankseal, #battle:not([hidden])');
+const freeQ = []; let freeRun = false;
+function freePump() {
+  if (!freeQ.length) { freeRun = false; return; }
+  if (uiBusy()) { setTimeout(freePump, 300); return; }
+  const f = freeQ.shift(); try { f(); } catch (e) { console.error(e); }
+  setTimeout(freePump, 450);
+}
+export function whenFree(fn, wait = 350) { freeQ.push(fn); if (!freeRun) { freeRun = true; setTimeout(freePump, wait); } }
+export const modalFree = (html, buttons) => new Promise(res => whenFree(() => modal(html, buttons).then(res)));

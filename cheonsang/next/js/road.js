@@ -173,7 +173,7 @@ LAND.push(
       { label: () => '양식을 나눠 준다 (200냥)', ok: s => s.player.gold >= 200,
         run: s => { s.player.gold -= 200; merit(s, 10); return { text: '탈영병들은 고개를 숙이고 고향으로 돌아가겠다고 했다. 소문이 관아에 닿았다. (공적 +10)' }; } },
       { label: () => '물리친다',
-        run: s => ({ text: '"그럼 가진 걸 다 내놓아라!"', title: '탈영병', fight: regionFoes(s, 'thief', Math.min(4, s.party.length), 0),
+        run: s => ({ text: '"그럼 가진 걸 다 내놓아라!"', title: '탈영병', fight: regionFoes(s, 'thief', Math.min(4, s.party.length), 0, undefined, ['renegade']),
           after: (s, win) => win ? (s.player.mats.iron = (s.player.mats.iron || 0) + 2, '버리고 간 갑옷에서 쇠가죽 2장을 벗겨 냈다.') : '' }) },
     ],
   },
