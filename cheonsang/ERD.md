@@ -39,7 +39,7 @@ erDiagram
     int gold
     int top "최고 레벨"
     array party "tid, tier, lv, name"
-    object base "본거지 city, lv, 꾸미기"
+    object base "본거지 city, lv"
     int visited
     int ach
     string city

@@ -275,7 +275,7 @@ function render() {
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}${flagChip(c)}${tab === 'market' && sub === 'market' ? '' : `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>`}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}${flagChip(c)}${S.base?.city === c ? '<span class="bchip" data-act="base-go">家 내 본거지</span>' : ''}${tab === 'market' && sub === 'market' ? '' : `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>`}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -667,6 +667,7 @@ function renderMap() {
   // 바로 갈 수 있는 도시 이름 옆에 걸리는 날 수 (막힌 길은 ✕)
   const dayOf = to => { const r = E.routeInfo(S, to); return !r ? '' : r.blocked ? ' ✕' : ` ${r.days}일`; };
   const jps = new Map(E.jackpots(S).map(e => [e.city, e.jp]));   // 대박(大)·헐값(廉) 표시
+  const bases = ON.baseMarks(S);   // 본거지(家): 나와 동료
   const sgCity = ON.siegeCity();   // 이번 주 원정 요새(城)
   const qCities = new Set(QU.ensureQuests(S).active.map(q => QU.questTarget(q)));   // 맡은 의뢰 목적지(依)
   const cities = Object.entries(CITIES).map(([id, C]) => {
@@ -685,6 +686,7 @@ function renderMap() {
       ${qCities.has(id) ? `<text class="qmk" x="${C.x - 24}" y="${C.y + 6}" font-size="13">依</text>` : ''}
       ${S.player.dest === id ? `<circle class="destring" cx="${C.x}" cy="${C.y}" r="17" fill="none" stroke="#7fd6ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
       ${(() => { const f = ON.flagOf(id); return f ? `<text class="flagm ${f.mine ? 'mine' : ''}" x="${C.x - 8}" y="${C.y - 12}" font-size="12">⚑</text>` : ''; })()}
+      ${(() => { const b = bases[id]; if (!b) return ''; const t = b[0]; return `<rect class="basesq${t.mine ? ' mine' : ''}" x="${C.x - 17}" y="${C.y - 20}" width="34" height="31" rx="6" fill="none"/>`; })()}
       ${sgCity === id ? `<text class="sgm" x="${C.x + 12}" y="${C.y - 8}" font-size="13">城</text>` : ''}
       ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;
@@ -774,6 +776,7 @@ function cityChips(id) {
   for (const e of E.eventsSeen(S, id).filter(e => !e.jp)) { const gs = Object.keys(e.goods), up = e.goods[gs[0]] > 1;
     out.push([up ? '貴' : '賤', `${gs.map(g => GOODS[g]?.name || '').join('·')} ${up ? '귀해짐' : '흔해짐'}`, `${esc(e.text)} — ${e.end - S.day}일 남음${e.fade ? ` (끝나기 ${E.EVENT_FADE}일 전부터 천천히 원래 값으로)` : ''}${reachTxt(id, e)}`, '']); }
   if (ON.siegeCity() === id) out.push(['城', '원정 요새', '이번 주 원정 요새가 이 근처에 있다. 동료 › 함께에서 함께 칠 수 있다.', '']);
+  for (const b of ON.baseMarks(S)[id] || []) out.push(['家', b.mine ? '내 본거지' : `${b.name} 본거지`, b.mine ? '내 상단 본거지가 있는 도시다. 건물은 장터 › 상관에서 올린다.' : `동료 ${esc(b.name)} 상단의 본거지가 있는 도시다.`, '']);
   const qs = QU.ensureQuests(S).active.filter(q => QU.questTarget(q) === id);
   if (qs.length) out.push(['依', `의뢰 ${qs.length}`, qs.map(q => esc(q.title)).join('<br>'), '']);
   const wk = SEA.weatherOf(S.day, id);
@@ -1239,6 +1242,7 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'weather': openWeather(); break;
+    case 'base-go': goTab('house'); setTimeout(() => { const h = [...document.querySelectorAll('.main summary, .main .sec')].find(x => /상단 본거지/.test(x.textContent)); const d = h?.closest('details'); if (d) d.open = true; h?.scrollIntoView({ block: 'start' }); document.querySelector('.main')?.scrollBy(0, -60); }, 60); break;
     case 'flag-info': LV.flagSheet(S, el.dataset.c || S.player.city); sfx.tap(); break;
     case 'flag-go': closeSheet(); goTab('house'); setTimeout(() => document.querySelector('.flagrank')?.scrollIntoView({ block: 'center' }), 60); break;
     case 'sfest': {

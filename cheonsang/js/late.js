@@ -21,7 +21,7 @@ export function ensure(s) {
   s.tower ??= { best: 0, claimed: 0, cur: 0 };
   delete s.weekly;   // 주간 강적은 원정으로 합침
   s.mythic ??= {}; s.mythicWk ??= {};
-  s.base ??= null;
+  s.base ??= null; refundDeco(s);
   s.player.ship ??= 0;
   s.invest ??= {};
   s.warBonus ??= {};
@@ -240,29 +240,13 @@ export function upgradeBuilding(s, k) {
 }
 export const atBase = s => s.base && s.player.city === s.base.city;
 
-// 본거지 꾸미기: 힘에는 영향이 없는 장식. 동료 화면에 보인다 (돈 쓸 곳)
-export const DECO = {
-  cost: [null, 50000, 250000, 1000000],
-  list: {
-    lamp:   { name: '석등', icon: '燈' }, garden: { name: '정원', icon: '園' },
-    screen: { name: '병풍', icon: '屛' }, sign:   { name: '현판', icon: '扁' },
-    pole:   { name: '깃대', icon: '旗' }, pond:   { name: '연못', icon: '池' },
-    pavil:  { name: '정자', icon: '亭' }, bell:   { name: '풍경', icon: '鈴' },
-  },
-  lvName: ['', '소박한', '번듯한', '화려한'],
-};
-export const decoLv = (s, k) => s.base?.deco?.[k] || 0;
-export const decoScore = s => Object.values(s.base?.deco || {}).reduce((a, b) => a + b, 0);
-export function buyDeco(s, k) {
-  if (!s.base) return '먼저 본거지를 지어야 합니다';
-  if (!DECO.list[k]) return '없는 장식입니다';
-  if (s.player.city !== s.base.city) return '본거지 도시에서만 꾸밀 수 있습니다';
-  const lv = decoLv(s, k), cost = DECO.cost[lv + 1];
-  if (!cost) return '더 꾸밀 수 없습니다';
-  if (s.player.gold < cost) return '돈이 모자랍니다';
-  s.player.gold -= cost; (s.base.deco ||= {})[k] = lv + 1;
-  E.log(s, `본거지에 ${DECO.lvName[lv + 1]} ${DECO.list[k].name}을(를) 들였다.`);
-  return null;
+// 본거지 꾸미기는 2026-12-15에 걷어냄 (보이는 곳이 없어 진귀각 문장 꾸밈과 겹침). 들인 돈은 모두 돌려준다
+const DECO_REFUND = [0, 50000, 250000, 1000000];
+function refundDeco(s) {
+  const d = s.base?.deco; if (!d) return;
+  let v = 0; for (const lv of Object.values(d)) for (let i = 1; i <= lv; i++) v += DECO_REFUND[i] || 0;
+  delete s.base.deco;
+  if (v > 0) { s.player.gold += v; E.log(s, `본거지 꾸미기가 없어져 장식에 들인 ${won(v)}을 돌려받았다.`); }
 }
 
 // ======================= 무역선 =======================
@@ -647,7 +631,6 @@ export function estateValue(s) {
   if (s.base) {
     v += BASE.build;
     for (const lv of Object.values(s.base.b || {})) for (let i = 1; i <= lv; i++) v += BASE.cost[i] || 0;
-    for (const lv of Object.values(s.base.deco || {})) for (let i = 1; i <= lv; i++) v += DECO.cost[i] || 0;
   }
   return Math.round(v);
 }

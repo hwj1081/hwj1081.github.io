@@ -11,7 +11,7 @@ import { BOX, itemName } from './items.js';
 import { itemsHtml, upsHtml } from './battleview.js';
 import { gradeOf } from './grade.js';
 import * as SG from './siege.js';
-import { giveMythGear, DECO, estateValue, LUX, LUX_ITEMS, luxOpen, luxEnsure, luxSpend, luxTitle, aucLots, realWeek } from './late.js';
+import { giveMythGear, estateValue, LUX, LUX_ITEMS, luxOpen, luxEnsure, luxSpend, luxTitle, aucLots, realWeek } from './late.js';
 import * as ST from './story.js';
 import * as AD from './admin.js';
 
@@ -291,17 +291,20 @@ async function pushProfile(s) {
 
 // 동료에게 보이는 내 정보 (저장 전체가 아니라 요약만)
 // 동료 본거지 미리보기: 들인 장식을 단계별 색으로 늘어놓는다
-function baseView(b) {
-  const d = Object.entries(b?.deco || {}).filter(([k, v]) => v && DECO.list[k]);
-  if (!d.length) return '';
-  const sc = d.reduce((a, [, v]) => a + v, 0);
-  return `<div class="decos view">${d.map(([k, v]) => `<div class="deco on l${v}" title="${DECO.lvName[v]} ${DECO.list[k].name}"><span class="di">${DECO.list[k].icon}</span><b>${DECO.list[k].name}</b><span class="dim2">${DECO.lvName[v]}</span></div>`).join('')}</div><div class="dim2">꾸미기 점수 ${sc}</div>`;
+// 지도의 본거지 표시 (家): 나와 동료. 도시마다 [{uid, name, tier, mine}]
+export function baseMarks(S = ctx.getS()) {
+  const out = {};
+  const add = (c, x) => { if (CITIES[c]) (out[c] ??= []).push(x); };
+  if (user && guild) for (const m of members) if (m.uid !== user.uid && m.base?.city) add(m.base.city, { uid: m.uid, name: m.name });
+  if (S?.base?.city) add(S.base.city, { uid: 'me', name: S.player.name, mine: true });
+  for (const c in out) out[c].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0));
+  return out;
 }
 function profileOf(s) {
   const P = s.player;
   { const k = E.kstDay(); if (s.dsnap?.k !== k) s.dsnap = { k, w: Math.round(E.assets(s)), lv: Math.round(Math.max(...s.units.map(u => u.lv))) }; }   // 이상 기록 알림용: 오늘 첫 기록
   const party = E.partyUnits(s).map(u => ({ tid: u.tid, tier: E.artTier(u), lv: Math.round(u.lv), name: E.unitName(s, u) }));
-  const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0), deco: { ...(s.base.deco || {}) } } : null;
+  const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0) } : null;
   return {
     uid: user.uid, name: P.name, acct: user.displayName || '', crest: crestOf(s), nation: P.nation, gender: P.gender, job: P.job,
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
@@ -2368,7 +2371,7 @@ export function view(uid) {
     <div class="card" style="display:grid;gap:4px">
       <div>재산 <b>${won(m.worth)}</b> (현금 ${won(m.gold)})</div>
       <div>용병 ${m.units}명 · 최고 Lv${m.top} · 다녀간 도시 ${m.visited}곳 · 업적 ${m.ach}개</div>
-      <div>본거지 ${m.base ? `${esc(CITIES[m.base.city]?.name || '')} (시설 합계 Lv${m.base.lv})` : '없음'}</div>${baseView(m.base)}
+      <div>본거지 ${m.base ? `${esc(CITIES[m.base.city]?.name || '')} (시설 합계 Lv${m.base.lv})` : '없음'}</div>
     </div>
     <div class="sec">출전 파티</div><div class="cxrow">${party || '<span class="dim2">없음</span>'}</div>`;
   const lend = m.lend ? `<div class="sec">빌려주는 용병</div><div class="card">${esc(m.lend.name)} Lv${Math.round(m.lend.lv)}</div>` : '';
