@@ -257,7 +257,7 @@ export const SKILLS = {
   anito:      { name: '아니토 저주', kind: 'all', power: 0.9 },
   horsecharge:{ name: '기마 돌격',   kind: 'single', power: 2.7 },
   kampilan:   { name: '캄필란',     kind: 'single', power: 2.8 },
-  pike:       { name: '장창진',     kind: 'multi', n: 2, power: 1.3, guard: 0.15 },
+  pike:       { name: '장창진',     kind: 'multi', n: 2, power: 1.3, guard: 0.35 },   // 2026-12-15: 조선 앞줄이 막는 힘이 약해 0.15→0.35
   ambush:     { name: '매복 기습',   kind: 'multi', n: 3, power: 1.1 },
   boarding:   { name: '도선 돌격',   kind: 'single', power: 2.5 },
   // v0.36 새 병종 필살기 (기본·각성·전설)
@@ -346,7 +346,7 @@ export const SKILLS = {
   a_smoke:    { name: '그림자 습격', kind: 'multi', n: 5, power: 1.2 },
   a_horsecharge:{ name: '붉은 기마대', kind: 'single', power: 3.6 },
   a_kampilan: { name: '쌍날 캄필란', kind: 'multi', n: 2, power: 2.2 },
-  a_pike:     { name: '수성 장창진', kind: 'all', power: 1.2, guard: 0.25 },
+  a_pike:     { name: '수성 장창진', kind: 'all', power: 1.2, guard: 0.45 },
   a_ambush:   { name: '홍의 기습',   kind: 'multi', n: 4, power: 1.35 },
   a_boarding: { name: '판옥 돌격',   kind: 'single', power: 3.4 },
   a_scheme:   { name: '군기 방략',   kind: 'all', power: 1.15, rally: 0.15 },
@@ -687,6 +687,7 @@ export const TRADE_SCALE = {
   hunt: [[1, 1], [20, 1], [60, 0.5], [200, 0.45]],    // 사냥(전투) 돈 보상 배율: 교역이 주 수입이 되도록 Lv20 이후 줄인다 (경험치·재료는 그대로)
   tower: [[1, 1], [40, 0.5]],     // 시련의 탑 전투 돈 (사냥 배율에 더 곱함) — 2026-12-15 장비 밸런스: 탑 돈이 후반 수입 대부분이라 줄임
   bounty: [[1, 1], [40, 1], [120, 0.6]],    // 들판 우두머리·산채 두령 현상금 배율
+  heal: [[1, 1], [100, 1], [160, 0.5], [200, 0.4]],   // 치료비 배율 (2026-12-15: Lv160 이후 치료비가 지출의 절반을 넘어 낮춤)
   towerGift: 4000,     // 탑 10층마다 첫 돌파 돈 (×층/10)
 };
 export const tradeScale = (k, lv) => knot(TRADE_SCALE[k], lv, 0, 1);

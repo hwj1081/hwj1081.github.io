@@ -998,7 +998,7 @@ export const foeName = id => UNITS[id]?.name || ENEMIES[id]?.name || id;
 export function healCost(s, instant) {
   const missing = partyUnits(s).concat(s.units).filter((u, i, a) => a.indexOf(u) === i)
     .reduce((t, u) => t + (unitStats(s, u).hp - u.hp), 0);
-  return missing <= 0 ? 0 : Math.max(10, Math.round(missing * (instant ? 0.6 : 0.15) * (1 - exB(s, 'heal') / 100)));
+  return missing <= 0 ? 0 : Math.max(10, Math.round(missing * (instant ? 0.6 : 0.15) * tradeScale('heal', tradeLv(s)) * (1 - exB(s, 'heal') / 100)));
 }
 export function heal(s, instant) {
   let cost = healCost(s, instant);
