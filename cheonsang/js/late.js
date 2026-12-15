@@ -83,6 +83,62 @@ function towerAfter(s, win, out) {
 }
 export function towerEnd(s) { s.tower.cur = 0; E.tick(s); }
 
+// ======================= 이번 주 탑 (2026-12-15) =======================
+// 200층을 다 오른 뒤의 기록 경쟁. 실제 한 주(월요일 시작)마다 새로 1층부터, 그 주의 「꼬리표」가 붙는다.
+// n층 세기 = 시련의 탑 (160 + n×걸음)층쯤: 40층이 탑 꼭대기와 같고 그 위로는 층마다 2%씩 더 세다. 끝이 없다.
+// 봇(Lv200 막 찍은 일행): 꼬리표에 따라 29~69층 — 일행마다 차이가 나서 겨룰 만하다
+export const WTOWER = { needBest: 200, base: 160, rest: 5, maxFoes: 6 };
+export const WT_TWISTS = [
+  { k: 'tough', name: '굳센 적', text: '적의 힘 +10%', mult: 1.1 },
+  { k: 'swarm', name: '떼거리', text: '층마다 적이 하나 더', extra: 1 },
+  { k: 'norest', name: '쉼터 없음', text: '쉼터가 10층마다', rest: 10 },
+  { k: 'yokai', name: '요괴 행렬', text: '5층마다 요괴 우두머리', bossEvery: 5 },
+  { k: 'steep', name: '가파른 계단', text: '층마다 1.5배 빨리 세진다', step: 1.5 },
+];
+export const wtOpen = s => (s.tower?.best || 0) >= WTOWER.needBest;
+export const wtTwist = (w = realWeek()) => WT_TWISTS[((w % WT_TWISTS.length) + WT_TWISTS.length) % WT_TWISTS.length];
+export function wtState(s) {
+  const k = realWeek();
+  if (s.wt?.k !== k) s.wt = { k, best: 0, cur: 0, claimed: 0, tries: 0 };
+  return s.wt;
+}
+export const wtRest = (tw = wtTwist()) => tw.rest || WTOWER.rest;
+export function wtFoes(n, tw = wtTwist()) {
+  const R = seeded(n * 7919 + realWeek()), v = WTOWER.base + n * (tw.step || 1), lv = Math.min(MAX_LEVEL, Math.round(v));
+  const mult = (v > 190 ? 1 + (v - 190) * 0.02 : 1) * (tw.mult || 1) * hardAt('tower', lv);
+  if (n % (tw.bossEvery || 10) === 0) {
+    const bs = yokaiBosses(), boss = bs[Math.floor(R() * bs.length)];
+    return [{ eid: boss, boss: true, lv, mult }, ...Array.from({ length: 2 + (tw.extra || 0) }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }))];
+  }
+  const cnt = Math.min(WTOWER.maxFoes, 5 + (tw.extra || 0));
+  return Array.from({ length: cnt }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv, mult }));
+}
+// 이번 주 처음 10층마다: 돈·영석·천외운철, 40층부터 용린
+export function wtReward(n) {
+  const k = n / 10;
+  return { gold: TRADE_SCALE.towerGift * (5 + 3 * k), spirit: 4 + 2 * k, star: k, dragon: k >= 4 ? 1 : 0 };
+}
+export function wtStart(s) {
+  ensure(s);
+  if (!wtOpen(s)) return `시련의 탑 ${WTOWER.needBest}층을 다 올라야 열린다`;
+  const W = wtState(s); W.cur = 0; W.tries++;
+  for (const u of E.partyUnits(s)) u.hp = E.unitStats(s, u).hp;
+  return null;
+}
+function wtAfter(s, win, out) {
+  const W = wtState(s), n = W.cur + 1, tw = wtTwist();
+  if (!win) { (out.notes ??= []).push(`이번 주 탑 ${n}층에서 물러났다. 이번 주 최고 ${W.best}층. 다시 오르면 1층부터.`); W.cur = 0; return; }
+  W.cur = n; W.best = Math.max(W.best, n);
+  if (n % wtRest(tw) === 0) { for (const u of E.partyUnits(s)) u.hp = E.unitStats(s, u).hp; (out.notes ??= []).push(`${n}층 쉼터에서 일행이 기운을 되찾았다.`); }
+  if (n % 10 === 0 && n > W.claimed) {
+    const R = wtReward(n); W.claimed = n;
+    s.player.gold += R.gold; addMat(s, 'spirit', R.spirit); if (R.star) addMat(s, 'star', R.star); if (R.dragon) addMat(s, 'dragon', R.dragon);
+    (out.notes ??= []).push(`이번 주 탑 ${n}층 보상: ${won(R.gold)}, 영석 ${R.spirit}, 천외운철 ${R.star}${R.dragon ? ', 용린 1' : ''}`);
+    E.openBox(s, 3, out, { src: `이번 주 탑 ${n}층 상자` });
+  }
+}
+export function wtEnd(s) { wtState(s).cur = 0; E.tick(s); }
+
 
 // 주간 강적은 새 시대에 「이번 주 원정」(online.js·siege.js)으로 합쳤다
 
@@ -147,15 +203,17 @@ function checkLegendSet(s) {
 
 // ======================= 본거지 =======================
 export const BASE = {
-  build: 30000, move: 20000, cost: [null, 10000, 30000, 80000],
+  build: 30000, move: 20000, cost: [null, 10000, 30000, 80000, 250000, 600000],   // 2026-12-15 후반 사업: 4·5단계
   b: {
     train: { name: '훈련장', desc: lv => `훈련소 자리 ${trainSlots({ base: { b: { train: lv } } })}칸 · 맡기는 값 −${lv * 10}%` },
     inn:   { name: '객사',   desc: lv => `거느릴 수 있는 용병 +${lv * 2}, 본거지에서는 여관이 공짜` },
-    hall:  { name: '상회',   desc: lv => `매달 ${won([0, 1500, 4000, 9000][lv])} 수입, 본거지 세금 −${lv}%p` },
-    store: { name: '짐꾼 숙소', desc: lv => `수레 +${[0, 20, 40, 70][lv]}칸` },
+    hall:  { name: '상회',   desc: lv => `매달 ${won(HALL_INC[lv])} 수입, 본거지 세금 −${lv}%p` },
+    store: { name: '짐꾼 숙소', desc: lv => `수레 +${STORE_ADD[lv]}칸` },
     dock:  { name: '조선소', desc: lv => `무역선 ${lv}등급까지 띄울 수 있음 (바닷가 도시만)` },
   },
 };
+export const HALL_INC = [0, 1500, 4000, 9000, 25000, 60000], STORE_ADD = [0, 20, 40, 70, 110, 160];
+export const BASE_MAX = BASE.cost.length - 1;
 export const coastal = c => ROUTES.some(r => r[3] && (r[0] === c || r[1] === c));
 export const bLv = (s, k) => s.base?.b[k] || 0;
 export function buildBase(s) {
@@ -213,8 +271,10 @@ export const SHIPS = [null,
   { name: '정크 상선', cost: 25000,  hold: 80,  speed: 0.8,  storm: 0.6 },
   { name: '대형 정크', cost: 70000,  hold: 180, speed: 0.65, storm: 0.35 },
   { name: '보물선',   cost: 180000, hold: 350, speed: 0.5,  storm: 0.15 },
+  { name: '대선단',   cost: 450000, hold: 550, speed: 0.45, storm: 0.08 },   // 2026-12-15 후반: 조선소 4·5단계
+  { name: '천상 선단', cost: 1000000, hold: 800, speed: 0.4, storm: 0.03 },
 ];
-export const landCap = s => Math.round((CART[s.player.cartLv] + [0, 20, 40, 70][bLv(s, 'store')]) * (1 + E.perkVal(s, 'porter') / 100));
+export const landCap = s => Math.round((CART[s.player.cartLv] + STORE_ADD[bLv(s, 'store')]) * (1 + E.perkVal(s, 'porter') / 100));
 export const shipHold = s => SHIPS[s.player.ship || 0]?.hold || 0;
 const onSea = s => s.player.travel ? s.player.travel.sea : coastal(s.player.city);
 export function buyShip(s) {
@@ -405,7 +465,7 @@ E.DAILY.push(s => {
   for (const [c, v] of Object.entries(s.invest)) for (const g in GOODS) if (PRICE_MULT[c][g] < 0.9) s.cities[c].stock[g] += v / INVEST.step * 0.3;
   // 매달: 상회 수입, 투자 배당
   if (s.day % 30 === 0) {
-    const hall = [0, 1500, 4000, 9000][bLv(s, 'hall')];
+    const hall = HALL_INC[bLv(s, 'hall')];
     const div = Object.keys(s.invest).reduce((t, c) => t + dividend(s, c), 0);
     if (hall + div > 0) { s.player.gold += hall + div; E.log(s, `본거지 상회와 투자 배당으로 ${won(hall + div)}이 들어왔다.`); }
   }
@@ -433,6 +493,7 @@ E.DAILY.push(s => {
 E.BATTLE_HOOKS.push((s, ctx, win, out) => {
   ensure(s);
   if (ctx.kind === 'tower') towerAfter(s, win, out);
+  if (ctx.kind === 'wtower') wtAfter(s, win, out);
   if (ctx.kind === 'mythic' && win) mythicAfter(s, ctx.mythic, out);
   if ((ctx.kind === 'war' || ctx.kind === 'siege' || ctx.kind === 'big') && win && ctx.war?.merc) {
     s.player.gold += MERC.perWin; out.gold += MERC.perWin;
@@ -442,7 +503,7 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
 });
 
 // ======================= 엔진 계산에 끼워 넣기 =======================
-E.HOOK.cart = s => { ensure(s); return [0, 20, 40, 70][bLv(s, 'store')] + (onSea(s) ? shipHold(s) : 0); };
+E.HOOK.cart = s => { ensure(s); return STORE_ADD[bLv(s, 'store')] + (onSea(s) ? shipHold(s) : 0); };
 // 혼자 할 때(동료 정보 없음)는 투자만 하면 깃발. 동료가 있으면 online.js가 1위를 가린다
 E.HOOK.flag = (s, c) => (s.invest?.[c] || 0) > 0;
 E.HOOK.tax = (s, c) => (s.warBonus?.[c] >= s.day ? 1 : 0) + investTax(s, c) + (s.base?.city === c ? bLv(s, 'hall') / 100 : 0);

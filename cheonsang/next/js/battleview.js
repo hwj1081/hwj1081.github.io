@@ -112,7 +112,7 @@ async function resultModal(html, next, why) {
 export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests, next, nextWhy }) {
   CRESTS = crests || {};
   const k = ctx?.kind;
-  music(k === 'tower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
+  music(k === 'tower' || k === 'wtower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
     : (k === 'weekly' || ctx?.boss || enemies.some(e => ENEMIES[e.eid]?.boss || UNITS[e.tid || e.eid]?.rarity === 4)) ? 'battle_boss' : 'battle');
   return new Promise(resolve => {
     const b = mirror ? mirror.b : build ? build() : createBattle(s, partyUnits(s), enemies);

@@ -98,6 +98,7 @@ function challengeSection(s) {
       <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
       <div class="floor">${T.best}</div></div>
       <button class="pri" style="width:100%;margin-top:8px" data-act="tower" ${open ? '' : 'disabled'}>${open ? '탑 오르기' : `🔒 주인공 Lv${L.TOWER.unlock}부터`}</button></div>`;
+  html += wtCard(s);
   const beaten = L.bossesBeaten(s);
   html += `<div class="card"><h4>대요괴</h4>
     <div class="dim2">${L.mythicOpen(s) ? '사방에 대요괴가 나타났다. 그 도시에 가면 이 지도 탭 위쪽에 도전 카드가 뜬다. 대요괴마다 한 주(월요일 시작)에 한 번 보상을 준다.' : `요괴 깊은 골의 보스를 ${L.MYTHIC_NEED}곳에서 쓰러뜨리면 나타난다 (지금 ${beaten}곳).`}</div>
@@ -113,7 +114,7 @@ function baseSection(s, here) {
   const at = L.atBase(s);
   const rows = Object.entries(L.BASE.b).map(([k, b]) => {
     const lv = L.bLv(s, k), cost = L.BASE.cost[lv + 1], noDock = k === 'dock' && !L.coastal(B.city);
-    return `<div class="bld"><div><b>${b.name}</b> <span class="dim2">${lv}/3단계</span><div class="stat">${lv ? esc(b.desc(lv)) : '아직 없음'}</div>${cost ? `<div class="dim2">다음: ${esc(b.desc(lv + 1))}</div>` : ''}</div>
+    return `<div class="bld"><div><b>${b.name}</b> <span class="dim2">${lv}/${L.BASE_MAX}단계</span><div class="stat">${lv ? esc(b.desc(lv)) : '아직 없음'}</div>${cost ? `<div class="dim2">다음: ${esc(b.desc(lv + 1))}</div>` : ''}</div>
       ${cost ? `<button class="sm ${at && !noDock ? 'pri' : ''}" data-act="bld" data-k="${k}" ${at && !noDock ? '' : 'disabled'}>${noDock ? '바닷가 아님' : won(cost)}</button>` : '<span class="gold">완성</span>'}</div>`;
   }).join('');
   const deco = Object.entries(L.DECO.list).map(([k, d]) => {
@@ -177,7 +178,7 @@ function trainSection(s) {
   const camp = `<div class="card" style="margin-top:10px"><div class="row"><b class="sp">훈련소</b><span class="dim2">자리 ${A.length}/${L.trainSlots(s)}</span></div>
     ${A.length ? A.map(u => `<div class="row" style="margin-top:6px"><span class="sp">${esc(E.unitName(s, u))} <span class="dim2">Lv${u.lv} · ${L.awayDone(u) ? '<b class="gold">다 되었다</b>' : `${awayLeft(u)} 남음`}</span></span>
       <button class="sm ${L.awayDone(u) ? 'pri' : ''}" data-act="train-back" data-u="${u.uid}">데려오기</button></div>`).join('')
-      : `<div class="dim2 hint">대기 용병을 맡기면 ${L.TRAIN_AWAY.hours}시간 뒤 반나절 사냥만큼 경험치를 얻는다. 용병 창에서 맡긴다. 본거지 훈련장 2·3단계에서 자리가 늘어난다.</div>`}</div>`;
+      : `<div class="dim2 hint">대기 용병을 맡기면 ${L.TRAIN_AWAY.hours}시간 뒤 반나절 사냥만큼 경험치를 얻는다. 용병 창에서 맡긴다. 본거지 훈련장 단계마다 자리가 늘어난다.</div>`}</div>`;
   const cap = L.trainCap(s), lag = s.units.filter(u => u.lv < cap);
   if (!lag.length) return camp;
   const sum = lag.reduce((t, u) => t + L.trainCost(s, u), 0), tl = L.bLv(s, 'train');
@@ -226,6 +227,39 @@ export function officeExtra(owner) {
 
 // ---------------- 조작 ----------------
 const fight = (opts) => H.runBattle(S(), opts);
+// 2026-12-15 이번 주 탑: 200층 뒤 기록 경쟁
+function wtCard(s) {
+  if (!L.wtOpen(s)) return (s.tower?.best || 0) >= 150 ? `<div class="card"><h4>이번 주 탑 <span class="dim2">🔒</span></h4><div class="dim2">시련의 탑 ${L.WTOWER.needBest}층을 다 오르면 열린다. 한 주마다 새 꼬리표가 붙는 탑을 1층부터 올라 동료와 높이를 겨룬다.</div></div>` : '';
+  const W = L.wtState(s), tw = L.wtTwist(), next = Math.floor(W.claimed / 10) * 10 + 10, R = L.wtReward(next);
+  const rk = ON.wtRank(s, W.k), mine = rk.findIndex(x => x.me);
+  const rows = rk.slice(0, 5).map((x, i) => `<span>${i + 1}. ${x.me ? '<b>나</b>' : esc(x.name)}</span><span class="num">${x.f}층</span>`).join('');
+  return `<div class="card"><div class="row"><div class="sp"><h4>이번 주 탑 · <span class="gold">${esc(tw.name)}</span></h4>
+      <div class="stat">${esc(tw.text)}${tw.rest ? '' : ` · 쉼터 ${L.wtRest(tw)}층마다`} · 끝이 없다</div>
+      <div class="dim2">월요일마다 새로 1층부터. 40층쯤이 시련의 탑 꼭대기만큼 세고, 그 위로 층마다 더 세진다. 한 번 오르는 데 하루. 이번 주 처음 ${next}층: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}${R.dragon ? ' · 용린 1' : ''} · 금 상자</div></div>
+      <div class="floor">${W.best}</div></div>
+    ${rk.length > 1 ? `<div class="mem" style="margin-top:6px">${rows}</div>${mine >= 5 ? `<div class="dim2">나는 ${mine + 1}위 · ${W.best}층</div>` : ''}` : ''}
+    <button class="pri" style="width:100%;margin-top:8px" data-act="wtower">${W.tries ? '다시 오르기 (1층부터)' : '이번 주 탑 오르기'}</button></div>`;
+}
+async function climbW() {
+  const s = S();
+  if (fail(L.wtStart(s))) return;
+  sfx.gong();
+  const tw = L.wtTwist();
+  for (;;) {
+    const W = L.wtState(s), n = W.cur + 1, foes = L.wtFoes(n, tw);
+    const hp = E.partyUnits(s).reduce((t, u) => t + u.hp, 0), max = E.partyUnits(s).reduce((t, u) => t + E.unitStats(s, u).hp, 0), rest = L.wtRest(tw);
+    const go = await modal(`<h3>이번 주 탑 ${n}층 <small class="dim2">${esc(tw.name)}</small></h3><p>${foes.map(f => esc(E.foeName(f.eid))).join(' · ')}</p>
+      <p class="dim2">일행 체력 ${Math.round(100 * hp / max)}% · ${n % rest === 0 ? '이 층을 넘으면 쉼터' : `${rest - (n % rest)}층 위에 쉼터`} · 이번 주 최고 ${W.best}층</p>`,
+      [{ label: n === 1 ? '오른다' : '계속 오른다', cls: 'pri', value: true }, { label: '내려간다', value: false }]);
+    if (!go) break;
+    const out = await fight({ title: `이번 주 탑 ${n}층`, enemies: foes, ctx: { kind: 'wtower', floor: n } });
+    H.commit();
+    if (!out.won) break;
+  }
+  const best = L.wtState(s).best;
+  L.wtEnd(s); H.commit(); H.render();
+  toast(`이번 주 탑에서 내려왔다. 이번 주 최고 ${best}층.`);
+}
 async function climb() {
   const s = S();
   if (fail(L.towerStart(s))) return;
@@ -262,6 +296,7 @@ export async function handle(a, el) {
     case 'todo': openSheet(`<h3>할 일</h3>${todoList(L.todos(s))}`); return true;
     case 'todo-go': closeSheet(); H.setTab(el.dataset.t); return true;
     case 'tower': await climb(); return true;
+    case 'wtower': await climbW(); return true;
     case 'delve': await delve(); return true;
     case 'mythic': {
       const k = el.dataset.k, M = L.MYTHIC[k];

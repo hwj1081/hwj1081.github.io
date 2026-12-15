@@ -1132,10 +1132,10 @@ export const LEGEND_CHARM_DROP = 0.35;
 export const SHOP = {
   price: { hanyang: 7000, busanpo: 5000, beijing: 8000, hangzhou: 7000, nagasaki: 6000, kyoto: 7000, geonju: 4000, naha: 4500, luzon: 5000,
     pyongyang: 5000, uiju: 4000, nanjing: 7500, guangzhou: 7000, macau: 6500, osaka: 7000, edo: 6000, hoian: 5000, ayutthaya: 5500, banten: 5000 },
-  upgrade: [null, 6000, 15000],      // 2단계, 3단계로 올리는 값
-  rent: [0, 250, 600, 1200],         // 매달 기본 수입
-  store: [0, 100, 200, 400],         // 창고 칸
-  consign: [0, 4, 8, 14],            // 하루 위탁 판매 수량
+  upgrade: [null, 6000, 15000, 50000, 120000],      // 2~5단계로 올리는 값 (4·5단계: 2026-12-15 후반 사업)
+  rent: [0, 250, 600, 1200, 4000, 9000],         // 매달 기본 수입
+  store: [0, 100, 200, 400, 700, 1000],         // 창고 칸
+  consign: [0, 4, 8, 14, 24, 36],            // 하루 위탁 판매 수량
 };
 export const MONOPOLY = { rank: 3, cost: 12000, discount: 0.9 };
 

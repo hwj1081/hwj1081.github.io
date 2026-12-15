@@ -307,7 +307,7 @@ function profileOf(s) {
     rank: E.rankName(s, P.nation), worth: Math.round(E.assets(s)), gold: Math.round(P.gold), day: s.day,
     top: Math.max(...s.units.map(u => u.lv)), units: s.units.length, party, base,
     visited: Object.keys(P.visited || {}).length, ach: Object.keys(P.ach || {}).length,
-    city: P.city, at: Date.now(), grade: gradeOf(s).name, lux: luxTitle(s), val: estateValue(s), tw: s.tower?.best || 0, wv: s.wk ? { k: s.wk.k, g: estateValue(s) - (s.wk.v ?? s.wk.a ?? 0) } : null,
+    city: P.city, at: Date.now(), grade: gradeOf(s).name, lux: luxTitle(s), val: estateValue(s), tw: s.tower?.best || 0, wt: s.wt && s.wt.best ? { k: s.wt.k, f: s.wt.best } : null, wv: s.wk ? { k: s.wk.k, g: estateValue(s) - (s.wk.v ?? s.wk.a ?? 0) } : null,
     ...battleInfo(s),
     mk: mkOut(), inv: s.invest || {}, invAt: s.investAt || {}, trail: (s.trail || []).filter(x => Date.now() - x.t < 2 * DAY), wk: s.wk ? { k: s.wk.k, gain: Math.round(E.assets(s)) - s.wk.a } : null, wkPrev: s.wkPrev || null, since: (s.online ??= {}).since ??= Date.now(),
     ds: s.dsnap, inq: s.online.inq || null,
@@ -1783,6 +1783,12 @@ E.HOOK.peerCities = () => {
   for (const m of members) if (m.uid !== user.uid) for (const [k, x] of Object.entries(m.mk?.f || {})) if (x && now - (x.t || 0) < 2 * DAY) out.add(k.split('|')[0]);
   return [...out];
 };
+// 2026-12-15 이번 주 탑 순위: 같은 주(week) 기록만. 나는 지금 기록으로
+export function wtRank(s, week) {
+  const me = { name: s.player.name, f: s.wt?.k === week ? s.wt.best : 0, me: true };
+  const list = (user && guild ? members.filter(m => m.uid !== user.uid && m.wt?.k === week && m.wt.f > 0).map(m => ({ name: m.name, f: m.wt.f })) : []);
+  return [...list, me].sort((a, b) => b.f - a.f);
+}
 // 시세가 움직인 까닭: 가장 크게 움직인 동료 (+: 팔아서 쌓임 → 값 내림, −: 사 가서 값 올림)
 export function flowWho(c, g) {
   if (!user || !guild) return null;

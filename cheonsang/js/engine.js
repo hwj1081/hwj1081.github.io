@@ -1421,7 +1421,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     out.bonus = bon.map(b => b.name);
     if (bon.some(b => b.k === 'rest')) s.player.rest.pool--;
   }
-  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s)) * (ctx.kind === 'tower' ? tradeScale('tower', tradeLv(s)) : 1) * (seasonal ? 1.25 : 1) * evMul('gold'));
+  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s)) * (ctx.kind === 'tower' || ctx.kind === 'wtower' ? tradeScale('tower', tradeLv(s)) : 1) * (seasonal ? 1.25 : 1) * evMul('gold'));
   if (seasonal && won) (out.notes ??= []).push(`제철 사냥감을 잡았다! 돈 +25%`);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
