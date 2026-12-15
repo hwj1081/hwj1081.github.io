@@ -3,7 +3,7 @@ import { EQUIP, MATS, UNITS, WEAPON_NAME, CHARMS, CHARM_STATS, CHARM_CRAFT, CHAR
 import { unitById, unitStats, unlock, charmStats, toBag, partyUnits, isHero, HOOK } from './engine.js';
 import { weaponName, roleGearBonus, ROLE_STAT, STAT_FMT, rollAffixes, affixText, SETS, itemSet, defaultSet, setBonus } from './gear.js';
 import { roleOf } from './data.js';
-import { SLOTS, GRADES, UNIQUE, MYTH_FX, gradeOf, pwOf, makeItem, canWear, salvageOf, sellOf, enhMat, rollAx, wkOf, natOf, effText, itemName as baseItemName } from './items.js';
+import { SLOTS, GRADES, UNIQUE, MYTH_FX, gradeOf, pwOf, lvF, makeItem, canWear, salvageOf, sellOf, enhMat, rollAx, wkOf, natOf, effText, itemName as baseItemName } from './items.js';
 
 export function buyMat(s, m, n) {
   const M = MATS[m];
@@ -104,6 +104,31 @@ export function enhance(s, uid, slot) {
   s.player.gold -= info.cost; s.player.mats[info.mat]--;
   keepHp(s, u, () => { u.eq[slot].plus++; });
   if (slot !== 'r' && u.eq[slot].plus >= EQUIP.maxPlus) unlock(s, 'plus10');
+  return null;
+}
+
+// ---------- 재련 (2026-12-15): 강화·옵션·이름은 그대로 두고 장비 레벨만 용병 레벨로 올린다 ----------
+// 새로 만들면 강화가 0부터라 오래된 +10 장비를 끝까지 쓰던 것. 후반 돈·영혼석을 쓸 곳이기도 하다.
+// 값: 같은 등급을 지금 레벨로 만드는 값의 (0.5 + 강화 단계×0.05)배, 재료는 만들기와 같음 (신화 장비는 전설의 2배)
+export const REFORGE_GAP = 5;
+export function reforgeInfo(u, slot) {
+  const it = u.eq?.[slot];
+  if (slot === 'r' || !it || (it.ilv || 1) > u.lv - REFORGE_GAP) return null;
+  const g = Math.max(1, Math.min(4, gradeOf(it))), c = craftCost(g, slot), k2 = gradeOf(it) >= 5 ? 2 : 1;
+  const mats = Object.fromEntries(Object.entries(c.mats).map(([m, n]) => [m, n * k2]));
+  return { cost: Math.round(c.cost * k2 * ilvK(u.lv) * (0.5 + 0.05 * (it.plus || 0)) / 10) * 10, mats, from: it.ilv || 1, to: Math.round(u.lv) };
+}
+export function reforge(s, uid, slot) {
+  const u = unitById(s, uid), info = u && reforgeInfo(u, slot);
+  if (!info) return '재련할 수 없습니다';
+  if (s.player.gold < info.cost) return '돈이 모자랍니다';
+  if (!hasMats(s, info.mats)) return '재료가 모자랍니다';
+  s.player.gold -= info.cost; spend(s, info.mats);
+  keepHp(s, u, () => {
+    const it = u.eq[slot], r = lvF(info.to) / lvF(info.from);
+    it.ilv = info.to; it.pw = Math.round(pwOf(it) * r * 100) / 100;
+    if (it.ax) it.ax = it.ax.map(([k, v]) => [k, Math.round(v * r * 1000) / 1000]);
+  });
   return null;
 }
 

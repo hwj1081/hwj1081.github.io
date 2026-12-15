@@ -11,7 +11,7 @@ import { portrait, unitArtKey } from './art.js';
 import { sfx, jackpot, bigText, coinShower } from './fx.js';
 import { play as music } from './music.js';
 import { esc, won, toast, openSheet, closeSheet, modal } from './kit.js';
-import { GRADES, UNIQUE, SLOTS, LV_GAP, gradeOf } from './items.js';
+import { GRADES, UNIQUE, SLOTS, LV_GAP, gradeOf, pwOf, lvF } from './items.js';
 import { itemIcon, gradeName } from './itemart.js';
 const ro = w => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00, f = c >= 0 ? c % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
 const jo = (w, a, b) => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
@@ -172,7 +172,8 @@ export function openEquip(uid) {
       setPick += `<div class="setinfo"><b>${S2.icon} ${S2.name}</b> <span class="${after >= 3 ? 'gold' : ''}">3개: ${S2.desc}</span><br><span class="dim2">이걸로 만들면 ${S2.name} ${after}개${after >= 3 ? ' — 효과가 켜진다' : ` — ${3 - after}개 더`}</span></div>`;
     }
     const enhBtn = `<button class="pri" data-act="enh" data-u="${uid}" data-k="${k}" ${en ? '' : 'disabled'}>${en ? `+${en.next} 강화<small>${won(en.cost)} · ${MATS[en.mat].name} 1</small>` : (it ? '최대 강화' : '장비 없음')}</button>`;
-    const pv = (cr ? `<div class="pv">만들면 ${previewText(s, u, k, { ...M.craftItem(u, k, cg, cs), ax: [] })} <span class="dim2">(부가 옵션 빼고. 옵션은 만들 때 붙는다)</span></div>` : '')
+    const rf = M.reforgeInfo(u, k), rfBtn = rf ? `<button data-act="reforge" data-u="${uid}" data-k="${k}" ${s.player.gold >= rf.cost && Object.entries(rf.mats).every(([m, n]) => (s.player.mats[m] || 0) >= n) ? '' : 'disabled'} style="width:100%;margin-top:6px">재련 Lv${rf.from} → Lv${rf.to} (강화 +${it.plus || 0}·옵션 그대로)<small style="display:block">${won(rf.cost)} · ${matTxt(rf.mats)}</small></button>` : '';
+    const pv = (rf ? `<div class="pv">재련하면 ${previewText(s, u, k, { ...it, ilv: rf.to, pw: Math.round(pwOf(it) * lvF(rf.to) / lvF(rf.from) * 100) / 100 })}</div>` : '') + (cr ? `<div class="pv">만들면 ${previewText(s, u, k, { ...M.craftItem(u, k, cg, cs), ax: [] })} <span class="dim2">(부가 옵션 빼고. 옵션은 만들 때 붙는다)</span></div>` : '')
       + (en ? `<div class="pv">강화하면 ${previewText(s, u, k, { ...it, plus: en.next })}</div>` : '');
     const ax = M.affixLine(u, k), sw = swaps(k);
     return `<div class="card" style="margin:8px 0">
@@ -181,7 +182,7 @@ export function openEquip(uid) {
       ${ax ? `<div class="stat axl">옵션: ${ax}</div>` : ''}
       ${it?.uq ? `<div class="dim2">${esc(UNIQUE[it.uq].tale)}</div>` : ''}
       ${k === 'r' ? charmMaker(s, u) : setPick}
-      <div class="${k === 'r' ? '' : 'two'}">${craftBtn}${enhBtn}</div>${pv}
+      <div class="${k === 'r' ? '' : 'two'}">${craftBtn}${enhBtn}</div>${rfBtn}${pv}
       ${sw ? `<div class="dim2" style="margin-top:8px">가방에서 바꾸기 (좋은 순)</div>${sw}` : ''}</div>`;
   };
   const st = E.unitStats(s, u);
@@ -194,7 +195,7 @@ export function openEquip(uid) {
     <div class="sec" style="margin:12px 0 0">투구</div>${slot('h')}
     <div class="sec" style="margin:12px 0 0">갑옷</div>${slot('a')}
     <div class="sec" style="margin:12px 0 0">장신구</div>${slot('r')}
-    <div class="dim2">만들면 이 용병 레벨(Lv${u.lv})에 맞춘 장비가 나오고, 지금 것은 가방으로 간다. 싸움·상자에서 얻는 장비는 운에 따라 더 세거나 이름 있는 명품일 수도 있다. +${EQUIP.maxPlus}까지 강화(장신구 +${CHARM_MAX}), 실패하지 않는다.</div>`);
+    <div class="dim2">만들면 이 용병 레벨(Lv${u.lv})에 맞춘 장비가 나오고, 지금 것은 가방으로 간다. 싸움·상자에서 얻는 장비는 운에 따라 더 세거나 이름 있는 명품일 수도 있다. +${EQUIP.maxPlus}까지 강화(장신구 +${CHARM_MAX}), 실패하지 않는다. 장비 레벨이 용병보다 ${M.REFORGE_GAP} 넘게 낮으면 재련으로 강화·옵션을 지닌 채 레벨만 올릴 수 있다.</div>`);
 }
 // 세트 현황: 같은 계열 3개에 효과 (무기·투구·갑옷·장신구 네 칸)
 export function setCard(u) {
@@ -296,9 +297,9 @@ export async function handle(a, el) {
     }
     case 'cg': craftG[el.dataset.u + el.dataset.k] = +el.dataset.g; sfx.tap(); openEquip(+el.dataset.u); break;
     case 'cset': craftSet[el.dataset.u + el.dataset.k] = el.dataset.s; sfx.tap(); openEquip(+el.dataset.u); break;
-    case 'craft': case 'enh': {
+    case 'craft': case 'enh': case 'reforge': {
       const uid = +el.dataset.u, k = el.dataset.k;
-      if (fail(a === 'craft' ? M.craft(s, uid, k, el.dataset.s, +el.dataset.g) : M.enhance(s, uid, k))) break;
+      if (fail(a === 'craft' ? M.craft(s, uid, k, el.dataset.s, +el.dataset.g) : a === 'reforge' ? M.reforge(s, uid, k) : M.enhance(s, uid, k))) break;
       const u = E.unitById(s, uid);
       sfx.skill(); H.render(); openEquip(uid);
       toast(`${M.eqName(u, k)} 완성!`);
