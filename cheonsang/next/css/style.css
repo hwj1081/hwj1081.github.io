@@ -1749,3 +1749,9 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .tag.ok { background: #2f4a2b; color: #bfe3b5; }
 .chunt { grid-template-columns: 1fr auto auto; }
 .nowsub { display: block; font-size: 11.5px; color: var(--dim, #b9ad96); line-height: 1.4; margin: 2px 0 3px; }
+
+/* 2026-12-15 누르는 영역 44px: 보이는 크기는 그대로, 손가락이 닿는 자리만 넓힌다 */
+[data-act=pre-load], [data-act=pre-save], [data-act=story-talk], [data-act=now-more], [data-act=autoparty], [data-act=on-ftab] { position: relative; }
+[data-act=pre-load]::after, [data-act=pre-save]::after { content: ''; position: absolute; inset: -7px -5px; }
+[data-act=story-talk]::after { content: ''; position: absolute; inset: -2px -5px; }
+[data-act=now-more]::after, [data-act=autoparty]::after, [data-act=on-ftab]::after { content: ''; position: absolute; inset: -5px 0; }
