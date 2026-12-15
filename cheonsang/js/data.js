@@ -505,6 +505,10 @@ export const LEGEND = { level: 120, cost: 20000, mats: { spirit: 5 }, mult: 1.25
 // 5단계 신화 (새 시대): 전설까지 전직한 일반 병종·주인공만 (떠돌이·견문 장수·전설 요괴는 각성까지). Lv160에 「신화 시련」(자기 그림자)을 이기면
 // 용린·돈으로 신화가 된다. 능력치 ×1.2, 필살기 위력 ×1.25. 병종마다 한 명
 export const MYTH = { level: 160, cost: 80000, mats: { dragon: 5 }, mult: 1.2, skill: 1.25, wage: 5 };
+// 신화 시련 그림자 세기 병종별 보정 (2026-12-15). 오행진 전설 일행 봇이 첫 도전에 반쯤 이기게 맞춤.
+// 방어형·검신 그림자는 끝내 못 이기고 회복형은 늘 첫 판에 이기던 것을 고르게 함. 올리는 쪽은 최대 1.5배.
+// 세기 조금 차이에 승률이 크게 갈려(1.0→47%, 1.04→7%) 일행이 약한 쪽도 이길 수 있게 모두 0.9를 곱함
+export const MYTH_SHADOW = { banten_dukun: 1.19, banten_pikeman: 0.85, banten_sumpit: 1.09, daiviet_crossbow: 1.04, daiviet_herbal: 1.35, daiviet_marine: 0.71, hero_bow: 0.94, hero_sword: 0.85, hero_taoist: 1.04, japan_cavalry: 0.85, japan_gunner: 1.35, japan_ninja: 1.27, japan_samurai: 0.99, japan_shield: 0.81, japan_spear: 0.92, japan_yamabushi: 1.35, joseon_archer: 0.86, joseon_cannon: 0.85, joseon_cavalry: 0.95, joseon_infantry: 0.82, joseon_militia: 1.03, joseon_monk: 1.22, joseon_strategist: 1.12, jurchen_axe: 0.87, jurchen_ironclad: 0.66, jurchen_rider: 0.95, luzon_babaylan: 1.17, luzon_kris: 1.08, ming_cavalry: 0.91, ming_marine: 0.76, ming_navy: 1.16, ming_shield: 0.77, ming_spearman: 0.96, ming_strategist: 1.22, ming_taoist: 1.35, namman_gunner: 1.13, portugal_friar: 1.35, portugal_halberd: 0.84, portugal_musket: 1.13, ryukyu_noro: 1.35, ryukyu_staff: 0.94, siam_elephant: 0.8, siam_hora: 1.16, siam_krabi: 1.06 };
 export const LEGEND_FORM = {
   joseon_archer: { name: '이순신',         skill: 'crane',      art: 'yi_sunsin', tale: '"바다를 지키는 일에 장사꾼의 배도 다르지 않소." 활 한 자루로 시작한 그대의 궁수가 마침내 바다의 장수가 되었다. 학이 날개를 펴듯 적을 감싸 친다.' },
   joseon_infantry:{ name: '권율',          skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 장창을 든 보병이 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
@@ -696,7 +700,8 @@ export const tradeScale = (k, lv) => knot(TRADE_SCALE[k], lv, 0, 1);
 export const HARD = {
   // 2026-12-15 장비 밸런스: 대장간 제작·강화를 꾸준히 하면 거의 지지 않던 것 → Lv40부터 점점 세게 (맞는 사냥터 3단계 승률 70~80%를 노림)
   // 2026-12-15 오행진 기본 가정으로 다시 맞춤 (오행진 봇 8개, 맞는 사냥터 3단계 평균 승률 Lv100~180 72~79%)
-  hunt: [[35, 1], [45, 2.2], [60, 2.6], [80, 3.3], [100, 3.6], [120, 5.3], [140, 5.6], [160, 4.0], [180, 3.75], [200, 4.1]],
+  // 2026-12-15 Lv40~80도 조금 어렵게 (3단계 승률 94~100% → Lv40·60 약 80%, Lv80 약 85%). Lv35 아래(처음 30분)는 그대로
+  hunt: [[35, 1], [40, 2.7], [45, 2.8], [60, 2.9], [80, 3.6], [100, 3.6], [120, 5.3], [140, 5.6], [160, 4.0], [180, 3.75], [200, 4.1]],
   boss: [[40, 1], [50, 1.58], [100, 2.52], [120, 3.04], [160, 2.65], [200, 3.9]],
   tower: [[40, 1], [60, 1.25], [80, 1.5], [120, 1.7], [200, 1.8]],
   trial: 1.8,   // 전설 시험 (모의전 여유 3~5배 → 1.7~2.8배)

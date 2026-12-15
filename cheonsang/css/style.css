@@ -869,6 +869,14 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 .fmall { margin: 2px 12px 8px; font-size: 12px; }
 .fmall summary { color: var(--ink2); cursor: pointer; padding: 4px 0; }
 .fmall .rolebar { margin: 4px 0 0; }
+.fmtab { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 11px; line-height: 1.35; }
+.fmtab th { color: var(--ink2); font-weight: normal; text-align: left; padding: 3px 4px; border-bottom: 1px solid rgba(239,228,204,.15); }
+.fmtab td { padding: 4px; border-bottom: 1px solid rgba(239,228,204,.08); vertical-align: top; }
+.fmtab td:first-child { white-space: nowrap; }
+.fmtab tr.on td { color: #e8c96a; }
+.fmtab tr.on b { font-size: 10px; font-weight: normal; border: 1px solid rgba(201,162,39,.7); border-radius: 8px; padding: 0 4px; }
+.fmtab td.bad { color: #e0a08a; }
+.fmnote { margin: 4px 0 0; font-size: 11px; color: var(--ink2); }
 .stl { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
 .stl .pay { cursor: pointer; }
 .btnlink { display: block; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); text-decoration: none; }
@@ -1780,3 +1788,7 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 /* 2026-12-15 진형 단점·다음 진형 안내 */
 .rolebar .fm .fmbad { font-style: normal; color: #e0a08a; }
 .rolebar .fm.next { border-style: dashed; color: var(--ink2); }
+
+/* 신화 시련 그림자 미리 보기 (2026-12-15) */
+.shadowinfo { margin-top: 8px; padding: 6px 8px; border: 1px solid rgba(150,120,200,.35); border-radius: 8px; background: rgba(90,60,140,.12); font-size: 12px; line-height: 1.5; }
+.shadowinfo b { color: #cdb8f0; }

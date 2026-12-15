@@ -2,7 +2,7 @@
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_MERIT_V1, RANK_REQ, OLD_RANK_MERIT, DIFF, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
   WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
-  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
+  START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, MYTH_SHADOW, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
   toNewLv, toOldLv, shiftLv, hardAt, HARD, tradeScale, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
 } from './data.js';
@@ -418,7 +418,7 @@ export const setMythTrialMult = v => { MYTH_TRIAL_MULT = v; };
 export function mythTrialEnemies(s, u) {
   const minion = ['oni', 'jiangshi', 'crow_tengu', 'kuntilanak', 'fox_spirit'].filter(k => ENEMIES[k]);
   const a = minion[u.uid % minion.length], b = minion[(u.uid + 2) % minion.length];
-  return [{ tid: u.tid, boss: true, shadow: true, lv: shiftLv(u.lv, 2), mult: MYTH_TRIAL_MULT },
+  return [{ tid: u.tid, boss: true, shadow: true, lv: shiftLv(u.lv, 2), mult: MYTH_TRIAL_MULT * (MYTH_SHADOW[u.tid] || 1) },
     { eid: a, lv: shiftLv(u.lv, -2), mult: 1.3 }, { eid: b, lv: shiftLv(u.lv, -2), mult: 1.3 }];
 }
 // 활동 기록 (새 시대 J): 관리자가 볼 수 있게 큰일만 최근 60개

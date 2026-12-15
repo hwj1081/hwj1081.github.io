@@ -22,7 +22,7 @@ import * as SEA from './season.js';
 import * as XV from './visual.js';
 import * as RD from './road.js';
 import { cityArtUrl } from './art.js';
-import { traitOf, defaultRow } from './battle.js';
+import { traitOf, defaultRow, previewFoe } from './battle.js';
 import { ROLE_STAT, STAT_FMT, SUB_NAME, weaponName } from './gear.js';
 import * as SM from './smith.js';
 import { itemIcon, gradeName } from './itemart.js';
@@ -816,7 +816,7 @@ function roleBar(units) {
     ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}${F.bad ? ` <i class="fmbad">· ${esc(F.bad)}</i>` : ''}</span>`).join('')}</div>` : ''}
     ${(() => { const near = FORMATIONS.filter(F => !on.includes(F.id)).map(F => ({ F, miss: Object.entries(F.need).map(([r, k]) => [r, k - (n[r] || 0)]).filter(([, d]) => d > 0) })).filter(x => x.miss.reduce((t, [, d]) => t + d, 0) === 1);
       return near.length ? `<div class="rolebar">${near.map(({ F, miss }) => `<span class="fm next">다음: ${ROLES[miss[0][0]].name} 1명 더 → ${F.name} (${esc(F.desc)}${F.bad ? ', ' + esc(F.bad) : ''})</span>`).join('')}</div>` : ''; })()}
-    <details class="fmall"><summary>${on.length ? '다른 부대 편성 보기' : '부대 편성: 역할을 맞추면 켜지는 효과 보기'}</summary><div class="rolebar">${FORMATIONS.filter(F => !on.includes(F.id)).map(F => `<span class="fm off">${F.name} (${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? k : '')).join('·')}) — ${esc(F.desc)}${F.bad ? ` · 단점 ${esc(F.bad)}` : ''}</span>`).join('')}</div></details>`;
+    <details class="fmall"><summary>진형 장단점 모두 보기</summary><table class="fmtab"><tr><th>진형</th><th>필요 역할</th><th>장점</th><th>단점</th></tr>${FORMATIONS.map(F => `<tr class="${on.includes(F.id) ? 'on' : ''}"><td>${F.name}${on.includes(F.id) ? ' <b>켜짐</b>' : ''}</td><td>${Object.entries(F.need).map(([r, k]) => ROLES[r].name + (k > 1 ? ' ' + k : '')).join('·')}</td><td>${esc(F.desc)}</td><td class="bad">${F.bad ? esc(F.bad) : '없음'}</td></tr>`).join('')}</table><p class="fmnote">여러 진형이 함께 켜지면 장점과 단점을 모두 더합니다.</p></details>`;
 }
 
 // ---------------- 상단 ----------------
@@ -979,11 +979,17 @@ function skillText(k) {
 }
 // 전설 단계: 시험 전투 → 통과하면 전직 버튼
 // 신화 (새 시대): 시련(자기 그림자) → 용린·돈으로 전직
+// 신화 시련 그림자 미리 보기: 세기·필살기·특징 (2026-12-15)
+const SHADOW_TRAIT = { grd: '단단함 — 오래 버티니 화력을 모아야 함', asl: '강공 — 앞줄이 크게 다침', sht: '원거리 강공 — 뒷줄까지 노림', tac: '약화 — 아군 능력이 깎임', med: '회복 — 빨리 몰아쳐야 함' };
+function shadowInfo(u) {
+  const f = previewFoe(E.mythTrialEnemies(S, u)[0]), sk = SKILLS[f.skill], tr = SHADOW_TRAIT[roleOf(UNITS[u.tid])];
+  return `<div class="shadowinfo"><b>${esc(f.name)}</b> Lv${f.lv}<div>체력 ${f.maxHp.toLocaleString()} · 공격 ${f.atk.toLocaleString()} · 방어 ${f.def.toLocaleString()}</div>${sk ? `<div>필살기 「${esc(sk.name)}」 ${esc(skillText(f.skill).replace(/아군/g, '자기 편').replace('적 전체', '우리 일행 전체').replace('적 하나', '우리 일행 하나'))}</div>` : ''}${tr ? `<div class="dim2">특징: ${tr}</div>` : ''}</div>`;
+}
 function mythBlock(u) {
   const M = MYTH, dr = S.player.mats.dragon || 0;
   if (E.mythTaken(S, u)) return `<div class="dim2" style="margin-top:8px">이 병종의 신화가 이미 상단에 있다 (병종마다 한 명).</div>`;
   if (!u.mtrial) { const why = E.canMythTrial(S, u);
-    return `<button class="legbtn myth" style="width:100%;margin-top:8px" data-act="mtrial" data-u="${u.uid}" ${why ? 'disabled' : ''}>신화 시련 · 자기 그림자<small style="display:block;margin-top:2px">${why ? esc(why) : '같은 병종의 그림자와 대요괴의 부하 둘. 지면 잃는 것 없음'}</small></button>`; }
+    return `${why && u.lv < MYTH.level ? '' : shadowInfo(u)}<button class="legbtn myth" style="width:100%;margin-top:8px" data-act="mtrial" data-u="${u.uid}" ${why ? 'disabled' : ''}>신화 시련 · 자기 그림자<small style="display:block;margin-top:2px">${why ? esc(why) : '같은 병종의 그림자와 대요괴의 부하 둘. 지면 잃는 것 없음'}</small></button>`; }
   const ok = u.lv >= M.level && S.player.gold >= M.cost && dr >= M.mats.dragon;
   return `<button class="pri legbtn myth" style="width:100%;margin-top:8px" data-act="mythup" data-u="${u.uid}" ${ok ? '' : 'disabled'}>신화로 오르기<small style="display:block;margin-top:2px">${won(M.cost)} · 용린 ${dr}/${M.mats.dragon} · 능력치 ×${M.mult}, 필살기 위력 ×${M.skill}</small></button>`;
 }

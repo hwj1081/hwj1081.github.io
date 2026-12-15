@@ -86,6 +86,8 @@ export function fromSnap(list, side, pre = side) {
   return list.map((x, i) => mk({ ...x, name: side === 'a' ? `${x.name}(지원)` : x.name, id: pre + i, side, hp: x.maxHp, uid: null, isUnit: true, guest: side === 'a', art: x.art }));
 }
 
+// 싸우기 전 적 미리 보기 (신화 시련 그림자 정보)
+export const previewFoe = e => mkEnemy(e, 'p');
 function mkEnemy(e, id) {
   const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1) * DIFF.foe;
   const ab = [...(D.ab || [])];
