@@ -62,7 +62,7 @@ export function towerStart(s) {
 // 10층마다 처음 오르면 보상
 export function towerReward(n) {
   const k = n / 10;
-  return { gold: TRADE_SCALE.towerGift * k, spirit: 2 + k, star: k >= 2 ? Math.floor(k / 2) : 0 };
+  return { gold: TRADE_SCALE.towerGift * k, spirit: 1 + Math.floor(k / 2), star: k >= 2 ? Math.floor(k / 2) : 0 };
 }
 // 한 층의 결과 (BATTLE_HOOKS에서)
 function towerAfter(s, win, out) {
@@ -117,7 +117,7 @@ export function wtFoes(n, tw = wtTwist()) {
 // 이번 주 처음 10층마다: 돈·영석·천외운철, 40층부터 용린
 export function wtReward(n) {
   const k = n / 10;
-  return { gold: TRADE_SCALE.towerGift * (5 + 3 * k), spirit: 4 + 2 * k, star: k, dragon: k >= 4 ? 1 : 0 };
+  return { gold: TRADE_SCALE.towerGift * (5 + 3 * k), spirit: 1 + Math.floor(k / 2), star: k, dragon: k >= 4 ? 1 : 0 };
 }
 export function wtStart(s) {
   ensure(s);

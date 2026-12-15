@@ -1797,3 +1797,4 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .eqi .oldmk { position: absolute; top: -4px; right: -4px; width: 15px; height: 15px; border-radius: 50%; background: #d9822b; color: #1a1208; font: bold 11px/15px sans-serif; text-align: center; font-style: normal; box-shadow: 0 0 0 1.5px rgba(0,0,0,.5); }
 .ilv { font-size: 11px; font-weight: normal; color: var(--ink2); border: 1px solid rgba(239,228,204,.2); border-radius: 8px; padding: 0 5px; white-space: nowrap; }
 .ilv.old { color: #f0a25a; border-color: rgba(217,130,43,.7); background: rgba(217,130,43,.12); }
+.rftip { border-color: rgba(217,130,43,.55); background: rgba(217,130,43,.08); }

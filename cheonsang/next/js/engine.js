@@ -1438,12 +1438,15 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (ups.length) out.ups.push({ name: unitName(s, u), lv: u.lv, bench: true });
   }
   out.mats = {};
+  const reTower = ctx.kind === 'tower' && s.tower && s.tower.cur + 1 <= (s.tower.best || 0);   // 이미 넘은 탑 층은 영석 없음 (다시 오르기로 쌓이던 것)
   for (const e of enemies) {
     const D = enemyDef(e);
     let m = D.drop || (e.tid || e.general ? 'iron' : null), n = 0;
-    if (D.boss && UNITS[e.eid]) { m = 'spirit'; n = 3; }
-    else if (D.boss || D.chief) n = D.boss ? 3 : 2;
-    else if (m && Math.random() < (m === 'spirit' ? 0.2 : 0.5)) n = 1;
+    // 2026-12-15 영석이 Lv200에 2,000개 넘게 남던 것: 영석은 보스 2·두목 1·잡몹 10%로 (쇠는 그대로)
+    if (D.boss && UNITS[e.eid]) { m = 'spirit'; n = 2; }
+    else if (D.boss || D.chief) n = m === 'spirit' ? (D.boss ? 2 : 1) : D.boss ? 3 : 2;
+    else if (m && Math.random() < (m === 'spirit' ? 0.1 : 0.5)) n = 1;
+    if (reTower && m === 'spirit') n = 0;
     if (m && n) { s.player.mats[m] = (s.player.mats[m] || 0) + n; out.mats[m] = (out.mats[m] || 0) + n; }
   }
   if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1);

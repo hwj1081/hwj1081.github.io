@@ -83,7 +83,11 @@ export function renderSmith() {
   const as = P.autoSalv ?? -1;
   const bulk = [0, 1, 2].map(g => { const n = M.bulkTargets(s, g).length; return `<button class="sm" data-act="bulk-salv" data-g="${g}" ${n ? '' : 'disabled'}>${GRADES[g].name}${g ? '까지' : ''} 분해 ${n}</button>`; }).join('');
   // 2026-12-15 자주 쓰는 차례로: 용병 장비 → 가방 → 재료(접힘)
-  return `<div class="sec">용병 장비 · 실패 없는 강화</div>
+  // 2026-12-15 처음 낡은 장비가 생기면 한 번 알려 준다 (장비에도 레벨이 있다는 것)
+  const rfTip = !P.rfTold && M.oldGear(s).length ? `<div class="card rftip"><b>장비에도 레벨이 있다</b>
+      <div class="dim2" style="margin:4px 0 6px">장비의 힘은 만든(얻은) 때의 레벨로 정해진다. 용병보다 ${M.OLD_GAP}레벨 이상 낮아지면 장비 창에 주황 「낡음」, 아이콘 모서리에 ↑가 붙는다. <b>재련</b>하면 강화(+)와 옵션은 그대로 두고 장비 레벨만 용병 레벨로 올린다. 새로 만들어 다시 강화하는 것보다 싸다.</div>
+      <button class="sm" data-act="rf-told">알겠다</button></div>` : '';
+  return `<div class="sec">용병 장비 · 실패 없는 강화</div>${rfTip}
     <div class="card"><div class="chips"><button class="pri" data-act="auto-gear">알아서 입히기</button>${(() => { const n = M.oldGear(s).length; return n ? `<button data-act="reforge-all">낡은 장비 재련 ${n}</button>` : ''; })()}<span class="sp"></span>
       <button class="sm ${P.autoGear ? 'pri' : ''}" data-act="auto-gear-tog">새 장비 자동 끼우기 ${P.autoGear ? '켬' : '끔'}</button></div>
       <div class="hint">주인공 → 출전 파티 → 대기 장수 순으로, 가방과 장수들이 낀 장비를 모아 가장 세지는 조합으로 다시 나눈다. 세트·장신구도 따진다. 잠긴 장비는 움직이지 않는다.</div></div>${rows}
@@ -268,6 +272,7 @@ export async function handle(a, el) {
     case 'bag-s': bagSort = { g: 'lv', lv: 'new', new: 'g' }[bagSort]; sfx.tap(); H.render(); break;
     case 'auto-salv': M.setAutoSalv(s, +el.dataset.g); sfx.tap(); H.render(); toast(+el.dataset.g < 0 ? '자동 분해를 껐다.' : `${GRADES[+el.dataset.g].name}${+el.dataset.g ? ' 이하' : ''} 장비는 얻자마자 분해한다. (명품 제외)`); break;
     case 'auto-gear-tog': { s.player.autoGear = !s.player.autoGear; const n = s.player.autoGear ? M.wearBag(s) : 0; sfx.tap(); H.render(); toast(s.player.autoGear ? `새 장비를 얻으면 가장 세지는 장수에게 바로 끼운다. (출전 파티 먼저)${n ? ` 가방에 있던 장비 ${n}개도 끼웠다.` : ''}` : '새 장비 자동 끼우기를 껐다.'); break; }
+    case 'rf-told': s.player.rfTold = 1; sfx.tap(); H.render(); break;
     case 'reforge-all': {
       const P = M.reforgePlan(s);
       if (!P.list.length) { toast(P.all ? '돈이나 재료가 모자라 재련할 수 있는 것이 없다.' : '낡은 장비가 없다.'); break; }
