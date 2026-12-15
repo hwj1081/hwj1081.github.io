@@ -507,11 +507,11 @@ export const MYTH = { level: 160, cost: 80000, mats: { dragon: 5 }, mult: 1.2, s
 export const LEGEND_FORM = {
   joseon_archer: { name: '이순신',         skill: 'crane',      art: 'yi_sunsin', tale: '"바다를 지키는 일에 장사꾼의 배도 다르지 않소." 활 한 자루로 시작한 그대의 궁수가 마침내 바다의 장수가 되었다. 학이 날개를 펴듯 적을 감싸 친다.' },
   joseon_infantry:{ name: '권율',          skill: 'l_haengju',  tale: '행주산성에서 몇 배의 적을 막아 낸 도원수. 장창을 든 보병이 마침내 그 이름을 잇는다. "산성은 높지 않다. 지키는 마음이 높을 뿐이다."' },
-  joseon_militia:{ name: '곽재우',         skill: 'redrobe',    art: 'gwak_jaeu', tale: '"나는 붉은 옷을 입고 앞장선다. 적이 나를 보고 겁먹게." 의령의 선비가 일으킨 의병의 깃발이 다시 오른다.' },
+  joseon_militia:{ name: '곽재우',         skill: 'redrobe',    tale: '"나는 붉은 옷을 입고 앞장선다. 적이 나를 보고 겁먹게." 의령의 선비가 일으킨 의병의 깃발이 다시 오른다.' },
   ming_marine:   { name: '등자룡',         skill: 'l_deng',     tale: '일흔이 넘어서도 바다에 나선 명의 노장. 마지막까지 배를 지킨 그 뜻을 이었다.' },
   joseon_monk:   { name: '사명대사',       skill: 'l_samyeong', tale: '승병을 이끌고 나라를 지킨 큰스님. 염주와 지팡이를 든 채 적진에 담판을 지으러 가던 그 담대함이 깃들었다.' },
   ming_spearman: { name: '이여송',         skill: 'l_pyongyang', tale: '명의 원군을 이끌고 평양성을 되찾은 제독. 장창 끝에 기병의 기세가 실린다.' },
-  ming_shield:   { name: '척계광',         skill: 'mandarin',   art: 'qi_jiguang', tale: '"군기는 장사에도 통하는 법이다." 등패와 장창을 엮은 원앙진으로 왜구를 몰아낸 명의 장수. 방패 든 병사가 마침내 그 진법을 완성했다.' },
+  ming_shield:   { name: '척계광',         skill: 'mandarin',   tale: '"군기는 장사에도 통하는 법이다." 등패와 장창을 엮은 원앙진으로 왜구를 몰아낸 명의 장수. 방패 든 병사가 마침내 그 진법을 완성했다.' },
   ming_taoist:   { name: '이시진',         skill: 'l_bencao',   tale: '평생 산과 들의 약초를 모아 본초강목을 지은 의원. 그의 처방 한 첩이면 쓰러진 이도 다시 일어선다.' },
   japan_gunner:  { name: '사이카 마고이치', skill: 'l_saika',    tale: '철포 용병단 사이카슈를 이끈 사수. 줄지어 불을 뿜는 철포대의 맨 앞에 선다.' },
   japan_samurai: { name: '미야모토 무사시', skill: 'l_niten',    tale: '두 자루 칼을 쓰는 떠돌이 검객. 평생 진 적이 없다는 그의 검이 상단을 지킨다.' },

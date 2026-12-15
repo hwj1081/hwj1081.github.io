@@ -351,7 +351,7 @@ a small compass rose in the lower right sea. No text, no labels, no city markers
 ### 3.8 전설 전직(역사 인물) 33장 — 우선순위 3
 
 영웅이 Lv60에 전설 시험을 통과해 전직하면 역사 인물이 된다. 실제 초상과 똑같을 필요는 없고 시대 복식과 분위기만 맞춘다.
-이순신·곽재우·척계광은 이미 있는 `yi_sunsin`·`gwak_jaeu`·`qi_jiguang` 그림을 대신 쓰고 있다(🔁 대체). `_legend` 그림을 넣으면 그것이 먼저.
+이순신은 이미 있는 `yi_sunsin` 그림을 대신 쓰고 있다(🔁 대체). `_legend` 그림을 넣으면 그것이 먼저. 곽재우·척계광은 `_legend` 그림이 들어와 옛 그림(`gwak_jaeu`·`qi_jiguang`)을 지웠다.
 
 전설 문구(앞에 붙임): `legendary historical figure, heroic and dignified, the finest period armor or robes, radiant golden aura, epic atmosphere,`
 
@@ -395,8 +395,8 @@ a small compass rose in the lower right sea. No text, no labels, no city markers
 | ✅ 있음 | `ryukyu_noro_legend` | 기코에오오기미 | Kikoe-ogimi, Ryukyu chief priestess in white and gold, sacred Sefa-utaki grove, sea wind |
 | ✅ 있음 | `luzon_babaylan_legend` | 라칸둘라 | Lakandula, king of Tondo, gold ornaments, red headcloth, harbor of boats behind |
 | 🔁 대체 | `joseon_archer_legend` | 이순신 | (없으면 `yi_sunsin.webp` 사용) Joseon admiral Yi Sun-sin, general's armor and helmet, on the deck of a panokseon |
-| ✅ 있음 | `ming_shield_legend` | 척계광 | (없으면 `qi_jiguang.webp` 사용) Ming general Qi Jiguang, ornate armor, rattan-shield soldiers in formation behind |
-| ✅ 있음 | `joseon_militia_legend` | 곽재우 | (없으면 `gwak_jaeu.webp` 사용) Joseon righteous army leader Gwak Jae-u, red robe over armor, on horseback |
+| ✅ 있음 | `ming_shield_legend` | 척계광 | Ming general Qi Jiguang, ornate armor, rattan-shield soldiers in formation behind |
+| ✅ 있음 | `joseon_militia_legend` | 곽재우 | Joseon righteous army leader Gwak Jae-u, red robe over armor, on horseback |
 
 </details>
 <!-- /art:table -->
