@@ -60,17 +60,22 @@ export function reach(s, x) {
   const blocked = (a, b) => { const n = E.neighbors(a).find(y => y.to === b); return !!n && !!E.HOOK.route?.(s, { ...n, from: a, fee: 0 })?.blocked; };
   return route(c, x, blocked)?.days ?? 99;
 }
-export function fitHunt(s) {
-  const lv = Math.max(1, ...E.partyUnits(s).map(u => u.lv)), ok = Object.entries(HUNTS).filter(([, H]) => !H.yokai && !H.polar && H.lv <= lv + 2);
+export function fitHunt(s, f) {
+  const lv0 = Math.max(1, ...E.partyUnits(s).map(u => u.lv)), fit = cap => Object.entries(HUNTS).filter(([, H]) => (!H.yokai && !H.polar || H.lv >= 100) && H.lv <= cap);   // Lv100부터는 깊은 골·극지도 (Lv146 위로는 이것뿐이라 후반이 늘 쉬운 곳만 짚던 것)
+  // 연달아 지면(E.HUNT_EASE) 당분간 낮은 사냥터를 짚는다
+  const ease = s.player.huntEase > 0 && fit(lv0 - E.HUNT_EASE.drop).length, lv = ease ? lv0 - E.HUNT_EASE.drop - 2 : lv0, ok = fit(lv + 2);
   if (!ok.length) return null;
   const top = Math.max(...ok.map(([, H]) => H.lv)), band = ok.filter(([, H]) => H.lv >= Math.min(top, lv) - 6);   // 너무 쉬운 곳은 빼고
   const M = new Map(), days = x => M.has(x) ? M.get(x) : (M.set(x, reach(s, x)), M.get(x)), band2 = band.filter(([, H]) => days(H.city) < 99);
   if (band2.length) band.splice(0, band.length, ...band2);
+  // f: 관직 공적을 쌓을 나라 — 그 나라 땅의 맞는 사냥터가 있으면 거기로 (공적이 여러 나라로 흩어져 관직 2단계에서 100일 넘게 멈추던 것, 2026-12-15 봇)
+  const own = f ? band.filter(([, H]) => s.cities[H.city]?.owner === f) : [];
+  if (own.length) band.splice(0, band.length, ...own);
   const pick = band.map(e => [e, e[1].lv - days(e[1].city) * 1.5]).sort((a, b) => b[1] - a[1])[0][0];   // 가까운 곳을 더 친다 (먼 도시로 보내지 않게)
   return { h: pick[0], city: pick[1].city };
 }
-export function huntSel(s) {
-  const f = fitHunt(s); if (!f) return '[data-act=hunt]';
+export function huntSel(s, nat) {
+  const f = fitHunt(s, nat); if (!f) return '[data-act=hunt]';
   return f.city === s.player.city ? `[data-act=hunt][data-h="${f.h}"]` : `g.city[data-c="${f.city}"]`;
 }
 // 보스 목표: 아직 못 잡은 보스 가운데 가장 약한 곳 (가까울수록 더 친다).
@@ -87,11 +92,12 @@ function bossSel(s) {
 }
 // 관직 목표의 「가기」: 관직·공적이 가장 높은 나라를 기준으로 지금 모자란 것을 짚는다 (늘 관아 「전투 임무」만 짚어 전쟁이 없으면 할 일이 없던 것)
 // 공적이 모자라면 사냥, 견문 사건이 필요하면 그 나라 도시의 견문, 참전·공성이 필요하면 관아
+export const rankNation = s => Object.keys(RANKS).map(f => ({ f, r: E.rankOf(s, f), m: s.player.merit[f] || 0 })).sort((a, b) => b.r - a.r || b.m - a.m)[0]?.f;
 export function rankGo(s) {
-  const f = Object.keys(RANKS).map(f => ({ f, r: E.rankOf(s, f), m: s.player.merit[f] || 0 })).sort((a, b) => b.r - a.r || b.m - a.m)[0]?.f;
+  const f = rankNation(s);
   if (!f) return ['office', 'office', '[data-act=mission]'];
   const r = E.rankOf(s, f), q = RANK_REQ[r + 1];
-  if ((s.player.merit[f] || 0) < (RANK_MERIT[r + 1] ?? Infinity) || !q || E.hasMark(s, f, q.key)) return ['map', 'map', huntSel(s)];
+  if ((s.player.merit[f] || 0) < (RANK_MERIT[r + 1] ?? Infinity) || !q || E.hasMark(s, f, q.key)) return ['map', 'map', huntSel(s, f)];
   if (q.key === 'event') {
     const cs = Object.keys(CITIES).filter(c => CITIES[c].owner === f && X.EVENTS[c] && !X.eventState(s, c)?.done);
     const here = s.player.city;

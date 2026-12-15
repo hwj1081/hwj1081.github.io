@@ -3,7 +3,7 @@
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
 // - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
 // - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
-import { hardAt, HARD, CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT, roleOf } from './data.js';
+import { hardAt, HARD, CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT, roleOf, TRADE_SCALE } from './data.js';
 import * as E from './engine.js';
 import { makeItem, UNIQUE_BY_BOSS } from './items.js';
 import { createBattle, runToEnd } from './battle.js';
@@ -61,7 +61,7 @@ export function towerStart(s) {
 // 10층마다 처음 오르면 보상
 export function towerReward(n) {
   const k = n / 10;
-  return { gold: 6000 * k, spirit: 2 + k, star: k >= 2 ? Math.floor(k / 2) : 0 };
+  return { gold: TRADE_SCALE.towerGift * k, spirit: 2 + k, star: k >= 2 ? Math.floor(k / 2) : 0 };
 }
 // 한 층의 결과 (BATTLE_HOOKS에서)
 function towerAfter(s, win, out) {

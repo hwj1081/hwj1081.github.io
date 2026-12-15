@@ -689,13 +689,15 @@ function renderMap() {
       <div class="pips" style="margin-top:6px">${Array.from({ length: HUNT_STAGES }, (_, i) => `<i class="${i < st.stage ? 'on' : ''}"></i>`).join('')}</div></div>
       <div style="display:grid;gap:6px"><button class="pri sm" data-act="hunt" data-h="${h}">${H.den ? '토벌' : '사냥'} (하루)</button>
       <button class="warn sm" data-act="boss" data-h="${h}" ${bossOk ? '' : 'disabled'}>${bossWord} 도전</button></div></div>
-      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(ENEMIES[H.boss].bounty) + '.' : `보스가 기다리고 있다.${H.yokai && !S.units.some(u => u.tid === H.boss) && !S.player.seals.includes(H.boss) ? ` 잡으면 ${Math.round(E.SEAL_CHANCE * 100)}% 확률로 봉인석을 얻는다.` : ''}`) : ''}</div></div>`;
+      <div class="dim2" style="margin-top:6px">${bossOk ? (H.den ? '두령이 산채 깊은 곳에 있다. 잡으면 현상금 ' + won(E.bountyOf(S, ENEMIES[H.boss].bounty)) + '.' : H.field ? '우두머리가 나타났다. 잡으면 현상금 ' + won(E.bountyOf(S, ENEMIES[H.boss].bounty)) + '.' : `보스가 기다리고 있다.${H.yokai && !S.units.some(u => u.tid === H.boss) && !S.player.seals.includes(H.boss) ? ` 잡으면 ${Math.round(E.SEAL_CHANCE * 100)}% 확률로 봉인석을 얻는다.` : ''}`) : ''}</div></div>`;
   };
   // 초반 정리: 일행보다 20레벨 넘게 센 사냥터는 아래로 접는다 (하나는 다음 목표로 남김)
   const far = H => H.lv > myLv + 20 && !S.hunts[Object.keys(HUNTS).find(k => HUNTS[k] === H)]?.stage;
   const nearL = nearHunt.filter(([, H]) => !far(H)), farL = nearHunt.filter(([, H]) => far(H));
   if (!nearL.length && farL.length) nearL.push(farL.shift());
-  const huntCards = nearL.map(huntCard).join('') + (farL.length ? `<details class="farhunt"><summary class="dim2">더 높은 사냥터 ${farL.length}곳 (적 레벨 ${Math.round(farL[0][1].lv)}~) ▸</summary>${farL.map(huntCard).join('')}</details>` : '');
+  const easeN = S.player.huntEase > 0 ? S.player.huntEase : 0, heroU = S.units.find(E.isHero);
+  const easeCard = easeN ? `<div class="card"><div class="hint">연달아 져서 「가기」가 당분간 낮은 사냥터를 짚는다 (${easeN}번 더 이기면 원래대로). 대장간에서 장비를 만들고 강화하면 다시 올라설 수 있다.</div>${heroU ? `<button class="sm" style="margin-top:6px" data-act="equip" data-u="${heroU.uid}">대장간 가기</button>` : ''}</div>` : '';
+  const huntCards = easeCard + nearL.map(huntCard).join('') + (farL.length ? `<details class="farhunt"><summary class="dim2">더 높은 사냥터 ${farL.length}곳 (적 레벨 ${Math.round(farL[0][1].lv)}~) ▸</summary>${farL.map(huntCard).join('')}</details>` : '');
   requestAnimationFrame(scrollMap);
   const B = MAP_BOX;
   return `${XT.destCard()}<div class="mapbox"><button class="sm mapzoom" data-act="mapzoom">${mapZoom > 1 ? '전체 보기' : '확대'}</button><div class="map ${mapZoom > 1 ? 'zoom' : ''}"><svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}">
@@ -824,7 +826,7 @@ function openFoe(e) {
     ${D.skill ? `<p>필살기 「${esc(SKILLS[D.skill].name)}」: ${esc(skillText(D.skill))}</p>` : ''}
     ${ab.length ? `<p>특수 능력: ${ab.map(esc).join(', ')}</p>` : ''}
     ${where.length ? `<p class="muted">나오는 곳: ${where.map(esc).join(', ')}</p>` : '<p class="muted">길 위에서 드물게 만난다.</p>'}
-    ${D.bounty ? `<p class="gold">현상금 ${won(D.bounty)}</p>` : ''}`);
+    ${D.bounty ? `<p class="gold">현상금 ${won(E.bountyOf(S, D.bounty))}</p>` : ''}`);
 }
 function renderCompany() {
   const party = E.partyUnits(S), bench = filterUnits(sortUnits(S.units.filter(u => !S.party.includes(u.uid))));

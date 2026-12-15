@@ -680,6 +680,7 @@ export function flowPct(s, c, g, stock = s.cities[c].stock[g]) {
 }
 // 교역 규모: 주인공 레벨에 따른 물건값 배율(PK)·시장 깊이(DK)
 const tradeLv = s => s.units?.find(isHero)?.lv || 1;
+export const bountyOf = (s, b) => Math.round(b * tradeScale('bounty', tradeLv(s)) / 100) * 100;   // 레벨에 맞춘 현상금
 export const tradePK = s => tradeScale('price', tradeLv(s));
 export const tradeDK = s => tradeScale('depth', tradeLv(s));
 export function priceAt(s, c, g, stock = s.cities[c].stock[g]) {
@@ -1350,6 +1351,7 @@ export function expUp(s, u, n) {
     next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null };
 }
 export const HUNT_MERIT = 1;
+export const HUNT_EASE = { loss: 3, wins: 10, drop: 8 };   // 연패 안내: 몇 번 지면, 몇 번 이길 때까지, 몇 레벨 낮은 곳
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
   for (const f of survivors) { const u = unitById(s, f.uid); if (u) u.hp = Math.max(1, Math.round(f.hp)); }
@@ -1359,6 +1361,14 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     out.lost = NO_LOSS[ctx.kind] ? 0 : Math.round(Math.min(Math.max(0, s.player.gold) * 0.1, lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s))));
     // 사냥터에서 지면 단계가 하나 내려간다 (너무 높아진 단계에 갇혀 계속 지지 않게)
     if (ctx.kind === 'hunt' && s.hunts[ctx.hunt]?.stage > 0) { s.hunts[ctx.hunt].stage--; out.stageDown = true; }
+    // 2026-12-15 사냥터에서 연달아 3번 지면 「가기」가 당분간(10번 이길 때까지) 낮은 사냥터를 짚고 대장간을 알려 준다
+    if (ctx.kind === 'hunt') {
+      s.player.huntLoss = (s.player.huntLoss || 0) + 1;
+      if (s.player.huntLoss >= HUNT_EASE.loss && !(s.player.huntEase > 0)) {
+        s.player.huntEase = HUNT_EASE.wins; s.player.huntLoss = 0;
+        (out.notes ??= []).push('연달아 졌다. 당분간 「가기」가 더 낮은 사냥터를 짚는다. 대장간에서 장비를 만들고 강화하면 다시 올라설 수 있다.');
+      }
+    }
     s.player.gold -= out.lost;
     for (const u of partyUnits(s)) u.hp = Math.max(1, Math.round(unitStats(s, u).hp * 0.15));
     if (!NO_TICK[ctx.kind]) tick(s);
@@ -1380,7 +1390,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     out.bonus = bon.map(b => b.name);
     if (bon.some(b => b.k === 'rest')) s.player.rest.pool--;
   }
-  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s)) * (seasonal ? 1.25 : 1) * evMul('gold'));
+  out.gold = Math.round(lvSum * (ctx.kind === 'road' ? 18 : 12) * DIFF.gold * tradeScale('hunt', tradeLv(s)) * (ctx.kind === 'tower' ? tradeScale('tower', tradeLv(s)) : 1) * (seasonal ? 1.25 : 1) * evMul('gold'));
   if (seasonal && won) (out.notes ??= []).push(`제철 사냥감을 잡았다! 돈 +25%`);
   s.player.gold += out.gold;
   for (const u of partyUnits(s)) { const up = expUp(s, u, out.exp); if (up) out.ups.push(up); }
@@ -1399,16 +1409,18 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
     if (m && n) { s.player.mats[m] = (s.player.mats[m] || 0) + n; out.mats[m] = (out.mats[m] || 0) + n; }
   }
   if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1);
+    s.player.huntLoss = 0; if (s.player.huntEase > 0 && !--s.player.huntEase) (out.notes ??= []).push('일행이 다시 손에 익었다. 「가기」가 맞는 사냥터를 다시 짚는다.');
     // 2026-12-15 진행 막힘: 평소 사냥도 그 나라 관아에 공적 +1 (보스·의뢰·전쟁만으로는 관직 목표에서 수십 일 멈추던 것)
     const f = CITIES[HUNTS[ctx.hunt]?.city]?.owner; if (f) { s.player.merit[f] = (s.player.merit[f] || 0) + HUNT_MERIT; out.merit = (out.merit || 0) + HUNT_MERIT; } }
   if (ctx.kind === 'boss') {
     const st = s.hunts[ctx.hunt], bossId = HUNTS[ctx.hunt].boss;
     if (!UNITS[bossId]) {   // 산채 두령: 현상금과 공적
       const B = ENEMIES[bossId], f = CITIES[HUNTS[ctx.hunt].city].owner;
-      s.player.gold += B.bounty; out.gold += B.bounty;
+      const bty = bountyOf(s, B.bounty);
+      s.player.gold += bty; out.gold += bty;
       const fld = !!HUNTS[ctx.hunt].field, mr = fld ? 10 : 25;   // 들판 우두머리는 공적이 적다
       s.player.merit[f] = (s.player.merit[f] || 0) + mr; out.merit = mr;
-      (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${B.bounty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +${mr}.`);
+      (out.notes ??= []).push(`${B.name}${josa(B.name, '을', '를')} 잡아 현상금 ${bty.toLocaleString()}냥을 받았다. ${fname(f)} 관아에 공적 +${mr}.`);
       const ck = pick(Object.keys(CHARMS).filter(k => !CHARMS[k].legend));
       if (Math.random() < (fld ? 0.25 : 0.5) && getGear(s, { slot: 'r', kind: ck, plus: 1 })) out.notes.push(`${fld ? '우두머리 굴' : '산채 창고'}에서 「${CHARMS[ck].name} +1」을 찾았다.`);
       battleDrops(s, ctx, enemies, out, 'den');
