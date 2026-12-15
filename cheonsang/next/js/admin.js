@@ -138,7 +138,7 @@ async function archiveAll() {
 }
 
 // ---------- 사람: 활동 기록 ----------
-const ALOG_ICON = { trade: '市', grow: '昇', gift: '贈', siege: '城', battle: '戰', adm: '官', myth: '神' };
+const ALOG_ICON = { trade: '市', grow: '昇', gift: '贈', siege: '城', battle: '戰', adm: '官', myth: '神', war: '軍' };
 async function showLog(uid) {
   await K.run(async () => {
     const d = await readUser(uid);

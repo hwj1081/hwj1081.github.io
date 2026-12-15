@@ -1388,7 +1388,9 @@ export function expUp(s, u, n) {
     gain: { hp: af.hp - b4.hp, atk: af.atk - b4.atk, def: af.def - b4.def, spd: Math.round((af.spd - b4.spd) * 10) / 10 },
     next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null };
 }
-export const HUNT_MERIT = 1;
+// 2026-12-15 최고 관직이 Lv200까지 안 닿던 것: 사냥터 레벨이 높을수록 공적을 더 (레벨 ÷ per, 최소 1)
+export const HUNT_MERIT = { per: 20 };
+export const huntMerit = h => Math.max(1, Math.round((HUNTS[h]?.lv || 1) / HUNT_MERIT.per));
 export const HUNT_EASE = { loss: 3, wins: 10, drop: 8 };   // 연패 안내: 몇 번 지면, 몇 번 이길 때까지, 몇 레벨 낮은 곳
 export function resolveBattle(s, ctx, won, enemies, survivors) {
   const out = { won, exp: 0, gold: 0, ups: [], seal: null, lost: 0 };
@@ -1452,7 +1454,7 @@ export function resolveBattle(s, ctx, won, enemies, survivors) {
   if (ctx.kind === 'hunt') { const st = s.hunts[ctx.hunt]; st.stage = Math.min(HUNT_STAGES, st.stage + 1);
     s.player.huntLoss = 0; if (s.player.huntEase > 0 && !--s.player.huntEase) (out.notes ??= []).push('일행이 다시 손에 익었다. 「가기」가 맞는 사냥터를 다시 짚는다.');
     // 2026-12-15 진행 막힘: 평소 사냥도 그 나라 관아에 공적 +1 (보스·의뢰·전쟁만으로는 관직 목표에서 수십 일 멈추던 것)
-    const f = CITIES[HUNTS[ctx.hunt]?.city]?.owner; if (f) { s.player.merit[f] = (s.player.merit[f] || 0) + HUNT_MERIT; out.merit = (out.merit || 0) + HUNT_MERIT; } }
+    const f = CITIES[HUNTS[ctx.hunt]?.city]?.owner; if (f) { const mm = huntMerit(ctx.hunt); s.player.merit[f] = (s.player.merit[f] || 0) + mm; out.merit = (out.merit || 0) + mm; } }
   if (ctx.kind === 'boss') {
     const st = s.hunts[ctx.hunt], bossId = HUNTS[ctx.hunt].boss;
     if (!UNITS[bossId]) {   // 산채 두령: 현상금과 공적

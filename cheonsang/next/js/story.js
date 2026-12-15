@@ -100,7 +100,7 @@ export function rankSub(s) {
   if (need == null) return '';
   const parts = [`${FACTIONS[f]?.name || f} 공적 ${m.toLocaleString()}/${need.toLocaleString()}`];
   if (q) parts.push(`${q.text} ${E.hasMark(s, f, q.key) ? '✓' : '— 아직'}`);
-  if (m < need) parts.push('공적: 그 나라 사냥터 승리 +1, 산채 두령 +25, 우두머리 +10, 의뢰 +2~10');
+  if (m < need) parts.push('공적: 그 나라 사냥터 승리 +1~10(높은 사냥터일수록), 산채 두령 +25, 우두머리 +10, 의뢰 +2~10');
   return parts.join(' · ');
 }
 export function rankGo(s) {

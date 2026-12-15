@@ -1371,6 +1371,7 @@ document.addEventListener('click', async ev => {
       if (fail(r.err)) break;
       const merit = Math.max(1, Math.round(r.rev / 250));
       E.warContribute(S, w, Math.min(10, r.rev / 600), merit);
+      E.logAct(S, 'war', `군수 납품: ${FACTIONS[E.mySide(w)]?.name || ''}에 ${GOODS[g].name} ${q}개 (${Math.round(r.rev).toLocaleString()}냥, 공적 +${merit})`);
       closeSheet(); render();
       if (r.big) jackpot(r.profit); else sfx.coin();
       toast(`${GOODS[g].name} ${q}개 납품: ${won(r.rev)}, 공적 +${merit}`);
