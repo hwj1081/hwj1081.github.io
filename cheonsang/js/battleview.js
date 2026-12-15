@@ -173,7 +173,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         { const aH = best.ar * (best.wA * RA + INFO) + GAP * (best.ar - 1), room = H - fixed - aH - 28;   // 가운데 안내 두 줄 자리는 남긴다
           let bw = best.wF;
           for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) {
-            const fr = Math.ceil(fN / fp), w = Math.min(per(fp), (room - fr * INFO - GAP * (fr - 1)) / (fr * RF));
+            const cap = fN === 1 && foesEl.querySelector('.ft.boss') ? Math.min(W > 700 ? 300 : 999, W * 0.46) : per(fp);   // 보스 혼자면 화면 폭의 46%까지
+          const fr = Math.ceil(fN / fp), w = Math.min(cap, (room - fr * INFO - GAP * (fr - 1)) / (fr * RF));
             if (w > bw + .5) { bw = w; best.fp = fp; }
           }
           best.wF = bw; }
