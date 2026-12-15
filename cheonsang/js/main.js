@@ -779,7 +779,7 @@ function roleBar(units) {
   const on = formationsOf(roles).map(F => F.id);
   const bad = units.filter(rowBad);
   return `<div class="hint">줄 배치: 방패·돌격은 앞줄, 사격·책사·의원은 뒷줄이 좋다. 앞줄이 살아 있는 동안 근접 적은 뒷줄을 거의 치지 못하고, 적의 도발도 앞줄 방패만 한다. 근접 병종이 뒷줄에 서면 힘이 60%로 줄고, 뒷줄 병종이 앞줄에 서면 먼저 얻어맞는다. 한 줄에 ${E.ROW_MAX}명까지.</div>
-    ${(() => { const L = ['grd', 'med'].filter(r => !roles.includes(r)); return L.length && units.length >= 3 ? `<div class="rolebar"><span class="fm rowwarn">일행에 ${L.map(r => ROLES[r].name).join('·')}${QU.josa(ROLES[L[L.length - 1]].name, '이', '가').slice(-1)} 없다 — ${L.includes('med') ? '다친 아군을 고쳐 줄 사람이 없어 오래 싸우면 쓰러진다' : '앞에서 막아 줄 사람이 없어 일행이 빨리 무너진다'}. 주점에서 「일행에 없는 …」 표시가 붙은 용병을 찾자</span></div>` : ''; })()}
+    ${(() => { const L = ['grd', 'med'].filter(r => !roles.includes(r)); return L.length && units.length >= 3 ? `<div class="rolebar"><span class="fm rowwarn">일행에 ${L.map(r => ROLES[r].name).join('·')}${QU.josa(ROLES[L[L.length - 1]].name, '이', '가').slice(-1)} 없다 — ${L.length > 1 ? '앞에서 막아 줄 사람도, 다친 아군을 고쳐 줄 사람도 없어 오래 버티지 못한다' : L.includes('med') ? '다친 아군을 고쳐 줄 사람이 없어 오래 싸우면 쓰러진다' : '앞에서 막아 줄 사람이 없어 일행이 빨리 무너진다'}. 주점에서 「일행에 없는 …」 표시가 붙은 용병을 찾자</span></div>` : ''; })()}
     ${bad.length ? `<div class="rolebar"><span class="fm rowwarn">줄 확인: ${bad.map(u => esc(E.unitName(S, u)) + (E.rowOf(u) === 'f' ? ' (앞줄)' : ' (뒷줄)')).join(', ')} — 용병을 눌러 줄을 옮기자</span></div>` : ''}
     <div class="rolebar">${ROLE_ORDER.map(r => `<span>${roleTag({ role: r })} ${n[r] || 0}</span>`).join('')}</div>
     ${on.length ? `<div class="rolebar">${FORMATIONS.filter(F => on.includes(F.id)).map(F => `<span class="fm">${F.name} · ${esc(F.desc)}</span>`).join('')}</div>` : ''}
