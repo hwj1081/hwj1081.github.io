@@ -1760,15 +1760,20 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 /* 2026-12-15 필살기 띠 위아래 넓힘 (56→76px): 얼굴이 잘리지 않게 */
 #battle .bcut { height: 76px; }
 /* 2026-12-15 도시 깃발 칩과 상관 순위 줄 */
-.stl .fchip { cursor: pointer; color: var(--ink); }
-.stl .fchip.mine { color: #f1d48a; border-color: rgba(201,163,91,.7); }
-.stl .fchip.none { color: var(--ink2); opacity: .8; }
 .flagrank { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.25); border: 1px solid rgba(201,163,91,.22); font-size: 13px; line-height: 1.5; }
 .flagrank.mine { border-color: rgba(201,163,91,.6); }
 .flagrank.mine b { color: #f1d48a; }
 .flagrank .lnk { min-height: 0; padding: 1px 8px; font-size: 11.5px; margin-left: 4px; }
-/* 2026-12-15 본거지 표시: 지도 네모 테두리(내 것 실선, 동료 점선)와 머리 칩 */
-.basesq { stroke: #cfc3ad; stroke-width: 2px; stroke-dasharray: 4 3; opacity: .8; }
-.basesq.mine { stroke: #f1cf7a; stroke-dasharray: none; opacity: 1; }
-.stl .bchip { cursor: pointer; color: #f1d48a; }
+/* 2026-12-15 머리줄 정리: 이름 줄 아이콘(⚑ 깃발 · 家 본거지), 지도 본거지 지붕 */
+.hero .hics { display: inline-flex; gap: 3px; align-self: center; flex-shrink: 0; margin-left: -4px; }
+.hero .hic { position: relative; font-family: var(--serif); font-size: 13px; font-weight: 800; letter-spacing: 0; line-height: 1; min-height: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; color: #f3e7cf; background: rgba(23,18,14,.72); border: 1px solid rgba(188,170,138,.4); box-shadow: none; }
+.hero .hic::after { content: ''; position: absolute; inset: -10px -4px; }
+.hero .hic.mine { color: #f1cf7a; border-color: rgba(241,207,122,.75); }
+.baseroof { fill: none; stroke: #f1cf7a; stroke-width: 1.6px; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 1px #1a120a); }
 
+@media (max-width: 380px) { .hero .cname { font-size: 23px; } .hero .cname small { font-size: 13px; } .hero .hic { width: 22px; height: 22px; font-size: 12px; } .hero .hics { gap: 2px; } }
+.stl .wchip .wi { font-style: normal; font-size: 15px; line-height: 1; vertical-align: -1px; }
+@media (max-width: 380px) { .hero .cname { letter-spacing: 0; } .hero .cname small { margin-left: 3px; } .hero .cname .ftag { font-size: 9.5px; padding: 1px 5px; } .hero .mwrap .money { padding-left: 9px; padding-right: 9px; font-size: 13px; } .hero .hrow { gap: 5px; } }
+.stl .fchip { cursor: pointer; color: var(--ink); }
+.stl .fchip.mine { color: #f1d48a; border-color: rgba(201,163,91,.7); }
+.stl .fchip.none { color: var(--ink2); opacity: .8; }

@@ -1961,7 +1961,8 @@ export async function claimSeason() {
     modal(`<h3>시즌 ${season.n} ${i + 1}위</h3><p>상금 ${won(prize)}과 메달을 받았다.</p>${itemsHtml(out.items)}`);
   });
 }
-export const seasonBadge = () => seasonActive() ? `시즌 ${season.n}` : '';
+// 머리줄에는 시즌 끝나기 3일 안에만 (평소엔 동료 탭에서 본다)
+export const seasonBadge = () => seasonActive() && season.endAt - Date.now() < 3 * DAY ? `시즌 ${season.n} 마감 D-${Math.max(0, Math.ceil((season.endAt - Date.now()) / DAY) - 1) || '오늘'}` : '';
 function seasonHtml(S) {
   const left = season ? season.endAt - Date.now() : 0;
   const dleft = left > 0 ? (left > 86400000 ? `${Math.ceil(left / 86400000)}일` : `${Math.ceil(left / 3600000)}시간`) : '';

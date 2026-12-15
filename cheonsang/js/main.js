@@ -192,7 +192,11 @@ setInterval(() => {
   const its = b.querySelectorAll('.band-i'); if (its.length < 2) return;
   const k = bandIdx(its.length); its.forEach((x, i) => { const on = i === k; if (on && x.classList.contains('off')) { x.classList.remove('off'); x.classList.add('swap'); setTimeout(() => x.classList.remove('swap'), 400); } else if (!on) x.classList.add('off'); });   // 나타나는 효과는 번갈아 바뀔 때만
 }, 500);
-// 도시 이름 칸: 이 도시 깃발 주인 (누르면 순위)
+// 도시 이름 줄의 작은 아이콘: 家 내 본거지 (누르면 상관 본거지 칸)
+function headIcons(c) {
+  return S.base?.city === c ? '<span class="hics"><button class="hic mine home" data-act="base-go" aria-label="내 본거지" title="내 본거지">家</button></span>' : '';
+}
+// 머리줄 깃발 칩: 깃발 주인 상단 이름 (누르면 순위)
 function flagChip(c) {
   if (!ST.isOpen(S, 'house') && !Object.keys(S.invest || {}).length) return '';
   const f = ON.flagOf(c), nm = f?.name || '';
@@ -200,7 +204,8 @@ function flagChip(c) {
 }
 function weatherChip(c) {
   const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
-  return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨">${w.icon} ${w.name}</span>`;
+  const dt = E.dateText(S.day), m = dt.match(/(\d+)년 (\d+)월 (\d+)일/);
+  return `<span title="${esc(dt)}">${m ? `${m[1]}.${m[2]}.${m[3]}` : esc(dt)}</span><span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨"><i class="wi">${w.icon}</i> ${w.name}</span>`;
 }
 function openWeather() {
   const c = S.player.city, sk = SEA.seasonOf(S.day), se = SEA.SEASONS[sk], wk = SEA.weatherOf(S.day, c);
@@ -273,9 +278,9 @@ function render() {
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
-      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>
+      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>${headIcons(c)}
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}<span>${E.dateText(S.day)}</span>${weatherChip(c)}${flagChip(c)}${S.base?.city === c ? '<span class="bchip" data-act="base-go">家 내 본거지</span>' : ''}${tab === 'market' && sub === 'market' ? '' : `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>`}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}${weatherChip(c)}${flagChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -686,7 +691,7 @@ function renderMap() {
       ${qCities.has(id) ? `<text class="qmk" x="${C.x - 24}" y="${C.y + 6}" font-size="13">依</text>` : ''}
       ${S.player.dest === id ? `<circle class="destring" cx="${C.x}" cy="${C.y}" r="17" fill="none" stroke="#7fd6ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
       ${(() => { const f = ON.flagOf(id); return f ? `<text class="flagm ${f.mine ? 'mine' : ''}" x="${C.x - 8}" y="${C.y - 12}" font-size="12">⚑</text>` : ''; })()}
-      ${(() => { const b = bases[id]; if (!b) return ''; const t = b[0]; return `<rect class="basesq${t.mine ? ' mine' : ''}" x="${C.x - 17}" y="${C.y - 20}" width="34" height="31" rx="6" fill="none"/>`; })()}
+      ${bases[id]?.some(b => b.mine) ? `<path class="baseroof" d="M${C.x - 5.5} ${C.y + 0.5} L${C.x} ${C.y - 5} L${C.x + 5.5} ${C.y + 0.5} M${C.x - 3.5} ${C.y} V${C.y + 4.5} H${C.x + 3.5} V${C.y}"/>` : ''}
       ${sgCity === id ? `<text class="sgm" x="${C.x + 12}" y="${C.y - 8}" font-size="13">城</text>` : ''}
       ${jps.has(id) ? `<text class="jpm" x="${C.x - 24}" y="${C.y - 8}" font-size="14">${jps.get(id) === 'boom' ? '大' : '廉'}</text>` : ''}
     </g>`;

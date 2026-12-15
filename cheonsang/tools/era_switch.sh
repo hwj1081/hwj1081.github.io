@@ -8,7 +8,7 @@
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"          # cheonsang/
 DST="${1:-$SRC}"
-VER="${CACHE_VER:-v166}"
+VER="${CACHE_VER:-v167}"
 if [ "$DST" != "$SRC" ]; then
 
   rm -rf "$DST" && mkdir -p "$DST" && cp -a "$SRC/." "$DST/"
