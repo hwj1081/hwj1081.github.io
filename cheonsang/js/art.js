@@ -28,7 +28,7 @@ function placeholder({ nation = 'hero', cls = 'inf', mark = '?' }) {
   return `<svg viewBox="-50 -75 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><radialGradient id="pg${h}" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="hsl(${h} 35% 30%)"/><stop offset="1" stop-color="hsl(${h} 40% 10%)"/></radialGradient></defs>
     <rect x="-50" y="-75" width="100" height="150" fill="url(#pg${h})"/>
-    <text x="0" y="22" text-anchor="middle" font-size="86" fill="hsl(${h} 30% 45%)" opacity=".35" font-family="serif">${mark}</text>
+    <text x="0" y="22" text-anchor="middle" font-size="86" fill="hsl(${h} 30% 45%)" opacity=".35" font-family="ZenA, Hahmlet, serif">${mark}</text>
     <path d="M-38 75 Q-36 20 0 14 Q36 20 38 75Z" fill="hsl(${h} 45% 22%)" stroke="hsl(${h} 40% 45%)" stroke-width="1"/>
     <circle cx="0" cy="-4" r="15" fill="#e9d3b3"/>
     <path d="${CLS_HAT[cls] || CLS_HAT.inf}" fill="#1a1410" transform="translate(0,4)"/>

@@ -9,8 +9,8 @@
   --bg: #120e0a; --bg2: #1d1711; --bg3: #2a2118; --line: #3d2f21; --ink: #f3e7cf; --ink2: #b8a481; --ink3: #85745a;
   --gold: #f1cf7a; --gold2: #c9a35b; --red: #e06a4e; --blue: #7ab0ff; --green: #8fc78a;
   --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom);
-  --serif: "Hahmlet", "Nanum Myeongjo", "Noto Serif KR", serif;
-  --sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --serif: "ZenA", "Hahmlet", "Nanum Myeongjo", "Noto Serif KR", serif;
+  --sans: "ZenA", "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   color-scheme: only dark;   /* 폰 브라우저의 강제 다크 모드가 색을 뒤집지 않게 */
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -884,7 +884,7 @@ body:has(#sheet-wrap:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 
 
 /* 내 상단 문장·머리줄 표시 */
 .crw { display: inline-flex; flex: none; vertical-align: middle; line-height: 0; }
-.crest { --pat: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 5px; background: var(--pat), var(--c, #b8432f); color: #fff6e6; font: 700 12.5px/1 "Noto Serif KR", serif; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); text-shadow: 0 1px 1px rgba(0,0,0,.45); overflow: hidden; }
+.crest { --pat: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 5px; background: var(--pat), var(--c, #b8432f); color: #fff6e6; font: 700 12.5px/1 "ZenA", "Hahmlet", "Noto Serif KR", serif; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); text-shadow: 0 1px 1px rgba(0,0,0,.45); overflow: hidden; }
 .crest b { font-weight: 700; display: block; }
 .crest.lg { width: 40px; height: 40px; border-radius: 9px; font-size: 24px; }
 .crest.sh-ci { border-radius: 50%; }
@@ -1267,7 +1267,7 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 .card.egg p { margin: 6px 0 8px; }
 .card.egg button { width: 100%; }
 .catbox { display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 8px 12px; width: calc(100% - 24px); border-radius: 12px; background: var(--bg2); border: 1px dashed #6b5230; color: var(--ink2); text-align: left; }
-.catbox b { font-family: serif; font-size: 22px; color: var(--gold); animation: catnap 4s ease-in-out infinite; }
+.catbox b { font-family: var(--serif); font-size: 22px; color: var(--gold); animation: catnap 4s ease-in-out infinite; }
 @keyframes catnap { 50% { transform: translateY(2px) scaleY(.92); } }
 .bt-banter { position: absolute; left: 10px; right: 10px; top: 46%; z-index: 30; display: grid; gap: 6px; pointer-events: none; }
 .bt-banter p { margin: 0; padding: 6px 10px; border-radius: 10px; background: #0b0806d9; border: 1px solid #6b5230; color: #f3e7cf; font-size: 13px; opacity: 0; animation: banter 3.6s ease forwards; }
@@ -1504,7 +1504,7 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 #battle .bc-tx { position: absolute; top: 50%; left: 46%; right: 4%; transform: translateY(-50%); display: flex; flex-direction: column; animation: bctx .9s ease-out forwards; }
 #battle .bcut.e .bc-tx { left: 4%; right: 46%; text-align: right; }
 #battle .bc-tx small { color: #c9b58a; font-size: 14px; letter-spacing: .2em; }
-#battle .bc-tx b { font: 900 clamp(26px, 8vw, 46px) serif; color: #f1cf7a; text-shadow: 0 0 14px rgba(216,180,90,.8), 0 3px 0 #2a1406; white-space: nowrap; }
+#battle .bc-tx b { font: 900 clamp(26px, 8vw, 46px) var(--serif); color: #f1cf7a; text-shadow: 0 0 14px rgba(216,180,90,.8), 0 3px 0 #2a1406; white-space: nowrap; }
 #battle .bcut.e .bc-tx b { color: #ff9b7e; text-shadow: 0 0 14px rgba(200,40,20,.9), 0 3px 0 #300; }
 @keyframes bcband { 0% { transform: scaleX(0); opacity: 1 } 30% { transform: scaleX(1) } 80% { opacity: 1 } 100% { transform: scaleX(1); opacity: 0 } }
 @keyframes bcpt { 0% { transform: translateX(-60%); opacity: 0 } 30% { transform: none; opacity: 1 } 80% { transform: translateX(6%); opacity: 1 } 100% { transform: translateX(40%); opacity: 0 } }
@@ -1599,7 +1599,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 /* 본거지 꾸미기 */
 /* 기능 차례 열기 */
 .card.locked { text-align: center; padding: 22px 14px; }
-.card.locked .lk { font-size: 34px; opacity: .5; margin-bottom: 6px; font-family: serif; }
+.card.locked .lk { font-size: 34px; opacity: .5; margin-bottom: 6px; font-family: var(--serif); }
 .subtabs button.lock { opacity: .6; }
 .unlocked { margin-top: 10px; padding: 8px 10px; border: 1px solid #c9a24a; border-radius: 8px; background: rgba(201,162,74,.08); text-align: left; }
 .unlocked .ul-h { color: #d4a53c; font-weight: 700; margin-bottom: 4px; }
@@ -1613,7 +1613,7 @@ path.trail { stroke: #8fe3ff; stroke-width: 4; stroke-dasharray: 1 7; stroke-lin
 .retro .rt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .retro .rt-grid small { display: block; opacity: .7; font-size: 11px; }
 /* 새 시대 안내 · 개국 공신 */
-.eranote .en-h { font-family: serif; font-size: 30px; letter-spacing: 6px; color: #d4a53c; text-align: center; text-shadow: 0 0 10px rgba(212,165,60,.5); }
+.eranote .en-h { font-family: var(--serif); font-size: 30px; letter-spacing: 6px; color: #d4a53c; text-align: center; text-shadow: 0 0 10px rgba(212,165,60,.5); }
 .eranote h3 { text-align: center; }
 .eranote .rt-sec { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 3px; }
 .eranote .rt-h { color: #d4a53c; font-weight: 700; }
@@ -1652,7 +1652,7 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .luxrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
 .luxrow:first-of-type { border-top: 0; }
 .lxpv { min-width: 34px; display: inline-flex; justify-content: center; }
-.lxpv .mi { font-size: 20px; color: var(--gold, #c9a23a); font-family: serif; }
+.lxpv .mi { font-size: 20px; color: var(--gold, #c9a23a); font-family: var(--serif); }
 .card.lockc { opacity: .75; }
 .crw.fr-sk { filter: drop-shadow(0 0 1px #f0c8d8) drop-shadow(0 0 1px #b86a8a) drop-shadow(0 0 2px rgba(240,180,210,.45)); }
 .crw.fr-na { filter: drop-shadow(0 0 1px #d8f0f0) drop-shadow(0 0 1px #8ab8d8) drop-shadow(0 0 1px #d8b8f0) drop-shadow(0 0 3px rgba(200,230,255,.55)); }

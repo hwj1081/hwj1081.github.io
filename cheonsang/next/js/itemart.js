@@ -46,7 +46,7 @@ const ARMOR = nat => F('M18 11 L46 11 L53 24 L48 57 L16 57 L11 24 Z') + S('M18 1
      _: S('M32 18 L32 54', 1.4) })[nat] || '';
 const CHARM = ch => `<circle cx="32" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.6"/>` + S('M32 17 L32 26', 2) +
   F('M24 26 L40 26 L42 38 L22 38 Z', 0.3) + S('M24 26 L40 26 L42 38 L22 38 Z', 2.2) + S('M24 39 L21 58 M28 39 L27 59 M32 39 L32 60 M36 39 L37 59 M40 39 L43 58', 1.6, ` stroke="${RED}"`) +
-  `<text x="32" y="35.5" text-anchor="middle" font-size="10" font-family="serif" fill="currentColor">${esc(ch || '')}</text>`;
+  `<text x="32" y="35.5" text-anchor="middle" font-size="10" font-family="ZenA, Hahmlet, serif" fill="currentColor">${esc(ch || '')}</text>`;
 const BOXC = { 1: '#9a6b3f', 2: '#8d97a1', 3: '#e2b64e' };
 const BOXS = n => `<g style="color:${BOXC[n]}">` + F('M9 26 L55 26 L55 54 L9 54 Z', 0.35) + S('M9 26 L55 26 L55 54 L9 54 Z', 3.2) + S('M9 26 Q32 8 55 26', 3) + S('M9 38 L55 38', 2) +
   (n >= 2 ? S('M20 18 L20 54 M44 18 L44 54', 2.4) : '') + `<rect x="28" y="34" width="8" height="9" fill="${RED}"/></g>` + (n === 3 ? S('M32 4 L32 9 M46 7 L43 11 M18 7 L21 11', 1.6, ` stroke="${BOXC[3]}"`) : '');
@@ -58,7 +58,7 @@ function svgOf(it) {
   else if (it.slot === 'w') body = (WEAPON[it.wk] || WEAPON.sword)();
   else if (it.slot === 'h') body = HELM(it.nat || '_');
   else body = ARMOR(it.nat || '_');
-  if (it.uq) body += `<rect x="42" y="44" width="18" height="18" rx="2" fill="${RED}"/><text x="51" y="58" text-anchor="middle" font-size="12" font-family="serif" fill="#fff4dc">${esc(UNIQUE[it.uq]?.name?.[0] || '名')}</text>`;
+  if (it.uq) body += `<rect x="42" y="44" width="18" height="18" rx="2" fill="${RED}"/><text x="51" y="58" text-anchor="middle" font-size="12" font-family="ZenA, Hahmlet, serif" fill="#fff4dc">${esc(UNIQUE[it.uq]?.name?.[0] || '名')}</text>`;
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
 }
 

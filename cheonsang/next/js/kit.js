@@ -56,3 +56,34 @@ function freePump() {
 }
 export function whenFree(fn, wait = 350) { freeQ.push(fn); if (!freeRun) { freeRun = true; setTimeout(freePump, wait); } }
 export const modalFree = (html, buttons) => new Promise(res => whenFree(() => modal(html, buttons).then(res)));
+
+// ---------- 한자 글꼴 (2026-12-15): 게임 속 한자를 옛 활자체(Zen Antique)로 ----------
+// 화면에 나온 한자만 받는다. 아는 한자는 20자씩 묶음으로 받아(늘 같은 주소라 브라우저가 기억) 한 묶음 약 14KB,
+// 문장에 새로 친 글자처럼 묶음에 없는 글자는 그 글자만. 받지 못하면(오프라인 등) 그냥 기본 글꼴로 보인다.
+const HAN_KNOWN = '一七三下丹主九二五京人仁代休依信修傳僧八六兵冬冰刀刃列別刺劍加勝北南印友史名吹呂告呪哭商四圖團坂城埠堂塔墓壤夏大天女妖子安宋官宴家寇富寶封射將屍山岩峽崎嵐州巨巫市帆平廉廟廣建弓弦弩影得忍怨應戈戟戰扇投拳掃救敗文斧斬新日昇明星春時暹會月朝本杭松林棒椒業槍樹止武毒氣水氷江沈河洋浦浪海淵渡湖湯溺漢澳濤灣火炎烏烽無熊燈燐爪牙犬狐狼猪猫猿獵獸玉珍珠球琉瑞璃瓷甲癒白皮直盾砲破祈祝神福秋突窟章竹符第策管簪米精糖紀紋紙級紫絹網羅義羽翼耳聞胡舟航船花茶草荷萬葦蔘藥蘇虎蛇蛛蛟蝮螺血覇見角討話謀謝讚象豪豹財貴買賊賣賤贈越足路蹄逃連道那都醫野金釜鈴銀銃錦鎖鐘鐵鑓長門閣關陞陵陽隕集難雪雲霧靈鞍頭風颱颶館馬騎鬼魄魔鮮鰐鱗鴨鵬鶴鷹鹽黑龍龜';
+const HAN_RE = /[㐀-䶿一-鿿豈-﫿]/g, HAN_FAM = 'ZenA', HAN_N = 20;
+const hanGot = new Set(), hanBusy = new Set();
+const hanGroup = ch => { const i = HAN_KNOWN.indexOf(ch); return i < 0 ? null : Math.floor(i / HAN_N); };
+async function hanLoad(chars) {
+  const key = chars.join(''); if (hanBusy.has(key)) return; hanBusy.add(key);
+  try {
+    const css = await (await fetch('https://fonts.googleapis.com/css2?family=Zen+Antique&display=swap&text=' + encodeURIComponent(key))).text();
+    const url = css.match(/url\((https:[^)]+)\)/)?.[1]; if (!url) return;
+    const range = chars.map(c => 'U+' + c.codePointAt(0).toString(16)).join(',');
+    const f = new FontFace(HAN_FAM, `url(${url})`, { unicodeRange: range, display: 'swap' });
+    document.fonts.add(await f.load());
+  } catch (e) { for (const c of chars) hanGot.delete(c); hanBusy.delete(key); }
+}
+function hanScan() {
+  const found = new Set(document.body.textContent.match(HAN_RE) || []);
+  const groups = new Set(), extra = [];
+  for (const c of found) { if (hanGot.has(c)) continue; const g = hanGroup(c); if (g == null) extra.push(c); else groups.add(g); }
+  for (const g of groups) { const cs = [...HAN_KNOWN.slice(g * HAN_N, g * HAN_N + HAN_N)]; cs.forEach(c => hanGot.add(c)); hanLoad(cs); }
+  if (extra.length) { extra.forEach(c => hanGot.add(c)); hanLoad(extra.slice(0, 40)); }
+}
+export function hanjaFont() {
+  if (!window.FontFace || !document.fonts || !window.MutationObserver) return;
+  let t = 0; const later = () => { if (!t) t = setTimeout(() => { t = 0; hanScan(); }, 300); };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
+  later();
+}

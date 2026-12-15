@@ -11,7 +11,7 @@ import { claimDaily, dailyHtml } from './daily.js';
 import * as RT from './retro.js';
 import * as GR from './grade.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx, rainAmb } from './fx.js';
-import { $, esc, won, toast, modal, openSheet, closeSheet, backPress, whenFree } from './kit.js';
+import { $, esc, won, toast, modal, openSheet, closeSheet, backPress, whenFree, hanjaFont } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
@@ -1586,6 +1586,7 @@ renderTitle();
 watchLeave(() => S);
 BV_HOOK.crest = s => ON.crestHtml(ON.crestOf(s));
 ON.init({ runBattle, toTitle: () => { closeSheet?.(); renderTitle(); }, getS: () => S, full: () => { if (S && !$('.title')) render(); }, setS: v => { S = v; E.save(S); if ($('.title')) renderTitle(); else render(); }, render: () => { if ($('.title')) renderTitle(); else if (S && (tab === 'friends' || tab === 'admin') && !S.player.travel && $('.main')) render(); }, goAdmin: () => { closeSheet?.(); setTab('admin'); render(); } });
+hanjaFont();
 connectCloud().then(cloud => {
   if (!cloud) return;
   S = E.migrate(cloud);

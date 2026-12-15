@@ -59,7 +59,7 @@ function inkSvg(k, S) {
     <defs><linearGradient id="sk-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
     <rect width="360" height="200" fill="url(#sk-${k})"/>
     ${S.mood === 'night' || S.mood === 'sea' ? '<circle cx="290" cy="46" r="16" fill="#f4e6c4" opacity=".7"/>' : S.mood === 'dusk' || S.mood === 'fire' ? '<circle cx="80" cy="70" r="26" fill="#f6c27a" opacity=".55"/>' : ''}
-    <text x="180" y="150" text-anchor="middle" font-size="150" font-family="serif" fill="${c}" opacity=".28">${S.mark}</text>
+    <text x="180" y="150" text-anchor="middle" font-size="150" font-family="ZenA, Hahmlet, serif" fill="${c}" opacity=".28">${S.mark}</text>
     <path d="${far}" fill="${c}" opacity=".45"/>
     <path d="${near}" fill="${c}" opacity=".9"/>
   </svg>`;
