@@ -152,7 +152,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
     function fit() {
       // v0.35.3: 화면을 적·아군 반반으로 나누고, 두 쪽 카드는 같은 크기, 한 장은 화면 폭의 1/4까지
-      const W = root.clientWidth - 8, H = root.clientHeight, GAP = 4, INFO = 30;
+      // 2026-12-15: 일부 폰에서 보이는 폭(visualViewport)이 전투 화면 폭보다 좁아 뒷줄 카드가 화면 밖으로 밀리던 것 → 더 좁은 쪽에 맞춘다
+      const W = Math.min(root.clientWidth, Math.round(window.visualViewport?.width || 1e4), document.documentElement.clientWidth || 1e4) - 8, H = root.clientHeight, GAP = 4, INFO = 30;
       const MAXW = Math.min(W > 700 ? 230 : 999, (W - GAP * 2) / 3);
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 56;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
@@ -190,7 +191,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.classList.add('fit');
       // 계산이 어긋나 아래 버튼이 화면 밖으로 밀리면 카드를 조금씩 줄인다
       const ctl = root.querySelector('.bt-ctl');
-      for (let i = 0, wF = best.wF, wA = best.wA; i < 10 && ctl && ctl.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom - 2; i++) {
+      const vw = Math.min(innerWidth, window.visualViewport?.width || 1e4), sideOut = () => [...root.querySelectorAll('.ft')].some(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > vw + 1); });
+      for (let i = 0, wF = best.wF, wA = best.wA; i < 10 && ctl && (ctl.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom - 2 || sideOut()); i++) {
         wF *= 0.93; wA *= 0.93;
         root.style.setProperty('--fw', Math.floor(wF) + 'px'); root.style.setProperty('--aw', Math.floor(wA) + 'px');
         foesEl.style.maxWidth = (Math.floor(wF) * best.fp + GAP * (best.fp - 1) + 4) + 'px';
