@@ -162,7 +162,8 @@ function investSection(s, here) {
     <div class="stat">투자 ${won(v)} / ${won(L.INVEST.max)} · 매달 배당 ${won(L.dividend(s, here))} (${L.INVEST.div * 100}%) · 세금 −${Math.round(L.investTax(s, here) * 100)}%p</div>
     <div class="dim2 hint">투자한 만큼 이 도시 특산품이 더 많이 나고(값이 싸짐), 1만·3만·10만 냥이면 세금이 1·2·3%p 준다. 배당은 ${won(L.INVEST.divMax)}까지. <b>이 도시 투자 1위가 도시 깃발</b>을 꽂고 특산품을 10% 싸게 산다(같은 금액이면 먼저 채운 사람). 도시가 점령되면 30%를 잃는다. 되찾으면 80%만 돌아온다.</div>
     <div class="row" style="margin-top:8px;gap:6px">${[1, 5, 50].map((n, i) => `<button class="sm ${i ? '' : 'pri'} sp" data-act="invest" data-n="${n}" ${s.player.gold >= n * L.INVEST.step && v + n * L.INVEST.step <= L.INVEST.max ? '' : 'disabled'}>+${n}만</button>`).join('')}<button class="sm sp" data-act="divest" ${v ? '' : 'disabled'} style="white-space:nowrap">되찾기</button></div>
-    ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}</div>`;
+    ${list.length > 1 || (list.length && !v) ? `<div class="mem" style="margin-top:8px">${list.map(([c, x]) => `<span>${esc(CITIES[c].name)}</span><span class="num">${won(x)}</span><span class="dim2">월 ${won(L.dividend(s, c))}</span>`).join('')}</div>` : ''}
+    ${s.investLog?.length ? `<details style="margin-top:8px"><summary class="dim2">투자 내역 ${s.investLog.length}건</summary><div class="mem">${[...s.investLog].reverse().map(x => `<span>${esc(E.dateText(x.day))} ${esc(CITIES[x.c]?.name || x.c)}</span><span class="num">${x.d > 0 ? '+' : '−'}${won(Math.abs(x.d))}</span><span class="dim2">${esc(x.why)} · 남음 ${won(x.v)}</span>`).join('')}</div></details>` : ''}</div>`;
 }
 
 // v0.28: 일행 화면에는 한꺼번에 특훈 한 줄만. 한 명씩은 용병 창(trainButton)에서
@@ -339,7 +340,12 @@ export async function handle(a, el) {
     case 'bld': { const k = el.dataset.k; if (fail(L.upgradeBuilding(s, k))) return true; sfx.bigcoin(); toast(`${L.BASE.b[k].name} ${L.bLv(s, k)}단계`); H.render(); return true; }
     case 'ship': { if (fail(L.buyShip(s))) return true; sfx.bigcoin(); coinShower(16); bigText('진수', L.SHIPS[s.player.ship].name); H.render(); return true; }
     case 'invest': { if (fail(L.invest(s, s.player.city, +el.dataset.n))) return true; sfx.coin(); H.render(); return true; }
-    case 'divest': { if (fail(L.divest(s, s.player.city))) return true; sfx.coin(); H.render(); return true; }
+    case 'divest': {   // 2026-12-15 잘못 눌러 깃발을 잃지 않게 확인한다
+      const c = s.player.city, v = s.invest[c] || 0, amt = Math.min(v, L.INVEST.step), left = v - amt;
+      const flag = E.HOOK.flag(s, c);
+      if (!await modal(`<h3>투자 되찾기</h3><p>${esc(CITIES[c].name)}에 넣은 ${won(v)} 가운데 ${won(amt)}을 빼서 ${won(Math.round(amt * L.INVEST.back))}을 돌려받는다.</p>${left ? `<p class="dim2">남는 투자 ${won(left)}</p>` : `<p class="warn">이 도시 투자가 모두 없어진다.${flag ? ' <b>도시 깃발도 내려간다.</b>' : ''}</p>`}`,
+        [{ label: '그만두기', value: false }, { label: '되찾기', cls: 'warn', value: true }])) return true;
+      if (fail(L.divest(s, c))) return true; sfx.coin(); H.render(); return true; }
     case 'train-away': { const u = E.unitById(s, +el.dataset.u); if (fail(L.trainAway(s, u.uid))) return true; sfx.coin(); toast(`${E.unitName(s, u)}을(를) 훈련소에 맡겼다.`); H.render(); if (el.closest('#sheet')) H.openUnit?.(u.uid); return true; }
     case 'train-back': { const u = E.unitById(s, +el.dataset.u);
       if (!L.awayDone(u) && !await modal('<h3>훈련소에서 데려오기</h3><p>아직 훈련이 끝나지 않았다. 지금 데려오면 경험치를 받지 못하고 맡긴 값도 돌려받지 못한다.</p>', [{ label: '그대로 두기', value: false }, { label: '데려오기', cls: 'warn', value: true }])) return true;

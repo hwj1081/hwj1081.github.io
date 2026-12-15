@@ -299,6 +299,7 @@ export function invest(s, c, n) {
   if (cur + amt > INVEST.max) return `한 도시에 ${won(INVEST.max)}까지 투자할 수 있습니다`;
   if (s.player.gold < amt) return '돈이 모자랍니다';
   s.player.gold -= amt; s.invest[c] = cur + amt; (s.investAt ??= {})[c] = Date.now();   // 같은 금액이면 먼저 채운 사람이 깃발
+  investLog(s, c, amt, '투자');
   if (E.HOOK.flag(s, c)) E.unlock(s, 'monopoly');
   if (Object.values(s.invest).reduce((t, x) => t + x, 0) >= 300000) E.unlock(s, 'investor');
   return null;
@@ -308,8 +309,14 @@ export function divest(s, c) {
   if (!cur) return '투자한 돈이 없습니다';
   const amt = Math.min(cur, INVEST.step);
   s.invest[c] = cur - amt; s.player.gold += Math.round(amt * INVEST.back);
+  investLog(s, c, -amt, '되찾기');
   if (!s.invest[c]) { delete s.invest[c]; delete s.investAt?.[c]; }
   return null;
+}
+// 2026-12-15 투자 내역: 깃발을 세웠는데 기록이 사라졌다는 일이 있어, 무엇이 언제 바뀌었는지 남긴다 (최근 30개)
+export function investLog(s, c, d, why) {
+  (s.investLog ??= []).push({ c, d: Math.round(d), v: Math.round(s.invest[c] || 0), why, day: s.day, t: Date.now() });
+  if (s.investLog.length > 30) s.investLog.splice(0, s.investLog.length - 30);
 }
 export const investTax = (s, c) => { const v = s.invest?.[c] || 0; return (INVEST.tax.find(([n]) => v >= n)?.[1] || 0) / 100; };
 export const dividend = (s, c) => Math.round(Math.min(INVEST.divMax, s.invest[c] || 0) * INVEST.div * (E.warOf(s, s.cities[c].owner)?.city === c ? 0 : 1));
@@ -476,7 +483,7 @@ E.DAILY.push(s => {
     s.owners[c] = now;
     s.events.push({ city: c, goods: Object.fromEntries(Object.keys(WAR_BOOM).map(g => [g, 1.4])), start: s.day, end: s.day + 30, text: `${CITIES[c].name} 점령 뒤 혼란`, known: true });
     E.log(s, `[전쟁] ${CITIES[c].name}의 주인이 바뀌어 한 달 동안 어수선하다. 쌀·약재·무기·화약값이 뛴다.`);
-    if (s.invest[c]) { const loss = Math.round(s.invest[c] * 0.3); s.invest[c] -= loss; E.log(s, `${CITIES[c].name}에 투자한 돈 중 ${won(loss)}을 잃었다.`); }
+    if (s.invest[c]) { const loss = Math.round(s.invest[c] * 0.3); s.invest[c] -= loss; investLog(s, c, -loss, '점령'); E.log(s, `${CITIES[c].name}에 투자한 돈 중 ${won(loss)}을 잃었다.`); }
     // 내가 이긴 편이면 그 도시 세금 면제 60일
     const fought = (s._lastWars || []).find(w => w.city === c && w.side);
     if (fought && E.mySide(fought) === now) { s.warBonus[c] = s.day + 60; E.log(s, `공신으로 ${CITIES[c].name}에서 60일 동안 세금을 내지 않는다.`); }
