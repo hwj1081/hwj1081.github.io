@@ -279,8 +279,9 @@ export function useSkill(b, id) {
   if (S.kind === 'all') foes.forEach(t => hitOne2(t, S.power));
   if (S.kind === 'single') { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
   if (S.kind === 'multi') for (let i = 0; i < S.n; i++) { const t = chooseTarget(b, f, true); if (t) hitOne2(t, S.power); }
+  const hm = S.kind === 'heal' || S.heal ? healMul(b, f) : 1;
   if (S.kind === 'heal' || S.heal) friends.forEach(t => {
-    const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal) * cm / fatigue(b) ** 2);
+    const h = Math.round(t.maxHp * (S.kind === 'heal' ? S.power : S.heal) * cm * hm / fatigue(b) ** 2);
     f.healed = (f.healed || 0) + Math.min(h, t.maxHp - t.hp);   // 전투 기록: 실제로 채운 만큼
     t.hp = Math.min(t.maxHp, t.hp + h);
     ev.push({ type: 'heal', id: t.id, amt: h });
@@ -325,12 +326,18 @@ export function step(b, dt) {
   return ev;
 }
 
+// 의원 치료 배율: 앞줄이면 줄고, 같은 편 의원이 여럿이면 나눠 줄어든다 (의원이 아닌 이의 치료 필살기는 그대로)
+function healMul(b, f) {
+  if (f.role !== 'med') return 1;
+  const n = alive(friendsOf(b, f)).filter(x => x.role === 'med').length;
+  return (f.row === 'f' ? ROW.frontHeal : 1) / (1 + ROW.healStack * Math.max(0, n - 1));
+}
 // 의원: 가장 다친 동료(체력 75% 아래)를 치료한다. 없으면 false → 공격
 function mend(b, f, ev) {
   const hurt = alive(friendsOf(b, f)).filter(t => t.hp < t.maxHp * (f.side === 'e' && !f.isUnit ? FOE_HEAL_AT : 0.75));   // 요괴 의원은 절반 넘게 다친 적만
   if (!hurt.length) return false;
   const t = hurt.reduce((a, x) => x.hp / x.maxHp < a.hp / a.maxHp ? x : a);
-  const h = Math.max(1, Math.round(f.atk * (f.heal || MEND) * (f.cure || 1) / fatigue(b) ** 2));
+  const h = Math.max(1, Math.round(f.atk * (f.heal || MEND) * (f.cure || 1) * healMul(b, f) / fatigue(b) ** 2));
   f.healed = (f.healed || 0) + Math.min(h, t.maxHp - t.hp);
   t.hp = Math.min(t.maxHp, t.hp + h);
   spGain(f, SP_ATTACK);

@@ -1824,3 +1824,9 @@ html::backdrop { background: #000; }
 .qrange { accent-color: var(--gold2); height: 28px; }   /* 2026-12-16 수량 고르기 막대 */
 .hero .hwar { flex-shrink: 0; align-self: flex-end; white-space: nowrap; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; margin: 0 0 6px; line-height: 1.1; font-family: var(--sans); font-weight: 500; letter-spacing: 0; color: #fff; background: #8a2a20; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }   /* 2026-12-16 전쟁 중: 이름 줄 오른쪽 (본거지 家는 둘째 줄 칩으로) */
 @media (max-width: 380px) { .hero .hwar { font-size: 9.5px; padding: 1px 5px; margin-bottom: 4px; } }   /* 조선 태그와 높이 맞춤 */
+/* 2026-12-16 상단 둘째 줄을 한 줄로: 간격·여백을 줄이고, 그래도 넘치면 옆으로 밀어 본다(줄바꿈 없음) */
+.stl { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: 4px; font-size: 11px; }
+.stl > span { padding: 2px 7px; }
+.stl > .idchip { padding-right: 7px; }
+.stl > .idchip b { max-width: 4.6em; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .stl { gap: 3px; font-size: 10.5px; } .stl > span { padding: 2px 5px; } .stl > .idchip b { max-width: 4.4em; } }

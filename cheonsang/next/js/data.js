@@ -180,7 +180,7 @@ export const ROLES = {
   asl: { name: '돌격', icon: '突', front: true, desc: '앞줄에서 세게 친다. 관통 능력치만큼 적 방어를 무시한다. 뒷줄에 서면 힘이 빠진다' },
   sht: { name: '사격', icon: '射', front: false, desc: '뒷줄에서 쏜다. 치명 확률과 치명피해가 높다. 앞줄이 버티는 동안 근접 적에게 잘 맞지 않는다' },
   tac: { name: '책사', icon: '策', front: false, desc: '때린 적을 6초 동안 약하게 만든다 (약화력만큼 방어 −, 그 절반만큼 공격 −)' },
-  med: { name: '의원', icon: '醫', front: false, desc: '차례마다 가장 다친 아군을 치료한다 (공격력 × 치유력). 다친 이가 없으면 공격' },
+  med: { name: '의원', icon: '醫', front: false, desc: '차례마다 가장 다친 아군을 치료한다 (공격력 × 치유력). 다친 이가 없으면 공격. 뒷줄에 둬야 제대로 치료하고(앞줄이면 절반), 의원이 여럿이면 각자 치료가 줄어든다' },
 };
 export const ROLE_ORDER = ['grd', 'asl', 'sht', 'tac', 'med'];
 // 고를 수 있는 필살기 (v0.24): [Lv15에 열림, Lv40에 열림]. 본래 필살기는 늘 고를 수 있다
@@ -1164,7 +1164,11 @@ export const CLASS_TRAIT = { inf: 'counter', cav: 'charge', rng: 'double', mag: 
 export const ROLE_TRAIT = { grd: 'counter', asl: 'charge', sht: 'double', tac: 'focus', med: 'focus' };
 export const TRAIT_LEVEL = 40;
 // 진형: 근접(보병·기병)은 앞줄, 원거리·도사는 뒷줄이 기본. 뒷줄 근접병은 공격이 약해진다
-export const ROW = { backMelee: 0.6, frontBias: 0.95 };   // 2026-12-15 0.85→0.95, 도발도 앞줄 방패만
+export const ROW = { backMelee: 0.6, frontBias: 0.95,
+  // 2026-12-16 의원 손보기 (모든 의원 병종 공통): 앞줄 의원은 치료 ×0.5 (승병을 앞에 세우는 편이 기본 배치보다 훨씬 세던 것),
+  // 의원이 여럿이면 한 명 늘 때마다 각자 치료가 줄어든다 (2명 각자 ×0.57, 3명 ×0.4 — 5명 일행에서 의원 둘이 오행진의 두세 배 이기던 것.
+  // 봇: 0.25로는 노로·명 도사 둘이 여전히 73·65% 대 36·28%, 0.75에서 오행진과 비슷)
+  frontHeal: 0.5, healStack: 0.75 };   // 2026-12-15 0.85→0.95, 도발도 앞줄 방패만
 
 // ---------- 인연 ----------
 // 같은 나라 용병이 출전 파티에 n명 이상이면 공격·방어 보너스 (주인공은 고른 나라로 셈)

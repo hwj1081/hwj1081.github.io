@@ -198,12 +198,13 @@ setInterval(() => {
 function flagChip(c) {
   if (!ST.isOpen(S, 'house') && !Object.keys(S.invest || {}).length) return '';
   const f = ON.flagOf(c), nm = f?.name || '';
-  return `<span class="fchip${f?.mine ? ' mine' : f ? '' : ' none'}" data-act="flag-info" data-c="${c}" title="도시 깃발">⚑ ${f ? (f.mine ? '내 깃발' : esc(nm.length > 6 ? nm.slice(0, 6) + '…' : nm)) : '주인 없음'}</span>`;
+  return `<span class="fchip${f?.mine ? ' mine' : f ? '' : ' none'}" data-act="flag-info" data-c="${c}" title="도시 깃발">⚑ ${f ? (f.mine ? '내 깃발' : esc(nm.length > 6 ? nm.slice(0, 6) + '…' : nm)) : '없음'}</span>`;
 }
 function weatherChip(c) {
   const w = SEA.WEATHER[SEA.weatherOf(S.day, c)];
   const dt = E.dateText(S.day), m = dt.match(/(\d+)년 (\d+)월 (\d+)일/);
-  return `<span title="${esc(dt)}">${m ? `${m[1]}.${m[2]}.${m[3]}` : esc(dt)}</span><span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="계절·날씨"><i class="wi">${w.icon}</i> ${w.name}</span>`;
+  // 2026-12-16 상단 한 줄로: 날짜와 날씨를 한 칩에 (날씨 아이콘 크기는 그대로)
+  return `<span class="wchip w-${SEA.weatherOf(S.day, c)}" data-act="weather" title="${esc(dt)} · 계절·날씨">${m ? `${m[1]}.${m[2]}.${m[3]}` : esc(dt)} <i class="wi">${w.icon}</i> ${w.name}</span>`;
 }
 function openWeather() {
   const c = S.player.city, sk = SEA.seasonOf(S.day), se = SEA.SEASONS[sk], wk = SEA.weatherOf(S.day, c);
@@ -278,7 +279,7 @@ function render() {
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span></div>${war ? '<span class="tag war hwar">전쟁 중</span>' : ''}
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}${S.base?.city === c ? '<span class="fchip mine" data-act="base-go" title="내 본거지">본거지</span>' : ''}${weatherChip(c)}${flagChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}${S.base?.city === c ? '<span class="fchip mine" data-act="base-go" title="내 본거지">본거지</span>' : ''}${weatherChip(c)}${flagChip(c)}${tab === 'market' || E.cargoCount(S) >= E.cartCap(S) ? `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>` : ''}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -1028,7 +1029,7 @@ function statBars(u, st, bare) {
 // 급료일이 닷새 안이면 머리에 알림. 돈이 모자라면 붉게
 function payChip() {
   const d = E.paydayIn(S), w = E.monthlyWage(S);
-  if (!w || d > 5) return '';
+  if (!w || d > 5 || S.player.gold >= w) return '';   // 2026-12-16 돈이 모자랄 때만 (상단 한 줄로)
   return `<span class="pay ${S.player.gold < w ? 'short' : ''}" data-act="payinfo">급료 ${d === 1 ? '내일' : `D-${d}`}</span>`;
 }
 function openUnit(uid) {
