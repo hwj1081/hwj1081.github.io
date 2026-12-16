@@ -161,8 +161,8 @@ const friendsOf = (b, f) => f.side === 'a' ? b.allies : b.enemies;
 export const WEAK_OF = { thief: 'asl', pirate: 'sht', beast: 'sht', yokai: 'tac' };
 export const WEAK_MULT = 1.3;
 export function advantage(att, def) { return att?.side === 'a' && def?.fam && WEAK_OF[def.fam] === att.role ? WEAK_MULT : 1; }
-// 필살기 연계 (v0.21): 다른 아군의 필살기 뒤 2초 안에 쓰면 한 단계마다 +20% (최대 넷 연계 +60%)
-export const CHAIN_WIN = 2, CHAIN_STEP = 0.2, CHAIN_MAX = 3;
+// 필살기 연계 (v0.21, 2026-12-16 여덟 연계): 다른 아군의 필살기 뒤 2초 안에 쓰면 한 단계마다 +15% (2연계 +15% … 8연계 +105%)
+export const CHAIN_WIN = 2, CHAIN_STEP = 0.15, CHAIN_MAX = 7;
 const weak = (b, f) => b.t < (f.weakUntil || 0);
 
 // 격전: 싸움이 길어지면 서로 지쳐 피해는 커지고 회복은 줄어든다 (끝없는 버티기 방지)

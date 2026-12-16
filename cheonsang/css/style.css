@@ -1311,7 +1311,7 @@ g.guide-hl { animation: guidehlsvg 1.3s ease-in-out infinite; }
 .bt-chain.c3 { color: #ffb347; text-shadow: 0 0 14px rgba(255,140,40,.9), 0 2px 3px #000; }
 .bt-chain.c4 { color: #ff7a3a; font-size: 1.15em; text-shadow: 0 0 18px rgba(255,90,30,.95), 0 2px 3px #000; }
 .bt-chain.c5 { color: #fff3c4; font-size: 1.3em; text-shadow: 0 0 10px #ff4a1a, 0 0 26px #ffb347, 0 2px 3px #000; }
-#battle.chained[data-chain="4"]::after, #battle.chained[data-chain="5"]::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 90px 18px rgba(255,120,40,.45); animation: flash .7s ease-out forwards; }
+#battle.chained[data-chain="4"]::after, #battle.chained[data-chain="5"]::after, #battle.chained[data-chain="6"]::after, #battle.chained[data-chain="7"]::after, #battle.chained[data-chain="8"]::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 90px 18px rgba(255,120,40,.45); animation: flash .7s ease-out forwards; }
 
 /* 보상: 상자에서 나온 물건이 하나씩, 좋은 것은 빛과 함께 */
 .lootrow { animation: lootin .38s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: calc(var(--i, 0) * .09s + .15s); position: relative; border-radius: 6px; }
@@ -1522,7 +1522,18 @@ button:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); 
 #battle .bt-chainbig b { font: 900 64px var(--serif); color: #ffe39a; text-shadow: 0 0 18px #ff9b3d, 0 4px 0 #6b2a00; }
 #battle .bt-chainbig span { font: 900 34px var(--serif); color: #fff3cf; text-shadow: 0 0 12px #ff9b3d, 0 3px 0 #6b2a00; }
 #battle .bt-chainbig small { position: absolute; left: 0; right: 0; top: 100%; text-align: center; font-size: 14px; color: #ffd27a; }
-#battle .bt-chainbig.c3 b { font-size: 76px; } #battle .bt-chainbig.c4 b, #battle .bt-chainbig.c5 b { font-size: 90px; color: #ffb2a0; text-shadow: 0 0 24px #ff4a2a, 0 4px 0 #4a0a00; }
+#battle .bt-chainbig.c3 b { font-size: 76px; } #battle .bt-chainbig.c4 b { font-size: 88px; color: #ffb2a0; text-shadow: 0 0 24px #ff4a2a, 0 4px 0 #4a0a00; }
+/* 2026-12-16 여덟 연계: 5·6 보랏빛 불꽃, 7·8 흰 금빛 + 맥박, 8은 화면 금빛 번쩍 */
+#battle .bt-chainbig.c5 b, #battle .bt-chainbig.c6 b { font-size: 96px; color: #f0c8ff; text-shadow: 0 0 26px #b44dff, 0 0 8px #ff6ad5, 0 4px 0 #3a0050; }
+#battle .bt-chainbig.c6 b { font-size: 102px; }
+#battle .bt-chainbig.c5 span, #battle .bt-chainbig.c6 span { color: #fbe8ff; text-shadow: 0 0 14px #b44dff, 0 3px 0 #3a0050; }
+#battle .bt-chainbig.c7 b, #battle .bt-chainbig.c8 b { font-size: 108px; color: #fffbe8; text-shadow: 0 0 10px #fff, 0 0 26px #ffd23d, 0 0 46px #ff6a2a, 0 4px 0 #5a3000; animation: chainpulse .32s ease-in-out 3; }
+#battle .bt-chainbig.c8 b { font-size: 116px; }
+#battle .bt-chainbig.c7 span, #battle .bt-chainbig.c8 span { color: #fff6d0; text-shadow: 0 0 16px #ffd23d, 0 0 30px #ff6a2a, 0 3px 0 #5a3000; }
+@keyframes chainpulse { 50% { filter: brightness(1.6); transform: scale(1.08); } }
+#battle .bt-chainbig.c7 b, #battle .bt-chainbig.c8 b { display: inline-block; }
+#battle.chained[data-chain="6"]::after, #battle.chained[data-chain="7"]::after { box-shadow: inset 0 0 110px 26px rgba(190,80,255,.45); }
+#battle.chained[data-chain="8"]::after { box-shadow: inset 0 0 130px 34px rgba(255,210,60,.6); background: radial-gradient(circle at 50% 45%, rgba(255,240,180,.35), transparent 60%); }
 @keyframes tchain { 0% { transform: translate(-50%, -50%) scale(2.6) rotate(-8deg); opacity: 0 } 18% { transform: translate(-50%, -50%) scale(.92) rotate(-4deg); opacity: 1 } 28% { transform: translate(-50%, -50%) scale(1.05) rotate(-4deg) } 75% { opacity: 1 } 100% { transform: translate(-50%, -70%) scale(1) rotate(-4deg); opacity: 0 } }
 /* F 승리 화면 우두머리 */
 .vboss { position: relative; width: 150px; margin: 4px auto 10px; text-align: center; }
@@ -1705,7 +1716,7 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 #battle .bc-tx b { font-size: clamp(22px, 6.4vw, 34px); }
 #battle .bt-chainbig { top: 50%; }
 #battle .bt-chainbig b { font-size: 46px; } #battle .bt-chainbig span { font-size: 24px; } #battle .bt-chainbig small { font-size: 12px; }
-#battle .bt-chainbig.c3 b { font-size: 54px; } #battle .bt-chainbig.c4 b, #battle .bt-chainbig.c5 b { font-size: 62px; }
+#battle .bt-chainbig.c3 b { font-size: 54px; } #battle .bt-chainbig.c4 b { font-size: 60px; } #battle .bt-chainbig.c5 b { font-size: 64px; } #battle .bt-chainbig.c6 b { font-size: 68px; } #battle .bt-chainbig.c7 b { font-size: 72px; } #battle .bt-chainbig.c8 b { font-size: 78px; }
 #battle .bt-emb { font-size: 96px; }
 #battle .bt-top .dim2 { font-size: 12px; }
 #battle .hint { font-size: 12.5px; color: var(--ink2); }

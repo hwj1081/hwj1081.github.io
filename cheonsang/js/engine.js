@@ -608,11 +608,13 @@ export function moveRow(s, uid, other) {
 
 // 자동 편성 (v0.24 기준 넷). bal: 주인공 + 방패·의원·책사 하나씩, 남은 자리는 센 순서로 (방패·의원·책사는 둘까지)
 // power: 역할 상관없이 센 순서 · grow: 방패·의원 하나씩 두고 레벨 낮은 용병부터(키우기) · weak: 상대 무리의 약점 역할을 먼저(fam)
+// 전투력: 자동 편성 「최강」과 용병 목록 「전투력」 정렬이 같은 기준을 쓴다
+export function unitPower(s, u) { const st = unitStats(s, u); return st.atk * Math.sqrt(st.hp) * (1 + st.def / 40); }
 export const AUTO_MODES = { bal: '균형', power: '최강', grow: '키우기', weak: '약점' };
 export function autoParty(s, mode, fam) {
   mode = AUTO_MODES[mode] ? mode : (s.autoMode || 'bal');
   const busy = awayIds(s);
-  const power = u => { const st = unitStats(s, u); return st.atk * Math.sqrt(st.hp) * (1 + st.def / 40); };
+  const power = u => unitPower(s, u);
   const pool = s.units.filter(u => !isHero(u) && !busy.has(u.uid)).sort((a, b) => power(b) - power(a));
   const hero = s.units.find(isHero), cap = partyCap(s), pick = hero ? [hero.uid] : [], n = {};
   const rl = u => roleOf(UNITS[u.tid]);

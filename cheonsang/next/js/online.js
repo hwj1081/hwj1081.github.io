@@ -1,7 +1,7 @@
 // 온라인: 구글 로그인, 클라우드 저장, 하나의 세상(로그인한 모두가 동료), 순위표, 본거지 구경, 선물, 관리자.
 // Firebase는 이 폴더 안의 js/vendor/firebase.js에서 필요할 때만 불러온다(혼자 하기·오프라인에는 영향 없음).
 import { TEST, ERA, BUILD, uf, eraId, RT } from './env.js';
-import { $, esc, won, toast, modal, openSheet, closeSheet } from './kit.js';
+import { $, esc, won, toast, modal, openSheet, closeSheet, askQty } from './kit.js';
 import * as E from './engine.js';
 import { portrait, unitArtKey } from './art.js';
 import { UNITS, GOODS, SHOP, MATS, FACTIONS, JOBS, CITIES, ENEMIES, HUNTS, PRICE_MULT, growth, foeTier, toOldLv, v1Lv, fromV1, MAX_LEVEL, BAG_MAX } from './data.js';
@@ -832,12 +832,15 @@ export async function orderFill(uid) {
   if (!S || !o || uid === user.uid || S.player.city !== o.city) return;
   const have = S.player.cargo[o.good]?.q || 0;
   if (!have) { toast(`${GOODS[o.good].name}이(가) 없다.`); return; }
+  const left0 = Math.max(0, o.need - o.got), mx = Math.min(have, left0);
+  const want = mx > 1 ? await askQty(`${esc(o.name)} 상단에 ${esc(GOODS[o.good].name)} 납품`, mx, { note: `<div class="dim2">개당 ${won(o.price)} · 수레에 ${have}개 · 남은 의뢰 ${left0}개</div>`, ok: '납품' }) : mx;
+  if (!(want > 0)) return;
   let put = 0;
   await run(async () => {
     await fb.runTransaction(db, async tx => {
       const d = (await tx.get(ordRef())).data() || {}, x = d.o?.[uid];
       if (!x || x.at !== o.at || x.closed || Date.now() >= x.until) { put = 0; return; }
-      put = Math.min(have, x.need - x.got);
+      put = Math.min(want, have, x.need - x.got);
       if (put > 0) tx.update(ordRef(), { [`o.${uid}.got`]: x.got + put, [`o.${uid}.by.${user.uid}`]: (x.by?.[user.uid] || 0) + put });
     });
     if (put > 0) {
@@ -857,7 +860,7 @@ export function ordersHtml(S, here) {
   if (here && !list.length) return '';
   const row = o => { const have = S.player.cargo[o.good]?.q || 0, left = o.need - o.got, at = S.player.city === o.city;
     return `<div class="row" style="gap:6px;align-items:center"><span class="sp">${memberCrest(o.uid)} <b>${esc(o.name)}</b> · ${esc(CITIES[o.city].name)} ${esc(GOODS[o.good].name)} ${left}/${o.need}개 · 개당 <b class="gold">${won(o.price)}</b> <small class="dim2">${Math.max(0, Math.ceil((o.until - Date.now()) / 3600000))}시간 남음</small></span>
-      ${at ? `<button class="sm ${have ? 'pri' : ''}" data-act="on-ord-fill" data-u="${esc(o.uid)}" ${have ? '' : 'disabled'}>${have ? `${Math.min(have, left)}개 납품` : '없음'}</button>` : ''}</div>`; };
+      ${at ? `<button class="sm ${have ? 'pri' : ''}" data-act="on-ord-fill" data-u="${esc(o.uid)}" ${have ? '' : 'disabled'}>${have ? `납품 (최대 ${Math.min(have, left)}개)` : '없음'}</button>` : ''}</div>`; };
   const mineHtml = mine ? `<div class="row" style="gap:6px;align-items:center"><span class="sp">내 의뢰: ${esc(CITIES[mine.city].name)} ${esc(GOODS[mine.good].name)} ${mine.got}/${mine.need}개 · 개당 ${won(mine.price)}${mine.closed ? ' · 거둠' : ''}</span>${mine.closed ? '' : '<button class="sm" data-act="on-ord-cancel">거두기</button>'}</div>` : '';
   return `<div class="sec">구매 의뢰${here ? ` · ${esc(CITIES[S.player.city].name)}` : ''}</div><div class="card" style="display:grid;gap:6px">${list.map(row).join('') || '<div class="dim2">지금 열린 의뢰가 없다.</div>'}${here ? '' : mineHtml}
     ${here ? '' : `<div class="dim2">시장에서 물건을 눌러 「구매 의뢰」를 넣는다. 대금은 미리 묶이고, 동료가 나눠 가져올 때마다 바로 치른다. 받은 물건은 그 도시 창고(없으면 수레)로. ${ORDER.days}일이 지나거나 거두면 남은 대금이 돌아온다. 한 사람 한 건.</div>`}</div>`;
@@ -1467,18 +1470,30 @@ export async function sendGift(to) {
   if (!S || !m || !guild) return;
   const goods = Object.entries(S.player.cargo).filter(([, x]) => x.q > 0);
   const mats = Object.entries(S.player.mats || {}).filter(([, n]) => n > 0);
-  const btn = (kind, key, n, label) => `<button class="sm" data-gift="${kind}|${key}|${n}">${label}</button>`;
+  // 2026-12-16 물건·재료는 고른 뒤 수량을 정한다 (영석·별가루는 한 번에 1개까지), 돈은 정해진 액수 또는 천 냥 단위로 직접
+  const RARE = { spirit: 1, star: 1 };
+  const btn = (kind, key, label) => `<button class="sm" data-gift="${kind}|${key}">${label}</button>`;
   const html = `<h3>${esc(m.name)}에게 선물</h3>
-    <div class="sec">돈</div><div class="row" style="gap:6px;flex-wrap:wrap">${GIFT_GOLD.map(n => S.player.gold >= n ? btn('gold', 'gold', n, won(n)) : '').join('') || '<span class="dim2">돈이 모자란다</span>'}</div>
-    <div class="sec">재료</div><div class="row" style="gap:6px;flex-wrap:wrap">${mats.map(([k, n]) => btn('mat', k, Math.min(n, k === 'spirit' || k === 'star' ? 1 : 10), `${MATS[k].icon} ${MATS[k].name} ${Math.min(n, k === 'spirit' || k === 'star' ? 1 : 10)}`)).join('') || '<span class="dim2">없음</span>'}</div>
-    <div class="sec">수레의 물건</div><div class="row" style="gap:6px;flex-wrap:wrap">${goods.map(([g, x]) => btn('good', g, Math.min(x.q, 10), `${esc(GOODS[g].name)} ${Math.min(x.q, 10)}`)).join('') || '<span class="dim2">없음</span>'}</div>`;
+    <div class="sec">돈</div><div class="row" style="gap:6px;flex-wrap:wrap">${GIFT_GOLD.map(n => S.player.gold >= n ? btn('gold', n, won(n)) : '').join('')}${S.player.gold >= 1000 ? btn('gold', 'ask', '직접 정하기') : '<span class="dim2">돈이 모자란다</span>'}</div>
+    <div class="sec">재료</div><div class="row" style="gap:6px;flex-wrap:wrap">${mats.map(([k, n]) => btn('mat', k, `${MATS[k].icon} ${MATS[k].name} <span class="dim2">${n}</span>`)).join('') || '<span class="dim2">없음</span>'}</div>
+    <div class="sec">수레의 물건</div><div class="row" style="gap:6px;flex-wrap:wrap">${goods.map(([g, x]) => btn('good', g, `${esc(GOODS[g].name)} <span class="dim2">${x.q}</span>`)).join('') || '<span class="dim2">없음</span>'}</div>`;
   let chosen = null;
   const pick = e => { const b = e.target.closest('[data-gift]'); if (b) { chosen = b.dataset.gift; $('#modal .btns button')?.click(); } };
   document.addEventListener('click', pick, true);
   await modal(html, [{ label: '닫기', value: false }]);
   document.removeEventListener('click', pick, true);
   if (!chosen) return;
-  const [kind, key, nStr] = chosen.split('|'), n = +nStr;
+  let [kind, key] = chosen.split('|'), n = 0;
+  if (kind === 'gold') {
+    if (key === 'ask') { const k = await askQty(`${esc(m.name)}에게 보낼 돈 (천 냥 단위)`, Math.min(100, Math.floor(S.player.gold / 1000)), { def: 1, note: `<div class="dim2">1 = 1,000냥 · 한 번에 10만 냥까지 · 가진 돈 ${won(S.player.gold)}</div>`, ok: '보내기' }); n = k * 1000; }
+    else n = +key;
+    key = 'gold';
+  } else {
+    const have = kind === 'mat' ? (S.player.mats[key] || 0) : (S.player.cargo[key]?.q || 0), max = Math.min(have, RARE[key] || have);
+    const nm = kind === 'mat' ? MATS[key].name : GOODS[key].name;
+    n = await askQty(`${esc(m.name)}에게 ${esc(nm)}`, max, { def: Math.min(max, 10), note: `<div class="dim2">가진 수 ${have}${RARE[key] ? ' · 귀한 재료라 한 번에 1개까지' : ''}</div>`, ok: '보내기' });
+  }
+  if (!(n > 0)) return;
   // 먼저 내 것에서 빼고, 못 보내면 되돌린다
   const take = sign => {
     if (kind === 'gold') S.player.gold -= sign * n;

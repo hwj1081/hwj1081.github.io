@@ -633,7 +633,7 @@ function renderTemple() {
   const seals = S.player.seals.map(b => `<div class="offer" style="border-color:var(--gold2)">${portrait(b, UNITS[b])}
     <div class="sp"><b>${esc(UNITS[b].name)}의 봉인석</b> ${stars(4)}<div class="stat">해봉하면 전설 용병이 된다.</div></div>
     <button class="pri sm" data-act="unseal" data-b="${b}">해봉 ${won(UNSEAL_COST)} · 영석 ${UNSEAL_SPIRIT}</button></div>`).join('');
-  return `<div class="sec">일행의 상태</div>${unitGrid(E.partyUnits(S), false)}
+  return `<div class="sec">일행의 상태</div>${unitGrid(hurtOrder(E.partyUnits(S)), false)}
     <div class="sec">치료</div>
     <div class="card"><div class="two" style="margin-top:0">
       <button class="pri" data-act="heal" data-i="1" ${instant ? '' : 'disabled'}>의원 치료<small>바로 · ${instant ? won(instant) : '다친 이 없음'}</small></button>
@@ -836,13 +836,23 @@ function unitGrid(list, clickable = true) {
   }).join('')}</div>`;
 }
 // 용병 목록 정렬·걸러 보기 (화면 상태만, 저장하지 않음)
+// 2026-12-16 고른 정렬·보기를 기억한다 (cheonsang.listSort / cheonsang.listFilter), 전투력 정렬 추가
+const SORTS = { lv: '레벨', power: '전투력', rarity: '등급', cls: '역할', nation: '나라' };
 let listSort = 'lv', listFilter = 'all';
-const SORTS = { lv: '레벨', rarity: '등급', cls: '역할', nation: '나라' };
+try { const a = localStorage.getItem('cheonsang.listSort'), b = localStorage.getItem('cheonsang.listFilter'); if (SORTS[a]) listSort = a; if (b) listFilter = b; } catch (e) { /* */ }
 const FILTERS = { all: '전체', ready: '전직 가능', joseon: '조선', ming: '명', japan: '일본', other: '그 밖' };
+if (!FILTERS[listFilter]) listFilter = 'all';
 function sortUnits(list) {
-  const key = { lv: u => -u.lv, rarity: u => -E.unitRarity(u) * 100 - u.lv / 100, cls: u => ROLE_ORDER.indexOf(roleOf(UNITS[u.tid])) * 100 - u.lv / 100, nation: u => UNITS[u.tid].nation }[listSort];
+  const key = { lv: u => -u.lv, power: u => -E.unitPower(S, u), rarity: u => -E.unitRarity(u) * 100 - u.lv / 100, cls: u => ROLE_ORDER.indexOf(roleOf(UNITS[u.tid])) * 100 - u.lv / 100, nation: u => UNITS[u.tid].nation }[listSort];
   return [...list].sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : b.lv - a.lv; });
 }
+// 출전 파티 보이는 순서: 주인공 → 앞줄 → 뒷줄, 줄 안은 역할 순(방패·돌격·사격·책사·의원), 같으면 레벨 높은 순 (화면만, 파티 순서는 그대로)
+function partyOrder(list) {
+  const k = u => (E.isHero(u) ? 0 : E.rowOf(u) === 'f' ? 1000 : 2000) + ROLE_ORDER.indexOf(roleOf(UNITS[u.tid])) * 10;
+  return [...list].sort((a, b) => k(a) - k(b) || b.lv - a.lv);
+}
+// 치료창: 체력 비율 낮은 순
+const hurtOrder = list => [...list].sort((a, b) => a.hp / E.unitStats(S, a).hp - b.hp / E.unitStats(S, b).hp);
 function filterUnits(list) {
   if (listFilter === 'all') return list;
   if (listFilter === 'ready') return list.filter(u => E.nextStep(S, u)?.ready);
@@ -915,7 +925,7 @@ function renderCompany() {
     <div class="dim2 hint">자동 편성 기준 — 균형: 방패·의원·책사를 하나씩 두고 센 순서로. 최강: 역할 상관없이 센 순서로. 키우기: 방패·의원만 두고 레벨 낮은 용병부터 데려가 키운다. 약점: 이 도시 사냥터에 많은 무리(도적·해적·짐승·요괴)의 약점 역할을 먼저 넣는다. 지금 이 도시: ${esc(FAM_NAME[E.localFam(S)] || '사냥터 없음')}.</div>
     ${ON.guestLine(S) ? `<div class="dim2" style="margin:0 12px 6px">＋ 지원군 ${esc(ON.guestLine(S))} (동료 탭)</div>` : ''}
     <div class="presets">${Object.entries(E.PRESETS).map(([k, nm]) => { const p = S.presets?.[k];
-      return `<div class="pre"><b>${nm} <span class="dim2">${p ? `${p.length}명` : '빈 칸'}</span></b><div class="prb"><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>적용</button><button class="sm" data-act="pre-save" data-k="${k}">저장</button></div></div>`; }).join('')}</div>${unitGrid(party)}
+      return `<div class="pre"><b>${nm} <span class="dim2">${p ? `${p.length}명` : '빈 칸'}</span></b><div class="prb"><button class="sm" data-act="pre-load" data-k="${k}" ${p ? '' : 'disabled'}>적용</button><button class="sm" data-act="pre-save" data-k="${k}">저장</button></div></div>`; }).join('')}</div>${unitGrid(partyOrder(party))}
     ${LV.renderTrain()}
     ${bondSection(party)}
     ${benchAll ? `<div class="sec">대기 중 ${bench.length}/${benchAll}</div>
@@ -1475,8 +1485,8 @@ document.addEventListener('click', async ev => {
       if (fail(err)) break;
       sfx.tap(); commit(); closeSheet(); render(); break;
     }
-    case 'lsort': listSort = el.dataset.k; sfx.tap(); render(); break;
-    case 'lfilter': listFilter = el.dataset.k; sfx.tap(); render(); break;
+    case 'lsort': listSort = el.dataset.k; try { localStorage.setItem('cheonsang.listSort', listSort); } catch (e) { /* */ } sfx.tap(); render(); break;
+    case 'lfilter': listFilter = el.dataset.k; try { localStorage.setItem('cheonsang.listFilter', listFilter); } catch (e) { /* */ } sfx.tap(); render(); break;
     case 'trial': {
       const u = E.unitById(S, +el.dataset.u);
       if (fail(E.canTrial(S, u))) break;

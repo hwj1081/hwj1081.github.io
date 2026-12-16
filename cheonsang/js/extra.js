@@ -70,7 +70,7 @@ export function renderSmith() {
   M.ensureIds(s);
   const mats = Object.entries(MATS).map(([m, x]) => `<div class="mat"><b class="gico" style="width:34px;height:34px;font-size:17px">${x.icon}</b>
     <div class="sp">${x.name} <b class="num">${P.mats[m] || 0}</b><div class="dim2">${x.price ? `개당 ${won(x.price)}` : (x.note || '요괴에게서만 얻음')}</div></div>
-    ${x.price ? `<button class="sm" data-act="mat" data-m="${m}" data-n="5">5개 ${won(x.price * 5)}</button>` : ''}</div>`).join('');
+    ${x.price ? `<button class="sm" data-act="mat" data-m="${m}">사기</button>` : ''}</div>`).join('');
   const list = [...E.partyUnits(s), ...s.units.filter(u => !s.party.includes(u.uid))];
   const eqRow = u => `<button class="eqrow" data-act="equip" data-u="${u.uid}">
       ${portrait(unitArtKey(s, u.tid, E.artTier(u)), UNITS[u.tid])}
@@ -241,7 +241,11 @@ export async function handle(a, el) {
       if (fail(dep ? X.deposit(s, g, q) : X.withdraw(s, g, q))) break; sfx.tap(); H.render(); openShop(); break;
     }
     case 'consign': X.toggleConsign(s, el.dataset.g); sfx.tap(); H.render(); openShop(); break;
-    case 'mat': if (fail(M.buyMat(s, el.dataset.m, +el.dataset.n))) break; sfx.coin(); H.render(); break;
+    case 'mat': {   // 2026-12-16 사는 수량을 고른다 (가진 돈 안에서)
+      const x = MATS[el.dataset.m], mx = Math.min(999, Math.floor(s.player.gold / x.price));
+      if (mx < 1) { toast('돈이 모자랍니다'); break; }
+      const n = await askQty(`${esc(x.name)} 사기`, mx, { def: Math.min(5, mx), note: `<div class="dim2">개당 ${won(x.price)} · 가진 돈 ${won(s.player.gold)} · 지금 ${s.player.mats[el.dataset.m] || 0}개</div>`, ok: '사기' });
+      if (!n || fail(M.buyMat(s, el.dataset.m, n))) break; sfx.coin(); toast(`${x.name} ${n}개를 ${won(x.price * n)}에 샀다.`); H.render(); break; }
     case 'equip': openEquip(+el.dataset.u); break;
     case 'unequip': if (fail(M.unequip(s, +el.dataset.u, el.dataset.k))) break; sfx.tap(); H.render(); openEquip(+el.dataset.u); break;
     case 'bag-eq': {

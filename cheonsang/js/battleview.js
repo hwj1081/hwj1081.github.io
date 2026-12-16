@@ -62,7 +62,7 @@ function inkOut(root, el) {   // C: 쓰러진 카드 위로 먹물이 번진다
   el.classList.add('inkfade');
 }
 function chainBig(root, n, pct) {   // E: 연계 숫자를 붓글씨로 크게
-  const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(5, n);
+  const d = document.createElement('div'); d.className = 'bt-chainbig c' + Math.min(8, n);
   d.innerHTML = `<b>${n}</b><span>연계!</span>`;   // 2026-12-15 「필살기 +N%」는 뺌
   const t = bandTop(root); if (t != null) d.style.top = (t + BAND_H + 20) + 'px'; d.classList.add('under');
   root.appendChild(d); setTimeout(() => d.remove(), 1200);
@@ -147,7 +147,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         return F.length && Bk.length   // 앞줄(적 쪽)과 뒷줄을 따로 줄 세운다 (v0.35.2)
           ? `<div class="side allies rows2"><div class="arow">${F.map(f => card(s, f)).join('')}</div><div class="arow">${Bk.map(f => card(s, f)).join('')}</div></div>`
           : `<div class="side allies">${[...F, ...Bk].map(f => card(s, f)).join('')}</div>`; })()}
-      <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할 1.3배' : ''}</div>
+      <div class="hint">금빛 카드 = 필살기 · 2초 안에 이어 쓰면 <b>연계</b>(단계마다 +15%, 최대 8연계)${b.enemies.some(f => WEAK_OF[f.fam]) ? ' · 「약」 역할 1.3배' : ''}</div>
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
         ${ctx?.live ? '<span class="dim2">필살기 자동 · 함께 보는 중</span>' : `<button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>`}
@@ -288,8 +288,9 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         }
         else if (e.type === 'chain') {
           chainN = e.n; root.classList.remove('chained'); void root.offsetWidth; root.classList.add('chained');
-          root.dataset.chain = Math.min(5, e.n);
+          root.dataset.chain = Math.min(8, e.n);
           chainBig(root, e.n, e.pct); if (e.n >= 3) XV.shake(shk, e.n >= 4);
+          if (e.n >= 6) setTimeout(() => XV.shake(shk, true), 260);   // 6연계부터 두 번 흔든다
           sfx.crit(); logEl.textContent = '';   // 연계 큰 글씨가 같은 자리에 뜬다
         }
         else if (e.type === 'skill') {
