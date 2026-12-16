@@ -80,7 +80,7 @@ function card(s, f) {
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
-    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}${f.side === 'a' ? `<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>` : ''}${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}${f.side === 'e' && WEAK_OF[f.fam] ? `<span class="fwk" title="${ROLES[WEAK_OF[f.fam]].name}에 약하다 (피해 1.3배)">약 ${ROLES[WEAK_OF[f.fam]].icon}</span>` : ''}</div>
+    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}${f.side === 'e' && WEAK_OF[f.fam] ? `<span class="fwk" title="${ROLES[WEAK_OF[f.fam]].name}에 약하다 (피해 1.3배)">약 ${ROLES[WEAK_OF[f.fam]].icon}</span>` : ''}</div>
     <div class="fti"><div class="fnm" title="${esc(f.name)}">${esc(f.side === 'a' ? f.name.replace(/^(각성 )?(정예 )?/, '') : f.name)}</div><div class="hp"><b class="hpg"></b><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
@@ -136,7 +136,10 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     const bgUrl = cityArtUrl(bgCity);
     root.innerHTML = `<div class="bt-shk">${bgUrl ? `<div class="bt-bg" style="background-image:url(${bgUrl})"></div>` : ''}</div>
       <div class="bt-top"><span class="ttl">${BV_HOOK.crest ? BV_HOOK.crest(s) + ' ' : ''}${esc(title)}</span><span class="dim2">${b.forms?.length ? b.forms.map(F => esc(F.name)).join(' · ') : ''}</span></div>
-      <div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>
+      ${(() => { const F = b.enemies.filter(f => f.row !== 'b'), Bk = b.enemies.filter(f => f.row === 'b');
+        return F.length && Bk.length   // 2026-12-16 적도 뒷줄(위)·앞줄(가운데 쪽)로 따로 세운다
+          ? `<div class="side foes rows2"><div class="frow" data-r="b">${Bk.map(f => card(s, f)).join('')}</div><div class="frow" data-r="f">${F.map(f => card(s, f)).join('')}</div></div>`
+          : `<div class="side foes">${b.enemies.map(f => card(s, f)).join('')}</div>`; })()}
       <div class="bt-mid"><div class="bt-emb">戰</div><div class="bt-fx"></div><div class="bt-log"></div></div>
       ${(() => { const F = b.allies.filter(f => f.row !== 'b'), Bk = b.allies.filter(f => f.row === 'b');
         return F.length && Bk.length   // 앞줄(적 쪽)과 뒷줄을 따로 줄 세운다 (v0.35.2)
@@ -169,14 +172,14 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       const MAXW = Math.min(W > 700 ? 230 : 999, (W - GAP * 2) / 3);
       const fixed = [...root.querySelectorAll('.bt-top, .hint, .bt-ctl')].reduce((t, e) => t + e.offsetHeight, 0) + 40 + 56;   // 여백 + 가운데 최소
       const aEl = root.querySelector('.side.allies');
-      const fN = [...foesEl.children].filter(e => getComputedStyle(e).display !== 'none').length || 1, aN = aEl.querySelectorAll('.ft').length || 1;
+      const vis = e => getComputedStyle(e).display !== 'none', fN = [...foesEl.querySelectorAll('.ft')].filter(vis).length || 1, fRows = [...foesEl.querySelectorAll('.frow')].map(r => [...r.querySelectorAll('.ft')].filter(vis).length).filter(n => n > 0), fM = fRows.length ? Math.max(...fRows) : fN, fRn = fp => fRows.length ? fRows.reduce((t, n) => t + Math.ceil(n / fp), 0) : Math.ceil(fN / fp), aN = aEl.querySelectorAll('.ft').length || 1;
       const per = n => Math.min(MAXW, (W - GAP * (n - 1)) / Math.max(1, n));
       const aRows = [...aEl.querySelectorAll('.arow')].map(r => r.children.length), aM = aRows.length ? Math.max(...aRows) : aN;
       const calc = (RF, RA) => {
         let best = null;
         // 적·아군 각각 한 줄 또는 두 줄 중 카드가 가장 크게 나오는 짝 (같으면 줄이 적은 쪽)
-        for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) for (const ap of [...new Set([aM, Math.ceil(aM / 2)])]) {
-          const fr = Math.ceil(fN / fp), ar = aRows.length ? aRows.reduce((t, n) => t + Math.ceil(n / ap), 0) : Math.ceil(aN / ap);
+        for (const fp of [...new Set([fM, Math.ceil(fM / 2)])]) for (const ap of [...new Set([aM, Math.ceil(aM / 2)])]) {
+          const fr = fRn(fp), ar = aRows.length ? aRows.reduce((t, n) => t + Math.ceil(n / ap), 0) : Math.ceil(aN / ap);
           // v131: 높이를 반반이 아니라 줄 수만큼 나눈다 (아군 두 줄·적 한 줄이면 아군에 더)
           const wH = (H - fixed - (fr + ar) * INFO - GAP * (fr + ar - 2)) / (fr * RF + ar * RA);
           const w = Math.max(40, Math.min(per(fp), per(ap), wH));
@@ -185,9 +188,9 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         // v131: 아군이 많아 폭에 묶이면 적 카드는 남는 높이만큼 따로 키운다 (적이 적을 때 가운데가 텅 비지 않게)
         { const aH = best.ar * (best.wA * RA + INFO) + GAP * (best.ar - 1), room = H - fixed - aH - 28;   // 가운데 안내 두 줄 자리는 남긴다
           let bw = best.wF;
-          for (const fp of [...new Set([fN, Math.ceil(fN / 2)])]) {
+          for (const fp of [...new Set([fM, Math.ceil(fM / 2)])]) {
             const cap = fN === 1 && foesEl.querySelector('.ft.boss') ? Math.min(W > 700 ? 300 : 999, W * 0.46) : per(fp);   // 보스 혼자면 화면 폭의 46%까지
-          const fr = Math.ceil(fN / fp), w = Math.min(cap, (room - fr * INFO - GAP * (fr - 1)) / (fr * RF));
+          const fr = fRn(fp), w = Math.min(cap, (room - fr * INFO - GAP * (fr - 1)) / (fr * RF));
             if (w > bw + .5) { bw = w; best.fp = fp; }
           }
           best.wF = bw; }
@@ -256,7 +259,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         else if (e.type === 'dot') { float(e.id, e.dmg, 'poison'); }
         else if (e.type === 'spawn') {
           const f = b.enemies.find(x => x.id === e.id);
-          foesEl.insertAdjacentHTML('beforeend', card(s, f)); reg(f);
+          (foesEl.querySelector(`.frow[data-r="${f.row === 'b' ? 'b' : 'f'}"]`) || foesEl).insertAdjacentHTML('beforeend', card(s, f)); reg(f);
           foesEl.classList.toggle('many', b.enemies.length > 4); fit();
           els[e.id].el.classList.add('spawned'); logEl.textContent = `${jo(f.name, '이', '가')} 나타났다!`;
         }

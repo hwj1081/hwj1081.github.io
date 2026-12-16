@@ -97,7 +97,9 @@ function mkEnemy(e, id) {
     row: defaultRow(roleOf(D)), trait: D.boss ? ROLE_TRAIT[roleOf(D)] : null, ab, summon: D.summon, split: D.split, mult: e.mult, art: D.art, ...foeSub(D, !!UNITS[e.tid || e.eid]) });
 }
 // 적 장수(병종)는 아군과 같은 능력치, 도적·요괴는 역할 고유 능력치만
-function foeSub(D, unit) { const o = baseSub(D); return unit ? o : { block: o.block, pierce: o.pierce, weak: o.weak, heal: o.heal, cdmg: o.cdmg }; }
+// 2026-12-16 요괴 의원(여우 요괴 등)은 치료가 약하다(35%): 뒷줄에 숨어 계속 치료해 Lv40~80 승률이 92%→68%로 꺾이던 것 (봇)
+const FOE_HEAL = 0.35, FOE_HEAL_AT = 0.5;
+function foeSub(D, unit) { const o = baseSub(D); return unit ? o : { block: o.block, pierce: o.pierce, weak: o.weak, heal: o.heal * FOE_HEAL, cdmg: o.cdmg }; }
 const has = (f, a) => f.ab?.includes(a);
 
 // 싸움 도중 적이 새로 나온다 (분열, 부하 부르기). 한 번에 살아 있는 적은 여섯까지
@@ -325,7 +327,7 @@ export function step(b, dt) {
 
 // 의원: 가장 다친 동료(체력 75% 아래)를 치료한다. 없으면 false → 공격
 function mend(b, f, ev) {
-  const hurt = alive(friendsOf(b, f)).filter(t => t.hp < t.maxHp * 0.75);
+  const hurt = alive(friendsOf(b, f)).filter(t => t.hp < t.maxHp * (f.side === 'e' && !f.isUnit ? FOE_HEAL_AT : 0.75));   // 요괴 의원은 절반 넘게 다친 적만
   if (!hurt.length) return false;
   const t = hurt.reduce((a, x) => x.hp / x.maxHp < a.hp / a.maxHp ? x : a);
   const h = Math.max(1, Math.round(f.atk * (f.heal || MEND) * (f.cure || 1) / fatigue(b) ** 2));

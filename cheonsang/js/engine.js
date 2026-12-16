@@ -5,7 +5,7 @@ import {
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, MYTH_SHADOW, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
   toNewLv, toOldLv, shiftLv, hardAt, HARD, tradeScale, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
-} from './data.js';
+  ROLES } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
 export const gLv = s => s.player.gradeGot || 0;
 // 나라별 견문 완성 보너스 (v0.29): 그 나라 명소를 모두 보면 켜진다
@@ -1007,6 +1007,29 @@ export function regionOf(s, sea) {
   if (sea ?? t?.sea) return 'sea';
   return CITIES[t ? t.to : s.player.city].owner;
 }
+// 2026-12-16 적도 앞줄·뒷줄을 갖춰 나온다: 셋 이상이면 앞줄(방패·돌격) 하나·뒷줄(사격·책사·의원) 하나, 넷 이상이면 앞줄 둘은 있게.
+// 사냥터 목록에서 모자란 줄의 적을 골라 바꾸고, 목록에 없으면 같은 무리(도적·해적·짐승·요괴)의 흔한 적으로 채운다. 보스·두목·제철 사냥감은 그대로 둔다
+const ROW_FILL = { thief: { f: 'bandit', b: 'bandit_bow' }, pirate: { f: 'wako', b: 'wako_gun' }, beast: { f: 'wolf', b: 'python' }, yokai: { f: 'imp', b: 'ghost' } };
+const foeFront = id => !!ROLES[roleOf(ENEMIES[id] || UNITS[id])]?.front;
+export function rowFix(list, pool, rnd = Math.random) {
+  const n = list.length;
+  if (n < 3) return list;
+  const free = i => { const e = list[i], D = ENEMIES[e.eid]; return !!D && !e.boss && !e.season && !D.boss && !D.chief; };
+  const cnt = fr => list.filter(e => foeFront(e.eid || e.tid) === fr).length;
+  const fams = {}; for (const e of list) { const f = ENEMIES[e.eid]?.fam; if (f) fams[f] = (fams[f] || 0) + 1; }
+  const fam = Object.keys(fams).sort((a, b) => fams[b] - fams[a])[0];
+  const need = { true: n >= 4 ? 2 : 1, false: 1 };
+  for (const fr of [true, false]) {
+    const src0 = [...new Set(pool)].filter(id => ENEMIES[id] && !ENEMIES[id].boss && !ENEMIES[id].chief && foeFront(id) === fr);
+    const src = src0.length ? src0 : [ROW_FILL[fam]?.[fr ? 'f' : 'b']].filter(id => ENEMIES[id]);
+    if (!src.length) continue;
+    for (let i = n - 1; i >= 0 && cnt(fr) < need[fr]; i--) {
+      if (!free(i) || foeFront(list[i].eid) === fr || cnt(!fr) <= need[!fr]) continue;
+      list[i] = { ...list[i], eid: src[Math.floor(rnd() * src.length)] };
+    }
+  }
+  return list;
+}
 // 지역의 적 무리. kind: thief / beast / yokai. 넷 이상이면 두목이 섞여 나올 수 있다
 // only: 글에서 이름을 댄 적만 (견문 사건, 2026-12-15) · chief: 두목을 꼭 넣기
 export function regionFoes(s, kind, n, dl = 0, sea, only, chief) {
@@ -1014,7 +1037,7 @@ export function regionFoes(s, kind, n, dl = 0, sea, only, chief) {
   const lv = shiftLv(avgLevel(s), dl), pool = only?.length ? only : R[kind];
   const list = Array.from({ length: n }, (_, i) => ({ eid: only?.length ? pool[i % pool.length] : pick(pool), lv: shiftLv(lv, ri(-1, 0)) }));
   if (chief || (!only?.length && kind === 'thief' && n >= 4 && Math.random() < CHIEF_CHANCE)) list[0] = { eid: R.chief, lv: shiftLv(lv, 1) };
-  return list;
+  return only?.length ? list : rowFix(list, pool);
 }
 function travelEncounter(s) {
   const n = Math.min(s.party.length + 1, ri(2, 4)), r = Math.random();
@@ -1316,7 +1339,7 @@ export function huntParty(s, h, boss) {
   const H = HUNTS[h], st = s.hunts[h];
   const mult = (H.mult || 1) * hardAt('hunt', H.lv);
   const bm = (H.bmult || H.mult || 1) * hardAt('boss', H.lv);
-  if (boss) return [{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }];
+  if (boss) return rowFix([{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }], H.foes);
   // 초반(주인공 Lv10 아래): 단계가 오를 때 레벨과 마릿수가 한꺼번에 뛰어 1단계 53%·2단계 0%로 꺾이던 것을 누그러뜨린다.
   // 적 레벨은 주인공 레벨+단계를 넘지 않고(명·일본 시작 사냥터가 Lv7이라 Lv1이 지던 것), 마릿수는 두 단계마다 하나씩
   const hl = s.units.find(isHero)?.lv || 1, early = hl < 10;
@@ -1325,7 +1348,7 @@ export function huntParty(s, h, boss) {
   if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: shiftLv(lv, 1), mult };
   // 제철 사냥감: 네 번에 한 번 무리 끝에 섞인다 (돈 +25%)
   if (Math.random() < 0.25) { const sf = SEA.SEASON_FOES[SEA.seasonOf(s.day)].eids, e = pick(sf); if (ENEMIES[e] && !ENEMIES[e].boss) list[list.length - 1] = { eid: e, lv: shiftLv(lv, 1), mult, season: true }; }
-  return list;
+  return rowFix(list, H.foes);
 }
 export function bossAvailable(s, h) {
   return s.hunts[h].stage >= HUNT_STAGES || s.sightings.some(x => x.hunt === h && x.known);

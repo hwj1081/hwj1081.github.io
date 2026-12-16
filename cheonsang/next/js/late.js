@@ -45,10 +45,10 @@ export function towerFoes(n) {
   const R = seeded(n), lv = Math.min(MAX_LEVEL, Math.max(1, n)), mult = (n > 190 ? 1 + (n - 190) * 0.02 : 1) * hardAt('tower', lv);
   if (n % 10 === 0) {
     const bs = yokaiBosses(), boss = bs[(n / 10 - 1) % bs.length];
-    return [{ eid: boss, boss: true, lv, mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }];
+    return E.rowFix([{ eid: boss, boss: true, lv, mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }], TOWER_POOL, R);
   }
   const cnt = Math.min(5, 3 + Math.floor(n / 40));
-  return Array.from({ length: cnt }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, R() < 0.3 ? 1 : 0), mult }));
+  return E.rowFix(Array.from({ length: cnt }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, R() < 0.3 ? 1 : 0), mult })), TOWER_POOL, R);
 }
 export const towerOpen = s => heroLv(s) >= TOWER.unlock;
 export function towerStart(s) {

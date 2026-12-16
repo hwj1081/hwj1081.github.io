@@ -189,6 +189,7 @@ export const SKILL_SLOT_LV = [15, 40];
 export const SKILL_USE = { single: '센 적 하나', multi: '여럿을 고루', all: '무리 전체', heal: '버티기', guard: '버티기' };
 // 병종에 role이 없으면: 회복 필살기 → 의원, 방어 필살기 → 방패, 그 밖엔 무기 갈래로 (보병·기병 돌격, 원거리 사격, 술법 책사)
 const CLS_ROLE = { inf: 'asl', cav: 'asl', rng: 'sht', mag: 'tac' };
+// 2026-12-16 적에게도 방패(곰·악어·들코끼리·강시)와 의원(여우 요괴·마지문·피 폽)을 둔다: 적 편성에 앞줄·뒷줄이 생기게
 export function roleOf(D) {
   if (!D) return 'asl';
   if (D.role) return D.role;
@@ -776,12 +777,12 @@ export const ENEMIES = {
   // 짐승
   wolf:          { name: '늑대',       fam: 'beast', cls: 'cav', hp: 55,  atk: 11, def: 2, spd: 13, mark: '狼', drop: 'iron' },
   tiger:         { name: '호랑이',     fam: 'beast', cls: 'cav', hp: 120, atk: 17, def: 5, spd: 11, mark: '虎', skill: 'claw', drop: 'iron' },
-  bear:          { name: '곰',         fam: 'beast', cls: 'inf', hp: 150, atk: 16, def: 7, spd: 7,  mark: '熊', skill: 'maul', drop: 'iron', ab: ['regen'] },
+  bear:          { name: '곰', role: 'grd',         fam: 'beast', cls: 'inf', hp: 150, atk: 16, def: 7, spd: 7,  mark: '熊', skill: 'maul', drop: 'iron', ab: ['regen'] },
   boar:          { name: '멧돼지',     fam: 'beast', cls: 'cav', hp: 95,  atk: 14, def: 6, spd: 10, mark: '猪', skill: 'gore', drop: 'iron' },
   python:        { name: '구렁이',     fam: 'beast', cls: 'mag', hp: 90,  atk: 14, def: 4, spd: 9,  mark: '蛇', skill: 'coil', drop: 'iron' },
   habu:          { name: '하부 독사',   fam: 'beast', cls: 'rng', hp: 50,  atk: 14, def: 2, spd: 14, mark: '毒', drop: 'iron', ab: ['poison'] },
-  croc:          { name: '악어',       fam: 'beast', cls: 'inf', hp: 130, atk: 17, def: 8, spd: 7,  mark: '鰐', skill: 'maul', drop: 'iron' },
-  wild_elephant: { name: '들코끼리',   fam: 'beast', cls: 'inf', hp: 220, atk: 20, def: 9, spd: 6,  mark: '象', skill: 'trample', drop: 'iron' },
+  croc:          { name: '악어', role: 'grd',       fam: 'beast', cls: 'inf', hp: 130, atk: 17, def: 8, spd: 7,  mark: '鰐', skill: 'maul', drop: 'iron' },
+  wild_elephant: { name: '들코끼리', role: 'grd',   fam: 'beast', cls: 'inf', hp: 220, atk: 20, def: 9, spd: 6,  mark: '象', skill: 'trample', drop: 'iron' },
   cobra:         { name: '코브라',     fam: 'beast', cls: 'rng', hp: 55,  atk: 16, def: 2, spd: 14, mark: '蝮', drop: 'iron', ab: ['poison'] },
   leopard:       { name: '표범',       fam: 'beast', cls: 'cav', hp: 85,  atk: 17, def: 3, spd: 15, mark: '豹', skill: 'claw', drop: 'iron', ab: ['evade'] },
   monkey:        { name: '원숭이 떼',   fam: 'beast', cls: 'cav', hp: 50,  atk: 10, def: 2, spd: 15, mark: '猿', skill: 'pester', drop: 'iron', ab: ['evade'] },
@@ -789,17 +790,17 @@ export const ENEMIES = {
   ghost:         { name: '잡귀',       fam: 'yokai', cls: 'mag', hp: 60,  atk: 13, def: 2, spd: 10, mark: '鬼', drop: 'spirit' },
   imp:           { name: '꼬마 도깨비', fam: 'yokai', cls: 'inf', hp: 75,  atk: 13, def: 5, spd: 11, mark: '角', skill: 'bonk', drop: 'spirit' },
   maiden:        { name: '처녀귀신',   fam: 'yokai', cls: 'mag', hp: 70,  atk: 15, def: 2, spd: 10, mark: '怨', skill: 'wail', drop: 'spirit' },
-  jiangshi:      { name: '강시',       fam: 'yokai', cls: 'inf', hp: 105, atk: 14, def: 7, spd: 6,  mark: '屍', skill: 'hop', drop: 'spirit', ab: ['poison'] },
-  fox_spirit:    { name: '여우 요괴',   fam: 'yokai', cls: 'mag', hp: 70,  atk: 15, def: 3, spd: 13, mark: '狐', skill: 'foxlight', drop: 'spirit', ab: ['evade'] },
+  jiangshi:      { name: '강시', role: 'grd',       fam: 'yokai', cls: 'inf', hp: 105, atk: 14, def: 7, spd: 6,  mark: '屍', skill: 'hop', drop: 'spirit', ab: ['poison'] },
+  fox_spirit:    { name: '여우 요괴', role: 'med',   fam: 'yokai', cls: 'mag', hp: 52,  atk: 12, def: 3, spd: 13, mark: '狐', skill: 'foxlight', drop: 'spirit', ab: ['evade'] },
   kappa:         { name: '갓파',       fam: 'yokai', cls: 'inf', hp: 85,  atk: 13, def: 6, spd: 9,  mark: '河', skill: 'sumo', drop: 'iron', ab: ['regen'] },
   oni:           { name: '오니',       fam: 'yokai', cls: 'inf', hp: 140, atk: 19, def: 7, spd: 8,  mark: '鬼', skill: 'bigclub', drop: 'iron', ab: ['regen'] },
   crow_tengu:    { name: '까마귀 텐구', fam: 'yokai', cls: 'cav', hp: 75,  atk: 14, def: 3, spd: 15, mark: '烏', skill: 'peck', drop: 'spirit', ab: ['evade'] },
   funayurei:     { name: '후나유레이', fam: 'yokai', cls: 'mag', hp: 65,  atk: 14, def: 2, spd: 10, mark: '舟', skill: 'wail', drop: 'spirit' },
-  mazimun:       { name: '마지문',     fam: 'yokai', cls: 'mag', hp: 70,  atk: 14, def: 3, spd: 11, mark: '魔', skill: 'hex', drop: 'spirit', ab: ['evade'] },
+  mazimun:       { name: '마지문', role: 'med',     fam: 'yokai', cls: 'mag', hp: 52,  atk: 11, def: 3, spd: 11, mark: '魔', skill: 'hex', drop: 'spirit', ab: ['evade'] },
   tikbalang:     { name: '틱발랑',     fam: 'yokai', cls: 'cav', hp: 110, atk: 17, def: 5, spd: 13, mark: '蹄', skill: 'gore', drop: 'spirit' },
   manananggal:   { name: '마나낭갈',   fam: 'yokai', cls: 'mag', hp: 80,  atk: 17, def: 3, spd: 13, mark: '翼', skill: 'leech', drop: 'spirit', ab: ['split'], split: 'mana_upper' },
   ma_da:         { name: '마다(물귀신)', fam: 'yokai', cls: 'mag', hp: 75,  atk: 16, def: 2, spd: 10, mark: '溺', skill: 'drown', drop: 'spirit' },
-  phi_pop:       { name: '피 폽',       fam: 'yokai', cls: 'mag', hp: 80,  atk: 17, def: 3, spd: 11, mark: '魄', skill: 'leech', drop: 'spirit', ab: ['regen'] },
+  phi_pop:       { name: '피 폽', role: 'med',       fam: 'yokai', cls: 'mag', hp: 60,  atk: 14, def: 3, spd: 11, mark: '魄', skill: 'leech', drop: 'spirit', ab: ['regen'] },
   kuntilanak:    { name: '쿤틸라낙',   fam: 'yokai', cls: 'mag', hp: 80,  atk: 18, def: 3, spd: 12, mark: '哭', skill: 'wail', drop: 'spirit', ab: ['evade'] },
   wisp:          { name: '도깨비 불덩이', fam: 'yokai', cls: 'mag', hp: 45, atk: 15, def: 1, spd: 14, mark: '燐', drop: 'spirit', ab: ['evade'] },
   spiderling:    { name: '새끼 거미',   fam: 'yokai', cls: 'cav', hp: 50,  atk: 13, def: 2, spd: 14, mark: '蛛', drop: 'iron', ab: ['poison'] },
