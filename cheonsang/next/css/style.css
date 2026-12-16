@@ -121,6 +121,9 @@ textarea { font: 12px/1.4 monospace; color: var(--ink); background: var(--bg2); 
 .ucard .lv { position: absolute; top: 4px; right: 4px; font-size: 10px; background: rgba(0,0,0,.65); padding: 1px 6px; border-radius: 4px; }
 .ucard .hpb { height: 3px; background: #0008; margin-top: 3px; border-radius: 2px; overflow: hidden; }
 .ucard .hpb i { display: block; height: 100%; background: var(--green); }
+.ucard .expb { height: 2px; background: #0008; margin-top: 1px; border-radius: 1px; overflow: hidden; }
+.ucard .expb i { display: block; height: 100%; background: #6fb6ff; }
+.ucard .expb.held i { background: #8a8a8a; }
 .ucard.r2 { border-color: #6f8fb8; } .ucard.r3 { border-color: #c06a4b; } .ucard.r4 { border-color: var(--gold); box-shadow: 0 0 12px rgba(241,207,122,.45); }
 .ucard.inparty::after { content: "출전"; position: absolute; top: 4px; left: 4px; font-size: 10px; background: var(--gold2); color: #1a120a; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
 .ucard.off { opacity: .55; }

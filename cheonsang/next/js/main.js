@@ -820,13 +820,19 @@ function roleBar(units) {
 }
 
 // ---------------- 상단 ----------------
+// 2026-12-16 체력바 아래 얇은 경험치바. 주인공 레벨 제한에 걸리면 흐리게, 최고 레벨이면 가득
+function expBar(u) {
+  const max = u.lv >= MAX_LEVEL, need = E.expNeed(u.lv), held = !max && u.lv >= E.lvCap(S, u);
+  const p = max ? 100 : Math.min(100, 100 * (u.exp || 0) / need);
+  return `<div class="expb${held ? ' held' : ''}" title="${max ? '최고 레벨' : `경험치 ${Math.floor(u.exp || 0)} / ${need}${held ? ' · 주인공 레벨 +' + E.UNIT_OVER_HERO + '까지만 오른다' : ''}`}"><i style="width:${p.toFixed(1)}%"></i></div>`;
+}
 function unitGrid(list, clickable = true) {
   return `<div class="units">${list.map(u => {
     const T = UNITS[u.tid], st = E.unitStats(S, u), r = E.unitRarity(u);
     return `<button class="ucard r${r} ${S.party.includes(u.uid) && clickable ? 'inparty' : ''}" ${clickable ? `data-act="unit" data-u="${u.uid}"` : 'tabindex="-1"'}>
       ${portrait(unitArtKey(S, u.tid, E.artTier(u)), T)}<span class="lv">Lv${u.lv}</span>${u.away ? `<span class="nstep">훈련 중</span>` : ""}
       ${(() => { const n = clickable && E.nextStep(S, u); return n && (n.ready || n.lv - u.lv <= 10) ? `<span class="nstep ${n.ready ? 'ready' : ''}">${n.ready ? `${n.to} 가능` : `Lv${n.lv}에 ${n.to}`}</span>` : ''; })()}
-      <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · <i class="${rowBad(u) ? 'rowwarn' : ''}">${E.rowOf(u) === 'f' ? '앞줄' : '뒷줄'}${rowBad(u) ? '!' : ''}</i>` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div></div></button>`;
+      <div class="cap">${esc(E.unitName(S, u))}<span>${roleTag(T)} · ${RARITY[r]}${clickable && S.party.includes(u.uid) ? ` · <i class="${rowBad(u) ? 'rowwarn' : ''}">${E.rowOf(u) === 'f' ? '앞줄' : '뒷줄'}${rowBad(u) ? '!' : ''}</i>` : ''}</span><div class="hpb"><i style="width:${100 * u.hp / st.hp}%"></i></div>${expBar(u)}</div></button>`;
   }).join('')}</div>`;
 }
 // 용병 목록 정렬·걸러 보기 (화면 상태만, 저장하지 않음)
