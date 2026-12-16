@@ -5,7 +5,7 @@ import {
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, MYTH_SHADOW, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
   toNewLv, toOldLv, shiftLv, hardAt, HARD, tradeScale, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
-  ROLES } from './data.js';
+  ROLES, foeTier } from './data.js';
 // 상인 특기: 내 특기가 k면 지금 등급의 수치, 아니면 0
 export const gLv = s => s.player.gradeGot || 0;
 // 나라별 견문 완성 보너스 (v0.29): 그 나라 명소를 모두 보면 켜진다
@@ -1339,7 +1339,7 @@ export function huntParty(s, h, boss) {
   const H = HUNTS[h], st = s.hunts[h];
   const mult = (H.mult || 1) * hardAt('hunt', H.lv);
   const bm = (H.bmult || H.mult || 1) * hardAt('boss', H.lv);
-  if (boss) return rowFix([{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }], H.foes);
+  if (boss) return tierFix(rowFix([{ eid: H.boss, boss: true, lv: H.bossLv, mult: bm }, { eid: H.foes[0], lv: shiftLv(H.bossLv, -3), mult: bm }, { eid: H.foes[1], lv: shiftLv(H.bossLv, -3), mult: bm }], H.foes), H.lv);
   // 초반(주인공 Lv10 아래): 단계가 오를 때 레벨과 마릿수가 한꺼번에 뛰어 1단계 53%·2단계 0%로 꺾이던 것을 누그러뜨린다.
   // 적 레벨은 주인공 레벨+단계를 넘지 않고(명·일본 시작 사냥터가 Lv7이라 Lv1이 지던 것), 마릿수는 두 단계마다 하나씩
   const hl = s.units.find(isHero)?.lv || 1, early = hl < 10;
@@ -1348,8 +1348,11 @@ export function huntParty(s, h, boss) {
   if (H.chief && st.stage >= 1 && Math.random() < 0.35) list[0] = { eid: H.chief, lv: shiftLv(lv, 1), mult };
   // 제철 사냥감: 네 번에 한 번 무리 끝에 섞인다 (돈 +25%)
   if (Math.random() < 0.25) { const sf = SEA.SEASON_FOES[SEA.seasonOf(s.day)].eids, e = pick(sf); if (ENEMIES[e] && !ENEMIES[e].boss) list[list.length - 1] = { eid: e, lv: shiftLv(lv, 1), mult, season: true }; }
-  return rowFix(list, H.foes);
+  return tierFix(rowFix(list, H.foes), H.lv);
 }
+// 2026-12-16 사냥 적 세기는 HARD.hunt·boss 곡선 하나로 정한다: 다른 전투에 쓰는 「전직 따라잡기」(foeTier)는 사냥터 레벨 몫을 빼고,
+// 단계·두목으로 적 레벨이 사냥터보다 높을 때의 차이만 남긴다 (ft = foeTier(적 레벨) ÷ foeTier(사냥터 레벨))
+const tierFix = (list, lv) => { const t0 = foeTier(lv); return list.map(e => ({ ...e, ft: foeTier(e.lv) / t0 })); };
 export function bossAvailable(s, h) {
   return s.hunts[h].stage >= HUNT_STAGES || s.sightings.some(x => x.hunt === h && x.known);
 }

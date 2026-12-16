@@ -89,7 +89,7 @@ export function fromSnap(list, side, pre = side) {
 // 싸우기 전 적 미리 보기 (신화 시련 그림자 정보)
 export const previewFoe = e => mkEnemy(e, 'p');
 function mkEnemy(e, id) {
-  const D = enemyDef(e), m = growth(e.lv, 0.07) * foeTier(e.lv) * (e.mult || 1) * DIFF.foe;
+  const D = enemyDef(e), m = growth(e.lv, 0.07) * (e.ft ?? foeTier(e.lv)) * (e.mult || 1) * DIFF.foe;   // ft: 사냥은 따라잡기를 사냥 곡선에 합쳤다 (engine tierFix)
   const ab = [...(D.ab || [])];
   if (D.summon && D.boss && !ab.includes('summon')) ab.push('summon');
   return mk({ id, side: 'e', tid: e.tid || D.tid || e.eid, name: D.name, cls: D.cls, role: roleOf(D), maxHp: Math.round(D.hp * m * (e.hpm || 1)), hp: Math.round(D.hp * m * (e.hpm || 1)),
