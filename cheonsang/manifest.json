@@ -3,11 +3,7 @@
   "short_name": "천상",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
-  "display_override": [
-    "fullscreen",
-    "standalone"
-  ],
+  "display": "standalone",
   "orientation": "portrait",
   "background_color": "#120e0a",
   "theme_color": "#120e0a",

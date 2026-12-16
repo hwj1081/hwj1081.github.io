@@ -1567,9 +1567,11 @@ function openSupply(w) {
 }
 
 // 전체 화면: 브라우저는 사용자가 화면을 눌러야만 전체 화면을 허락하므로, 전체 화면이 아니면 다음 터치 때 다시 요청한다.
-// 홈 화면에 추가한 앱(manifest display: fullscreen)으로 열면 처음부터 전체 화면이다.
+// 홈 화면에 추가한 앱은 manifest display: standalone(2026-12-16부터, 위쪽 검은 상태바).
 const FS_KEY = 'cheonsang.fullscreen';
-const fsWanted = () => localStorage.getItem(FS_KEY) !== '0';
+// 2026-12-16 홈 화면 앱(바로가기)으로 열면 기본은 전체 화면을 켜지 않는다: 삼성 인터넷이 카메라 줄을 흰색으로 칠해서.
+// 위쪽은 theme_color(검정) 상태바가 된다. 설정에서 직접 켠 사람만 전체 화면.
+const fsWanted = () => { const v = localStorage.getItem(FS_KEY); return v ? v !== '0' : !isInstalled(); };
 const fsActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen)').matches;
 const fsSupported = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 function enterFull() {
