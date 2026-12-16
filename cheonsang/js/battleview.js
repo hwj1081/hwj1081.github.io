@@ -117,11 +117,13 @@ export function rankHtml(rec) {
 // 실시간 협동: host = 방장(계산하고 사건을 보냄), mirror = 다른 사람(받은 사건을 재생). me = 내 uid (내 용병만 누를 수 있다)
 // 이어 싸우기 (v0.24): next가 있으면 이긴 결과 창에 「다음 판」을 둔다. 자동 이어하기는 v0.36에 뺐다 (직접 누른다)
 // nextWhy(out)가 글을 돌려주면(멈출 까닭) 이어 가지 않는다. 결과의 out.next가 참이면 부른 쪽이 다음 싸움을 연다
-async function resultModal(html, next, why) {
-  if (!next || why) return modal(html + (next && why ? `<p class="dim2 nxstop">이어 싸우기 멈춤: ${esc(why)}</p>` : ''));
-  return modal(html, [{ label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
+// bossBtn: 사냥에서 이겨 우두머리·두령·보스가 나와 있으면 빨간 「도전」 버튼을 함께 둔다 (2026-12-16)
+async function resultModal(html, next, why, bossBtn) {
+  const bb = bossBtn ? [{ label: bossBtn, cls: 'warn', value: 'boss' }] : [];
+  if (!next || why) return modal(html + (next && why ? `<p class="dim2 nxstop">이어 싸우기 멈춤: ${esc(why)}</p>` : ''), bb.length ? [...bb, { label: '그만', value: false }] : undefined);
+  return modal(html, [...bb, { label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
 }
-export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests, next, nextWhy }) {
+export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests, next, nextWhy, bossBtn }) {
   CRESTS = crests || {};
   const k = ctx?.kind;
   music(k === 'tower' || k === 'wtower' ? 'tower' : k === 'mythic' ? 'mythic' : k === 'trial' ? 'battle_legend' : ['war', 'siege', 'big'].includes(k) ? 'battle_war'
@@ -398,8 +400,8 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       }
       const big = win && out.ups.filter(u => !u.bench);
       if (big?.length) { const h = big.find(u => u.hero) || big[0]; levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`); await new Promise(r => setTimeout(r, 1300)); }
-      const v = await resultModal(html, win && next, win && next && nextWhy ? nextWhy(out) : null);
-      out.next = v === 'next';
+      const v = await resultModal(html, win && next, win && next && nextWhy ? nextWhy(out) : null, win && bossBtn ? bossBtn(out) : null);
+      out.next = v === 'next'; out.boss = v === 'boss';
       resolve(out);
     }
     fit(); setTimeout(fit, 60);

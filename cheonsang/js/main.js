@@ -1391,7 +1391,7 @@ document.addEventListener('click', async ev => {
     case 'city': openCity(el.dataset.c); break;
     case 'go': { if (fail(E.startTravel(S, el.dataset.c))) break; closeSheet(); commit(); render(); break; }
     case 'hunt': case 'boss': {
-      const h = el.dataset.h, boss = a === 'boss';
+      const h = el.dataset.h; let boss = a === 'boss';
       if (partyTired()) { const ok = await modal('<h3>지친 일행</h3><p>일행이 많이 다쳤다. 여관에서 하루 쉬고 싸우는 편이 낫다.</p>', [{ label: '치료하러 가기', cls: 'pri', value: 'heal' }, { label: '그래도 싸운다', cls: 'warn', value: true }, { label: '그만두기', value: false }]);
         if (ok === 'heal') { goHeal(); break; } if (!ok) break; }
       if (boss) sfx.gong();
@@ -1401,8 +1401,11 @@ document.addEventListener('click', async ev => {
       for (let k = 0; k < 30; k++) {
         const had = E.bossAvailable(S, h);   // 보스는 새로 나타났을 때만 멈춘다
         const out = await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + E.foeName(HUNTS[h].boss) : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h },
-          next: boss ? null : '다음 판 ›', nextWhy: () => tired() || (!had && E.bossAvailable(S, h) ? `${jo(E.foeName(HUNTS[h].boss), '이', '가')} 나타났다` : null) });
-        commit(); if (!out?.next) break;
+          next: boss ? null : '다음 판 ›', nextWhy: () => tired() || (!had && E.bossAvailable(S, h) ? `${jo(E.foeName(HUNTS[h].boss), '이', '가')} 나타났다` : null),
+          bossBtn: () => !boss && E.bossAvailable(S, h) ? `⚔ ${HUNTS[h].den ? '두령' : HUNTS[h].field ? '우두머리' : '보스'} ${E.foeName(HUNTS[h].boss)} 도전` : null });
+        commit();
+        if (out?.boss) { boss = true; sfx.gong(); continue; }   // 결과 창의 빨간 버튼: 바로 우두머리·보스전
+        if (!out?.next) break;
       }
       render(); if (S.news.length > news) showNews(S.news.slice(0, 1));
       break;
