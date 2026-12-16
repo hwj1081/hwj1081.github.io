@@ -776,7 +776,7 @@ async function settleMine() {
     tx.update(ordRef(), done ? { [`o.${user.uid}`]: null } : { [`o.${user.uid}.taken`]: x.got });   // 끝난 의뢰는 비운다
     res = { due: dueNow, refund, g: x.good, c: x.city, price: x.price };
   });
-  if (!res) return;
+  if (!res || !GOODS[res.g]) return;   // 상품 이름이 없는 의뢰는 넣지 않는다 (짐에 「undefined」가 생기던 것)
   if (res.due > 0) {
     const sh = S.shops?.[res.c], room = sh ? SHOP.store[sh.lv] - Object.values(sh.store).reduce((t, x) => t + x.q, 0) : 0, inStore = Math.max(0, Math.min(res.due, room));
     const put = (box, q) => { if (q <= 0) return; const it = box[res.g] || (box[res.g] = { q: 0, cost: 0 }); it.cost = Math.round((it.cost * it.q + res.price * q) / (it.q + q)); it.q += q; };
@@ -1553,7 +1553,8 @@ export async function claimGift(id) {
     else if (g.kind === 'mat') { const k = g.key === 'hide' ? 'iron' : g.key; S.player.mats[k] = (S.player.mats[k] || 0) + g.n; }
     else if (g.kind === 'item') { const it = giftItemOf(g); delete it.lock; it.id = Math.random().toString(36).slice(2, 10); if (!E.getGear(S, it)) S.player.bag.push(it); }
     else if (g.kind === 'box') { const out = {}; for (let k = 0; k < Math.min(5, g.n); k++) E.openBox(S, +g.key || 1, out, { src: `${g.fromName}의 선물` }); setTimeout(() => modal(`<h3>상자를 열었다</h3>${itemsHtml(out.items)}`), 300); }
-    else { const it = S.player.cargo[g.key] || (S.player.cargo[g.key] = { q: 0, cost: 0 }); it.cost = Math.round((it.cost * it.q + (g.cost || GOODS[g.key].base) * g.n) / (it.q + g.n)); it.q += g.n; }
+    else if (GOODS[g.key]) { const it = S.player.cargo[g.key] || (S.player.cargo[g.key] = { q: 0, cost: 0 }); it.cost = Math.round((it.cost * it.q + (g.cost || GOODS[g.key].base) * g.n) / (it.q + g.n)); it.q += g.n; }
+    else if (MATS[g.key]) S.player.mats[g.key] = (S.player.mats[g.key] || 0) + g.n;   // 2026-12-16 모르는 선물이 짐에 「undefined」로 들어가 화면이 멈추던 것
     gifts = gifts.filter(x => x.id !== id);
     E.save(S);
     toast(`${g.fromName}의 선물 ${giftText(g)}을(를) 받았다.`);

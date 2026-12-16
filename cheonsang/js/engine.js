@@ -91,6 +91,7 @@ export function migrate(s) {
   migrateGear(s);
   const P = s.player;
   for (const f in FACTIONS) { P.merit[f] ??= 0; P.standing[f] ??= 0; }
+  for (const g of Object.keys(P.cargo || {})) if (!GOODS[g] || !(P.cargo[g]?.q > 0)) delete P.cargo[g];   // 2026-12-16 이름 없는 짐 정리
   if (!P.rankFloor) {   // 관직 문턱이 높아지기 전 저장: 그때 관직을 바닥으로 지킨다
     P.rankFloor = {}; P.rankMarks ??= {};
     for (const f in FACTIONS) { let r = 0; OLD_RANK_MERIT.forEach((m, i) => { if (P.merit[f] >= m) r = i; }); if (r) P.rankFloor[f] = r; }
@@ -924,7 +925,7 @@ export function tradeEst(s, b, g, qMax) {
 }
 
 export function assets(s) {
-  let v = s.player.gold + Object.entries(s.player.cargo).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
+  let v = s.player.gold + Object.entries(s.player.cargo).reduce((t, [g, x]) => t + (x.q || 0) * (GOODS[g]?.base || 0), 0);
   for (const [c, sh] of Object.entries(s.shops || {})) {
     v += Math.round(SHOP.price[c] * 0.5 * sh.lv);
     v += Object.entries(sh.store).reduce((t, [g, x]) => t + x.q * GOODS[g].base, 0);
