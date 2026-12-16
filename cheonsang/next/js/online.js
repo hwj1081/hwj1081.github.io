@@ -302,7 +302,9 @@ export function baseMarks(S = ctx.getS()) {
 }
 function profileOf(s) {
   const P = s.player;
-  { const k = E.kstDay(); if (s.dsnap?.k !== k) s.dsnap = { k, w: Math.round(E.assets(s)), lv: Math.round(Math.max(...s.units.map(u => u.lv))) }; }   // 이상 기록 알림용: 오늘 첫 기록
+  const mrSum = Math.round(Object.values(P.merit || {}).reduce((a, b) => a + (+b || 0), 0)), rkTop = E.topRank(s);
+  { const k = E.kstDay(); if (s.dsnap?.k !== k) s.dsnap = { k, w: Math.round(E.assets(s)), lv: Math.round(Math.max(...s.units.map(u => u.lv))), mr: mrSum, rk: rkTop }; }   // 이상 기록 알림용: 오늘 첫 기록
+  { const k = E.kstDay(), D = ((s.online ??= {}).days ??= []); if (D[D.length - 1] !== k) { D.push(k); if (D.length > 14) D.splice(0, D.length - 14); } }   // 관리 현황: 접속한 날 (최근 14일)
   const party = E.partyUnits(s).map(u => ({ tid: u.tid, tier: E.artTier(u), lv: Math.round(u.lv), name: E.unitName(s, u) }));
   const base = s.base ? { city: s.base.city, lv: Object.values(s.base.b || {}).reduce((a, b) => a + b, 0) } : null;
   return {
@@ -313,7 +315,7 @@ function profileOf(s) {
     city: P.city, at: Date.now(), grade: gradeOf(s).name, lux: luxTitle(s), val: estateValue(s), tw: s.tower?.best || 0, wt: s.wt && s.wt.best ? { k: s.wt.k, f: s.wt.best } : null, wv: s.wk ? { k: s.wk.k, g: estateValue(s) - (s.wk.v ?? s.wk.a ?? 0) } : null,
     ...battleInfo(s),
     mk: mkOut(), inv: s.invest || {}, invAt: s.investAt || {}, trail: (s.trail || []).filter(x => Date.now() - x.t < 2 * DAY), wk: s.wk ? { k: s.wk.k, gain: Math.round(E.assets(s)) - s.wk.a } : null, wkPrev: s.wkPrev || null, since: (s.online ??= {}).since ??= Date.now(),
-    ds: s.dsnap, inq: s.online.inq || null,
+    ds: s.dsnap, inq: s.online.inq || null, mr: mrSum, rk: rkTop, ch: s.story ? s.story.ch : 0, days: s.online.days,
   };
 }
 
@@ -1103,14 +1105,6 @@ async function adminRooms() {
   if (!ok) return;
   await run(async () => { getRtdb(); await fb.dbRemove(fb.dbRef(rtdb, 'rooms/' + RT)); await fb.dbRemove(fb.dbRef(rtdb, 'coop/' + RT)); await AD.log('협동방 모두 닫기'); toast('협동방을 정리했다.'); });
 }
-async function adminView(uid) {
-  await run(async () => {
-    const d = unpre((await fb.getDoc(fb.doc(db, 'users', uid))).data() || {}) || {};
-    let m = null; try { m = d.json ? JSON.parse(d.json) : null; } catch (e) { /* */ }
-    const line = (t, x) => x ? `<div class="card"><b>${t}</b> ${crestHtml(crestOf(x))} ${esc(x.player.name)} 상단 · ${esc(E.dateText(x.day))} · ${won(x.player.gold)} · 용병 ${x.units.length}명<br><span class="dim2">주인 ${x.owner === uid ? '이 계정 ✓' : x.owner ? '다른 계정 ✗' : '표시 없음'} · 저장 ${new Date(x.savedAt || 0).toLocaleString()}</span></div>` : `<div class="card dim2">${t} 기록 없음</div>`;
-    await modal(`<h3>${esc(d.acct || nameOf(uid))} 계정 기록</h3><p class="dim2">uid ${esc(uid)}${d.resetAt ? ` · 마지막 초기화 ${new Date(d.resetAt).toLocaleString()}` : ''}</p>${line('기록', m)}`);
-  });
-}
 async function adminReset(uid) {
   const ok = await modal(`<h3>${esc(nameOf(uid))} 기록 초기화</h3><p>이 계정의 클라우드 기록과 순위 정보를 지운다. 그 사람이 다음에 접속하면 기기에 남은 기록도 지워지고 새 상단으로 시작한다.</p><p class="dim2">되돌릴 수 없다.</p>`, [{ label: '취소', value: false }, { label: '초기화', cls: 'warn', value: true }]);
   if (!ok) return;
@@ -1329,8 +1323,6 @@ export const muteUntil = () => (user && guild?.muted?.[user.uid]) || 0;
 
 export function adminHtml(sec) {
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
-  const list = [...allMembers].sort((a, b) => (b.at || 0) - (a.at || 0));
-  const eraTag = m => ({ ok: '', unver: ' <span class="tag">확인 전 · 다음 저장 때 순위에 나옴</span>', old: ' <span class="tag war">지난 시대·옛 버전</span>' })[memberEra(m)];
   const ev = liveEvent(), sel = (f, opts) => `<select data-f="${f}">${opts.map(([v, t]) => opt(v, t, form[f])).join('')}</select>`;
   const evCard = `<div class="card" style="display:grid;gap:6px"><b>기간 이벤트</b>
       ${ev ? `<div class="row" style="gap:6px"><span class="sp gold">진행 중: 「${esc(ev.name)}」 · ${new Date(ev.until).toLocaleString()}까지</span><button class="sm warn" data-act="on-adm-ev" data-stop="1">끝내기</button></div>` : ''}
@@ -1340,13 +1332,6 @@ export function adminHtml(sec) {
       <button class="sm pri" data-act="on-adm-ev">${ev ? '새 이벤트로 바꾸기' : '이벤트 시작'}</button>
       <div class="dim2">모두의 화면 위에 띠로 보인다. 실제 시간 기준.</div></div>`;
   if (sec === 'status') return adminStats();
-  if (sec === 'people') return `    <div class="card" style="display:grid;gap:4px">
-      <b>동료 ${allMembers.length}명</b> <span class="dim2">이번 시대 ${members.length} · 확인 전 ${allMembers.filter(m => memberEra(m) === 'unver').length} · 지난 시대·옛 버전 ${allMembers.filter(m => memberEra(m) === 'old').length}</span>
-      ${list.map(m => `<div style="border-top:1px solid var(--line);padding:5px 0;display:grid;gap:4px">
-        <div class="row" style="gap:6px;align-items:center">${crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b>${eraTag(m)} <span class="dim2">${esc(m.acct || '')} · ${ago(m.at)} · ${esc((m.uid || '').slice(0, 6))}</span></span></div>
-        <div class="row" style="gap:4px;flex-wrap:wrap"><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="ad-log" data-uid="${esc(m.uid)}">활동 기록</button><button class="sm" data-act="on-adm-drop" data-uid="${esc(m.uid)}">순위 정보 지우기</button><button class="sm pri" data-act="on-adm-edit" data-uid="${esc(m.uid)}">기록 고치기</button><button class="sm" data-act="on-adm-bk" data-uid="${esc(m.uid)}">백업</button>${guild.muted?.[m.uid] > Date.now() ? `<button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="0">대화 금지 풀기</button>` : `<button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="1">대화 1시간 금지</button><button class="sm" data-act="on-adm-mute" data-uid="${esc(m.uid)}" data-h="24">하루 금지</button>`}<button class="sm warn" data-act="on-adm-reset" data-uid="${esc(m.uid)}">기록 초기화</button>${m.uid === user.uid ? '' : `<button class="sm warn" data-act="on-adm-ban" data-uid="${esc(m.uid)}">내보내기</button>`}</div></div>`).join('')}
-      ${(guild.banned || []).length ? `<b style="margin-top:6px">내보낸 계정</b>${guild.banned.map(u => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${esc(guild.bannedName?.[u] || u.slice(0, 6))}</span><button class="sm" data-act="on-adm-view" data-uid="${esc(u)}">기록 보기</button><button class="sm" data-act="on-adm-unban" data-uid="${esc(u)}">다시 허용</button></div>`).join('')}` : ''}
-    </div>`;
   if (sec === 'content') return `${evCard}
     <div class="card" style="display:grid;gap:6px">
       <b>시즌</b>
@@ -2383,7 +2368,7 @@ export function view(uid) {
 
 // main.js의 버튼 처리에서 부른다. 처리했으면 true.
 // 시험판: 진짜 게임 기록(세상 문서·다른 사람 저장·동료 목록·선물·시즌)을 바꾸는 관리자 기능은 막는다
-const TEST_OK = new Set(['on-admin', 'on-adm-view', 'on-adm-raid', 'on-adm-founders', 'on-adm-rooms', 'on-adm-chatdel', 'on-adm-edit', 'on-adm-bk']);
+const TEST_OK = new Set(['on-admin', 'on-adm-raid', 'on-adm-founders', 'on-adm-rooms', 'on-adm-chatdel', 'on-adm-edit', 'on-adm-bk']);
 export async function handle(a, el) {
   if (TEST && a.startsWith('on-adm') && !TEST_OK.has(a)) { toast('시험판에서는 이 관리자 기능을 쓸 수 없다 (진짜 게임 기록 보호).'); return true; }
   if (a.startsWith('so-')) return SO ? SO.handle(a, el) : true;
@@ -2416,7 +2401,6 @@ export async function handle(a, el) {
     case 'on-adm-raid': if (isAdmin()) await adminExp(); return true;
     case 'on-adm-founders': if (isAdmin()) await adminFounders(); return true;
     case 'on-adm-rooms': if (isAdmin()) await adminRooms(); return true;
-    case 'on-adm-view': if (isAdmin()) await adminView(el.dataset.uid); return true;
     case 'on-adm-reset': if (isAdmin()) await adminReset(el.dataset.uid); return true;
     case 'on-adm-drop': if (isAdmin()) await adminDrop(el.dataset.uid); return true;
     case 'on-adm-ban': if (isAdmin()) await adminBan(el.dataset.uid, true); return true;
@@ -2454,8 +2438,9 @@ export async function handle(a, el) {
 AD.init({
   get fb() { return fb; }, db: () => db, user: () => user, guild: () => guild, members: () => members, allMembers: () => allMembers, memberEra, BUILD, WORLD,
   worldRef, raidRef, expRef, ordRef, exp: () => exp, orders: () => orders, loadWorld, loadExp, loadOrders, refresh, run,
-  get ctx() { return ctx; }, form, nameOf, sendAdm, pre, unpre, SO: () => SO, isAdmin, adminHtml, myDoc, setMine, flagOf,
+  get ctx() { return ctx; }, form, nameOf, sendAdm, pre, unpre, SO: () => SO, isAdmin, adminHtml, myDoc, setMine, flagOf, crestHtml, ago,
 });
+export const adminDot = () => { try { return AD.dot(); } catch (e) { return false; } };
 export const adminRender = sub => AD.render(sub);
 export const ADMIN_SUBS = AD.ADMIN_SUBS;
 // 동료 탭을 열 때 최신 정보로

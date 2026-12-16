@@ -5,7 +5,10 @@ import { TEST, ERA, uf } from './env.js';
 import { esc, won, toast, modal } from './kit.js';
 import * as E from './engine.js';
 import * as SG from './siege.js';
-import { CITIES, GOODS, MATS } from './data.js';
+import { CITIES, GOODS, MATS, FACTIONS, RANK_REQ } from './data.js';
+import { CHAPTERS } from './story.js';
+import { oldGear } from './smith.js';
+import { GRADES, gradeOf } from './items.js';
 
 let K = null;   // online.js가 넘겨주는 도구 모음
 export const init = k => { K = k; };
@@ -45,6 +48,7 @@ export const canUndo = ops => invOps(ops).length > 0;
 
 // ---------- 현황 ----------
 // 이상 기록: 오늘(한국 날짜) 첫 기록과 비교해 재산·레벨이 크게 뛴 사람
+const MERIT_JUMP = 1500;   // 하루 공적이 이만큼 넘게 늘면 알림 (사냥 승리 +1~10, 군수 납품 전쟁마다 300까지)
 export function anomalies() {
   const k = E.kstDay(), out = [];
   for (const m of K.members()) {
@@ -53,6 +57,8 @@ export function anomalies() {
       const gw = (m.worth || 0) - (d.w || 0), gl = (m.top || 0) - (d.lv || 0);
       if (gw > Math.max(1000000, (d.w || 0) * 2)) why.push(`재산 ${won(d.w || 0)} → ${won(m.worth || 0)} (오늘 +${won(gw)})`);
       if (gl >= 15 && d.lv >= 20) why.push(`최고 레벨 ${d.lv} → ${m.top} (오늘 +${gl})`);
+      if (d.mr != null && m.mr != null && m.mr - d.mr >= MERIT_JUMP) why.push(`공적 ${d.mr.toLocaleString()} → ${m.mr.toLocaleString()} (오늘 +${(m.mr - d.mr).toLocaleString()})`);
+      if (d.rk != null && m.rk != null && m.rk - d.rk >= 2) why.push(`관직 ${d.rk}단계 → ${m.rk}단계 (하루에 ${m.rk - d.rk}단계)`);
     }
     if ((m.gold || 0) > 2e9) why.push(`돈 ${won(m.gold)} (지나치게 많음)`);
     if ((m.top || 0) > 200) why.push(`레벨 ${m.top} (최대 200 넘음)`);
@@ -68,6 +74,7 @@ function statusHtml() {
   if (x) { (x.by || []).forEach(o => Object.keys(o || {}).forEach(u => part.add(u))); Object.keys(x.honor || {}).forEach(u => part.add(u)); }
   const gone = list.filter(m => now - (m.at || 0) >= 7 * DAY).sort((a, b) => (a.at || 0) - (b.at || 0));
   const an = anomalies();
+  seen('an', an.map(x => x.m.uid).sort().join(','));
   return `${K.adminHtml('status')}
     <div class="card" style="display:grid;gap:4px"><b>분포</b>
       <div class="dim2">최고 레벨: ${lvB.map(([t, n]) => `${t} <b>${n}</b>`).join(' · ')}</div>
@@ -76,10 +83,113 @@ function statusHtml() {
       <div class="dim2">7일 넘게 안 들어온 사람 ${gone.length}명${gone.length ? ': ' + gone.slice(0, 12).map(m => `${esc(m.name)} ${Math.floor((now - (m.at || 0)) / DAY)}일`).join(' · ') : ''}</div></div>
     <div class="card adm-an" style="display:grid;gap:6px"><b>이상 기록 ${an.length ? `<span class="warn-t">${an.length}명</span>` : '없음'}</b>
       ${an.map(({ m, why }) => `<div class="an-row"><b>${esc(m.name)}</b> <span class="dim2">${esc(m.acct || '')}</span>${why.map(w => `<div class="warn-t">• ${esc(w)}</div>`).join('')}
-        <div class="row" style="gap:4px"><button class="sm" data-act="ad-log" data-uid="${esc(m.uid)}">활동 기록</button><button class="sm" data-act="on-adm-view" data-uid="${esc(m.uid)}">기록 보기</button><button class="sm" data-act="on-adm-bk" data-uid="${esc(m.uid)}">백업</button></div></div>`).join('')}
-      <div class="dim2">오늘(한국 날짜) 첫 기록보다 재산이 100만 냥 넘게·세 배 넘게 늘었거나, 최고 레벨이 15 넘게 오른 사람(Lv20 이상)을 보여 준다. 알림만 하고, 조치는 직접 한다.</div></div>
-    ${switchCard()}${eraCard()}`;
+        <div class="row" style="gap:4px"><button class="sm pri" data-act="ad-who" data-uid="${esc(m.uid)}">자세히</button><button class="sm" data-act="ad-log" data-uid="${esc(m.uid)}">활동 기록</button><button class="sm" data-act="on-adm-bk" data-uid="${esc(m.uid)}">백업</button></div></div>`).join('')}
+      <div class="dim2">오늘(한국 날짜) 첫 기록보다 재산이 100만 냥 넘게·세 배 넘게 늘었거나, 최고 레벨이 15 넘게 오른 사람(Lv20 이상), 공적이 1,500 넘게 늘었거나 관직이 2단계 넘게 오른 사람을 보여 준다. 알림만 하고, 조치는 직접 한다.</div></div>
+    ${stallCard(list)}${loginCard(list)}${switchCard()}${eraCard()}`;
 }
+// 막힘 분포: 이야기 몇 장·관직 몇 단계에 몇 명이 있나 (순위 문서의 ch·rk, 2026-12-16부터 올라옴)
+function stallCard(list) {
+  const has = list.filter(m => m.ch != null || m.rk != null);
+  const names = L => L.slice(0, 8).map(m => esc(m.name)).join(' · ') + (L.length > 8 ? ` 외 ${L.length - 8}명` : '');
+  const bar = (t, L, max) => `<div class="adm-bar"><span>${t}</span><i style="width:${max ? Math.round(L.length / max * 100) : 0}%"></i><b>${L.length}</b></div>${L.length ? `<div class="dim2 adm-bn">${names(L)}</div>` : ''}`;
+  const chs = CHAPTERS.map((c, i) => [`${i + 1}장`, has.filter(m => (m.ch ?? 0) === i), c.title]);
+  const rks = [0, 1, 2, 3, 4].map(r => [`${r}단계`, has.filter(m => (m.rk ?? 0) === r)]);
+  const mx = L => Math.max(1, ...L.map(x => x[1].length));
+  return `<div class="card" style="display:grid;gap:4px"><b>막힘 분포 <span class="dim2">(${has.length}명)</span></b>
+    <div class="dim2">이야기 장 (마치지 못한 장)</div>${chs.map(([t, L]) => bar(t, L, mx(chs))).join('')}
+    <div class="dim2" style="margin-top:4px">최고 관직 단계</div>${rks.map(([t, L]) => bar(t, L, mx(rks))).join('')}
+    <div class="dim2">한 칸에 사람이 오래 몰려 있으면 그 장의 목표나 그 관직의 조건(2 사건·3 참전·4 공성)이 막힌 것일 수 있다. 다음 저장부터 올라오는 정보라 아직 안 들어온 사람은 빠진다.</div></div>`;
+}
+// 접속 추이: 최근 14일, 하루에 들어온 사람 수 (순위 문서의 days = 접속한 한국 날짜)
+function loginCard(list) {
+  const today = E.kstDay(), N = 14;
+  const cnt = Array.from({ length: N }, (_, i) => { const k = today - (N - 1 - i); return list.filter(m => (m.days || [E.kstDay(m.at || 0)]).includes(k)).length; });
+  const mx = Math.max(1, ...cnt);
+  const lab = i => { const d = new Date((today - (N - 1 - i)) * DAY); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+  return `<div class="card" style="display:grid;gap:4px"><b>접속 추이 <span class="dim2">(최근 14일)</span></b>
+    <div class="adm-chart">${cnt.map((n, i) => `<div title="${lab(i)} ${n}명"><b>${n || ''}</b><i style="height:${Math.round(n / mx * 100)}%"></i><span>${i % 2 === (N - 1) % 2 ? lab(i) : ''}</span></div>`).join('')}</div>
+    <div class="dim2">그날 한 번이라도 저장한 사람 수. 이 기능이 들어간 날부터 날마다 쌓이고, 그 전은 마지막 접속일만 센다.</div></div>`;
+}
+// 관리 탭 알림 점: 새 이상 기록이나 새 문의가 있으면
+const K_SEEN = (TEST ? 'cheonsang.next.' : 'cheonsang.') + 'admSeen';
+const seenGet = () => { try { return JSON.parse(ls.get(K_SEEN) || '{}'); } catch (e) { return {}; } };
+function seen(k, v) { const o = seenGet(); if (o[k] !== v) { o[k] = v; ls.set(K_SEEN, JSON.stringify(o)); } }
+export function dot() {
+  if (!K?.isAdmin()) return false;
+  const o = seenGet();
+  const an = anomalies().map(x => x.m.uid).sort().join(',');
+  if (an && an !== o.an) return true;
+  const inq = Math.max(0, ...K.members().map(m => m.inq?.at || 0));
+  return inq > (o.inq || 0);
+}
+
+// ---------- 사람: 목록(이름 찾기·정렬)과 상세 창 ----------
+const SORTS = { at: '최근 접속', lv: '레벨', worth: '재산', rank: '관직' };
+const sortFn = { at: (a, b) => (b.at || 0) - (a.at || 0), lv: (a, b) => (b.top || 0) - (a.top || 0), worth: (a, b) => (b.worth || 0) - (a.worth || 0), rank: (a, b) => (b.rk ?? -1) - (a.rk ?? -1) || (b.mr || 0) - (a.mr || 0) };
+const ERA_TAG = { ok: '', unver: ' <span class="tag">확인 전</span>', old: ' <span class="tag war">지난 시대</span>' };
+function peopleHtml() {
+  const all = K.allMembers(), g = G(), srt = sortFn[K.form.ads] ? K.form.ads : 'at', q = (K.form.adq || '').trim().toLowerCase();
+  const list = [...all].sort(sortFn[srt]);
+  const sub = m => srt === 'worth' ? won(m.worth || 0) : srt === 'rank' ? (m.rk != null ? `관직 ${m.rk}단계 · 공적 ${(m.mr || 0).toLocaleString()}` : esc(m.rank || '')) : K.ago(m.at);
+  return `<div class="card" style="display:grid;gap:6px">
+    <b>동료 ${all.length}명 <span class="dim2">이번 시대 ${K.members().length} · 확인 전 ${all.filter(m => K.memberEra(m) === 'unver').length} · 지난 시대 ${all.filter(m => K.memberEra(m) === 'old').length}</span></b>
+    <div class="row" style="gap:6px"><input data-f="adq" class="sp" placeholder="이름 찾기" value="${esc(K.form.adq || '')}" style="min-width:0"><select data-f="ads" style="width:auto">${Object.entries(SORTS).map(([k, t]) => opt(k, t, srt)).join('')}</select></div>
+    <div class="adm-pl">${list.map(m => `<button class="adm-p" data-act="ad-who" data-uid="${esc(m.uid)}" data-n="${esc(((m.name || '') + ' ' + (m.acct || '')).toLowerCase())}"${q && !((m.name || '') + ' ' + (m.acct || '')).toLowerCase().includes(q) ? ' hidden' : ''}>${K.crestHtml(m.crest, false, m.uid)}<span class="sp"><b>${esc(m.name)}</b>${ERA_TAG[K.memberEra(m)] || ''}${g.muted?.[m.uid] > Date.now() ? ' <span class="tag war">대화 금지</span>' : ''}</span><span class="dim2">Lv${m.top || 1} · ${sub(m)}</span></button>`).join('')}</div>
+    ${(g.banned || []).length ? `<b style="margin-top:6px">내보낸 계정</b>${g.banned.map(u => `<div class="row" style="gap:6px;align-items:center"><span class="sp">${esc(g.bannedName?.[u] || u.slice(0, 6))}</span><button class="sm" data-act="ad-who" data-uid="${esc(u)}">자세히</button><button class="sm" data-act="on-adm-unban" data-uid="${esc(u)}">다시 허용</button></div>`).join('')}` : ''}
+  </div>`;
+}
+document.addEventListener('input', e => {
+  if (e.target?.dataset?.f !== 'adq') return;
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.adm-p').forEach(b => { b.hidden = !!q && !b.dataset.n.includes(q); });
+});
+document.addEventListener('change', e => { if (e.target?.dataset?.f === 'ads' && K?.isAdmin()) K.ctx.render(); });
+
+const SLOT_NAME = { w: '무기', h: '투구', a: '갑옷', r: '장신구' };
+async function who(uid) {
+  let d = {}, s = null;
+  await K.run(async () => { d = await readUser(uid); });
+  try { s = d.json ? JSON.parse(d.json) : null; } catch (e) { s = null; }
+  if (s) try { E.migrate(s); } catch (e) { /* 옛 기록: 그대로 보여 준다 */ }
+  const m = K.allMembers().find(x => x.uid === uid) || {}, g = G(), b = (act, t, cls = '', h) => `<button class="sm ${cls}" data-act="${act}" data-uid="${esc(uid)}"${h != null ? ` data-h="${h}"` : ''}>${t}</button>`;
+  const sec = (t, body) => `<div class="adm-sec"><b>${t}</b>${body}</div>`;
+  const ln = x => `<div class="dim2">${x}</div>`;
+  let body = '';
+  if (!s) body = '<div class="card dim2">클라우드 기록이 없다 (초기화했거나 아직 저장 전).</div>';
+  else {
+    const P = s.player, U = s.units || [], party = (() => { try { return E.partyUnits(s); } catch (e) { return []; } })();
+    const hero = U.find(u => E.isHero(u)) || U[0];
+    // 관직·공적
+    const facs = Object.keys(FACTIONS).filter(f => (P.merit?.[f] || 0) > 0 || f === P.nation).sort((a, b) => (a === P.nation ? -1 : b === P.nation ? 1 : (P.merit[b] || 0) - (P.merit[a] || 0)));
+    const mk = f => [2, 3, 4].map(lv => `${RANK_REQ[lv].key === 'event' ? '사건' : RANK_REQ[lv].key === 'war' ? '참전' : '공성'}${E.hasMark(s, f, RANK_REQ[lv].key) ? '✓' : '✗'}`).join(' ');
+    body += sec('관직 · 공적', facs.map(f => ln(`<b>${esc(FACTIONS[f].name)}</b> ${esc(E.rankName(s, f))} (${E.rankOf(s, f)}단계) · 공적 ${Math.round(P.merit?.[f] || 0).toLocaleString()} · ${mk(f)}${P.rankFloor?.[f] ? ` · 옛 관직 보호 ${P.rankFloor[f]}단계` : ''}`)).join(''));
+    // 진행 상황
+    const ch = s.story?.ch ?? 0;
+    body += sec('진행 상황', ln(`주인공 Lv${Math.round(hero?.lv || 1)} · 최고 Lv${Math.round(Math.max(1, ...U.map(u => u.lv)))} · ${esc(E.dateText(s.day || 0))}`)
+      + ln(`이야기 ${ch >= CHAPTERS.length ? '모두 마침' : `${ch + 1}장 「${esc(CHAPTERS[ch]?.title || '')}」`} · 출전 ${party.length}명 · 용병 ${U.length}명 · 신화 ${U.filter(u => u.mythic).length}명`)
+      + ln(`시련의 탑 ${s.tower?.best || 0}층${s.wt?.best ? ` · 이번 주 탑 ${s.wt.best}층` : ''} · 다녀간 도시 ${Object.keys(P.visited || {}).length}곳`));
+    // 재산·재료
+    const cargo = Object.entries(P.cargo || {}).filter(([k, x]) => GOODS[k] && x?.q > 0);
+    const flags = Object.keys(CITIES).filter(c => { try { return K.flagOf(c)?.uid === uid; } catch (e) { return false; } });
+    body += sec('재산 · 재료', ln(`돈 ${won(P.gold || 0)} · 재산 ${won(E.assets(s))}`)
+      + ln(`짐 ${cargo.length ? cargo.map(([k, x]) => `${esc(GOODS[k].name)} ${x.q}`).join(' · ') : '없음'}`)
+      + ln(Object.entries(MATS).map(([k, x]) => `${x.name} ${(P.mats?.[k] || 0).toLocaleString()}`).join(' · '))
+      + ln(`점포 ${Object.keys(s.shops || {}).length} · 투자 도시 ${Object.values(s.invest || {}).filter(v => v > 0).length} · 깃발 ${flags.length ? flags.map(c => esc(CITIES[c].name)).join(' · ') : '없음'}`));
+    // 장비 요약
+    let old = []; try { old = oldGear(s); } catch (e) { /* */ }
+    const gtxt = it => { if (!it) return '—'; const gi = gradeOf(it), G0 = GRADES[Math.max(0, gi)] || GRADES[0]; return `<span style="color:${G0.color}">${G0.name}</span>${it.plus ? `+${it.plus}` : ''}${it.ilv ? ` Lv${it.ilv}` : ''}`; };
+    body += sec(`장비 요약 <span class="dim2">낡은 장비 ${old.length}개</span>`, party.map(u => ln(`<b>${esc(E.unitName(s, u))}</b> Lv${Math.round(u.lv)} · ${['w', 'h', 'a', 'r'].map(k => `${SLOT_NAME[k]} ${gtxt(u.eq?.[k])}`).join(' · ')}`)).join(''));
+  }
+  const owner = s ? (s.owner === uid ? '이 계정 ✓' : s.owner ? '다른 계정 ✗' : '표시 없음') : '-';
+  const muted = g.muted?.[uid] > Date.now();
+  const html = `<h3>${esc(m.name || K.nameOf(uid))}</h3>
+    <p class="dim2">${esc(m.acct || d.acct || '')} · uid ${esc(uid.slice(0, 8))} · 마지막 접속 ${K.ago(m.at)} · 저장 ${s ? when(s.savedAt) : '-'} · 주인 ${owner}${d.resetAt ? ` · 마지막 초기화 ${when(d.resetAt)}` : ''}</p>
+    ${body}
+    <div class="adm-sec"><b>조치</b><div class="row" style="gap:4px;flex-wrap:wrap">${b('ad-log', '활동 기록')}${b('on-adm-edit', '기록 고치기', 'pri')}${b('on-adm-bk', '백업')}${muted ? b('on-adm-mute', '대화 금지 풀기', '', 0) : b('on-adm-mute', '대화 1시간 금지', '', 1) + b('on-adm-mute', '하루 금지', '', 24)}${b('on-adm-drop', '순위 정보 지우기')}</div></div>
+    <div class="adm-sec adm-danger"><b>위험</b><div class="row" style="gap:4px;flex-wrap:wrap">${b('on-adm-reset', '기록 초기화', 'warn')}${uid === K.user()?.uid ? '' : (g.banned || []).includes(uid) ? b('on-adm-unban', '다시 허용') : b('on-adm-ban', '내보내기', 'warn')}</div><div class="dim2">초기화는 되돌릴 수 없다. 누르면 한 번 더 묻는다.</div></div>`;
+  await modal(html, [{ label: '닫기', value: false }]);
+}
+
 // ---------- 전환 현황 (새 시대로 넘어왔는가) ----------
 const OLD_NOTICE = '새 시대가 열렸습니다! 앱(또는 브라우저 탭)을 완전히 껐다가 다시 켜 주세요. 지난 기록은 보관되어 있고, 새 상단으로 함께 다시 시작합니다.';
 function switchCard() {
@@ -499,8 +609,9 @@ export const ADMIN_SUBS = { status: '현황', people: '사람', content: '콘텐
 export function render(sub) {
   if (!K?.isAdmin()) return '<div class="empty">관리자만 볼 수 있다.</div>';
   const head = TEST ? '<div class="card dim2">시험판: 세상 문서·저장 문서의 시험 칸(t_)만 바꾼다. 운영 선물·내보내기·초기화·공지·시즌은 진짜 기록 보호를 위해 막혀 있다.</div>' : '';
-  if (sub === 'people') return head + K.adminHtml('people');
+  if (sub === 'people') return head + peopleHtml();
   if (sub === 'content') return head + K.adminHtml('content') + expCard() + mythCard() + econCard();
+  if (sub === 'talk') { seen('inq', Math.max(0, ...K.members().map(m => m.inq?.at || 0))); }
   if (sub === 'talk') return head + inqCard() + K.adminHtml('talk') + `<div class="card" style="display:grid;gap:6px"><b>세상 대화 기록</b><div class="dim2">동료 탭의 세상 대화와 서버 소식을 모두 지운다. 한 줄씩 지우려면 대화 옆 ✕를 누른다.</div><button class="sm warn" data-act="on-adm-chatclear">세상 대화 모두 지우기</button></div>` + schedCard() + maintCard() + logCard();
   return head + statusHtml();
 }
@@ -510,6 +621,7 @@ export async function handle(a, el) {
   if (!K?.isAdmin()) return true;
   const d = el.dataset;
   switch (a) {
+    case 'ad-who': await who(d.uid); return true;
     case 'ad-log': await showLog(d.uid); break;
     case 'ad-arch': await archiveAll(); break;
     case 'ad-notice-old': await noticeOld(); break;

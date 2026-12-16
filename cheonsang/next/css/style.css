@@ -1629,6 +1629,24 @@ path.trail { stroke: #8fe3ff; stroke-width: 4; stroke-dasharray: 1 7; stroke-lin
 .alog small { color: var(--ink3); margin-right: 4px; }
 .alog b { font-family: var(--serif); color: var(--gold); }
 .an-row { border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 3px; }
+.adm-pl { display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; }
+.adm-p { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 6px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: inherit; font: inherit; }
+.adm-p[hidden] { display: none; }
+.adm-p .sp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-p > .dim2 { flex: none; font-size: 12px; }
+.adm-sec { border-top: 1px solid var(--line); padding: 6px 0; display: grid; gap: 3px; font-size: 13px; }
+.adm-sec > b { font-family: var(--serif); color: var(--gold); }
+.adm-danger { border-top: 1px solid rgba(200,70,60,.55); margin-top: 4px; }
+.adm-danger > b { color: #e07a6a; }
+.adm-bar { display: grid; grid-template-columns: 52px 1fr 32px; align-items: center; gap: 6px; font-size: 12px; }
+.adm-bar i { display: block; height: 8px; min-width: 2px; background: var(--gold2); border-radius: 4px; }
+.adm-bar b { text-align: right; }
+.adm-bn { font-size: 11px; padding-left: 58px; margin-top: -2px; }
+.adm-chart { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; height: 110px; align-items: end; }
+.adm-chart > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.adm-chart i { display: block; width: 100%; min-height: 2px; background: var(--gold2); border-radius: 3px 3px 0 0; }
+.adm-chart b { font-size: 10px; font-weight: 400; }
+.adm-chart span { font-size: 9px; color: var(--ink3); height: 12px; white-space: nowrap; }
 .inq { border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 4px; }
 .inq.done { opacity: .7; }
 #maint { position: fixed; inset: 0; z-index: 9999; background: radial-gradient(circle at 50% 35%, #2a1d12, #0b0806 70%); display: flex; align-items: center; justify-content: center; padding: 24px; }

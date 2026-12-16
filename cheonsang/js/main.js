@@ -387,7 +387,7 @@ function subBar() {
   const list = Object.entries(TABS[tab].subs);
   return list.length < 2 ? '' : `<div class="subtabs">${list.map(([k, [nm]]) => `<button class="${k === sub ? 'on' : ''} ${SUB_LOCK[k] && !ST.isOpen(S, SUB_LOCK[k]) ? 'lock' : ''}" data-act="sub" data-k="${k}">${nm}${SUB_LOCK[k] && !ST.isOpen(S, SUB_LOCK[k]) ? ' 🔒' : subDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</div>`;
 }
-const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length));
+const tabDot = k => (k === 'market' && ST.chapter(S)?.ready) || (k === 'party' && LV.companyAlert()) || (k === 'friends' && (ON.giftCount() || ON.chatBadge() || ON.claimables().length)) || (k === 'admin' && ON.isAdmin() && ON.adminDot());
 
 // 긴 화면 접기: .main 바로 아래의 구역 제목(.sec)마다 접히는 묶음으로 바꾼다
 const FOLD_SHUT = /나라별 관계|^나라 견문|특산품 독점|^대기 중|업적|최근 소식|인연|도박판|지난 전투|떠돌이|^점포$|용병 도감|적 도감|본거지|수레와 배|^대기 용병 장비|^재료$|^진귀각|^주간 경매/;
