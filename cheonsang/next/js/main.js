@@ -279,9 +279,9 @@ function render() {
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
-      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span>${war ? ' <span class="tag war">전쟁</span>' : ''}</div>${headIcons(c)}
+      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span></div>${headIcons(c)}
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}${weatherChip(c)}${flagChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}${war ? '<span class="tag war">⚔ 전쟁 중</span>' : ''}${weatherChip(c)}${flagChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
