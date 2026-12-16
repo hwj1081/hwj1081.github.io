@@ -1,7 +1,7 @@
 // 게임 규칙. DOM에 의존하지 않는다.
 import {
   START_YEAR, FACTIONS, RANKS, RANK_MERIT, RANK_MERIT_V1, RANK_REQ, OLD_RANK_MERIT, DIFF, CITIES, ROUTES, FERRY_FEE, CART, CART_COST, GOODS, PRICE_MULT,
-  WAR_BOOM, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
+  WAR_BOOM, WAR_SPOIL, UNITS, PROMOTE, UNSEAL_COST, MAX_LEVEL, TAVERN_POOL, HERO_SPAWN, WANDERERS, WANDER_CHANCE, WANDER_MIN_LV, WANDER_PRICE_X, UNSEAL_SPIRIT, ENEMIES, HUNTS, HUNT_STAGES,
   START_CITY, RIVALS, MARKET_EVENTS, DISASTER, ACHIEVEMENTS, EQUIP, SHOP, MONOPOLY, ASCEND, ASCEND_FORM, LEGEND, LEGEND_FORM, MYTH_SHADOW, TRIALS, MIGRATE_HEROES, ROLE_SKILLS, SKILL_SLOT_LV, NATION_BOND, BONDS, CHARMS, CHARM_STATS, BAG_MAX, LEGEND_CHARM_DROP,
   REGION_FOES, CHIEF_CHANCE, roleOf, growth, LEVEL_REMAP, AWAKEN, PROMOTE_NAME, HERO_BASE_NAME, MYTH,
   toNewLv, toOldLv, shiftLv, hardAt, HARD, tradeScale, v1Lv, perkValue, costScale, PERKS, PERK_CHANGE,
@@ -147,6 +147,13 @@ export function migrate(s) {
     for (const g in GOODS) s.cities[c].stock[g] ??= targetStock(c, g) * rnd(0.85, 1.15);
     if (s.units.length && s.cities[c].tavernDay < -10) { refreshTavern(s, c); snapshotPrices(s, c); }
   }
+  // 2026-12-16 점령 없앰: 다른 나라 손에 넘어간 도시를 원래 나라로 (주점은 새로, 약탈 흔적·점령 혼란은 지운다)
+  for (const c in CITIES) { const C = s.cities[c]; if (C.owner === CITIES[c].owner) continue;
+    C.owner = CITIES[c].owner; C.scarUntil = 0; C.spoil = null; if (s.units.length) refreshTavern(s, c);
+    if (s.owners) s.owners[c] = C.owner; if (s.events) s.events = s.events.filter(e => !(e.city === c && /점령 뒤 혼란/.test(e.text || '')));
+    log(s, `[전쟁] ${CITIES[c].name}${josa(CITIES[c].name, '이', '가')} ${fname(C.owner)}에 돌아갔다. 이제 전쟁으로 도시 주인은 바뀌지 않는다.`); }
+  if (s.wars) s.wars = s.wars.filter(w => s.cities[w.city]?.owner === w.def);
+  if (s.plannedWar && s.cities[s.plannedWar.city]?.owner !== s.plannedWar.def) s.plannedWar = null;
   for (const h in HUNTS) s.hunts[h] ??= { stage: 0, beaten: false };
   s.bestiary ??= {};
   // 레벨 상한 30 → 100: 옛 저장의 레벨을 새 전직 기준에 맞춰 한 번 올린다
@@ -752,11 +759,16 @@ export function rankRewards(s) {
 }
 export const hostile = (s, f) => (s.player.standing[f] || 0) < 0;
 
+// 전승 특혜: 싸운 도시에서 이긴 나라 관직이 있으면 세금 감면 (WAR_SPOIL)
+export const spoilOf = (s, c) => { const p = s.cities[c]?.spoil; return p && p.until >= s.day ? p : null; };
+export { WAR_SPOIL };
+export const spoilPct = +(WAR_SPOIL.tax * 100).toFixed(1);
+export const spoilTax = (s, c) => { const p = spoilOf(s, c); return p && rankOf(s, p.f) >= 1 ? WAR_SPOIL.tax : 0; };
 export function taxRate(s, c) {
   if (HOOK.taxFree(s, c)) return 0;   // 원정 함락 혜택: 요새 도시 세금 0
   const f = s.cities[c].owner;
-  if (hostile(s, f)) return Math.max(0, DIFF.taxHostile - HOOK.tax(s, c) - exTax(s, f));
-  return Math.max(0, DIFF.tax - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - (s.player.egg?.gate?.[c] ? 0.005 : 0));
+  if (hostile(s, f)) return Math.max(0, DIFF.taxHostile - HOOK.tax(s, c) - exTax(s, f) - spoilTax(s, c));
+  return Math.max(0, DIFF.tax - rankOf(s, f) * 0.0125 - HOOK.tax(s, c) - exTax(s, f) - spoilTax(s, c) - (s.player.egg?.gate?.[c] ? 0.005 : 0));
 }
 
 // 수량 q를 살 때 총액 (한 개씩 사면서 값이 오른다)
@@ -887,6 +899,8 @@ export function taxInfo(s, c) {
   if (!hos && rk) parts.push({ n: `${fname(f)} 관직 ${RANKS[f]?.[rk] || rk + '단계'}`, v: rk * 0.0125 });
   for (const x of HOOK.taxParts(s, c)) parts.push(x);
   if (exTax(s, f)) parts.push({ n: `${fname(f)} 견문 완수`, v: exTax(s, f) });
+  { const p = spoilOf(s, c); if (p) { if (spoilTax(s, c)) parts.push({ n: `${fname(p.f)} ${p.tribute ? '조공' : '승전 특혜'} (${p.until - s.day}일 남음)`, v: WAR_SPOIL.tax });
+    else tips.push(`${fname(p.f)} 관직이 있으면 ${p.until - s.day}일 동안 ${p.tribute ? '조공' : '승전 특혜'}로 −${WAR_SPOIL.tax * 100}%p`); } }
   if (!hos && s.player.egg?.gate?.[c]) parts.push({ n: '성문지기 단골', v: 0.005 });
   if (hos) tips.push(`${fname(f)}에 적으로 찍혀 세금이 무겁다 (${Math.round(DIFF.taxHostile * 100)}%). 평판이 회복되면 ${Math.round(DIFF.tax * 100)}%부터 다시 깎인다.`);
   else if (rk < 4) tips.push(`${fname(f)} 관직이 한 단계 오르면 −1.25%p`);
@@ -1264,6 +1278,7 @@ function warTick(s) {
     else if (s.day - w.start > 90) endWar(s, w, 'truce');
   }
   s.wars = s.wars.filter(w => !w.over);
+  for (const c in s.cities) if (s.cities[c].spoil && s.cities[c].spoil.until < s.day) s.cities[c].spoil = null;
   if (s.day % 30 === 0) for (const k in s.relations) {   // 시간이 지나면 원래 사이로 조금씩 돌아간다
     const base = BASE_REL[k] ?? BASE_REL[k.split('-').reverse().join('-')] ?? 0;
     s.relations[k] += (base - s.relations[k]) * 0.06;
@@ -1289,18 +1304,25 @@ function planWar(s) {
 function endWar(s, w, result) {
   w.over = true;
   s.relations[relKey(w.att, w.def)] -= 10;
-  const cn = CITIES[w.city].name;
+  const cn = CITIES[w.city].name, C = s.cities[w.city], until = s.day + WAR_SPOIL.days, pct = `${WAR_SPOIL.tax * 100}%p`;
+  // 2026-12-16 도시 주인은 바뀌지 않는다. 이긴 나라가 그 도시에서 교역 특혜를 얻는다
   if (result === 'att') {
-    s.cities[w.city].owner = w.att;
-    s.cities[w.city].scarUntil = s.day + 60;
-    refreshTavern(s, w.city);
-    log(s, `[전쟁] ${cn}${josa(cn, '이', '가')} ${fname(w.att)}의 손에 떨어졌다. 특산품 생산이 줄고 주점의 용병이 바뀐다.`);
-  } else if (result === 'def') log(s, `[전쟁] ${fname(w.def)}${josa(fname(w.def), '이', '가')} ${cn}에서 ${fname(w.att)}${josa(fname(w.att), '을', '를')} 물리쳤다.`);
-  else log(s, `[전쟁] ${cn}의 싸움이 지루하게 이어지다 휴전으로 끝났다.`);
+    C.scarUntil = until; C.spoil = { f: w.att, until, tribute: true };
+    log(s, `[전쟁] ${fname(w.att)}${josa(fname(w.att), '이', '가')} ${cn}에서 이겼다. 약탈로 ${WAR_SPOIL.days}일 동안 특산품이 덜 나고, ${fname(w.def)}${josa(fname(w.def), '은', '는')} 조공으로 ${fname(w.att)} 관직이 있는 상인의 ${cn} 세금을 ${pct} 깎아 준다.`);
+  } else if (result === 'def') {
+    C.spoil = { f: w.def, until };
+    log(s, `[전쟁] ${fname(w.def)}${josa(fname(w.def), '이', '가')} ${cn}에서 ${fname(w.att)}${josa(fname(w.att), '을', '를')} 물리쳤다. ${WAR_SPOIL.days}일 동안 ${fname(w.def)} 관직이 있는 상인의 ${cn} 세금이 ${pct} 준다.`);
+  } else log(s, `[전쟁] ${cn}의 싸움이 지루하게 이어지다 휴전으로 끝났다.`);
   if (w.side) {
     const mine = w.side === 'att' ? w.att : w.def;
     const won = (result === 'att' && w.side === 'att') || (result === 'def' && w.side === 'def');
-    if (won) { s.player.merit[mine] += 40; s.player.gold += 2000; log(s, `${fname(mine)}에서 승전 포상으로 2,000냥과 공적을 내렸다.`); }
+    if (won) {
+      s.player.merit[mine] += 40; s.player.gold += 2000;
+      const bx = WAR_SPOIL.box.find(([m]) => (w.warMerit || 0) >= m)[1], out = {};
+      openBox(s, bx, out, { src: '승전 상자' });
+      (s.warBonus ??= {})[w.city] = until;
+      log(s, `${fname(mine)}에서 승전 포상으로 2,000냥과 공적, ${BOX[bx].name}를 내렸다. 공신으로 ${cn}에서 ${WAR_SPOIL.days}일 동안 세금을 내지 않는다.`);
+    }
   }
 }
 

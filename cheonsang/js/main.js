@@ -601,7 +601,7 @@ function renderOffice() {
       <h4>${esc(FACTIONS[w.att].name)}의 ${esc(CITIES[w.city].name)} 침공</h4>
       <div class="row dim2"><span class="sp">${esc(FACTIONS[w.att].name)} (공격)</span><span>${esc(FACTIONS[w.def].name)} (수비)</span></div>
       <div class="prog"><i style="left:0;width:${attP}%;background:${factionColor(w.att)}"></i><i style="left:${attP}%;right:0;background:${factionColor(w.def)}"></i></div>
-      <div class="dim2">${S.day - w.start}일째 · 가운데 선을 넘어 끝까지 밀면 승리. 무기·화약·쌀·약재 값이 뛰었다.</div>`;
+      <div class="dim2">${S.day - w.start}일째 · 가운데 선을 넘어 끝까지 밀면 승리. 무기·화약·쌀·약재 값이 뛰었다. <span class="hint">도시 주인은 바뀌지 않는다. 이긴 나라는 이 도시에서 ${E.WAR_SPOIL.days}일 동안 자기 나라 관직 상인의 세금을 ${E.spoilPct}%p 깎는다(공격 쪽이 이기면 약탈로 특산품도 준다). 이긴 편 참전자: 2,000냥·공적 40·승전 상자(이번 전쟁 공적 50부터 쇠, 150부터 금)·이 도시 세금 없음 ${E.WAR_SPOIL.days}일.</span></div>`;
     // v0.19 참전 하나로: 고르기(정식 참전·용병 계약) → 임무 → 결전 준비(작전) → 결전
     if (!w.side && (w.att === owner || w.def === owner)) {
       const enemy = w.att === owner ? w.def : w.att;
@@ -775,6 +775,7 @@ function cityChips(id) {
   const w = S.wars.find(x => x.city === id);
   if (w) { const sea = ROUTES.some(r => (r[0] === id || r[1] === id) && r[3]);
     out.push(['⚔', `${fN(w.att)} 공격 중`, `${QU.josa(fN(w.att), '이', '가')} ${fN(w.def)}의 ${esc(QU.josa(CITIES[id].name, '을', '를'))} 치고 있다 · ${S.day - w.start + 1}일째 · 공격 쪽 기세 ${Math.round((w.progress + 100) / 2)}%${sea ? ' · 뱃길 봉쇄(대형 정크 이상이면 뚫고 감)' : ''}. ${w.side ? `나는 ${fN(E.mySide(w))} 편으로 참전 중.` : '두 나라 관청에서 참전하거나 용병 계약을 맺을 수 있다. 무기·화약·쌀값이 오른다.'}`, 'war']); }
+  { const p = E.spoilOf(S, id); if (p) out.push(['勝', `${fN(p.f)} ${p.tribute ? '조공' : '승전 특혜'}`, `${esc(fN(p.f))} 관직이 있는 상인은 ${p.until - S.day}일 동안 이 도시 세금이 ${E.spoilPct}%p 준다.${p.tribute ? ' 약탈로 특산품이 덜 난다.' : ''}${E.spoilTax(S, id) ? ' (나도 받는 중)' : ''}`, 'war']); }
   for (const e of E.jackpots(S).filter(e => e.city === id)) { const g = Object.keys(e.goods)[0];
     out.push([e.jp === 'boom' ? '大' : '廉', `${GOODS[g]?.name || ''} ${e.jp === 'boom' ? '대박' : '헐값'}`, `${esc(e.text)} — ${e.start > S.day ? `${e.start - S.day}일 뒤부터 ${e.end - e.start}일 동안` : `${e.end - S.day}일 남음`}${reachTxt(id, e)}${e.jp === 'boom' && S.player.cargo[g] ? ` (수레에 ${S.player.cargo[g].q}개)` : ''}`, e.jp === 'boom' ? 'boom' : '']); }
   for (const e of E.eventsSeen(S, id).filter(e => !e.jp)) { const gs = Object.keys(e.goods), up = e.goods[gs[0]] > 1;

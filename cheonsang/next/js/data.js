@@ -165,6 +165,9 @@ export const PRICE_MULT = {
 
 // 전쟁 특수: 교전국 도시에서 오르는 물건
 export const WAR_BOOM = { gunpowder: 2.2, sword: 1.8, rice: 1.5, herbs: 1.6 };
+// 2026-12-16 전쟁으로 도시 주인은 바뀌지 않는다. 이긴 나라는 싸운 도시에서 days일 동안 그 나라 관직이 있는 상인의 세금을 tax만큼 깎아 준다(교역 특혜·조공).
+// 이긴 편 참전자: 포상(돈·공적) + 승전 상자(이번 전쟁 공적 box 이상이면 그 상자) + 그 도시 세금 없음 days일(전쟁 공신)
+export const WAR_SPOIL = { days: 60, tax: 0.025, box: [[150, 3], [50, 2], [0, 1]] };
 
 // 병종 상성: inf(보병) > cav(기병) > rng(원거리) > inf, mag(술법)은 중립
 export const CLASS = {

@@ -1,7 +1,7 @@
 // v0.11 후반 콘텐츠 (화면 없음)
 // - 후반 도전: 시련의 탑, 대요괴 (전설 장비 재료 '천외운철', 신화 재료 '용린')
 // - 돈 쓸 곳: 상단 본거지, 무역선, 도시 투자, 용병 특훈
-// - 전쟁: 봉쇄·점령 후유증, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
+// - 전쟁: 봉쇄, 내 편 장수(출정 건의·작전), 용병대 계약, 큰 전투(대회전)
 // - 편의: 할 일 알림판 (자동 반복 사냥은 v0.36에 화면에서 뺐다)
 import { hardAt, HARD, CITIES, ROUTES, GOODS, UNITS, ENEMIES, HUNTS, HUNT_STAGES, FACTIONS, CART, MAX_LEVEL, toNewLv, toOldLv, shiftLv, v1Lv, TAVERN_POOL, CHARMS, WAR_BOOM, PRICE_MULT, roleOf, TRADE_SCALE } from './data.js';
 import * as E from './engine.js';
@@ -26,7 +26,6 @@ export function ensure(s) {
   s.player.ship ??= 0;
   s.invest ??= {};
   s.warBonus ??= {};
-  s.owners ??= Object.fromEntries(Object.keys(CITIES).map(c => [c, s.cities[c].owner]));
   return s;
 }
 const yokaiBosses = () => Object.keys(UNITS).filter(t => UNITS[t].rarity === 4);
@@ -461,18 +460,6 @@ E.DAILY.push(s => {
     const hall = HALL_INC[bLv(s, 'hall')];
     const div = Object.keys(s.invest).reduce((t, c) => t + dividend(s, c), 0);
     if (hall + div > 0) { s.player.gold += hall + div; E.log(s, `본거지 상회와 투자 배당으로 ${won(hall + div)}이 들어왔다.`); }
-  }
-  // 도시 주인이 바뀌었는지: 점령 후유증
-  for (const c in CITIES) {
-    const now = s.cities[c].owner, was = s.owners[c];
-    if (now === was) continue;
-    s.owners[c] = now;
-    s.events.push({ city: c, goods: Object.fromEntries(Object.keys(WAR_BOOM).map(g => [g, 1.4])), start: s.day, end: s.day + 30, text: `${CITIES[c].name} 점령 뒤 혼란`, known: true });
-    E.log(s, `[전쟁] ${CITIES[c].name}의 주인이 바뀌어 한 달 동안 어수선하다. 쌀·약재·무기·화약값이 뛴다.`);
-    if (s.invest[c]) { const loss = Math.round(s.invest[c] * 0.3); s.invest[c] -= loss; investLog(s, c, -loss, '점령'); E.log(s, `${CITIES[c].name}에 투자한 돈 중 ${won(loss)}을 잃었다.`); }
-    // 내가 이긴 편이면 그 도시 세금 면제 60일
-    const fought = (s._lastWars || []).find(w => w.city === c && w.side);
-    if (fought && E.mySide(fought) === now) { s.warBonus[c] = s.day + 60; E.log(s, `공신으로 ${CITIES[c].name}에서 60일 동안 세금을 내지 않는다.`); }
   }
   // 내가 건의한 출정이 시작되면 저절로 참전
   for (const w of s.wars) if (!w.side && s.plannedWarMine === w.city && w.att) { E.joinWar(s, w, w.att); s.plannedWarMine = null; }
