@@ -48,6 +48,7 @@ LV.init({ getS: () => S, render: () => render(), runBattle, setTab: t => goTab(t
 XP.init({ getS: () => S, render: () => render(), runBattle, commit: () => commit(), showNews: l => showNews(l), setTab: (t, sb) => setTab(t, sb) });
 
 const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + ((c >= 0 && c % 28) ? a : b); };
+const SUPPLY_MERIT = { once: 30, war: 300 };
 const fTag = f => `<span class="ftag" style="background:${factionColor(f)}">${esc(FACTIONS[f]?.name || f)}</span>`;
 const stars = r => `<span class="stars">${'★'.repeat(Math.max(1, r))}</span>`;
 const commit = () => { E.save(S); flushNotes(); if (S?.eggNote) { const t = S.eggNote; S.eggNote = null; E.save(S); setTimeout(() => toast(t, 5000), 900); } };
@@ -1369,12 +1370,13 @@ document.addEventListener('click', async ev => {
       const w = S.wars.find(x => x.id === +el.dataset.w), g = el.dataset.g, q = S.player.cargo[g]?.q || 0;
       const r = E.sell(S, g, q, { supply: true });
       if (fail(r.err)) break;
-      const merit = Math.max(1, Math.round(r.rev / 250));
+      // 2026-12-15 납품 공적 상한: 한 번 +30, 한 전쟁에서 납품으로 +300까지 (판 금액÷250 그대로면 은 한 짐에 +1,000이라 관직이 단숨에 오르던 것)
+      const merit = Math.max(0, Math.min(SUPPLY_MERIT.once, Math.max(1, Math.round(r.rev / 250)), SUPPLY_MERIT.war - (w.supMerit || 0))); w.supMerit = (w.supMerit || 0) + merit;
       E.warContribute(S, w, Math.min(10, r.rev / 600), merit);
       E.logAct(S, 'war', `군수 납품: ${FACTIONS[E.mySide(w)]?.name || ''}에 ${GOODS[g].name} ${q}개 (${Math.round(r.rev).toLocaleString()}냥, 공적 +${merit})`);
       closeSheet(); render();
       if (r.big) jackpot(r.profit); else sfx.coin();
-      toast(`${GOODS[g].name} ${q}개 납품: ${won(r.rev)}, 공적 +${merit}`);
+      toast(`${GOODS[g].name} ${q}개 납품: ${won(r.rev)}, 공적 +${merit}${merit < SUPPLY_MERIT.once && (w.supMerit || 0) >= SUPPLY_MERIT.war ? ' (이번 전쟁 납품 공적은 다 받았다)' : ''}`);
       break;
     }
     case 'heal': { if (fail(E.heal(S, el.dataset.i === '1'))) break; sfx.heal(); toast('일행이 기운을 되찾았다.'); render(); break; }
@@ -1553,7 +1555,7 @@ document.addEventListener('click', async ev => {
 function openSupply(w) {
   const c = S.player.city;
   const list = Object.keys(WAR_BOOM).filter(g => S.player.cargo[g]);
-  openSheet(`<h3>군수품 납품</h3><p class="muted">${esc(FACTIONS[E.mySide(w)].name)} 군에 시세보다 15% 비싸게, 세금 없이 넘긴다. 250냥어치마다 공적 1.</p>
+  openSheet(`<h3>군수품 납품</h3><p class="muted">${esc(FACTIONS[E.mySide(w)].name)} 군에 시세보다 15% 비싸게, 세금 없이 넘긴다. 250냥어치마다 공적 1 (한 번에 최대 30, 한 전쟁에서 납품으로 최대 300).</p>
     ${list.length ? list.map(g => {
       const q = S.player.cargo[g].q, rev = Math.round(E.quoteSell(S, c, g, q) / (1 - E.taxRate(S, c)) * 1.15);
       return `<div class="good" style="width:100%;margin:0 0 6px"><div class="gico">${GOODS[g].icon}</div><div class="gname"><b>${GOODS[g].name}</b><small>${q}개</small></div>

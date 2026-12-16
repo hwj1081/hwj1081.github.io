@@ -88,8 +88,7 @@ export function renderSmith() {
       <div class="dim2" style="margin:4px 0 6px">장비의 힘은 만든(얻은) 때의 레벨로 정해진다. 용병보다 ${M.OLD_GAP}레벨 이상 낮아지면 장비 창에 주황 「낡음」, 아이콘 모서리에 ↑가 붙는다. <b>재련</b>하면 강화(+)와 옵션은 그대로 두고 장비 레벨만 용병 레벨로 올린다. 새로 만들어 다시 강화하는 것보다 싸다.</div>
       <button class="sm" data-act="rf-told">알겠다</button></div>` : '';
   return `<div class="sec">용병 장비 · 실패 없는 강화</div>${rfTip}
-    <div class="card"><div class="chips"><button class="pri" data-act="auto-gear">알아서 입히기</button>${(() => { const n = M.oldGear(s).length; return n ? `<button data-act="reforge-all">낡은 장비 재련 ${n}</button>` : ''; })()}<span class="sp"></span>
-      <button class="sm ${P.autoGear ? 'pri' : ''}" data-act="auto-gear-tog">새 장비 자동 끼우기 ${P.autoGear ? '켬' : '끔'}</button></div>
+    <div class="card"><div class="gearbar"><button class="sm pri" data-act="auto-gear">알아서 입히기</button>${(() => { const n = M.oldGear(s).length; return n ? `<button class="sm" data-act="reforge-all" title="낡은 장비 재련">↑ 재련 ${n}</button>` : ''; })()}<button class="sm ${P.autoGear ? 'pri' : ''}" data-act="auto-gear-tog">자동 끼우기 ${P.autoGear ? '켬' : '끔'}</button></div>
       <div class="hint">주인공 → 출전 파티 → 대기 장수 순으로, 가방과 장수들이 낀 장비를 모아 가장 세지는 조합으로 다시 나눈다. 세트·장신구도 따진다. 잠긴 장비는 움직이지 않는다.</div></div>${rows}
     <div class="sec">장비 가방 ${P.bag.length}/${BAG_MAX}</div>
     <div class="card">
