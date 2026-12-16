@@ -1004,7 +1004,7 @@ function legendBlock(u) {
       <div class="dim2">이기면 「${esc(L.name)}」(으)로 전직할 수 있다. 일행은 다 나은 몸으로 나서고, 져도 돈은 잃지 않는다.</div>
       <button class="legbtn" style="width:100%;margin-top:8px" data-act="trial" data-u="${uid}" ${why ? 'disabled' : ''}>시험에 나서기<small style="display:block;margin-top:2px">${why ? esc(why) : `적 ${Tr.foes.length}명 · Lv${u.lv + Math.min(...Tr.foes.map(f => f[1]))}~${u.lv + Math.max(...Tr.foes.map(f => f[1]))}`}</small></button></div>`;
   }
-  return `<button class="${u.lv >= LEGEND.level ? 'pri' : ''} legbtn" style="width:100%;margin-top:8px" data-act="legend" data-u="${uid}">전설 「${esc(L.name)}」(으)로 전직<small style="display:block;margin-top:2px">${E.isHero(u) ? '' : '시험 통과 · '}${won(LEGEND.cost)} · ${legNeed} · 능력치 25% 상승, 필살기 「${SKILLS[L.skill].name}」</small></button>`;
+  return `<button class="${u.lv >= LEGEND.level ? 'pri' : ''} legbtn" style="width:100%;margin-top:8px" data-act="legend" data-u="${uid}">전설 「${esc(L.name)}」(으)로 전직<small style="display:block;margin-top:2px">${E.isHero(u) ? '' : '시험 통과 · '}${won(LEGEND.cost)} · ${legNeed} · 능력치 ${Math.round((LEGEND.mult - 1) * 100)}% 상승, 필살기 「${SKILLS[L.skill].name}」</small></button>`;
 }
 let uTab = 'stat';
 const U_TABS = { stat: '능력치', skill: '필살기·특성', gear: '장비', story: '이야기' };
@@ -1077,7 +1077,7 @@ function openUnit(uid) {
     <button data-act="equip" data-u="${uid}">대장간<small>장비 만들기·강화</small></button></div>
     ${LV.trainButton(u)}
     ${canPro ? `<button style="width:100%;margin-top:8px" data-act="promote" data-u="${uid}" ${u.lv < PROMOTE.level ? 'disabled' : ''}>${hero ? `「${esc(PROMOTE_NAME[u.tid])}」(으)로` : '정예로'} 전직 ${won(PROMOTE.cost)} ${u.lv < PROMOTE.level ? `(Lv${PROMOTE.level} 필요)` : '· 능력치 35% 상승'}</button>` : ''}
-    ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 30% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
+    ${canAsc ? `<button class="${u.lv >= ASCEND.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="ascend" data-u="${uid}" ${u.lv < ASCEND.level ? 'disabled' : ''}>영웅 「${esc(ASCEND_FORM[u.tid].name)}」으로 전직<small style="display:block;margin-top:2px">${won(ASCEND.cost)} · ${ascNeed} ${u.lv < ASCEND.level ? `· Lv${ASCEND.level} 필요` : `· 능력치 ${Math.round((ASCEND.mult - 1) * 100)}% 상승, 필살기 「${SKILLS[ASCEND_FORM[u.tid].skill].name}」`}</small></button>` : ''}
     ${canLeg ? legendBlock(u) : ''}
     ${E.mythReady(u) && !u.mythic ? mythBlock(u) : ''}
     ${E.canAwakenKind(u) && !u.awakened ? `<button class="${u.lv >= AWAKEN.level ? 'pri' : ''}" style="width:100%;margin-top:8px" data-act="awaken" data-u="${uid}" ${u.lv < AWAKEN.level ? 'disabled' : ''}>각성<small style="display:block;margin-top:2px">${won(AWAKEN.cost)} · ${Object.entries(AWAKEN.mats).map(([m, n]) => `${MATS[m].name} ${n}`).join(', ')} · ${u.lv < AWAKEN.level ? `Lv${AWAKEN.level} 필요` : `능력치 ${Math.round((AWAKEN.mult[T.rarity] - 1) * 100)}% 상승 · 마지막 단계 (신화는 일반 병종만)`}</small></button>` : ''}`);

@@ -499,14 +499,15 @@ export const UNITS = {
 };
 
 export const RARITY = ['주인공', '일반', '정예', '영웅', '전설', '신화'];
+// 2026-12-16 전직 힘은 네 번(정예·영웅·전설·신화) 모두 ×1.35: 갈수록 작아져(1.35·1.3·1.25·1.2) 후반 전직이 체감되지 않던 것
 export const PROMOTE = { level: 40, cost: 1500, mult: 1.35 };
-// 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.3), 필살기가 강해지며 영웅(★★★)이 된다
-export const ASCEND = { level: 80, cost: 6000, mats: { spirit: 2 }, mult: 1.3, wage: 3 };
+// 3단계 전직: 정예 → 영웅. 능력치가 한 번 더 오르고(정예 위에 ×1.35), 필살기가 강해지며 영웅(★★★)이 된다
+export const ASCEND = { level: 80, cost: 6000, mats: { spirit: 2 }, mult: 1.35, wage: 3 };
 // 4단계 전직: 영웅 → 전설(★★★★). 그 나라·병종에 맞는 역사 인물이 된다
-export const LEGEND = { level: 120, cost: 20000, mats: { spirit: 5 }, mult: 1.25, wage: 4 };
+export const LEGEND = { level: 120, cost: 20000, mats: { spirit: 5 }, mult: 1.35, wage: 4 };
 // 5단계 신화 (새 시대): 전설까지 전직한 일반 병종·주인공만 (떠돌이·견문 장수·전설 요괴는 각성까지). Lv160에 「신화 시련」(자기 그림자)을 이기면
-// 용린·돈으로 신화가 된다. 능력치 ×1.2, 필살기 위력 ×1.25. 병종마다 한 명
-export const MYTH = { level: 160, cost: 80000, mats: { dragon: 5 }, mult: 1.2, skill: 1.25, wage: 5 };
+// 용린·돈으로 신화가 된다. 능력치 ×1.35, 필살기 위력 ×1.25. 병종마다 한 명
+export const MYTH = { level: 160, cost: 80000, mats: { dragon: 5 }, mult: 1.35, skill: 1.25, wage: 5 };
 // 신화 시련 그림자 세기 병종별 보정 (2026-12-15). 오행진 전설 일행 봇이 첫 도전에 반쯤 이기게 맞춤.
 // 방어형·검신 그림자는 끝내 못 이기고 회복형은 늘 첫 판에 이기던 것을 고르게 함. 올리는 쪽은 최대 1.5배.
 // 세기 조금 차이에 승률이 크게 갈려(1.0→47%, 1.04→7%) 일행이 약한 쪽도 이길 수 있게 모두 0.9를 곱함
@@ -716,7 +717,7 @@ export const hardAt = (k, lv) => knot(HARD[k], lv, 0, 1);
 export const PROMOTE_NAME = { hero_sword: '검사', hero_bow: '명궁', hero_taoist: '도인' };
 export const HERO_BASE_NAME = { hero_sword: '검객', hero_bow: '궁사', hero_taoist: '도사' };
 // 떠돌이 장수(★3)·전설 요괴(★4) 각성: Lv120에 한 번
-export const AWAKEN = { level: 120, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.3, 4: 1.2 } };
+export const AWAKEN = { level: 120, cost: 15000, mats: { spirit: 4 }, mult: { 3: 1.35, 4: 1.3 } };   // 2026-12-16 전직 힘을 네 번 모두 ×1.35로 고르게 하며 각성도 함께 올림
 // 옛 저장(레벨 상한 30)의 레벨을 새 기준으로: 정예 10→15, 영웅 20→35, 전설 25→60, 30→70
 export const LEVEL_REMAP = [[1, 1], [10, 15], [20, 35], [25, 60], [30, 70]];
 
