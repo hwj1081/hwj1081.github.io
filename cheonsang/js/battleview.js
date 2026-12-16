@@ -281,8 +281,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
           const o = els[e.id]; if (!e.fled) inkOut(root, o.el); o.el.classList.add('dead');
           if (!e.fled) { XV.shake(shk, o.f.boss); XV.inkBurst(o.el, o.f.side === 'e', o.f.boss); hitStop(o.f.boss ? 220 : 90); if (o.f.boss) XV.bossDown(root, o.f.name);
             const lastFoe = o.f.side === 'e' && b.enemies.every(x => x.hp <= 0);
-            if (o.f.boss || lastFoe) { slowUntil = performance.now() + 1400; const r = o.el.getBoundingClientRect(), R = root.getBoundingClientRect();
-              root.style.transformOrigin = `${r.left - R.left + r.width / 2}px ${r.top - R.top + r.height / 2}px`; root.classList.add('zoomk'); setTimeout(() => root.classList.remove('zoomk'), 1400); } }
+            if (o.f.boss || lastFoe) slowUntil = performance.now() + 1400; }   // 마지막 일격: 느린 화면만 (확대는 2026-12-16에 뺌)
           logEl.textContent = `${o.f.name} ${e.fled ? '달아남' : '쓰러짐'}`;
         }
         else if (e.type === 'chain') {
