@@ -194,9 +194,6 @@ setInterval(() => {
   const k = bandIdx(its.length); its.forEach((x, i) => { const on = i === k; if (on && x.classList.contains('off')) { x.classList.remove('off'); x.classList.add('swap'); setTimeout(() => x.classList.remove('swap'), 400); } else if (!on) x.classList.add('off'); });   // 나타나는 효과는 번갈아 바뀔 때만
 }, 500);
 // 도시 이름 줄의 작은 아이콘: 家 내 본거지 (누르면 상관 본거지 칸)
-function headIcons(c) {
-  return S.base?.city === c ? '<span class="hics"><button class="hic mine home" data-act="base-go" aria-label="내 본거지" title="내 본거지">家</button></span>' : '';
-}
 // 머리줄 깃발 칩: 깃발 주인 상단 이름 (누르면 순위)
 function flagChip(c) {
   if (!ST.isOpen(S, 'house') && !Object.keys(S.invest || {}).length) return '';
@@ -279,9 +276,9 @@ function render() {
   const war = E.warOf(S, C.owner);
   app.innerHTML = `
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
-      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span></div>${headIcons(c)}
+      <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span></div>${war ? '<span class="tag war hwar">⚔ 전쟁 중</span>' : ''}
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}${war ? '<span class="tag war">⚔ 전쟁 중</span>' : ''}${weatherChip(c)}${flagChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}${S.base?.city === c ? '<span class="fchip mine" data-act="base-go" title="내 본거지">家 본거지</span>' : ''}${weatherChip(c)}${flagChip(c)}<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;

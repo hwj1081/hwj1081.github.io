@@ -1822,3 +1822,4 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 html:fullscreen, html:-webkit-full-screen { background: #000; }
 html::backdrop { background: #000; }
 .qrange { accent-color: var(--gold2); height: 28px; }   /* 2026-12-16 수량 고르기 막대 */
+.hero .hwar { flex-shrink: 0; align-self: center; white-space: nowrap; }   /* 2026-12-16 전쟁 중: 이름 줄 오른쪽 (본거지 家는 둘째 줄 칩으로) */
