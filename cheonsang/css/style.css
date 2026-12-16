@@ -1821,3 +1821,4 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 /* 2026-12-16 전체 화면(바로가기·화면 누름)일 때 카메라 구멍 줄을 흰색 대신 검게: 브라우저가 칠하는 바깥 바탕 */
 html:fullscreen, html:-webkit-full-screen { background: #000; }
 html::backdrop { background: #000; }
+.qrange { accent-color: var(--gold2); height: 28px; }   /* 2026-12-16 수량 고르기 막대 */

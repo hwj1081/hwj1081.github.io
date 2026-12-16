@@ -11,7 +11,7 @@ import { claimDaily, dailyHtml } from './daily.js';
 import * as RT from './retro.js';
 import * as GR from './grade.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx, rainAmb } from './fx.js';
-import { $, esc, won, toast, modal, openSheet, closeSheet, backPress, whenFree, hanjaFont } from './kit.js';
+import { $, esc, won, toast, modal, openSheet, closeSheet, backPress, whenFree, hanjaFont, askQty } from './kit.js';
 import { watchLeave, connectCloud } from './storage.js';
 import * as XT from './extra.js';
 import * as LV from './lateview.js';
@@ -1367,7 +1367,9 @@ document.addEventListener('click', async ev => {
     }
     case 'supply': openSupply(S.wars.find(x => x.id === +el.dataset.w)); break;
     case 'deliver': {
-      const w = S.wars.find(x => x.id === +el.dataset.w), g = el.dataset.g, q = S.player.cargo[g]?.q || 0;
+      const w = S.wars.find(x => x.id === +el.dataset.w), g = el.dataset.g, have = S.player.cargo[g]?.q || 0;
+      const q = have > 0 ? await askQty(`${esc(GOODS[g].name)} 군수 납품`, have, { note: `<div class="dim2">수레에 ${have}개 · 전부 넘기면 약 ${won(E.quoteSell(S, S.player.city, g, have) / (1 - E.taxRate(S, S.player.city)) * 1.15)}. 공적은 한 번에 +${SUPPLY_MERIT.once}까지</div>`, ok: '납품' }) : have;   // 2026-12-16 수량 고르기
+      if (have > 0 && !q) break;
       const r = E.sell(S, g, q, { supply: true });
       if (fail(r.err)) break;
       // 2026-12-15 납품 공적 상한: 한 번 +30, 한 전쟁에서 납품으로 +300까지 (판 금액÷250 그대로면 은 한 짐에 +1,000이라 관직이 단숨에 오르던 것)

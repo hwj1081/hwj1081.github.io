@@ -27,6 +27,22 @@ export function modal(html, buttons = [{ label: '확인', cls: 'pri', value: tru
   });
 }
 
+// 2026-12-16 수량 고르기 창 (창고 맡기기·꺼내기, 군수 납품). 고른 수를 돌려주고, 취소면 0. 하나뿐이면 묻지 않는다
+export async function askQty(title, max, { def = max, note = '', ok = '확인' } = {}) {
+  if (max <= 1) return Math.max(0, max);
+  let q = Math.max(1, Math.min(max, def));
+  const p = modal(`<h3>${title}</h3>${note}
+    <div class="qty"><button data-qd="-10">−10</button><button data-qd="-1">−1</button><div class="n num">${q}</div><button data-qd="1">+1</button><button data-qd="10">+10</button></div>
+    <input class="qrange" type="range" min="1" max="${max}" value="${q}" style="width:100%;margin:0 0 10px">
+    <div class="row"><button class="sm sp" data-qs="1">1개</button><button class="sm sp" data-qs="${Math.ceil(max / 2)}">절반</button><button class="sm sp" data-qs="${max}">전부 ${max}개</button></div>`,
+    [{ label: ok, cls: 'pri', value: true }, { label: '취소', value: false }]);
+  const m = $('#modal'), n = m.querySelector('.qty .n'), r = m.querySelector('.qrange');
+  const set = v => { q = Math.max(1, Math.min(max, Math.round(v) || 1)); n.textContent = q; r.value = q; };
+  m.querySelectorAll('[data-qd]').forEach(b => b.onclick = () => set(q + +b.dataset.qd));
+  m.querySelectorAll('[data-qs]').forEach(b => b.onclick = () => set(+b.dataset.qs));
+  r.oninput = () => set(+r.value);
+  return (await p) ? q : 0;
+}
 export function openSheet(html) { $('#sheet').innerHTML = html; $('#sheet-wrap').hidden = false; }
 export function closeSheet() { if (!$('#sheet-wrap').hidden) ghostOut($('#sheet'), 'g-sheet'); $('#sheet-wrap').hidden = true; $('#sheet').innerHTML = ''; }
 export const sheetOpen = () => !$('#sheet-wrap').hidden;

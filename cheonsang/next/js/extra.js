@@ -10,7 +10,7 @@ const FACTIONS_NAME = f => FACTIONS[f]?.name || f;
 import { portrait, unitArtKey } from './art.js';
 import { sfx, jackpot, bigText, coinShower } from './fx.js';
 import { play as music } from './music.js';
-import { esc, won, toast, openSheet, closeSheet, modal } from './kit.js';
+import { esc, won, toast, openSheet, closeSheet, modal, askQty } from './kit.js';
 import { GRADES, UNIQUE, SLOTS, LV_GAP, gradeOf, pwOf, lvF } from './items.js';
 import { itemIcon, gradeName } from './itemart.js';
 const ro = w => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00, f = c >= 0 ? c % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
@@ -233,8 +233,13 @@ export async function handle(a, el) {
     case 'shop-buy': if (fail(X.buyShop(s))) break; sfx.bigcoin(); coinShower(16); bigText('개업!', `${CITIES[s.player.city].name} 점포`); H.render(); break;
     case 'shop-open': openShop(); break;
     case 'shop-up': if (fail(X.upgradeShop(s))) break; sfx.coin(); H.render(); openShop(); break;
-    case 'dep': if (fail(X.deposit(s, el.dataset.g, Infinity))) break; sfx.tap(); H.render(); openShop(); break;
-    case 'wd': if (fail(X.withdraw(s, el.dataset.g, Infinity))) break; sfx.tap(); H.render(); openShop(); break;
+    case 'dep': case 'wd': {   // 2026-12-16 수량을 골라 맡기고 꺼낸다
+      const g = el.dataset.g, sh = X.shopAt(s, s.player.city), dep = a === 'dep';
+      const max = dep ? Math.min(s.player.cargo[g]?.q || 0, SHOP.store[sh.lv] - X.storeCount(sh)) : Math.min(sh.store[g]?.q || 0, E.cartCap(s) - E.cargoCount(s));
+      const q = max > 0 ? await askQty(`${esc(GOODS[g].name)} ${dep ? '창고에 맡기기' : '수레로 꺼내기'}`, max, { note: `<div class="dim2">${dep ? `수레에 ${s.player.cargo[g]?.q || 0}개 · 창고 빈칸 ${SHOP.store[sh.lv] - X.storeCount(sh)}` : `창고에 ${sh.store[g]?.q || 0}개 · 수레 빈칸 ${E.cartCap(s) - E.cargoCount(s)}`}</div>`, ok: dep ? '맡기기' : '꺼내기' }) : Infinity;
+      if (!q) break;
+      if (fail(dep ? X.deposit(s, g, q) : X.withdraw(s, g, q))) break; sfx.tap(); H.render(); openShop(); break;
+    }
     case 'consign': X.toggleConsign(s, el.dataset.g); sfx.tap(); H.render(); openShop(); break;
     case 'mat': if (fail(M.buyMat(s, el.dataset.m, +el.dataset.n))) break; sfx.coin(); H.render(); break;
     case 'equip': openEquip(+el.dataset.u); break;
