@@ -112,6 +112,8 @@ export const eventsDone = s => Object.keys(EVENTS).filter(c => eventState(s, c).
 // 다른 도시에서 마무리할 사건 (이 도시에 와야 끝나는 것)
 export const visitsHere = (s, here) => Object.keys(EVENTS).filter(c => { const st = eventState(s, c); return st.opened && st.step?.k === 'visit' && st.step.c === here; });
 export const stepGold = (s, st) => Math.round(st.n * scale(s) / 100) * 100;
+// 사건 글의 금액을 실제로 낼 금액(레벨에 맞춘 값)으로 바꿔 보여 준다 (글에는 기준 금액이 적혀 있어 실제 값과 달랐던 것, 2026-12-16)
+export const stepText = (s, st) => st && st.k === 'gold' ? st.text.replace(/[\d,]+냥/, stepGold(s, st).toLocaleString() + '냥') : st?.text || '';
 export function stepCheck(s, c, st) {
   const P = s.player;
   if (P.travel) return '길 위에서는 할 수 없다';

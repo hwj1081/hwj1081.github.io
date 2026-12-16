@@ -47,7 +47,7 @@ export function render() {
   // 다른 도시 사건 중 여기서 마무리할 것
   for (const k of X.visitsHere(s, c)) {
     const st = X.eventState(s, k);
-    h += `<div class="card exev hot"><b>${esc(st.EV.name)}</b> <small class="dim2">${esc(CITIES[k].name)} 사건</small><p>${esc(st.step.text)}</p>
+    h += `<div class="card exev hot"><b>${esc(st.EV.name)}</b> <small class="dim2">${esc(CITIES[k].name)} 사건</small><p>${esc(X.stepText(s, st.step))}</p>
       <button class="pri" data-act="ex-step" data-c="${k}">마무리하기</button></div>`;
   }
   // 명소
@@ -68,7 +68,7 @@ export function render() {
       const err = X.stepCheck(s, c, ev.step);
       const rw = ev.EV.r.unit ? `보상: 공적·돈, 아주 드물게 장수 「${UNITS[ev.EV.r.unit].name}」 합류 (${Math.round(X.EX_JOIN_CHANCE * 100)}% · 일행 최고 Lv${X.EX_JOIN_LV}부터)` : '보상: 돈·상자·공적';
       h += `<div class="card exev"><div class="row"><b>${esc(ev.EV.name)}</b><small class="dim2">${ev.k + 1}/${ev.EV.steps.length}단계</small></div>
-        <p>${esc(ev.step.text)}</p><div class="dim2">${esc(rw)}</div>
+        <p>${esc(X.stepText(s, ev.step))}</p><div class="dim2">${esc(rw)}</div>
         ${err ? `<button disabled>${esc(err)}</button>` : `<button class="pri" data-act="ex-step" data-c="${c}">${esc(X.stepLabel(s, ev.step))}</button>`}${helpHtml(c, ev.step)}</div>`;
     }
   }
@@ -164,7 +164,7 @@ async function step(c) {
   } else {
     const go = r.next.k === 'visit' && r.next.c !== s.player.city ? r.next.c : null;
     if (go) { s.player.dest = go; H.commit(); }
-    await modal(`<h3>${esc(st.EV.name)}</h3><p class="dim2">${st.k + 1}단계를 마쳤다.</p><p class="serif">${esc(r.next.text)}</p>${go ? `<p class="gold">${esc(CITIES[go].name)}까지 길 안내를 켰다. 장터 위 안내 카드를 따라가면 된다.</p>` : ''}`);
+    await modal(`<h3>${esc(st.EV.name)}</h3><p class="dim2">${st.k + 1}단계를 마쳤다.</p><p class="serif">${esc(X.stepText(s, r.next))}</p>${go ? `<p class="gold">${esc(CITIES[go].name)}까지 길 안내를 켰다. 장터 위 안내 카드를 따라가면 된다.</p>` : ''}`);
   }
   H.render();
 }
