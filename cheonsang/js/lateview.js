@@ -143,7 +143,7 @@ function shipSection(s) {
   const cur = L.SHIPS[s.player.ship || 0], next = L.SHIPS[(s.player.ship || 0) + 1];
   const n = E.cartNext(s);
   return `<div class="sec">수레와 배</div><div class="card">
-    <div class="row"><span class="sp"><b>수레</b> <span class="dim2">${E.cargoCount(s)}/${E.cartCap(s)}칸</span></span>${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : '<span class="gold">가장 큰 수레</span>'}</div>
+    <div class="row"><span class="sp"><b>수레</b> <span class="dim2">${E.cargoCount(s)}/${E.cartCap(s)}칸${E.cartCap(s) > E.landCap(s) ? ` (육로 ${E.landCap(s)} · 배 +${E.cartCap(s) - E.landCap(s)})` : ''}</span></span>${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : '<span class="gold">가장 큰 수레</span>'}</div>
     <div class="row" style="margin-top:8px"><b class="sp">무역선</b></div>
     <div class="stat">${cur ? `<b>${esc(cur.name)}</b> · 뱃길 짐칸 +${cur.hold} · 뱃길 ${Math.round((1 - cur.speed) * 100)}% 빠름 · 뱃삯 없음 · 풍랑 ${Math.round((1 - cur.storm) * 100)}% 덜 만남` : `배가 없어 나룻배를 탄다 (뱃삯 ${won(E.ferryFee(s))}).`}</div>
     <div class="dim2 hint">배의 짐칸은 바닷가 도시와 뱃길에서만 쓴다. 짐이 수레보다 많으면 육로로는 못 간다.${(s.player.ship || 0) >= 2 ? ' 전쟁으로 봉쇄된 항구도 뚫고 간다.' : ' 대형 정크부터는 봉쇄된 항구도 뚫는다.'}</div>

@@ -279,7 +279,7 @@ function render() {
     <header class="hero">${cityArt(c)}${EG.festival(S) ? '<div class="lanterns" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div>' : ''}
       <div class="ov"><div class="hrow"><div class="cname">${esc(CI.hanja)}<small>${esc(CI.name)}</small> ${fTag(C.owner)} <span class="rk">${esc(E.rankName(S, C.owner))}</span></div>${war ? '<span class="tag war hwar">전쟁 중</span>' : ''}
         <div class="mwrap">${bellButton()}<div class="money num">${won(S.player.gold)}</div></div></div>
-        <div class="stl">${idChip()}${S.base?.city === c ? '<span class="fchip mine" data-act="base-go" title="내 본거지">본거지</span>' : ''}${weatherChip(c)}${flagChip(c)}${tab === 'market' || E.cargoCount(S) >= E.cartCap(S) ? `<span>수레 <b>${E.cargoCount(S)}/${E.cartCap(S)}</b></span>` : ''}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
+        <div class="stl">${idChip()}${S.base?.city === c ? '<span class="fchip mine" data-act="base-go" title="내 본거지">본거지</span>' : ''}${weatherChip(c)}${flagChip(c)}${tab === 'market' || E.cargoCount(S) >= E.cartCap(S) || E.cargoCount(S) > E.landCap(S) ? cartChip() : ''}${ON.seasonBadge() ? `<span class="tag" data-act="go-friends" style="cursor:pointer">${esc(ON.seasonBadge())}</span>` : ''}${payChip()}</div></div>
     </header>
     ${evBanner()}<div class="main" data-tab="${tab}${sub}">${subBar()}${SUB_LOCK[sub] && !ST.isOpen(S, SUB_LOCK[sub]) ? lockedHtml(SUB_LOCK[sub]) : TABS[tab].subs[sub][1]()}</div>
     <nav class="nav">${Object.entries(TABS).filter(([k]) => tabShown(k)).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-t="${k}"><i>${t.icon}</i><span>${t.name}</span>${tabDot(k) ? '<em class="dot"></em>' : ''}</button>`).join('')}</nav>`;
@@ -419,6 +419,20 @@ document.addEventListener('toggle', e => {
 
 // ---------------- 시장 ----------------
 // 공유 시세의 까닭: 「○○상단 매입으로 +8%」
+// 2026-12-17 수레 칸: 바닷가·뱃길에서는 배 짐칸이 더해진다. 육로 칸을 따로 보여 준다
+function cartChip() {
+  const n = E.cargoCount(S), all = E.cartCap(S), land = E.landCap(S), sp = all - land;
+  if (!sp) return `<span>수레 <b>${n}/${all}</b></span>`;
+  return `<span title="수레(육로) ${land}칸 + 배 짐칸 ${sp}">수레 <b class="${n > land ? 'cwarn' : ''}">${n}</b>/${land}<small class="shipc">+배${sp}</small></span>`;
+}
+function cartBar() {
+  const n = E.cargoCount(S), all = E.cartCap(S), land = E.landCap(S), sp = all - land;
+  return `<div class="bar cbar"><i class="${sp && n > land ? 'over' : ''}" style="width:${Math.min(100, 100 * n / all)}%"></i>${sp ? `<em class="landmk" style="left:${100 * land / all}%" title="육로 ${land}칸"></em>` : ''}</div>`;
+}
+function cartSplit() {
+  const n = E.cargoCount(S), land = E.landCap(S), sp = E.cartCap(S) - land;
+  return sp ? `<div class="cartsplit dim2">수레(육로) ${land}칸 · 배 짐칸 +${sp}${n > land ? ` · <b class="cwarn">${n - land}개 넘쳐 육로로는 못 간다</b>` : ''}</div>` : '';
+}
 function flowLine(c, g) {
   const fp = E.flowPct(S, c, g), who = ON.flowWho(c, g);
   if (Math.abs(fp) < 0.01 || !who) return '';
@@ -461,8 +475,8 @@ function renderMarket() {
       <div class="gprice num">${won(p)}<small class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'dim2'}">${d ? `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%` : ''}</small></div>
     </button>` };
   }).sort((a, b) => a.key - b.key || a.i - b.i).map(r => r.html).join('');
-  return `${nowCard()}<div class="cart"><span>수레</span><div class="bar"><i style="width:${100 * E.cargoCount(S) / E.cartCap(S)}%"></i></div><span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><button class="sm taxbtn" data-act="tax-info">세금 ${E.pct(E.taxRate(S, c))} ▸</button>
-      ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>
+  return `${nowCard()}<div class="cart"><span>수레</span>${cartBar()}<span class="num">${E.cargoCount(S)}/${E.cartCap(S)}</span><button class="sm taxbtn" data-act="tax-info">세금 ${E.pct(E.taxRate(S, c))} ▸</button>
+      ${n ? `<button class="sm" data-act="cart">늘리기 ${won(n.cost)}</button>` : ''}</div>${cartSplit()}
     ${XT.shopCard()}${XT.sellAllButton()}
     ${XT.destCard()}${ST.isOpen(S, 'together') ? ON.siegeHtml(S, true) : ''}${ST.isOpen(S, 'order') ? ON.ordersHtml(S, true) : ''}
     ${(() => { const tr = ON.cityTrace?.(c); return tr ? `<div class="trace">👣 ${esc(tr)}</div>` : ''; })()}
@@ -521,6 +535,8 @@ function openGood(g, keepQ = false) {
   const best = mems.reduce((a, o) => !a || o.m.prices[g] > a.m.prices[g] ? o : a, null);
   openSheet(`<div class="row"><div class="gico">${GOODS[g].icon}</div><div class="sp"><h3>${GOODS[g].name}</h3><div class="muted">${goodTags(c, g)} 지금 시세 <b class="gold">${won(p)}</b></div></div></div>
     <div class="muted" style="margin-top:8px">${own ? `보유 ${own.q}개 · 평균 매입가 ${won(own.cost)}` : '가진 물건 없음'} · 살 수 있는 최대 ${maxB}개</div>
+    ${(() => { const n = E.cargoCount(S), land = E.landCap(S), sp = E.cartCap(S) - land; if (!sp) return ''; const lr = Math.max(0, land - n);
+      return `<div class="dim2" style="margin-top:4px">수레(육로) ${land}칸 · 배 짐칸 +${sp} — ${n + gq > land ? `<b class="cwarn">이만큼 사면 짐 ${n + gq}개라 뱃길로만 갈 수 있다</b>` : `육로로도 갈 수 있다 (육로 남은 칸 ${lr - gq})`}</div>${lr > 0 && lr < maxB && gq !== lr ? `<button class="sm" style="margin-top:4px" data-act="q" data-set="${lr}">육로 칸까지만 (${lr}개)</button>` : ''}`; })()}
     <div class="qty"><button data-act="q" data-d="-10">−10</button><button data-act="q" data-d="-1">−1</button><div class="n num">${gq}</div><button data-act="q" data-d="1">+1</button><button data-act="q" data-d="10">+10</button></div>
     <div class="row"><button class="sm sp" data-act="q" data-set="${maxB}">살 수 있는 만큼</button>${own ? `<button class="sm sp" data-act="q" data-set="${own.q}">가진 것 전부</button>` : ''}</div>
     <div class="two">

@@ -1679,6 +1679,13 @@ button.pri:disabled, button.warn:disabled { background: #2b2621 !important; colo
 .mem.tax { grid-template-columns: 1fr auto; }
 .prow.stale { opacity: .6; }
 .cart .taxbtn { padding: 2px 8px; font-size: 12px; }
+/* 2026-12-17 수레 막대: 육로 칸 표시선, 넘치면 붉게 */
+.bar.cbar { position: relative; overflow: visible; }
+.bar.cbar i.over { background: linear-gradient(90deg, var(--gold2), #d0553a); }
+.bar.cbar .landmk { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 3px #000; border-radius: 1px; }
+.cartsplit { margin: 3px 12px 0; font-size: 11px; }
+.cwarn { color: #ff8a6a; }
+.stl .shipc { margin-left: 2px; font-size: .85em; color: #8fc7ff; }
 /* 진귀각: 사치 칭호·희귀품 상점·주간 경매 */
 .luxt { display: inline-block; font-size: 11px; line-height: 1.2; padding: 1px 6px; border-radius: 8px; color: #f6e2a8; background: linear-gradient(135deg, rgba(150,110,40,.55), rgba(90,60,20,.55)); border: 1px solid rgba(241,207,122,.45); vertical-align: middle; font-weight: 600; white-space: nowrap; }
 .luxrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
@@ -1844,3 +1851,5 @@ html::backdrop { background: #000; }
 .stl > .idchip { padding-right: 7px; }
 .stl > .idchip b { max-width: 4.6em; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 380px) { .stl { gap: 3px; font-size: 10.5px; } .stl > span { padding: 2px 5px; } .stl > .idchip b { max-width: 4.4em; } }
+
+.stl b.cwarn { color: #ff8a6a; }

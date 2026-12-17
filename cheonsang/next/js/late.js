@@ -258,7 +258,7 @@ export const SHIPS = [null,
   { name: '대선단',   cost: 450000, hold: 550, speed: 0.45, storm: 0.08 },   // 2026-12-15 후반: 조선소 4·5단계
   { name: '천상 선단', cost: 1000000, hold: 800, speed: 0.4, storm: 0.03 },
 ];
-export const landCap = s => Math.round((CART[s.player.cartLv] + STORE_ADD[bLv(s, 'store')]) * (1 + E.perkVal(s, 'porter') / 100));
+export const landCap = s => E.landCap(s);   // 2026-12-17 수레 칸과 같은 식 (견문·숨은 보너스 포함)
 export const shipHold = s => SHIPS[s.player.ship || 0]?.hold || 0;
 const onSea = s => s.player.travel ? s.player.travel.sea : coastal(s.player.city);
 export function buyShip(s) {
@@ -483,7 +483,7 @@ E.BATTLE_HOOKS.push((s, ctx, win, out) => {
 });
 
 // ======================= 엔진 계산에 끼워 넣기 =======================
-E.HOOK.cart = s => { ensure(s); return STORE_ADD[bLv(s, 'store')] + (onSea(s) ? shipHold(s) : 0); };
+E.HOOK.cart = (s, land) => { ensure(s); return STORE_ADD[bLv(s, 'store')] + (!land && onSea(s) ? shipHold(s) : 0); };
 // 혼자 할 때(동료 정보 없음)는 투자만 하면 깃발. 동료가 있으면 online.js가 1위를 가린다
 E.HOOK.flag = (s, c) => (s.invest?.[c] || 0) > 0;
 E.HOOK.tax = (s, c) => (s.warBonus?.[c] >= s.day ? 1 : 0) + investTax(s, c) + (s.base?.city === c ? bLv(s, 'hall') / 100 : 0);
