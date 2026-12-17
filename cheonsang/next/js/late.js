@@ -20,6 +20,7 @@ const won = n => `${Math.round(n).toLocaleString()}냥`;
 // 저장에 새 칸 채우기 (옛 저장도 처음 쓸 때 채워진다)
 export function ensure(s) {
   s.tower ??= { best: 0, claimed: 0, cur: 0 };
+  if (!s.tower.v2) { const T = s.tower; T.v2 = 1; T.best = oldToNew(T.best || 0); T.claimed = oldToNew(T.claimed || 0); T.cur = 0; }
   delete s.weekly;   // 주간 강적은 원정으로 합침
   s.mythic ??= {}; s.mythicWk ??= {};
   s.base ??= null; refundDeco(s);
@@ -36,17 +37,20 @@ export const heroLv = s => s.units.find(E.isHero)?.lv || 1;
 // 층마다 싸움. 체력은 이어지고 5층마다 쉼터에서 회복. 한 번 오를 때 하루.
 // 새 시대: 200층, n층 적은 Lv n쯤 (190층 위는 조금 더 세다). 다시 오를 땐 최고 기록 아래 10층 단위(한 칸 아래)에서 시작
 export const TOWER = { unlock: 40, max: 200, rest: 5, milestone: 50 };
+// 2026-12-17 층 레벨 다시 배치: 탑은 Lv40에 열리니 1층 = Lv40, 200층 = Lv200 (층마다 약 0.8레벨). 옛 기록은 같은 세기 층으로 옮긴다
+export const floorLv = n => n <= 0 ? 0 : Math.min(MAX_LEVEL, Math.round(TOWER.unlock + (n - 1) * (TOWER.max - TOWER.unlock) / (TOWER.max - 1)));
+const oldToNew = f => f >= TOWER.max ? TOWER.max : f < TOWER.unlock ? 0 : Math.max(1, Math.floor((f - TOWER.unlock) * (TOWER.max - 1) / (TOWER.max - TOWER.unlock) + 1));
 export const towerFrom = s => Math.max(0, Math.floor((s.tower?.best || 0) / 10) * 10 - 10);
 // 층마다 같은 적이 나오도록 층 번호로 정한 순서
 const seeded = n => { let x = (n * 2654435761) >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const TOWER_POOL = Object.keys(ENEMIES).filter(k => !ENEMIES[k].boss && !ENEMIES[k].bounty);
 export function towerFoes(n) {
-  const R = seeded(n), lv = Math.min(MAX_LEVEL, Math.max(1, n)), mult = (n > 190 ? 1 + (n - 190) * 0.02 : 1) * hardAt('tower', lv);
+  const R = seeded(n), lv = Math.max(1, floorLv(n)), mult = (n > 190 ? 1 + (n - 190) * 0.02 : 1) * hardAt('tower', lv);
   if (n % 10 === 0) {
     const bs = yokaiBosses(), boss = bs[(n / 10 - 1) % bs.length];
     return E.rowFix([{ eid: boss, boss: true, lv, mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }, { eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, -2), mult }], TOWER_POOL, R);
   }
-  const cnt = Math.min(5, 3 + Math.floor(n / 40));
+  const cnt = Math.min(5, 3 + Math.floor(lv / 40));   // 적 수는 레벨 기준 (옛 n층 = Lvn 때와 같게)
   return E.rowFix(Array.from({ length: cnt }, () => ({ eid: TOWER_POOL[Math.floor(R() * TOWER_POOL.length)], lv: shiftLv(lv, R() < 0.3 ? 1 : 0), mult })), TOWER_POOL, R);
 }
 export const towerOpen = s => heroLv(s) >= TOWER.unlock;

@@ -94,8 +94,8 @@ function challengeSection(s) {
   const R = next <= L.TOWER.max ? L.towerReward(next) : null;
   let html = dungeonCard(s) + `<div class="sec">후반 도전 · 탑·대요괴</div>
     <div class="card"><div class="row"><div class="sp"><h4>시련의 탑</h4>
-      <div class="stat">최고 <b class="gold">${T.best}층</b> / ${L.TOWER.max}층 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
-      <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
+      <div class="stat">최고 <b class="gold">${T.best}층</b>${T.best ? ` <span class="dim2">(Lv${L.floorLv(T.best)})</span>` : ''} / ${L.TOWER.max}층 · 1층 Lv${L.floorLv(1)}부터 꼭대기 Lv${L.floorLv(L.TOWER.max)}까지 · 체력은 층마다 이어지고 ${L.TOWER.rest}층마다 쉼터에서 회복</div>
+      <div class="dim2">${L.towerFrom(s) ? `다음엔 ${L.towerFrom(s) + 1}층(Lv${L.floorLv(L.towerFrom(s) + 1)})부터` : '1층부터'} 오른다. 한 번 오르는 데 하루. ${L.TOWER.milestone}층마다 큰 보상. ${R ? `${next}층 첫 돌파: ${matTxt({ gold: R.gold, spirit: R.spirit, star: R.star })}` : ''}</div></div>
       <div class="floor">${T.best}</div></div>
       <button class="pri" style="width:100%;margin-top:8px" data-act="tower" ${open ? '' : 'disabled'}>${open ? '탑 오르기' : `🔒 주인공 Lv${L.TOWER.unlock}부터`}</button></div>`;
   html += wtCard(s);

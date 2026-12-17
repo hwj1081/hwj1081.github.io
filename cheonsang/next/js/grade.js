@@ -2,6 +2,7 @@
 // 저장에는 받은 등급(s.player.gradeGot)만 둔다. 명성은 늘 지금 상태에서 다시 센다.
 import { assets, topRank, openBox } from './engine.js';
 import { toOldLv, HUNTS } from './data.js';
+import { floorLv } from './late.js';
 
 export const GRADES = [
   // 새 시대: 레벨 200·탑 200층으로 명성이 더 쌓이므로 객주부터 문턱을 1.3배로
@@ -20,7 +21,7 @@ export function fameParts(s) {
     ['도감', cx * 2],
     ['다녀간 도시', Object.keys(P.visited || {}).length * 5],
     ['보스', Object.keys(HUNTS).filter(h => s.hunts?.[h]?.beaten).reduce((t, h) => t + (HUNTS[h].field ? 4 : 12), 0)],
-    ['시련의 탑', (s.tower?.best || 0) * 2],
+    ['시련의 탑', floorLv(s.tower?.best || 0) * 2],   // 2026-12-17 층 대신 그 층 레벨 (층 다시 배치 전과 같은 명성)
     ['관직', topRank(s) * 40],
     ['견문', (s.explore ? Object.keys(s.explore.seen || {}).length * 2 + Object.keys(s.explore.hid || {}).length * 6 + Object.keys(s.explore.nat || {}).length * 10 : 0)],
   ];

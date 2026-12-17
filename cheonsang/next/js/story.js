@@ -195,7 +195,7 @@ export const CHAPTERS = [
     goals: [
       heroLvG(120),
       bossG(8),
-      G('塔', '시련의 탑 100층', 100, s => s.tower?.best || 0, ['map', 'challenge', '[data-act=tower]']),
+      G('塔', '시련의 탑 75층', 75, s => s.tower?.best || 0, ['map', 'challenge', '[data-act=tower]']),
       G('龍', '전설 이상 용병 1명', 1, legends, ['party', 'units']),
       assetsG(200000),
     ],
