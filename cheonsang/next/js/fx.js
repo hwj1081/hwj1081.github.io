@@ -101,11 +101,14 @@ export function jackpot(profit) {
 }
 
 // v0.20 레벨 업: 금빛 빛줄기 + 큰 글씨
-export function levelUpFx(text, sub) {
+// 2026-12-22 cards: 레벨이 오른 장수 카드(HTML)를 큰 글씨 아래에 함께 띄운다
+export function levelUpFx(text, sub, cards = '') {
   const el = fxEl();
   const r = document.createElement('div'); r.className = 'lvrays'; el.appendChild(r);
   sfx.levelup(); bigText(text, sub);
-  setTimeout(() => r.remove(), 2000);
+  let c = null;
+  if (cards) { c = document.createElement('div'); c.className = 'lvcards'; c.innerHTML = cards; el.appendChild(c); }
+  setTimeout(() => { r.remove(); c?.remove(); }, cards ? 2400 : 2000);
 }
 
 // v0.32 관직 승진: 붉은 관인이 내려찍힌다

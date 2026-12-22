@@ -2,7 +2,7 @@
 import { FACTIONS } from './data.js';
 import { SKILLS, UNITS, MATS, ROLES } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd, WEAK_OF, CHAIN_WIN } from './battle.js';
-import { partyUnits, resolveBattle, BATTLE_HOOKS } from './engine.js';
+import { partyUnits, resolveBattle, BATTLE_HOOKS, artTier } from './engine.js';
 import { portrait, unitArtKey, cityArtUrl, faceY } from './art.js';
 import * as XV from './visual.js';
 import { skillTheme } from './visual.js';
@@ -400,7 +400,14 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         html += rankHtml(rec);
       }
       const big = win && out.ups.filter(u => !u.bench);
-      if (big?.length) { const h = big.find(u => u.hero) || big[0]; levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`); await new Promise(r => setTimeout(r, 1300)); }
+      if (big?.length) {
+        const h = big.find(u => u.hero) || big[0];
+        const order = [...big].sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0));
+        const cards = order.map(x => { const u = s.units.find(v => v.uid === x.uid); const key = u ? unitArtKey(s, u.tid, artTier(u)) : x.tid;
+          return `<div class="lvc">${portrait(key, UNITS[x.tid] || {})}<b>${esc(x.name)}</b><span>Lv${x.from} → <em>Lv${x.lv}</em></span></div>`; }).join('');
+        levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`, cards);
+        await new Promise(r => setTimeout(r, 1800));
+      }
       const v = await resultModal(html, win && next, win && next && nextWhy ? nextWhy(out) : null, win && bossBtn ? bossBtn(out) : null);
       out.next = v === 'next'; out.boss = v === 'boss';
       resolve(out);

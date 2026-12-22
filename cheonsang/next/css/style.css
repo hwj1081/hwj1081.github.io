@@ -1014,6 +1014,17 @@ button.shopmini { display: block; width: calc(100% - 28px); text-align: left; ba
 #chatin { min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: inherit; font: inherit; }
 /* v0.20 레벨 업 */
 .lvrays { position: fixed; inset: 0; pointer-events: none; z-index: 60; background: repeating-conic-gradient(from 0deg at 50% 42%, rgba(241,207,122,.22) 0 6deg, transparent 6deg 18deg); mask: radial-gradient(circle at 50% 42%, #000 0, #000 18%, transparent 62%); -webkit-mask: radial-gradient(circle at 50% 42%, #000 0, #000 18%, transparent 62%); animation: lvrays 1.9s ease-out forwards; }
+/* 2026-12-22 레벨 업 카드 */
+.lvcards { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(94vw, 520px); animation: lvcards 2.3s ease-out forwards; }
+.lvc { width: 62px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 3px 5px; border-radius: 10px; background: rgba(12,9,6,.9); border: 1px solid rgba(240,189,69,.7); box-shadow: 0 0 14px rgba(240,189,69,.35); animation: lvcpop .45s ease-out backwards; }
+.lvc:nth-child(2) { animation-delay: .07s; } .lvc:nth-child(3) { animation-delay: .14s; } .lvc:nth-child(4) { animation-delay: .21s; } .lvc:nth-child(5) { animation-delay: .28s; } .lvc:nth-child(n+6) { animation-delay: .35s; }
+.lvc .pt { width: 54px; height: 72px; border-radius: 7px; background-size: cover; background-position: center 18%; overflow: hidden; }
+.lvc .pt svg { width: 100%; height: 100%; }
+.lvc b { font-size: 10.5px; color: #f6e7c4; max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lvc span { font-size: 10px; color: #c9b48a; white-space: nowrap; }
+.lvc em { font-style: normal; color: var(--gold); font-weight: 700; }
+@keyframes lvcards { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lvcpop { from { opacity: 0; transform: translateY(14px) scale(.8); } }
 @keyframes lvrays { 0% { opacity: 0; transform: scale(.6) rotate(0deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5) rotate(40deg); } }
 .lvups { display: grid; gap: 6px; margin: 8px 0; }
 .lvu { padding: 8px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(240,189,69,.12), rgba(240,189,69,.03)); border: 1px solid rgba(240,189,69,.35); animation: lvin .5s ease-out backwards; }
