@@ -404,7 +404,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         const h = big.find(u => u.hero) || big[0];
         const order = [...big].sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0));
         const cards = order.map(x => { const u = s.units.find(v => v.uid === x.uid); const key = u ? unitArtKey(s, u.tid, artTier(u)) : x.tid;
-          return `<div class="lvc">${portrait(key, UNITS[x.tid] || {})}<b>${esc(x.name)}</b><span>Lv${x.from} → <em>Lv${x.lv}</em></span></div>`; }).join('');
+          return `<div class="lvc">${portrait(key, UNITS[x.tid] || {})}<b>${esc(x.name)}</b><span>Lv${x.from}→<em>Lv${x.lv}</em></span></div>`; }).join('');
         levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`, cards);
         await new Promise(r => setTimeout(r, 1800));
       }
