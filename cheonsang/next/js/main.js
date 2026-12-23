@@ -1431,7 +1431,7 @@ document.addEventListener('click', async ev => {
       const news = S.news.length;
       // 이어 싸우기 (v0.24): 사냥에서 이기면 「다음 판」. 일행이 지쳤거나 보스가 나오면 멈춘다
       const tired = () => { const P = E.partyUnits(S); const hp = P.reduce((t, u) => t + u.hp, 0) / P.reduce((t, u) => t + E.unitStats(S, u).hp, 0); return hp < 0.6 ? `일행 체력 ${Math.round(hp * 100)}% — 쉬고 싸우자` : null; };   // 40%에선 다음 판에서 자주 져 60%로
-      for (let k = 0; k < 30; k++) {
+      for (;;) {   // 판 수 제한 없음 (2026-12-23): 지치거나 보스가 나오거나 「그만」을 누르면 멈춘다
         const had = E.bossAvailable(S, h);   // 보스는 새로 나타났을 때만 멈춘다
         const out = await runBattle(S, { title: `${HUNTS[h].name}${boss ? ' · ' + E.foeName(HUNTS[h].boss) : ''}`, enemies: E.huntParty(S, h, boss), ctx: { kind: boss ? 'boss' : 'hunt', hunt: h },
           next: boss ? null : '다음 판 ›', nextWhy: () => tired() || (!had && E.bossAvailable(S, h) ? `${jo(E.foeName(HUNTS[h].boss), '이', '가')} 나타났다` : null),

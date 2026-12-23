@@ -1440,7 +1440,7 @@ export function expUp(s, u, n) {
   u.hp = Math.max(u.hp, Math.round(af.hp * 0.5));
   return { uid: u.uid, tid: u.tid, name: unitName(s, u), from, lv: u.lv, hero: isHero(u),
     gain: { hp: af.hp - b4.hp, atk: af.atk - b4.atk, def: af.def - b4.def, spd: Math.round((af.spd - b4.spd) * 10) / 10 },
-    next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null };
+    next: nx ? (nx.ready ? `${nx.to} 할 수 있다!` : `Lv${nx.lv}에 ${nx.to}`) : null, ready: !!(nx?.ready && from < nx.lv) ? nx.to : null };
 }
 // 2026-12-15 최고 관직이 Lv200까지 안 닿던 것: 사냥터 레벨이 높을수록 공적을 더 (레벨 ÷ per, 최소 1)
 export const HUNT_MERIT = { per: 20 };

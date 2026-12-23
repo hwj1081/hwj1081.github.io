@@ -14,7 +14,7 @@ import { banter } from './egg.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
-let pref = { speed: 1, auto: false, next: false };
+let pref = { speed: 1, auto: false, next: false, chain: false };   // chain: 이긴 뒤 10초 지나면 다음 판 (2026-12-23, 기본 끔)
 try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') || '{}') }; } catch (e) { /* */ }
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
@@ -118,10 +118,32 @@ export function rankHtml(rec) {
 // 이어 싸우기 (v0.24): next가 있으면 이긴 결과 창에 「다음 판」을 둔다. 자동 이어하기는 v0.36에 뺐다 (직접 누른다)
 // nextWhy(out)가 글을 돌려주면(멈출 까닭) 이어 가지 않는다. 결과의 out.next가 참이면 부른 쪽이 다음 싸움을 연다
 // bossBtn: 사냥에서 이겨 우두머리·두령·보스가 나와 있으면 빨간 「도전」 버튼을 함께 둔다 (2026-12-16)
-async function resultModal(html, next, why, bossBtn) {
+// 자동 다음 판 (2026-12-23): 켜 두면 「다음 판」 단추에 10초를 세고 저절로 누른다. 창 안을 누르면 세기를 멈춘다
+// hold(out)가 글을 돌려주면(전직 가능·전설 장비·봉인석) 단추는 두되 세지 않는다
+export const CHAIN_SEC = 10;
+const GR_NAME = { 4: '전설', 5: '신화' };
+function chainHold(s, out) {
+  const r = out.ups?.find(u => !u.bench && u.ready); if (r) return `${r.name} — ${r.ready} 가능`;
+  if (out.seal) return '봉인석을 얻었다';
+  const g = out.items?.find(x => !x.it.box && gradeOf(x.it) >= 4); if (g) return `${GR_NAME[gradeOf(g.it)] || '좋은'} 장비 「${gradeName(g.it).replace(/<[^>]+>/g, '')}」을(를) 얻었다`;
+  return null;
+}
+async function resultModal(html, next, why, bossBtn, hold) {
   const bb = bossBtn ? [{ label: bossBtn, cls: 'warn', value: 'boss' }] : [];
   if (!next || why) return modal(html + (next && why ? `<p class="dim2 nxstop">이어 싸우기 멈춤: ${esc(why)}</p>` : ''), bb.length ? [...bb, { label: '그만', value: false }] : undefined);
-  return modal(html, [...bb, { label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
+  const p = modal(html + (pref.chain && hold ? `<p class="dim2 nxstop">연속 사냥 멈춤: ${esc(hold)}</p>` : ''), [...bb, { label: next, cls: 'pri', value: 'next' }, { label: '그만', value: false }]);
+  if (pref.chain && !hold) {
+    const m = document.querySelector('#modal'), btn = m?.querySelector(`.btns button[data-i="${bb.length}"]`);
+    if (btn) {
+      let n = CHAIN_SEC; const show = () => { btn.textContent = `${next} ${n}초`; }; show(); btn.classList.add('chaincd');
+      const t = setInterval(() => { if (--n <= 0) { stop(); btn.click(); } else show(); }, 1000);
+      const stop = () => { clearInterval(t); btn.textContent = next; btn.classList.remove('chaincd'); m.removeEventListener('pointerdown', onTap, true); };
+      const onTap = ev => { if (!btn.contains(ev.target)) stop(); };
+      m.addEventListener('pointerdown', onTap, true);
+      p.then(stop);
+    }
+  }
+  return p;
 }
 export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror, me, crests, next, nextWhy, bossBtn }) {
   CRESTS = crests || {};
@@ -151,6 +173,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       <div class="bt-ctl">
         ${mirror ? '' : `<button data-c="speed" class="${pref.speed > 1 ? 'on' : ''}">${pref.speed}배속</button>`}
         ${ctx?.live ? '<span class="dim2">필살기 자동 · 함께 보는 중</span>' : `<button data-c="auto" class="${pref.auto ? 'on' : ''}">자동 필살 ${pref.auto ? '켬' : '끔'}</button>`}
+        ${next && !host && !mirror ? `<button data-c="chain" class="${pref.chain ? 'on' : ''}">연속 사냥 ${pref.chain ? '켬' : '끔'}</button>` : ''}
         ${host || mirror ? '' : '<button data-c="skip">건너뛰기</button>'}
       </div>`;
     root.hidden = false;
@@ -359,6 +382,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     });
     if (!mirror) root.querySelector('[data-c="speed"]').onclick = ev => { pref.speed = pref.speed % 3 + 1; ev.target.textContent = pref.speed + '배속'; ev.target.classList.toggle('on', pref.speed > 1); savePref(); };
     if (!ctx?.live) root.querySelector('[data-c="auto"]').onclick = ev => { pref.auto = !pref.auto; if (host || mirror) { for (const f of b.allies) if (f.owner === me) f.auto = pref.auto; mirror?.auto(pref.auto); } else b.autoSkill = pref.auto; ev.target.textContent = `자동 필살 ${pref.auto ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.auto); savePref(); };
+    root.querySelector('[data-c="chain"]')?.addEventListener('click', ev => { pref.chain = !pref.chain; ev.target.textContent = `연속 사냥 ${pref.chain ? '켬' : '끔'}`; ev.target.classList.toggle('on', pref.chain); savePref(); });
     root.querySelector('[data-c="skip"]')?.addEventListener('click', () => { if (!done) finish(runToEnd(b)); });
 
     async function finish(result) {
@@ -408,7 +432,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
         levelUpFx('레벨 업!', `${h.name} Lv${h.lv}${big.length > 1 ? ` 외 ${big.length - 1}명` : ''}`, cards);
         await new Promise(r => setTimeout(r, 1800));
       }
-      const v = await resultModal(html, win && next, win && next && nextWhy ? nextWhy(out) : null, win && bossBtn ? bossBtn(out) : null);
+      const v = await resultModal(html, win && next, win && next && nextWhy ? nextWhy(out) : null, win && bossBtn ? bossBtn(out) : null, win && next ? chainHold(s, out) : null);
       out.next = v === 'next'; out.boss = v === 'boss';
       resolve(out);
     }
