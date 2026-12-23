@@ -14,7 +14,7 @@ import { banter } from './egg.js';
 import { play as music } from './music.js';
 import { $, esc, modal, won } from './kit.js';
 
-let pref = { speed: 1, auto: false, next: false, chain: false };   // chain: 이긴 뒤 10초 지나면 다음 판 (2026-12-23, 기본 끔)
+let pref = { speed: 1, auto: false, next: false, chain: false };   // chain: 이긴 뒤 5초 지나면 다음 판 (2026-12-23, 기본 끔)
 try { pref = { ...pref, ...JSON.parse(localStorage.getItem('cheonsang.battle') || '{}') }; } catch (e) { /* */ }
 const savePref = () => { try { localStorage.setItem('cheonsang.battle', JSON.stringify(pref)); } catch (e) { /* */ } };
 
@@ -118,9 +118,9 @@ export function rankHtml(rec) {
 // 이어 싸우기 (v0.24): next가 있으면 이긴 결과 창에 「다음 판」을 둔다. 자동 이어하기는 v0.36에 뺐다 (직접 누른다)
 // nextWhy(out)가 글을 돌려주면(멈출 까닭) 이어 가지 않는다. 결과의 out.next가 참이면 부른 쪽이 다음 싸움을 연다
 // bossBtn: 사냥에서 이겨 우두머리·두령·보스가 나와 있으면 빨간 「도전」 버튼을 함께 둔다 (2026-12-16)
-// 자동 다음 판 (2026-12-23): 켜 두면 「다음 판」 단추에 10초를 세고 저절로 누른다. 창 안을 누르면 세기를 멈춘다
+// 자동 다음 판 (2026-12-23): 켜 두면 「다음 판」 단추에 5초를 세고 저절로 누른다. 창 안을 누르면 세기를 멈춘다
 // hold(out)가 글을 돌려주면(전직 가능·전설 장비·봉인석) 단추는 두되 세지 않는다
-export const CHAIN_SEC = 10;
+export const CHAIN_SEC = 5;
 const GR_NAME = { 4: '전설', 5: '신화' };
 function chainHold(s, out) {
   const r = out.ups?.find(u => !u.bench && u.ready); if (r) return `${r.name} — ${r.ready} 가능`;
