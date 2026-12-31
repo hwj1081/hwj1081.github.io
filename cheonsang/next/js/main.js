@@ -7,8 +7,6 @@ import {
 import * as E from './engine.js';
 import { portrait, cityArt, unitArtKey, factionColor, hasTierArt } from './art.js';
 import { runBattle, BV_HOOK, itemsHtml } from './battleview.js';
-import { claimDaily, dailyHtml } from './daily.js';
-import * as RT from './retro.js';
 import * as GR from './grade.js';
 import { sfx, jackpot, isMuted, setMuted, coinShower, bigText, levelUpFx, rankUpFx, achFx, rainAmb } from './fx.js';
 import { $, esc, won, toast, modal, openSheet, closeSheet, backPress, whenFree, hanjaFont, askQty } from './kit.js';
@@ -28,11 +26,182 @@ import * as SM from './smith.js';
 import { itemIcon, gradeName } from './itemart.js';
 import * as ON from './online.js';
 import { TEST, ERA } from './env.js';
-import * as GF from './gainfx.js';
 import * as ST from './story.js';
 import { sceneArt, ROAD_SCENE } from './scenes.js';
 import { SKILL_USE, TRAITS, ROLE_TRAIT, ROLES, ROLE_ORDER, roleOf, formationsOf, FORMATIONS, TRAIT_LEVEL, AWAKEN, v1Lv, MAX_LEVEL, shiftLv, PROMOTE_NAME, HERO_BASE_NAME } from './data.js';
 import { play as music, bgmOn, setBgm } from './music.js';
+import { estateValue } from './late.js';
+import { gradeOf } from './items.js';
+import { itemName } from './items.js';
+import { GRADES } from './items.js';
+import { toOldLv } from './data.js';
+import { BOX } from './items.js';
+import { taleFor } from './quest.js';
+// ── gainfx.js를 합침 (아티팩트 파일 수 줄이기, 2026-12-31) ──
+const GF = (() => {
+// v0.37 장수 획득 연출: 먹 카드가 떨어져 뒤집히며 장수가 나타난다. 등급이 높을수록 크게.
+// 엔진의 addUnit이 E.GAINED에 쌓으면, 화면을 그린 뒤 하나씩 보여 준다 (전투 중이면 끝난 뒤에).
+
+const ROLE_LINE = {
+  grd: ['내 방패 뒤로 오시오. 아무도 지나가지 못하오.', '상단의 짐은 내가 지키겠소.'],
+  asl: ['앞장서겠소. 길은 내가 뚫지.', '칼이 녹슬던 참이었소. 잘 만났소.'],
+  sht: ['백 걸음 밖이라도 놓치지 않소.', '멀리서 지켜보겠소. 화살은 넉넉하오.'],
+  med: ['다치면 내게 오시오. 살려 보내리다.', '약상자는 늘 채워 두겠소.'],
+  tac: ['싸움은 머리로 이기는 법이오.', '내 꾀를 빌려 드리지. 값은 나중에.'],
+};
+const RCLS = ['hero', 'c1', 'c2', 'c3', 'c4'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+let busy = false;
+function pump(getS, onDone) {
+  if (busy || !E.GAINED.length) return;
+  busy = true;
+  const next = async () => {
+    // 전투 화면이 떠 있으면 끝날 때까지 기다린다
+    if (!$('#battle')?.hidden) { setTimeout(next, 400); return; }
+    const S = getS(), uid = E.GAINED.shift();
+    const u = S?.units.find(x => x.uid === uid);
+    if (u) await show(S, u, onDone);
+    if (E.GAINED.length) setTimeout(next, 150); else busy = false;
+  };
+  setTimeout(next, 250);
+}
+
+function show(S, u, onDone) {
+  return new Promise(res => {
+    const T = UNITS[u.tid] || {}, r = Math.max(1, Math.min(4, T.rarity || 1)), role = roleOf(T);
+    const name = E.unitName(S, u), nat = FACTIONS[T.nation]?.name || '';
+    const q = (taleFor(u.tid) || '').match(/["“]([^"”]{4,40})["”]/);   // 사연 첫머리의 말을 대사로
+    const line = T.line || q?.[1] || (T.hero || r >= 4 ? `${name}, 오늘부터 그대의 상단과 함께하겠소.` : pick(ROLE_LINE[role] || ROLE_LINE.asl));
+    const inParty = S.party.includes(u.uid), room = S.party.length < E.partyCap(S);
+    const w = document.createElement('div');
+    w.className = `gainfx r${r}`;
+    w.innerHTML = `<div class="gf-rays"></div>
+      <div class="gf-card"><div class="gf-in">
+        <div class="gf-back"><b>得</b></div>
+        <div class="gf-front">${portrait(unitArtKey(S, u.tid, E.artTier(u)), T)}
+          <div class="gf-tag">${esc(RARITY[r] || '')}${'★'.repeat(r)}</div></div>
+      </div></div>
+      <div class="gf-info">
+        <div class="gf-head">새 장수 합류</div>
+        <div class="gf-name">${esc(name)} <small>Lv${Math.round(u.lv)}</small></div>
+        <div class="gf-sub">${ROLES[role] ? `<span class="gf-role">${esc(ROLES[role].icon)} ${esc(ROLES[role].name)}</span>` : ''}${nat ? `<span>${esc(nat)}</span>` : ''}</div>
+        <div class="gf-line">「${esc(line)}」</div>
+        <div class="gf-btns">${inParty ? '<span class="gf-ok">출전 파티에 들어갔다</span>'
+          : room ? '<button class="pri" data-gf="party">출전 파티에 넣기</button>' : `<span class="dim2">출전 파티가 가득 찼다 (일행 탭에서 바꾸기)</span>`}</div>
+        <div class="gf-tap">화면을 누르면 닫힌다</div>
+      </div>`;
+    document.body.appendChild(w);
+    // 소리와 등급별 효과
+    try { sfx.gong(); } catch (e) { /* */ }
+    setTimeout(() => { w.classList.add('gf-on'); try { r >= 3 ? sfx.levelup() : sfx.win(); } catch (e) { /* */ }
+      if (r >= 3) { w.classList.add('gf-shake'); coinShower(r >= 4 ? 40 : 22); } }, r >= 3 ? 900 : 550);
+    const close = () => { w.classList.add('gf-out'); setTimeout(() => { w.remove(); res(); }, 260); };
+    let ready = false; setTimeout(() => { ready = true; }, r >= 3 ? 1300 : 800);   // 뒤집히기 전 실수로 닫히지 않게
+    w.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-gf=party]');
+      if (b) {
+        ev.stopPropagation();
+        if (!S.party.includes(u.uid) && S.party.length < E.partyCap(S)) { S.party.push(u.uid); E.fixRows(S); E.save(S); onDone?.(); }
+        b.outerHTML = '<span class="gf-ok">출전 파티에 들어갔다</span>';
+        return;
+      }
+      if (ready) close();
+    });
+  });
+}
+return { pump };
+})();
+// ── daily.js를 합침 (아티팩트 파일 수 줄이기, 2026-12-31) ──
+const DLY = (() => {
+// 출석 도장: 실제 날짜로 하루 한 번. 7일을 한 바퀴로 보상이 커진다. 새 시대: 하루를 걸러도 처음으로 돌아가지 않고 멈췄던 자리에서 이어 간다.
+// 돈은 주인공 레벨에 맞춰 커진다 (초반에도 후반에도 '하루 장사 반나절' 정도).
+
+const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);   // 한국 날짜 (00:00에 바뀜)
+const dayNum = d => Math.floor(new Date(d + 'T00:00:00').getTime() / 86400000);
+const DAILY = [
+  { k: 1 }, { k: 1, spirit: 1 }, { k: 1.5 }, { k: 1.5, spirit: 2, box: 1 }, { k: 2 }, { k: 2, spirit: 2 }, { k: 3, spirit: 3, star: 1, box: 2 },
+];
+const heroLv = s => s.units.find(E.isHero)?.lv || 1, heroOld = s => toOldLv(heroLv(s));
+const DRAGON_LV = 160;
+const dailyGold = (s, i) => Math.round((500 + heroOld(s) * 60) * DAILY[i].k / 10) * 10;
+function dailyState(s) {
+  const D = s.daily || { last: '', streak: 0 };
+  const t = today();
+  if (D.last === t) return { done: true, i: (D.streak - 1) % 7, streak: D.streak };
+  const streak = D.last ? D.streak + 1 : 1;   // 거른 날은 그냥 쉬어 가고, 다음 칸에서 이어 간다
+  return { done: false, i: (streak - 1) % 7, streak };
+}
+// 받기. 받았으면 보상 글, 이미 받았으면 null
+function claimDaily(s) {
+  const st = dailyState(s);
+  if (st.done) return null;
+  const R = DAILY[st.i], g = dailyGold(s, st.i);
+  s.player.gold += g;
+  if (R.spirit) s.player.mats.spirit = (s.player.mats.spirit || 0) + R.spirit;
+  if (R.star) s.player.mats.star = (s.player.mats.star || 0) + R.star;
+  const dragon = st.i === 6 && heroLv(s) >= DRAGON_LV ? 1 : 0;   // 신화 무렵부터 7일째에 용린 하나
+  if (dragon) s.player.mats.dragon = (s.player.mats.dragon || 0) + 1;
+  const out = {};
+  if (R.box) E.openBox(s, R.box, out, { src: `출석 ${BOX[R.box].name}` });
+  s.daily = { last: today(), streak: st.streak };
+  if (st.streak >= 7) E.unlock?.(s, 'daily7');
+  return { streak: st.streak, i: st.i, items: out.items, text: `${won(g)}${R.spirit ? ` · 영석 ${R.spirit}` : ''}${R.star ? ` · 천외운철 ${R.star}` : ''}${dragon ? ' · 용린 1' : ''}` };
+}
+function dailyHtml(s, got) {
+  const st = dailyState(s);
+  const cells = DAILY.map((R, i) => {
+    const on = i === st.i, past = i < st.i || (st.done && i === st.i);
+    return `<div class="dd ${on ? 'on' : ''} ${past ? 'got' : ''}"><b>${i + 1}일</b><span>${won(dailyGold(s, i))}</span>${R.spirit ? `<span>영석 ${R.spirit}</span>` : ''}${R.star ? `<span>천외운철 ${R.star}</span>` : ''}${R.box ? `<span>${BOX[R.box].name}</span>` : ''}${past ? '<i>✓</i>' : ''}</div>`;
+  }).join('');
+  return `<h3>출석 도장 · 모두 ${st.streak}일</h3>
+    ${got ? `<p>오늘 보상: <b class="gold">${got.text}</b></p>${itemsHtml(got.items)}` : ''}
+    <div class="dgrid">${cells}</div>
+    <p class="dim2">하루에 한 번(실제 날짜), 이어서 들어오면 보상이 커진다. 하루를 걸러도 처음으로 돌아가지 않고 다음 칸에서 이어 간다. 4일째엔 나무 상자, 7일째엔 천외운철과 쇠 상자${heroLv(s) >= DRAGON_LV ? ', 용린 하나' : ` (주인공 Lv${DRAGON_LV}부터 용린 하나 더)`}.</p>`;
+}
+return { DAILY, DRAGON_LV, dailyGold, dailyState, claimDaily, dailyHtml };
+})();
+const { claimDaily, dailyHtml } = DLY;
+// ── retro.js를 합침 (아티팩트 파일 수 줄이기, 2026-12-31) ──
+const RT = (() => {
+// 한 주 회고 (새 시대): 월요일 00:00(한국)이 지나고 처음 들어오면 지난주를 한 장으로 돌아본다.
+// 저장: s.wk = 이번 주 시작 때 센 값 { k, a 자산, lv 주인공 레벨, w 이긴 수, best 가장 좋은 장비 }, s.retro = 보여 줄 지난주 회고
+
+const KST = 9 * 3600e3, DAY = 86400e3;
+const weekKeyOf = (t = Date.now()) => 'w' + Math.floor((Math.floor((t + KST) / DAY) + 3) / 7);   // online.js weekKey와 같은 눈금
+const heroLv = s => Math.round(s.units.find(E.isHero)?.lv || 1);
+const wins = s => s.storyEv?.win || 0;
+const snap = (s, k) => ({ k, a: Math.round(E.assets(s)), v: estateValue(s), lv: heroLv(s), w: wins(s), best: null });
+
+// 화면을 열 때마다 부른다. 주가 바뀌었으면 회고를 만들고 새 주를 센다
+function weekTick(s, now = Date.now()) {
+  const k = weekKeyOf(now);
+  if (!s.wk) { s.wk = snap(s, k); return false; }
+  if (s.wk.k === k) return false;
+  const W = s.wk;
+  s.retro = { k: W.k, gain: Math.round(E.assets(s)) - W.a, lv0: W.lv, lv1: heroLv(s), wins: wins(s) - W.w, best: W.best, shown: false };
+  s.wkPrev = { k: W.k, gain: s.retro.gain };
+  s.wk = snap(s, k);
+  return true;
+}
+// 장비를 얻을 때 (가방에 들어올 때) 이번 주 가장 좋은 것을 기억한다
+E.HOOK.loot = (s, it) => {
+  if (!s.wk || !it) return;
+  const g = gradeOf(it);
+  if (!s.wk.best || g > s.wk.best.g) s.wk.best = { g, name: itemName(it) || '장비' };
+};
+const pending = s => s.retro && !s.retro.shown ? s.retro : null;
+
+// 내 성과 부분 (온라인 부분은 online.js의 retroOnline이 덧붙인다)
+function retroMine(R) {
+  const lv = R.lv1 > R.lv0 ? `Lv${R.lv0} → <b>Lv${R.lv1}</b> (+${R.lv1 - R.lv0})` : `Lv${R.lv1} (그대로)`;
+  const best = R.best ? `<span style="color:${GRADES[R.best.g]?.color || '#fff'}">${esc(R.best.name)}</span> <span class="dim2">${GRADES[R.best.g]?.name || ''}</span>` : '<span class="dim2">없음</span>';
+  return `<div class="rt-sec"><div class="rt-h">내 성과</div>
+    <div class="rt-grid"><div><small>번 돈(재산)</small><b class="${R.gain >= 0 ? 'gold' : 'warn'}">${R.gain >= 0 ? '+' : '−'}${won(Math.abs(R.gain))}</b></div>
+    <div><small>주인공</small><b>${lv}</b></div><div><small>이긴 싸움</small><b>${R.wins.toLocaleString()}번</b></div><div><small>가장 좋은 장비</small><b>${best}</b></div></div></div>`;
+}
+return { weekKeyOf, weekTick, pending, retroMine };
+})();
 const ro = w => { w = String(w); const c = w.charCodeAt(w.length - 1) - 0xac00, f = c >= 0 ? c % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
 
 let S = E.load();
