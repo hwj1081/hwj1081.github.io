@@ -33,17 +33,17 @@
 | ★ `city_joseon` ✓ | 조선 도시 (한양·부산포·평양·의주) | 합성 가락 |
 | `city_ming` ✓ | 명 도시 (북경·남경·항주·광주) | 합성 가락 |
 | `city_japan` ✓ | 일본 도시 (나가사키·오사카·교토·에도) | 합성 가락 |
-| `city_north` | 여진 도시 (건주) | 합성 가락 |
+| `city_north` ✓ | 여진 도시 (건주) | 합성 가락 |
 | `city_south` ✓ | 남방 도시 (나하·마닐라·마카오·호이안·아유타야·반텐) | 합성 가락 |
 | ★ `travel_land` ✓ | 육로 이동 | 합성 가락 |
-| `travel_sea` | 뱃길 이동 | travel_land |
-| ★ `battle` | 보통 전투 (사냥·도적) | 합성 가락 |
-| ★ `battle_boss` | 보스·두령·주간 강적 | battle |
-| `battle_war` | 전쟁 임무·공성전·대회전 | battle_boss |
-| `battle_legend` | 전설 시험 전투 | battle_boss |
-| `tower` | 시련의 탑 | battle_boss |
-| `mythic` | 신화 보스 | battle_boss |
-| ★ `ending` | 천상(天商) 엔딩 | title |
+| `travel_sea` ✓ | 뱃길 이동 | travel_land |
+| ★ `battle` ✓ | 보통 전투 (사냥·도적) | 합성 가락 |
+| ★ `battle_boss` ✓ | 보스·두령·주간 강적 | battle |
+| `battle_war` ✓ | 전쟁 임무·공성전·대회전 | battle_boss |
+| `battle_legend` ✓ | 전설 시험 전투 | battle_boss |
+| `tower` ✓ | 시련의 탑 | battle_boss |
+| `mythic` ✓ | 신화 보스 | battle_boss |
+| ★ `ending` ✓ | 천상(天商) 엔딩 | title |
 
 ---
 
