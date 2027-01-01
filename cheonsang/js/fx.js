@@ -1,4 +1,5 @@
-// 연출과 효과음 (효과음은 Web Audio로 직접 만든다)
+// 연출과 효과음 (효과음은 Web Audio로 직접 만든다. 전투 승리만 음원 파일 assets/sfx/win.mp3)
+import { AB } from './env.js';
 let ctx = null;
 let muted = false;
 try { muted = localStorage.getItem('cheonsang.mute') === '1'; } catch (e) { /* */ }
@@ -15,6 +16,22 @@ export function audioCtx() {
   } catch (e) { return null; }
 }
 function ac() { return muted ? null : audioCtx(); }
+
+// 짧은 음원 효과음: 처음 한 번 받아 두고 되풀이해 쓴다. 트는 동안 배경음을 줄인다(music.js가 'cheonsang-duck'을 듣는다)
+const STING_VOL = 0.8, stings = {};
+function playSting(name, sec, fallback) {
+  if (muted) return;
+  const a = audioCtx();
+  let el = stings[name];
+  if (el === false) { fallback(); return; }
+  if (!el) {
+    el = stings[name] = new Audio(`${AB}sfx/${name}.mp3`); el.preload = 'auto';
+    el.onerror = () => { stings[name] = false; };
+    if (a) { try { const g = a.createGain(); g.gain.value = STING_VOL; a.createMediaElementSource(el).connect(g).connect(a.destination); } catch (e) { el.volume = STING_VOL; } } else el.volume = STING_VOL;
+  }
+  try { el.currentTime = 0; } catch (e) { /* */ }
+  el.play().then(() => dispatchEvent(new CustomEvent('cheonsang-duck', { detail: sec }))).catch(() => fallback());
+}
 
 function tone(freq, dur, { type = 'sine', vol = 0.15, at = 0, slide = 0 } = {}) {
   const a = ac(); if (!a) return;
@@ -44,6 +61,7 @@ export const sfx = {
   skill() { tone(392, 0.25, { type: 'triangle', vol: 0.12 }); tone(587, 0.35, { type: 'triangle', vol: 0.12, at: 0.08 }); noise(0.3, 0.12, 0.05, 2400); },
   heal() { tone(660, 0.2, { vol: 0.08 }); tone(990, 0.3, { vol: 0.08, at: 0.1 }); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.12, at: i * 0.12 })); },
+  victory() { playSting('win', 5.2, () => sfx.win()); },   // 2027-01-01 전투 승리: 국악 팡파르 (파일이 없거나 못 틀면 합성음)
   lose() { [392, 330, 262].forEach((f, i) => tone(f, 0.4, { type: 'triangle', vol: 0.1, at: i * 0.18 })); },
   tap() { tone(880, 0.04, { vol: 0.04 }); },
   levelup() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.11, at: i * 0.09 })); tone(1568, 0.9, { type: 'sine', vol: 0.08, at: 0.5 }); },

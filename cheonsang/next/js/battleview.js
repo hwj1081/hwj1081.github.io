@@ -398,7 +398,7 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
       root.classList.add(win ? 'won' : 'lost');   // 이긴 쪽 카드가 뛰어오른다 (v0.25)
       await new Promise(r => setTimeout(r, 450));
       root.classList.remove('danger'); XV.stamp(root, win);
-      win ? sfx.win() : sfx.lose();
+      win ? sfx.victory() : sfx.lose();
       await new Promise(r => setTimeout(r, 1100));
       if (custom) {   // 온라인 대전·원정: 보통 보상·부상 정산 없이 결과만
         const rec = recordBattle(s, title, win, b);

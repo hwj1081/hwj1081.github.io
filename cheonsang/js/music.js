@@ -245,6 +245,18 @@ export function play(name) {
 }
 export function stop() { stopSynth(); stopFile(); }
 
+// 승리 팡파르 같은 짧은 음원이 나오는 동안 배경음을 줄였다가 되돌린다 (2027-01-01)
+addEventListener('cheonsang-duck', ev => {
+  const a = audioCtx(), sec = ev.detail || 4; if (!a) return;
+  const t = a.currentTime;
+  for (const g of [fileEl?._g?.gain, master?.gain]) {
+    if (!g) continue;
+    const v = g.value; if (v < 0.01) continue;   // 꺼져 있는 쪽은 그대로
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v * 0.2, t + 0.25);
+    g.setValueAtTime(v * 0.2, t + sec - 0.6); g.linearRampToValueAtTime(v, t + sec + 0.8);
+  }
+});
+
 // 화면을 벗어나면 멈추고 돌아오면 다시
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { const w = want; stop(); want = w; } else if (want) play(want);
