@@ -1,6 +1,6 @@
 // 전투 화면
 import { FACTIONS } from './data.js';
-import { SKILLS, UNITS, MATS, ROLES, RARITY } from './data.js';   // RARITY: 전투 카드 Lv 옆 단계(정예·영웅·전설·신화)
+import { SKILLS, UNITS, MATS, ROLES } from './data.js';
 import { createBattle, step, useSkill, canSkill, runToEnd, WEAK_OF, CHAIN_WIN } from './battle.js';
 import { partyUnits, resolveBattle, BATTLE_HOOKS, artTier } from './engine.js';
 import { portrait, unitArtKey, cityArtUrl, faceY } from './art.js';
@@ -80,8 +80,8 @@ function card(s, f) {
   const info = { nation: f.nation || 'enemy', cls: f.cls, mark: f.mark };
   const r = f.side === 'a' ? `r${f.rarity || 1}` : f.boss ? 'r4' : f.chief ? 'r3' : '';
   return `<button class="ft ${f.side} ${r} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${f.side === 'e' ? 'tabindex="-1"' : ''}>
-    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}${f.side === 'a' && f.rarity >= 2 ? `<em class="ftier r${f.rarity}">${RARITY[f.rarity]}</em>` : ''}</span>` : ''}<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}${f.side === 'e' && WEAK_OF[f.fam] ? `<span class="fwk" title="${ROLES[WEAK_OF[f.fam]].name}에 약하다 (피해 1.3배)">약 ${ROLES[WEAK_OF[f.fam]].icon}</span>` : ''}</div>
-    <div class="fti"><div class="fnm" title="${esc(f.name)}">${esc(f.side === 'a' ? f.name.replace(/^(각성 )?(정예 )?/, '') : f.name)}</div><div class="hp"><b class="hpg"></b><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
+    <div class="ftp">${portrait(key, info)}${f.lv ? `<span class="flv">Lv${Math.round(f.lv)}</span>` : ''}<span class="rowb">${f.row === 'b' ? '뒤' : '앞'}</span>${f.side === 'a' && f.owner && CRESTS[f.owner] ? `<span class="ftcr">${CRESTS[f.owner]}</span>` : ''}${ROLES[f.role] ? `<b class="rl ftrl rl-${f.role}">${ROLES[f.role].name}</b>` : ''}${f.side === 'e' && WEAK_OF[f.fam] ? `<span class="fwk" title="${ROLES[WEAK_OF[f.fam]].name}에 약하다 (피해 1.3배)">약 ${ROLES[WEAK_OF[f.fam]].icon}</span>` : ''}</div>
+    <div class="fti"><div class="fnm${f.name.length > 7 ? ' long' : ''}" title="${esc(f.name)}">${esc(f.name)}</div><div class="hp"><b class="hpg"></b><i></i><span class="hpn num"></span></div>${f.skill ? '<div class="spb"><i></i></div>' : ''}</div>
   </button>`;
 }
 // 공격한 카드는 테두리만 빛나고, 맞은 카드는 붉게 번쩍인다 (자리는 그대로)
@@ -190,7 +190,13 @@ export function runBattle(s, { title, enemies, ctx, build, custom, host, mirror,
     for (const f of [...b.allies, ...b.enemies]) reg(f);
     const foesEl = root.querySelector('.side.foes'), shk = root.querySelector('.bt-shk');
     // v0.22: 카드(인물 그림)를 화면에 들어가는 만큼 크게. 적은 셋까지 한 줄(넷 이상이면 두 줄), 아군은 앞·뒷줄
+    // 2027-01-01 이름이 칸보다 길면(「정예 여진 기마궁수」) 칸에 맞을 때까지 글씨를 줄인다 (최소 7px)
+    const fitNames = () => requestAnimationFrame(() => root.querySelectorAll('.ft .fnm').forEach(n => {
+      n.style.fontSize = ''; let px = parseFloat(getComputedStyle(n).fontSize);
+      while (n.scrollWidth > n.clientWidth + 1 && px > 7) { px -= 0.5; n.style.fontSize = px + 'px'; }
+    }));
     function fit() {
+      fitNames();
       // v0.35.3: 화면을 적·아군 반반으로 나누고, 두 쪽 카드는 같은 크기, 한 장은 화면 폭의 1/4까지
       // 2026-12-15: 일부 폰에서 보이는 폭(visualViewport)이 전투 화면 폭보다 좁아 뒷줄 카드가 화면 밖으로 밀리던 것 → 더 좁은 쪽에 맞춘다
       const W = Math.min(root.clientWidth, Math.round(window.visualViewport?.width || 1e4), document.documentElement.clientWidth || 1e4) - 8, H = root.clientHeight, GAP = 4, INFO = 30;
