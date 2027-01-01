@@ -1263,7 +1263,7 @@ function openUnit(uid) {
     story: () => `${(() => { const tl = (u.legend && LEGEND_FORM[u.tid]?.tale) || QU.taleFor(u.tid); return tl ? `<div class="upbox tale">${esc(tl)}</div>` : path ? '' : '<div class="dim2">전해지는 이야기가 없다.</div>'; })()}${path}`,
   };
   openSheet(`<div class="uhead">
-      <div class="ucard r${r}" style="width:96px;flex:none">${portrait(unitArtKey(S, u.tid, tierN), T)}</div>
+      <button class="ucard r${r} ptzoom" style="width:96px;flex:none" data-act="ptbig" data-u="${uid}" aria-label="그림 크게 보기">${portrait(unitArtKey(S, u.tid, tierN), T)}<i class="zmark" aria-hidden="true">⤢</i></button>
       <div class="sp"><h3>${esc(E.unitName(S, u))}${hero ? ` <small class="dim2">${esc(E.heroTitle(u))}</small>` : ''}</h3>
         <div>${roleTag(T)} ${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span></div>
         <div class="stat">Lv${u.lv} <span class="dim2">경험 ${u.exp}/${E.expNeed(u.lv)}${!hero && u.lv >= E.lvCap(S, u) && u.lv < MAX_LEVEL ? ' · 주인공 레벨 +5까지' : ''}</span></div><div class="xpb"><i style="width:${100 * u.exp / E.expNeed(u.lv)}%"></i></div>
@@ -1651,6 +1651,14 @@ document.addEventListener('click', async ev => {
     }
     case 'pre-save': { E.savePreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(`${E.PRESETS[el.dataset.k]} 편성으로 저장했다.`); break; }
     case 'pre-load': { const msg = E.loadPreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(msg || `${E.PRESETS[el.dataset.k]} 편성을 불러왔다.`); break; }
+    case 'ptbig': {   // 상세 창 그림을 누르면 화면 가득 크게 (2027-01-01). 아무 데나 누르면 닫힌다
+      const u = E.unitById(S, +el.dataset.u); if (!u) break; sfx.tap?.();
+      const d = document.createElement('div'); d.className = 'ptbig';
+      d.innerHTML = `<div class="ptbig-in">${portrait(unitArtKey(S, u.tid, E.unitTier(u)), UNITS[u.tid])}</div><b>${esc(E.unitName(S, u))}</b><small>누르면 닫힌다</small>`;
+      const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 180); };
+      d.onclick = close; document.body.appendChild(d);
+      break;
+    }
     case 'artpv': {   // 전직 단계 그림 미리보기
       const u = E.unitById(S, +el.dataset.u), t = +el.dataset.t; if (!u) break;
       const ready = E.isHero(u) || t === 0 || hasTierArt(u.tid, t, S.player.gender);
