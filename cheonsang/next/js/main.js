@@ -1065,8 +1065,8 @@ function codexSection() {
   const total = commons.length * 5 + others.length * 2;
   const names = t => [UNITS[t].name, '정예 ' + UNITS[t].name, ASCEND_FORM[t].name, LEGEND_FORM[t].name, '신화 ' + LEGEND_FORM[t].name];
   const rows = commons.map(t => { const m = cx[t] ?? -1; return `<div class="cxrow">${names(t).map((n, i) =>
-    `<div class="cx ${i <= m ? 'on' : ''} ${i >= 3 ? 'leg' : ''}">${i <= m ? portrait(unitArtKey(S, t, i), UNITS[t]) : '<div class="pt q">?</div>'}<small>${i <= m ? esc(n) : '???'}</small></div>`).join('')}</div>`; }).join('');
-  const cell = (on, key, t, n, leg) => `<div class="cx ${on ? 'on' : ''} ${leg ? 'leg' : ''}">${on ? portrait(key, UNITS[t]) : '<div class="pt q">?</div>'}<small>${on ? esc(n) : '???'}</small></div>`;
+    (i <= m ? `<button class="cx on ${i >= 3 ? 'leg' : ''}" data-act="ptbig" data-k="${unitArtKey(S, t, i)}" data-t="${t}" data-n="${esc(n)}">${portrait(unitArtKey(S, t, i), UNITS[t])}<small>${esc(n)}</small></button>` : `<div class="cx ${i >= 3 ? 'leg' : ''}"><div class="pt q">?</div><small>???</small></div>`)).join('')}</div>`; }).join('');
+  const cell = (on, key, t, n, leg) => on ? `<button class="cx on ${leg ? 'leg' : ''}" data-act="ptbig" data-k="${key}" data-t="${t}" data-n="${esc(n)}">${portrait(key, UNITS[t])}<small>${esc(n)}</small></button>` : `<div class="cx ${leg ? 'leg' : ''}"><div class="pt q">?</div><small>???</small></div>`;
   const oth = others.map(t => cell(S.collection[t], t, t, UNITS[t].name) + cell(awk(t), unitArtKey(S, t, 4), t, '각성 ' + UNITS[t].name, true)).join('');
   return `<div class="sec">용병 도감 ${filled}/${total}</div>
     <div class="dim2 hint" style="margin:0 12px 6px">병종마다 일반 · 정예 · 영웅 · 전설 · 신화 다섯 칸. 전설 5명이면 「열전」, 모든 병종을 전설까지 채우면 「천하 인물지」 업적. 신화 칸은 Lv${MYTH.level} 신화 전직(병종마다 한 명)으로 채운다.</div>
@@ -1090,7 +1090,7 @@ function bestiarySection() {
 function openFoe(e) {
   const D = ENEMIES[e], where = Object.values(HUNTS).filter(H => H.foes.includes(e) || H.chief === e || H.boss === e).map(H => H.name);
   const ab = (D.ab || []).map(a => AB_NAMES[a]);
-  modal(`<div style="display:flex;gap:12px;align-items:flex-start"><div style="width:84px;flex:none" class="ucard">${portrait(e, { nation: D.fam, cls: D.cls, mark: D.mark })}</div>
+  modal(`<div style="display:flex;gap:12px;align-items:flex-start"><button style="width:84px;flex:none" class="ucard ptzoom" data-act="ptbig" data-k="${e}" data-e="${e}" data-n="${esc(D.name)}" aria-label="그림 크게 보기">${portrait(e, { nation: D.fam, cls: D.cls, mark: D.mark })}<i class="zmark" aria-hidden="true">⤢</i></button>
     <div><h3 style="margin:0 0 4px">${esc(D.name)}</h3><div class="stat">${FOE_FAMS[D.fam]} · ${roleTag(D)}${D.boss ? ' · 산채 두령' : D.chief ? ' · 두목' : ''}</div>
     <div class="stat">처치 ${S.bestiary[e] || 0}번</div></div></div>
     ${D.skill ? `<p>필살기 「${esc(SKILLS[D.skill].name)}」: ${esc(skillText(D.skill))}</p>` : ''}
@@ -1265,7 +1265,7 @@ function openUnit(uid) {
   openSheet(`<div class="uhead">
       <button class="ucard r${r} ptzoom" style="width:96px;flex:none" data-act="ptbig" data-u="${uid}" aria-label="그림 크게 보기">${portrait(unitArtKey(S, u.tid, tierN), T)}<i class="zmark" aria-hidden="true">⤢</i></button>
       <div class="sp"><h3>${esc(E.unitName(S, u))}${hero ? ` <small class="dim2">${esc(E.heroTitle(u))}</small>` : ''}</h3>
-        <div>${roleTag(T)} ${stars(r)} <span class="dim2">${hero ? '주인공' : RARITY[r]}</span></div>
+        <div>${roleTag(T)} ${stars(r)} <span class="dim2">${hero ? (r ? `주인공 · ${RARITY[r]}` : '주인공') : RARITY[r]}</span></div>
         <div class="stat">Lv${u.lv} <span class="dim2">경험 ${u.exp}/${E.expNeed(u.lv)}${!hero && u.lv >= E.lvCap(S, u) && u.lv < MAX_LEVEL ? ' · 주인공 레벨 +5까지' : ''}</span></div><div class="xpb"><i style="width:${100 * u.exp / E.expNeed(u.lv)}%"></i></div>
         <div class="stat">${inParty || hero ? `<b class="${row === 'f' ? 'gold' : ''}">${row === 'f' ? '앞줄' : '뒷줄'}</b> 출전` : '<span class="dim2">대기 중</span>'}${hero ? '' : ` · 월급 ${won(E.wageOf(u))}`}</div></div></div>
     <div class="utabs">${Object.entries(U_TABS).map(([k, n]) => `<button class="${uTab === k ? 'on' : ''}" data-act="utab" data-t="${k}" data-u="${uid}">${n}</button>`).join('')}</div>
@@ -1652,9 +1652,12 @@ document.addEventListener('click', async ev => {
     case 'pre-save': { E.savePreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(`${E.PRESETS[el.dataset.k]} 편성으로 저장했다.`); break; }
     case 'pre-load': { const msg = E.loadPreset(S, el.dataset.k); sfx.tap(); commit(); render(); toast(msg || `${E.PRESETS[el.dataset.k]} 편성을 불러왔다.`); break; }
     case 'ptbig': {   // 상세 창 그림을 누르면 화면 가득 크게 (2027-01-01). 아무 데나 누르면 닫힌다
-      const u = E.unitById(S, +el.dataset.u); if (!u) break; sfx.tap?.();
+      // data-u: 내 용병 · data-k(+data-t 용병 종류 / data-e 적): 도감·적 상세에서
+      const u = el.dataset.u ? E.unitById(S, +el.dataset.u) : null, De = ENEMIES[el.dataset.e];
+      const key = u ? unitArtKey(S, u.tid, E.artTier(u)) : el.dataset.k; if (!key) break; sfx.tap?.();
+      const info = u ? UNITS[u.tid] : De ? { nation: De.fam, cls: De.cls, mark: De.mark } : UNITS[el.dataset.t] || {};
       const d = document.createElement('div'); d.className = 'ptbig';
-      d.innerHTML = `<div class="ptbig-in">${portrait(unitArtKey(S, u.tid, E.unitTier(u)), UNITS[u.tid])}</div><b>${esc(E.unitName(S, u))}</b><small>누르면 닫힌다</small>`;
+      d.innerHTML = `<div class="ptbig-in">${portrait(key, info)}</div><b>${esc(u ? E.unitName(S, u) : el.dataset.n || '')}</b><small>누르면 닫힌다</small>`;
       const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 180); };
       d.onclick = close; document.body.appendChild(d);
       break;
